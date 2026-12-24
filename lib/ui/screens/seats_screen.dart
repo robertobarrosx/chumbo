@@ -386,20 +386,22 @@ class RulesMat extends StatelessWidget {
     final beads = beadsAlong(Path()..addOval(Rect.fromCircle(center: at, radius: r - 33 * k)), gap: 38 * k, size: 19 * k);
     c.drawPath(beads, Paint()..color = const Color(0xFFF3E3BC));
 
-    final emblem = modeArt(mode), big = 82 * k, top = at.translate(0, -258 * k);
+    // On a small mat the rules stay as large to read, so the heading makes room.
+    final low = ((1 - k) / .175).clamp(0.0, 1.0), big = (82 - 10 * low) * k;
+    final emblem = modeArt(mode), top = at.translate(0, -340 * k + big);
     final place = (Matrix4.translationValues(top.dx, top.dy, 0)..scaleByDouble(big / 100, big / 100, 1, 1)).storage, area = Rect.fromCircle(center: top, radius: big * 1.2);
     final accent = emblem.accent.transform(place), ink = emblem.ink.transform(place);
     print(area, (cv, p) => cv.drawPath(accent, p), ink: color);
     print(area, (cv, p) => cv.drawPath(ink, p));
 
-    final name = Label(mode.texto.nome, Face.title(104 * k), maxWidth: 560 * k), nameAt = name.centredOn(at.translate(0, -128 * k));
+    final name = Label(mode.texto.nome, Face.title((104 - 4 * low) * k), maxWidth: 560 * k), nameAt = name.centredOn(at.translate(0, (-128 - 21 * low) * k));
     print(nameAt & name.size, (cv, p) => name.stampAt(nameAt.translate(3.6, 4.4))(cv, p), ink: Color.lerp(color, Tone.paper, .12), size: name.cap);
     name.paint(c, nameAt, Craft.letterpress);
-    final rule = rulePath(at.translate(0, -66 * k), 420 * k);
-    print(Rect.fromCenter(center: at.translate(0, -66 * k), width: 420 * k, height: 24), (cv, p) => cv.drawPath(rule, p), ink: color, size: 30);
+    final under = at.translate(0, (-66 - 23 * low) * k), rule = rulePath(under, 420 * k);
+    print(Rect.fromCenter(center: under, width: 420 * k, height: 24), (cv, p) => cv.drawPath(rule, p), ink: color, size: 30);
 
     // The rules, a lozenge between them.
-    final (says, step) = _set(rules, r, k);
+    final (says, step) = _set(rules, r, k, under.dy - at.dy + 26 * k);
     for (final (i, (l, y)) in says.indexed) {
       if (i > 0) {
         final bead = lozenge(at.translate(0, y - step / 2 + 1), 17 * k, 14 * k);
@@ -412,41 +414,59 @@ class RulesMat extends StatelessWidget {
   /// Each rule with its top, from the middle of a mat of radius [r], and the gap
   /// between them. A mat is round: no line is longer than there is room at its
   /// own height, [_air] short of the inner ring.
-  static (List<(Label, double)>, double) _set(List<String> rules, double r, double k) {
-    final inside = r - 63.5 * k - _air, from = -40 * k, to = inside - 30 * k;
-    double room(double top, double foot) {
-      final far = math.max(top.abs(), foot.abs());
-      return far < inside ? 2 * math.sqrt(inside * inside - far * far) : 0;
-    }
-
-    List<(Label, double)>? lay(double size, double step, double y, {bool force = false}) {
-      final out = <(Label, double)>[], line = size * 1.12;
-      for (final t in rules) {
+  ///
+  /// Every way to break the rules is weighed: letters that shrink and breaks that
+  /// read badly cost the most, then tight gaps, then more lines.
+  static (List<(Label, double)>, double) _set(List<String> rules, double r, double k, double from) {
+    if (rules.isEmpty) return (const [], 0);
+    TextStyle type(double size) => Face.body(size, weight: 700, height: _line);
+    final inside = r - 63.5 * k - _air, to = inside - 30 * k, large = math.max(34.5, 39 * k), shares = math.pow(3, rules.length).toInt();
+    final ways = [
+      for (final t in rules.map((t) => Label.ways(t, type(100))))
+        [for (var n = 1; n <= 3; n++) t.where((w) => w.$2.length == n).toList()],
+    ];
+    bool holds(List<double> lines, double top, double size) {
+      for (final (i, wide) in lines.indexed) {
         // From the top of the capitals to just under the feet.
-        double wide(int n) => room(y + line * n + size * .16, y + line * n + size * .95);
-        final l = Label(t, Face.body(size, weight: 700, height: 1.12), maxWidth: math.max(120, wide(0)), lastWidth: math.max(120, wide(1)), maxLines: 2, align: TextAlign.center);
-        if (l.scale < 1 && !force) return null;
-        out.add((l, y));
-        y += l.height + step;
+        final y = top + i * size * _line, far = math.max((y + size * .16).abs(), (y + size * .95).abs()), half = wide * size / 200;
+        if (half * half + far * far > inside * inside) return false;
       }
-      return out;
+      return true;
     }
 
-    // As large as it goes; then as airy; then as near the middle of what is left.
-    for (var size = math.max(34.5, 39 * k); size >= 34; size -= .5) {
-      for (final gap in const [46.0, 40.0, 34.0, 28.0]) {
-        final step = gap * k, top = lay(size, step, from);
-        if (top == null) continue;
-        final spare = to - top.last.$2 - top.last.$1.height;
-        for (final sink in const [.4, .25, .12]) {
-          if (spare <= 0) break;
-          if (lay(size, step, from + spare * sink) case final low?) return (low, step);
+    var least = double.infinity, best = const <(String, double)>[], set = (large, 0.0);
+    double shrunk(double size) => (large - size) * .13;
+    // Under 34 only when nothing else goes in.
+    for (var size = large; size >= 20 && shrunk(size) < least && (size >= 34 || best.isEmpty); size -= .5) {
+      for (final (gap, tight) in const [(46.0, 0.0), (40.0, .02), (34.0, .05), (28.0, .1)]) {
+        // How many lines each rule takes: the digits of [share] in base three.
+        for (var share = 0; share < shares; share++) {
+          final counts = [for (var i = 0, n = share; i < rules.length; i++, n ~/= 3) n % 3 + 1], lines = counts.fold(0, (a, n) => a + n);
+          final spare = to - from - lines * size * _line - (rules.length - 1) * gap * k;
+          if (spare < 0) continue;
+          for (final sink in const [.4, .2, 0.0]) {
+            var y = from + spare * sink, cost = shrunk(size) + tight + (.4 - sink) * .1 + lines * .03;
+            final out = <(String, double)>[];
+            for (final (i, n) in counts.indexed) {
+              if (cost >= least) break;
+              var bad = double.infinity;
+              for (final (text, wide, b) in ways[i][n - 1]) {
+                if (b >= bad || !holds(wide, y, size)) continue;
+                bad = b;
+                if (out.length > i) out.removeLast();
+                out.add((text, y));
+              }
+              cost += bad;
+              y += n * size * _line + gap * k;
+            }
+            if (cost < least) (least, best, set) = (cost, out, (size, gap * k));
+          }
         }
-        return (top, step);
       }
     }
-    return (lay(34, 28 * k, from, force: true)!, 28 * k);
+    final (size, gap) = set;
+    return ([for (final (t, y) in best) (Label(t, type(size), maxLines: 3, align: TextAlign.center), y)], gap);
   }
 
-  static const _air = 24.0;
+  static const _line = 1.12, _air = 24.0;
 }

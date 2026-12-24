@@ -287,30 +287,50 @@ class Label {
   };
   static const _opens = {'e', 'ou', 'que', 'se', 'mas', 'para', 'por', 'com', 'sem', 'quando', 'como', 'até', 'antes', 'depois', 'nem'};
 
+  /// How badly a line that ends with [first] reads before one with [rest]. Best
+  /// is a full stop, then a breath, then the opening of a phrase; worst is after
+  /// a small word or before a lone one.
+  static double _pause(String first, String rest) {
+    final end = first[first.length - 1], before = first.split(' ').last.toLowerCase(), after = rest.split(RegExp('[ \u00A0]'));
+    if ('.?!:\u2026'.contains(end)) return 0;
+    if (',;'.contains(end)) return .1;
+    return (_leans.contains(before) ? .45 : (_opens.contains(after.first.toLowerCase()) ? .15 : .3)) + (after.length == 1 ? .25 : 0);
+  }
+
+  static double _width(String s, TextStyle style) {
+    final p = _painter(s, style, 1, TextAlign.left)..layout(), w = p.width;
+    p.dispose();
+    return w;
+  }
+
   /// Every way to part [text] in two: where, how wide each line comes out, and
-  /// how badly it reads. Best is a full stop, then a breath, then the opening of
-  /// a phrase; worst is after a small word or before a lone one; and the lines
-  /// should be as even as that allows.
-  static List<(int, double, double, double)> _parts(String text, TextStyle style) {
-    double width(String s) {
-      final p = _painter(s, style, 1, TextAlign.left)..layout(), w = p.width;
-      p.dispose();
-      return w;
+  /// how badly it reads; the lines should be as even as that allows.
+  static List<(int, double, double, double)> _parts(String text, TextStyle style) => [
+    for (var at = text.indexOf(' '); at > 0; at = text.indexOf(' ', at + 1))
+      () {
+        final first = text.substring(0, at), rest = text.substring(at + 1), a = _width(first, style), b = _width(rest, style);
+        return (at, a, b, _pause(first, rest) + .5 * (a - b).abs() / (a + b));
+      }(),
+  ];
+
+  /// Every way to set [words] in up to three lines, for shapes that are not a
+  /// box: the text with its line feeds, the width of each line, and how badly
+  /// the breaks read, 0 at best.
+  static List<(String, List<double>, double)> ways(String words, TextStyle style) {
+    final known = <String, double>{};
+    double width(String s) => known[s] ??= _width(s, style);
+    Iterable<(String, List<double>, double)> part(String s, int lines) sync* {
+      yield (s, [width(s)], 0);
+      if (lines == 1) return;
+      for (var at = s.indexOf(' '); at > 0; at = s.indexOf(' ', at + 1)) {
+        final first = s.substring(0, at), rest = s.substring(at + 1), lone = !first.contains(RegExp('[ \u00A0.?!:\u2026]')), pause = _pause(first, rest) + (lone ? .25 : 0);
+        for (final (text, wide, bad) in part(rest, lines - 1)) {
+          yield ('$first\n$text', [width(first), ...wide], bad + pause);
+        }
+      }
     }
 
-    return [
-      for (var at = text.indexOf(' '); at > 0; at = text.indexOf(' ', at + 1))
-        () {
-          final first = text.substring(0, at), rest = text.substring(at + 1), a = width(first), b = width(rest);
-          final end = first[at - 1], before = first.split(' ').last.toLowerCase(), after = rest.split(RegExp('[ \u00A0]'));
-          final pause = '.?!:\u2026'.contains(end)
-              ? 0.0
-              : ',;'.contains(end)
-              ? .1
-              : (_leans.contains(before) ? .45 : (_opens.contains(after.first.toLowerCase()) ? .15 : .3)) + (after.length == 1 ? .25 : 0);
-          return (at, a, b, pause + .5 * (a - b).abs() / (a + b));
-        }(),
-    ];
+    return part(words.replaceAllMapped(_loose, (m) => '${m[1]}\u00A0'), 3).toList();
   }
 
   double get width => _shape.width * scale;

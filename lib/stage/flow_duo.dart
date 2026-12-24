@@ -69,7 +69,7 @@ mixin Duo on Core {
         for (final p in [personAt(s)])
           d.tips[p].isEmpty ? List.filled(d.shown[p], null) : [for (final at in d.tips[p]) seat(s, at)],
     ]);
-    if (d.shown.any((n) => n > 0)) set(() => sum = r);
+    set(() => sum = r);
     await (won ? show.winSticks(sideOf(me)) : show.burnSticks());
     await stage.wait(.7);
     // Until something is taken it is still on.

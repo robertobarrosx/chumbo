@@ -524,15 +524,15 @@ class _Seat extends _Side {
     if (r == null) {
       return BetPlaque(key: const ValueKey('bet'), text: asked ? Rotulo.parEhSeu : Rotulo.imparEhSeu, seal: Rotulo.pronto, ready: s.byLuck || s.ready(p), beat: s.knocks);
     }
-    // Somebody did not show: there is nothing to add.
-    if (r.fingers.contains(0)) return null;
     final sum = r.fingers[0] + r.fingers[1], won = r.winner == d.asked;
+    // One side did not show: its slate says so, and there is nothing to add.
+    if (sum > 0 && r.fingers.contains(0)) return null;
     return SumPlaque(
       key: const ValueKey('sum'),
-      sum: sum,
-      parity: sum.isEven ? Rotulo.par : Rotulo.impar,
+      sum: sum > 0 ? sum : null,
+      parity: sum == 0 ? Rotulo.ninguem : (sum.isEven ? Rotulo.par : Rotulo.impar),
       detail: !won ? Rotulo.ninguemLeva : (asked ? Rotulo.voceLeva : Rotulo.levaDeVoce),
-      mine: r.winner == p,
+      mine: sum > 0 && r.winner == p,
     );
   }
 
