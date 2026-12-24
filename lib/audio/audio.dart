@@ -52,7 +52,9 @@ class GameAudio {
   /// Every table has its own music, in three parts as long as each other and
   /// always in step: `a` and `b` take turns, and `t` is the tension over them.
   /// These are the seconds in one bar, for they change places at a barline.
-  static const bars = {'classic': 157500 / 44100, 'quick': 157500 / 44100, 'bluff': 157500 / 44100, 'chaos': 157500 / 44100, 'wager': 157500 / 44100};
+  /// The waltz counts its phrase of eleven beats as one, and every file begins
+  /// 27 ms before its first downbeat.
+  static const bars = {'classic': 157500 / 44100, 'quick': 66150 / 44100, 'bluff': 211680 / 44100, 'chaos': 253000 / 44100, 'wager': 112000 / 44100};
 
   final _so = SoLoud.instance;
   final _rng = Random();

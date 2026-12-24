@@ -1,6 +1,6 @@
 """Builds CHUMBO's audio into assets/audio.
 
-  python build.py              everything (about two minutes, 4 workers)
+  python build.py              everything (about four minutes, 4 workers)
   python build.py shot chips   only these
   python check.py              then measure the decoded files
 
@@ -12,6 +12,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 
 import music
+import music_modes
 import sfx
 import sfx_modes  # noqa: F401  (these register their sounds)
 import sfx_takes  # noqa: F401
@@ -19,6 +20,8 @@ import sfx_items  # noqa: F401
 from dsp import *
 
 SFX = sfx.SFX
+TRACKS = music.TRACKS | music_modes.TRACKS
+QUALITY = {}                                                     # Vorbis quality of a track, 5 unless it says otherwise
 
 
 def export_like(name, x, o):
@@ -52,15 +55,15 @@ def render(name):
             x = np.roll(x, -i, -1)
         info = export_like(name, x, o) if "like" in o else export(name, x, o["q"])
     else:
-        x = music.TRACKS[name](rng(name))
-        info = export(name, x, 5)
+        x = TRACKS[name](rng(name))
+        info = export(name, x, QUALITY.get(name, 5))
     info["fast"] = float(lfast(x))
     info["sec"] = time.time() - t0
     return info
 
 
 def main(names):
-    names = names or list(music.TRACKS) + list(SFX)              # long jobs first
+    names = names or list(TRACKS) + list(SFX)                    # long jobs first
     failed = []
     with ProcessPoolExecutor(min(4, len(names))) as ex:
         jobs = {n: ex.submit(render, n) for n in names}

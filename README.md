@@ -22,7 +22,7 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 | Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
 | Duvido | Quantos cliques você aguenta? | 2 a 4 min |
 
-Cada modo tem a sua mesa, na mesma ordem da tabela:
+Cada modo tem a sua mesa e a sua música. As mesas, na mesma ordem da tabela:
 
 ![As cinco mesas: Duelo, Pavio Curto, Olho no Olho, Lei da Casa e Duvido](docs/img/modos.jpg)
 

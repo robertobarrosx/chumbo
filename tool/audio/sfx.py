@@ -3,7 +3,7 @@
 Moments (seconds from the start of the file), set against the animations in lib/stage:
   rack_back stop .100 | rack_fwd lock .090 | aim_swing seats .300 | spin_ring stops .480 | gun_down barrel .078
   use_pliers gives way .320 | use_saw cuts through .943, barrel lands 1.200 (played at 1.15x) | use_cuffs iron lands .180, bows lock .345
-  use_coin lands .860 | use_drink gulps .290 .500, glass down .710 | use_pill swallow .570 | candle_lit flares .200
+  use_coin lands .860 | use_drink gulps .290 .500, glass down .710 | candle_lit flares .200
 """
 from instruments import *
 
@@ -722,87 +722,6 @@ def use_coin(r):
     add(y, wood(r, ns(.12), size=.55, vel=.42, hard=.8), 1.435)
     add(y, _coin(r, ns(.10), .16, .10), 1.435)
     return small_room(y, -16, .4)[: ns(1.58)]
-
-
-def whisper(r, dur, vowels, rate=5.2):
-    """Unvoiced formant murmur: words that never quite become words."""
-    N = ns(dur)
-    tv = np.linspace(0, dur, len(vowels))
-    F = np.array(vowels, float)
-
-    def m(f, t):
-        g = 0
-        for k, (bw, a) in enumerate(((.16, 1.0), (.12, .8), (.10, .55))):
-            fc = np.interp(t[0], tv, F[:, k])[None]
-            g = g + a * np.exp(-.5 * (np.log2(np.maximum(f, 40) / fc) / bw) ** 2)
-        return g + .05 * (f > 4500)
-
-    y = stft_mask(r.standard_normal(N), m)
-    syl = np.clip(.5 + .5 * np.sin(2 * np.pi * np.cumsum(rate * (1 + wander(r, N, 2.5, .25))) / SR), 0, 1) ** 1.6
-    return y / y.std() * (.12 + .88 * syl)
-
-
-@sfx(-17.0, ceil=-5, out=160)
-def use_card(r):
-    N = ns(1.42)
-    y = np.zeros((2, N))
-    k = ns(.10)
-    add(y, bp(r.standard_normal(k), 900, 6800) * curve(k, [(0, .3), (.045, 1), (.10, 0)]), 0, .42)      # lifts off the felt
-    add(y, plastic(r, ns(.06), size=.8, vel=1.2, hard=.8), 0)
-    k = ns(.16)
-    fl = bp(r.standard_normal(k), 320, 3600) * curve(k, [(0, 0), (.07, 1), (.16, 0)])
-    add(y, fl * (.45 + .55 * np.sin(2 * np.pi * np.cumsum(34 + 60 * tt(k)) / SR)), .080, .42)           # stock flexing in air
-    add(y, plastic(r, ns(.08), size=.95, vel=2.6, hard=.95), .232)                                      # snap
-    add(y, bp(r.standard_normal(ns(.05)), 1200, 8000) * exp_env(ns(.05), .005), .232, .60)
-    add(y, wood(r, ns(.12), size=.55, vel=.55, hard=.6, ring=.6), .233)
-    vow = [(700, 1220, 2600), (390, 1990, 2850), (300, 870, 2240), (560, 1480, 2450), (330, 2200, 3000), (440, 1020, 2240)]
-    for p, dt, g in ((-.75, .20, 1.0), (.75, .29, .85), (0, .42, .6)):
-        w = whisper(r, 1.0, [vow[i] for i in r.permutation(6)], r.uniform(4.6, 6.2))
-        w *= curve(len(w), [(0, 0), (.32, 1), (.65, .7), (1.0, 0)])
-        add(y, pan(w, p), dt, .125 * g)
-    pre = fit(verb(np.stack([whisper(r, .5, vow[:3]), whisper(r, .5, vow[3:])]), "plate", 0, None, tail=.6), ns(.75))[:, ::-1]
-    add(y, pre / np.abs(pre).max() * curve(pre.shape[-1], [(0, 0), (.6, 1), (.75, 0)]), .12, .12)       # inhaled from behind
-    for m, p in ((74, -.4), (80, .4)):
-        add(y, bowed(r, m, .62, .38, .45, bright=.3, shimmer=.8), .22, .035)
-    return fit(verb(y, "plate", -14, tail=1.0), N)
-
-
-@sfx(-16.8, ceil=-4, out=120)
-def use_syringe(r):
-    y = np.zeros(ns(1.55))
-    for at, v in ((0, .7), (.085, 1.0)):                                             # fingernail on the glass barrel
-        add(y, glass(r, ns(.08), f0=2650, vel=.16 * v, ring=.05), at)
-        add(y, plastic(r, ns(.06), size=.7, vel=1.6 * v, hard=.9), at)
-    d = .32
-    N = ns(d)
-    e = curve(N, [(0, 0), (.02, .8), (.20, 1), (d, 0)])
-    hs = sweep_bp(r.standard_normal(N), [0, .18, d], [2600, 5200, 7600], 1.5) + hp(r.standard_normal(N), 3500) * .4
-    add(y, hs / hs.std() * e * np.clip(1 + wander(r, N, 40, .22), 0, 2), .150, .240)  # pressure through the needle
-    add(y, scrape(r, e, 700, 2600, 1500, .7) * .045, .150)                           # rubber plunger in glass
-    add(y, plastic(r, ns(.08), size=1.0, vel=2.2), .468)                             # bottoms out
-    add(y, steel(r, ns(.06), size=.5, vel=.12, ring=.3), .469)
-    add(y, breath(r, .44, [(0, 0), (.28, 1), (.38, .7), (.44, 0)], [(520, 1500, 2700), (640, 1700, 2900), (480, 1900, 3100)], tilt=-1.0), .44, .160)   # sharp breath in
-    for at, v, p in ((.52, .85, 1.02), (.665, .60, 1.14), (.86, 1.0, 1.02), (.99, .72, 1.14), (1.15, .85, 1.02), (1.265, .55, 1.14)):  # adrenaline
-        add(y, beat(r, v, p, .20), at, .32)
-    return small_room(y, -17, .4)[: ns(1.50)]
-
-
-@sfx(-17.0, ceil=-4, out=70)
-def use_pill(r):
-    y = np.zeros(ns(1.12))
-    body = np.array([690, 1120, 1730])                                               # bottle air and wall
-    for c0, w, k in ((.050, .026, 11), (.150, .026, 12), (.250, .026, 12), (.345, .024, 9)):             # shakes
-        for i, at in enumerate(np.sort(np.abs(r.normal(c0, w, k)))):
-            at = 0 if c0 < .1 and i == 0 else at                                     # the first pill sounds with the touch
-            v = r.uniform(.2, .75)
-            add(y, plastic(r, ns(.05), size=r.uniform(.36, .6), vel=v * 2.6, hard=.95), at)
-            add(y, hit(r, body * r.uniform(.96, 1.04), [.030, .024, .018], [.8, .8, .5], ns(.05), contact=.35), at, v * .8)
-    add(y, bubble(r, 640, .4, .010, .8), .435)                                       # cap
-    add(y, plastic(r, ns(.08), size=.8, vel=2.6, hard=.9), .435)
-    add(y, plastic(r, ns(.06), size=.62, vel=.9), .490)
-    add(y, gulp(r, 1.15, 1.04), .570)
-    add(y, breath(r, .28, [(0, 0), (.05, 1), (.28, 0)], [(620, 1200, 2600), (500, 1100, 2500)]), .79, .06)
-    return small_room(y, -16, .4)[: ns(1.10)]
 
 
 # ---------------------------------------------------------------- feedback stingers

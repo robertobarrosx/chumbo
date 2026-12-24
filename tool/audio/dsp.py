@@ -510,9 +510,23 @@ def filt_circ(x, gain_fn):
 
 
 # ---------------------------------------------------------------- dynamics
+def _blocks(N, size=1 << 20, pad=256):
+    """Long music in pieces that overlap enough for the short filters: same samples out, a tenth of the memory."""
+    for a in range(0, N, size):
+        b = min(N, a + size)
+        lo = max(0, a - pad)
+        yield a, b, lo, min(N, b + pad)
+
+
 def sat(x, drive=2.0, bias=0.0, os=4, mix=1.0):
     """Oversampled tanh saturation, small-signal gain = 1 when drive -> 0."""
     N = x.shape[-1]
+    if N > 1 << 21:
+        out = np.empty(x.shape)
+        for c in np.ndindex(x.shape[:-1]):
+            for a, b, lo, hi in _blocks(N):
+                out[c][a:b] = sat(x[c][lo:hi], drive, bias, os, mix)[a - lo:b - lo]
+        return out
     u = signal.resample_poly(x, os, 1, axis=-1)
     y = np.tanh(u * drive + bias) - np.tanh(bias)
     y /= max(np.tanh(drive), 1e-6)
@@ -522,8 +536,13 @@ def sat(x, drive=2.0, bias=0.0, os=4, mix=1.0):
 
 def _peaks(x):
     x = np.atleast_2d(x)
-    u = signal.resample_poly(x, 4, 1, axis=-1)[:, : x.shape[-1] * 4]
-    return np.abs(u).max(0).reshape(-1, 4).max(1)
+    N = x.shape[-1]
+    out = np.zeros(N)
+    for c in x:
+        for a, b, lo, hi in _blocks(N):
+            u = np.abs(signal.resample_poly(c[lo:hi], 4, 1)[(a - lo) * 4:(b - lo) * 4])
+            np.maximum(out[a:b], u.reshape(-1, 4).max(1), out=out[a:b])
+    return out
 
 
 def limit(x, ceil_db=-1.6, look_ms=1.2, rel_ms=70.0, circ=False):

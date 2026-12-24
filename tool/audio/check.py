@@ -1,31 +1,42 @@
-"""Measures the DECODED .ogg files.  python check.py [name ...]   exit code 1 if any rule fails."""
+"""Measures the DECODED .ogg files.  python check.py [name | table ...]   exit code 1 if any rule fails.
+
+A table (classic, quick, chaos, wager, bluff) stands for its three parts, alone and together."""
 import re
 import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
 from dsp import *
+from dsp import _kfilt
 
 GUNS = "shot shot_sawed".split()
 DUEL = """click_empty rack_back rack_fwd shell_insert shell_drop shells_reveal gun_lift gun_down aim_swing
 heartbeat tension_riser ear_ring candle_out candle_lit item_pick item_deal use_magnifier use_drink use_pliers use_saw
-use_cuffs use_coin use_card use_syringe use_pill good bad turn_change round_start round_win match_win
+use_cuffs use_coin good bad turn_change round_start round_win match_win
 peek_open ritual_hold draw_signal spin_ring""".split()
 MODES = """fuse_lit fuse_loop fuse_snap whip bottle_spin shell_swap word_slam stamp fear_blow law_card wax_seal table_creak
 lure chips counter cloth capsule""".split()
 UI = "ui_tap ui_back ui_press ui_tick ui_bolt ui_card ui_burn ui_chain ui_blocked ui_shutter".split()
 ITEMS = """use_sticks sticks_wait sticks_show sticks_win use_rope rope_creak rope_go rope_tug_1 rope_tug_2 rope_tug_3 rope_snap rope_break
 use_blindfold blind_hush blind_open knock_1 knock_2 knock_3""".split()
-MUSIC = "music_menu music_table music_tension amb_room".split()
+# one music for each table: seconds in one bar (the engine changes parts at a barline) and bars in one lap
+TABLES = dict(classic=(157500, 18), quick=(66150, 40), chaos=(253000, 12), wager=(112000, 28), bluff=(211680, 12))
+MODE_MUSIC = [f"music_{m}_{p}" for m in TABLES for p in "abt"]
+OLD = [n for n in ("music_table", "music_tension") if os.path.exists(os.path.join(OUT, n + ".ogg"))]      # the first music, until nobody plays it
+MUSIC = ["music_menu", "amb_room"] + MODE_MUSIC + OLD
+FADER = dict(a=.46, b=.46, t=.60)                                                    # as lib/audio/audio.dart has them, the last one at full tension
+CALM = .35                                                                           # and how much of a and b full tension takes away
+LEAD = 1200                                                                          # samples before the first downbeat
 # other takes, and the first one each of them must match in length, peak, loudness and moments
 TAKES = {f"{of}_{k}": of for of, n in dict(shot=3, shot_sawed=2, click_empty=3, rack_back=3, rack_fwd=3, shell_insert=3, heartbeat=2, candle_out=3).items()
          for k in range(2, n + 1)}
 SFX = GUNS + DUEL + MODES + UI + ITEMS + list(TAKES)
 LOOPS = set(MUSIC) | {"ritual_hold", "fuse_loop", "sticks_wait", "rope_creak", "blind_hush"}
-SAMPLES = dict(music_menu=2116800, music_table=2835000, music_tension=2835000, amb_room=882000, bottle_spin=88200, fuse_loop=88200,
+SAMPLES = dict(music_menu=2116800, music_table=2835000, music_tension=2835000, amb_room=882000, **{f"music_{m}_{p}": b * n for m, (b, n) in TABLES.items() for p in "abt"}, bottle_spin=88200, fuse_loop=88200,
                ritual_hold=88200, sticks_wait=88200, rope_creak=88200, blind_hush=88200,
                use_sticks=35280, sticks_show=77175, sticks_win=35280, use_rope=52920, rope_tug_1=5292, rope_tug_2=5292, rope_tug_3=5292,
                rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435)
+LOUD = {f"music_{m}_{p}": (-16.5, -4.0) if p == "t" else (-18.5, -4.5) for m in TABLES for p in "abt"}      # LUFS, and the peak nobody goes over
 # moments the animations wait for, seconds: something has to start there, within 6 ms
 CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert=[.118, .158], heartbeat=[.292],
             use_sticks=[.430, .560, .605, .650, .695], sticks_show=[.600, 1.200], use_rope=[.850], rope_snap=[.050, .250], rope_break=[.050, .250],
@@ -139,6 +150,12 @@ def check(name):
             fail.append("end click")
     if n != SAMPLES.get(name, n):
         fail.append(f"{n} samples, wanted {SAMPLES[name]}")
+    if name in LOUD:
+        aim, top = LOUD[name]
+        if abs(I - aim) > .6:
+            fail.append(f"{I:.1f} LUFS, wanted {aim}")
+        if d["peak"] > top:
+            fail.append(f"peak over {top}")
     d["cues"] = [(at,) + moment(x, at) for at in CUES.get(name, ())]
     for at, got, rise in d["cues"]:
         if abs(got - at) > SLACK.get(TAKES.get(name, name), .006) or rise < 3:
@@ -147,8 +164,56 @@ def check(name):
     return d
 
 
+def turning(old, new, bar):
+    """The engine's change of parts: a straight cross-fade of nine tenths of a bar at every barline. Loudness of that bar
+    against the louder of the two parts in it: (worst dip, worst swell) in dB."""
+    k = int(bar * .9)
+    up = np.minimum(np.arange(bar) / k, 1)
+    out = []
+    for i in range(old.shape[-1] // bar):
+        s = slice(i * bar, (i + 1) * bar)
+        e = lambda x: 10 * np.log10((x ** 2).sum(0).mean() + 1e-12)
+        out.append(e(old[:, s] * (1 - up) + new[:, s] * up) - max(e(old[:, s]), e(new[:, s])))
+    return min(out), max(out)
+
+
+def table(m):
+    """A whole table: three parts of one length, together at the engine's faders."""
+    P = {p: os.path.join(OUT, f"music_{m}_{p}.ogg") for p in "abt"}
+    if not all(os.path.exists(f) for f in P.values()):
+        return m, ["a part is missing"], ""
+    n = {p: samples(f) for p, f in P.items()}
+    x = {p: ffdecode(f, 2) for p, f in P.items()}
+    fail, bar = [], TABLES[m][0]
+    if len(set(n.values())) != 1 or len({v.shape for v in x.values()}) != 1:
+        return m, [f"lengths differ: {n}"], ""
+    pk = lambda v: float(todb(np.abs(v).max()))
+    said = [f"bar {bar / SR:.9f} s, {TABLES[m][1]} bars, three times {n['a']} samples"]
+    for p in "ab":
+        full = x[p] * FADER[p] + x["t"] * FADER["t"]                                 # worse than the engine ever is: nothing taken away
+        last = x[p] * FADER[p] * (1 - CALM) + x["t"] * FADER["t"]
+        narrow = lfast(mono(last)) - lfast(last)
+        said.append(f"{p}+t peak {pk(full):.1f} dBFS (last candle {pk(last):.1f}, {lufs(last):.1f} LUFS, mono {narrow:+.1f} dB; calm {lufs(x[p] * FADER[p]):.1f} LUFS)")
+        if pk(full) > -1:
+            fail.append(f"{p}+t clips")
+        if narrow < -4:
+            fail.append(f"{p}+t cancels in mono")
+    k = {p: _kfilt(np.roll(v, -LEAD, -1)) for p, v in x.items()}
+    for p, q in ("ab", "ba"):
+        lo, hi = turning(k[p], k[q], bar)
+        said.append(f"{p}->{q} {lo:+.1f}..{hi:+.1f} dB")
+        if lo < -6 or hi > 1.5:
+            fail.append(f"{p}->{q} jumps")
+    c = np.corrcoef(mono(x["a"]), mono(x["b"]))[0, 1]
+    said.append(f"a and b share {max(c, 0) * 100:.0f}% of the wave")
+    if c > .35:
+        fail.append("a and b are the same piece")
+    return m, fail, "; ".join(said)
+
+
 def main(names):
     full = not names
+    names = [k for n in names for k in ([f"music_{n}_{p}" for p in "abt"] if n in TABLES else [n])]
     names = names or SFX + MUSIC
     with ProcessPoolExecutor(4) as ex:
         rows = list(ex.map(check, names))
@@ -180,13 +245,10 @@ def main(names):
             ok &= abs(whole) < 1.5
             print(f"take {k:15s} length {'same' if a['n'] == b['n'] else 'DIFFERENT'}  peak {a['peak'] - b['peak']:+.1f} dB  loudness {a['fast'] - b['fast']:+.1f} dB  whole {whole:+.1f} dB" + ("" if ok else "   FAIL"))
             bad += not ok
-    if "music_table" in R and "music_tension" in R:
-        a, b = R["music_table"]["n"], R["music_tension"]["n"]
-        print(f"table/tension samples: {a} / {b} {'EQUAL' if a == b else 'DIFFERENT'}")
-        bad += a != b
-        if a == b:
-            s = ffdecode(os.path.join(OUT, "music_table.ogg"), 2) + ffdecode(os.path.join(OUT, "music_tension.ogg"), 2)
-            print(f"both layers at full volume: peak {float(todb(np.abs(s).max())):.1f} dBFS, {lufs(s):.1f} LUFS")
+    with ProcessPoolExecutor(4) as ex:
+        for m, fail, said in ex.map(table, [m for m in TABLES if all(f"music_{m}_{p}" in names for p in "abt")]):
+            print(f"table {m:8s} {said}" + ("   FAIL " + ", ".join(fail) if fail else "   ok"))
+            bad += bool(fail)
     if full:
         tier = lambda ks: sorted((d["fast"], k) for k, d in R.items() if k in ks)
         guns = tier(GUNS + [k for k, of in TAKES.items() if of in GUNS])
@@ -197,8 +259,12 @@ def main(names):
         bad += ui[-1][0] > np.median([v for v, _ in rest]) - 3
         tot = sum(d["kb"] for d in R.values())
         extra = sorted({p[:-4] for p in os.listdir(OUT) if p.endswith('.ogg')} - set(SFX + MUSIC))
-        print(f"total {tot / 1024:.2f} MB in {len(R)}/{len(SFX + MUSIC)} files" + (f"  unexpected: {extra}" if extra else ""))
-        bad += tot > 6 * 1024
+        five = sum(R[n]["kb"] for n in MODE_MUSIC if n in R)
+        old = sum(R[n]["kb"] for n in OLD if n in R)
+        print(f"total {tot / 1024:.2f} MB in {len(R)}/{len(SFX + MUSIC)} files, music of the five tables {five / 1024:.2f} MB"
+              + (f", {' and '.join(OLD)} {old / 1024:.2f} MB" if OLD else "") + (f"  unexpected: {extra}" if extra else ""))
+        bad += five > 14 * 1024
+        bad += tot - old > 17 * 1024
     print("ALL RULES PASS" if not bad else f"{bad} PROBLEM(S)")
     return bad
 
