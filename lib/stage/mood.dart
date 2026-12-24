@@ -21,7 +21,11 @@ enum Mood {
   chaos((.94, .92, .46), (.12, .50, .26), Color(0xFFFAFFE2), hide: Color(0xFF381A35), felt: Color(0xFF282A11)),
 
   /// Gold on green and wine: people put money on this one.
-  wager((1.04, .80, .48), (.46, .22, .66), Color(0xFFFFF6F0), hide: Color(0xFF15301D), felt: Color(0xFF300F18));
+  wager((1.04, .80, .48), (.46, .22, .66), Color(0xFFFFF6F0), hide: Color(0xFF15301D), felt: Color(0xFF300F18)),
+
+  /// Closing time, and the house sits down to play: black leather, slate cloth
+  /// and a lamp as cold as its flames.
+  house((.80, .92, 1.12), (.16, .36, .96), Color(0xFFE9F1FF), hide: Color(0xFF19171D), felt: Color(0xFF1E2635));
 
   const Mood(this.lamp, this.fill, this.hud, {required this.hide, required this.felt});
   final Rgb lamp, fill;

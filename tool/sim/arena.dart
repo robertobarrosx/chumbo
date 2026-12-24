@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 
 import 'bots.dart';
@@ -11,14 +12,24 @@ import 'solver.dart';
 /// Chance that each person lets go of the mark at a shot (`firme`).
 const flinchChance = .12;
 
-/// A table to measure: a mode and how its match object is built.
-/// Trial rules live in subclasses of [Match] returned by [build].
+/// A table to measure: a mode, the letters already open and whether the switch
+/// of the laws is on.
 class Table {
   final GameMode mode;
-  final Match Function(GameMode, Random) build;
-  const Table(this.mode, {this.build = plain});
+  final Set<Gift> gifts;
+  final bool lawful;
+  const Table(this.mode, {this.gifts = const {}, this.lawful = false});
 
-  static Match plain(GameMode m, Random r) => Match(m, rng: r, record: false);
+  Match build(Random r) => Match(mode, rng: r, record: false, gifts: gifts, lawful: lawful);
+
+  /// Items that may be dealt here.
+  List<Item> get pool => [
+    for (final it in Item.values)
+      if ((it != Item.saint || gifts.contains(Gift.saint)) && (it != Item.watch || gifts.contains(Gift.watch))) it,
+  ];
+
+  /// Tells apart tables whose bots must learn different things.
+  String get name => [mode.name, for (final g in gifts) g.name, if (lawful) 'leis'].join('-');
 }
 
 enum Sum {
@@ -50,6 +61,10 @@ enum Sum {
 
   /// Rounds that a tug ended.
   tugDeaths,
+
+  /// `troco`: shells given back, and `silencio`: people told on.
+  backs,
+  told,
 }
 
 /// Totals of many games. Everything is a sum, so tallies add up.
@@ -69,8 +84,9 @@ class Tally {
   /// it came won the round.
   final bySize = Float64List(2 * 9);
 
-  /// Per law: loads under it, candles lost under it, rounds that ended there.
-  final byLaw = Float64List(3 * 10);
+  /// Per law: loads under it, candles lost under it, rounds that ended there,
+  /// and times that who was on the move when it came won the round.
+  final byLaw = Float64List(4 * Law.values.length);
 
   /// Per item: shells decided with it at hand, those where it was used, and
   /// times used in all. An item always used is no decision, and one never used
@@ -121,6 +137,9 @@ class Arena {
 
   /// How a tug ends, by person who used the rope.
   final List<Tug> tugs;
+
+  /// Chance of winning a watch, by person who used it.
+  final List<double> watches;
   Match m;
 
   /// Called after every load, before anyone acts.
@@ -129,12 +148,13 @@ class Arena {
   /// Called whenever a shell left the chamber and the round goes on.
   void Function(Match m)? onShell;
 
-  Arena(this.table, this.rng, {this.judge, this.tugs = evenArms}) : m = table.build(table.mode, rng);
+  Arena(this.table, this.rng, {this.judge, this.tugs = evenArms, this.watches = evenClocks})
+    : m = table.build(rng);
 
   /// Plays a whole match; [bots] by seat. Returns the winner's seat.
   int match(List<Bot> bots, {int? first}) {
     // A new match owes nothing to who lost the last one.
-    m = table.build(table.mode, rng);
+    m = table.build(rng);
     final opener = first ?? rng.nextInt(2);
     var f = opener, secs = Pace.match;
     while (!m.matchOver) {
@@ -161,12 +181,12 @@ class Arena {
     var loads = 0, actions = 0, acted = false, turns = 1, draws = 0, secs = 0.0;
     var lead = 0, candles = 0;
     Law? law;
-    final movers = <(int size, int mover)>[];
+    final movers = <(int size, int mover, Law? law)>[];
     final worst = [0, 0], think = Pace.think(table.mode);
     // Items the mover could use on the current shell, and those they did.
     var hand = -1, spent = 0;
     void settleLaw() {
-      if (law case final l?) tally.byLaw[l.index * 3 + 1] += candles - m.lives[0] - m.lives[1];
+      if (law case final l?) tally.byLaw[l.index * 4 + 1] += candles - m.lives[0] - m.lives[1];
     }
 
     while (!m.roundOver) {
@@ -179,7 +199,7 @@ class Arena {
         candles = m.lives[0] + m.lives[1];
         if (law != null) {
           secs += Pace.law;
-          tally.byLaw[law.index * 3]++;
+          tally.byLaw[law.index * 4]++;
         }
         for (final b in bots) {
           b.onLoad(info);
@@ -188,8 +208,13 @@ class Arena {
           draws++;
           m.takeTurn(rng.nextInt(2));
         }
-        movers.add((info.shown.length, m.turn));
+        movers.add((info.shown.length, m.turn, law));
         onLoad?.call(m, info);
+      }
+      if (m.canAccuse(1 - m.turn) && bots[1 - m.turn].accuses(m)) {
+        m.accuse(1 - m.turn);
+        tally.add(Sum.told);
+        secs += Pace.word;
       }
       final me = m.turn;
       if (me != first) acted = true;
@@ -220,6 +245,13 @@ class Arena {
         secs += r.shell == Shell.live ? Pace.live : Pace.blank;
         for (final b in bots) {
           b.onShell(r.shell == Shell.live);
+        }
+        if (r.back case final back?) {
+          tally.add(Sum.backs);
+          secs += back.shell == Shell.live ? Pace.live : Pace.blank;
+          for (final b in bots) {
+            b.onShell(back.shell == Shell.live);
+          }
         }
         tally.add(Sum.roundShots);
         if (target == me) {
@@ -274,7 +306,10 @@ class Arena {
             } else {
               onShell?.call(m);
             }
-          case Item.drink || Item.saw || Item.cuffs:
+          case Item.watch:
+            final won = rng.nextDouble() < watches[me];
+            m.settleWatch(won == (me == 0) ? watchGoal : 0, won == (me == 0) ? 0 : watchGoal);
+          case Item.drink || Item.saw || Item.cuffs || Item.saint:
         }
       }
       if (m.chamber.length < left) {
@@ -297,7 +332,7 @@ class Arena {
     }
     final w = m.roundWinner;
     settleLaw();
-    if (law case final l?) tally.byLaw[l.index * 3 + 2]++;
+    if (law case final l?) tally.byLaw[l.index * 4 + 2]++;
     secs += actions * think + draws * Pace.draw;
     if (m.late) tally.add(Sum.lateRounds);
     tally
@@ -307,9 +342,11 @@ class Arena {
       ..add(Sum.roundActions, actions)
       ..add(Sum.roundTurns, turns);
     tally.loads[min(loads, 63)]++;
-    for (final (size, mover) in movers) {
+    for (final (size, mover, law) in movers) {
       tally.bySize[size * 2]++;
-      if (mover == w) tally.bySize[size * 2 + 1]++;
+      if (mover != w) continue;
+      tally.bySize[size * 2 + 1]++;
+      if (law != null) tally.byLaw[law.index * 4 + 3]++;
     }
     if (w == first) tally.add(Sum.roundFirst);
     if (!acted) tally.add(Sum.secondNeverActed);

@@ -30,8 +30,8 @@ Future<T> _run<T>(T Function(int) work, int job) => Isolate.run(() => work(job))
 ///
 /// Four learners play apart and are averaged after every lap. The cache is
 /// keyed by the rules themselves, so editing a rule retrains the bots.
-Future<Float64List> weightsFor(Table table, String name, {int rounds = 24000, bool quiet = false}) async {
-  final file = File('.dart_tool/chumbo_sim/$name-${_fingerprint(rounds)}.bin');
+Future<Float64List> weightsFor(Table table, {int rounds = 24000, bool quiet = false}) async {
+  final name = table.name, file = File('.dart_tool/chumbo_sim/$name-${_fingerprint(rounds)}.bin');
   if (file.existsSync()) return Float64List.sublistView(file.readAsBytesSync());
   final clock = Stopwatch()..start();
   var w = Float64List(Eval.size);
@@ -57,7 +57,7 @@ Future<Float64List> weightsFor(Table table, String name, {int rounds = 24000, bo
 }
 
 /// Files that cannot change how a round is played or learnt.
-const _harmless = ['ledger', 'sim.dart', 'pace', 'exact', 'bluff', 'wager'];
+const _harmless = ['ledger', 'sim.dart', 'pace', 'exact', 'bluff', 'wager', 'house', 'letters'];
 
 /// FNV-1a over everything that changes what a bot should learn.
 String _fingerprint(int rounds) {

@@ -1,8 +1,12 @@
 import 'dart:math';
 
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 
 const C = Shell.live, V = Shell.blank;
+
+/// Every letter open.
+final all = {...Gift.values};
 
 /// A round about to be played, with [shells] in the gun in this order.
 Match table(
@@ -12,8 +16,9 @@ Match table(
   List<Item> mine = const [],
   List<Item> his = const [],
   int seed = 1,
+  Set<Gift> gifts = const {},
 }) {
-  final m = Match(mode, rng: Random(seed))..startRound(first: 0);
+  final m = Match(mode, rng: Random(seed), gifts: gifts)..startRound(first: 0);
   m
     ..loads = 1
     ..law = law
@@ -30,6 +35,7 @@ int held(Match m, int p) => m.items[p].nonNulls.length;
 int settle(Match m, Random rng) {
   if (m.phase == MatchPhase.sticks) m.settleSticks(rng.nextInt(3), rng.nextInt(3));
   if (m.phase == MatchPhase.rope) return m.settleRope([0, 1, null][rng.nextInt(3)])?.dealt.length ?? 0;
+  if (m.phase == MatchPhase.watch) m.settleWatch(_count(rng), _count(rng));
   if (m.phase != MatchPhase.take) return 0;
   final his = m.items[Match.other(m.turn)];
   final full = [
@@ -40,9 +46,16 @@ int settle(Match m, Random rng) {
   return 0;
 }
 
+/// When somebody lets go of the watch, or null if they never do.
+int? _count(Random rng) => rng.nextInt(8) == 0 ? null : rng.nextInt(watchLimit);
+
 /// Plays one random but legal move, laws included.
 void randomMove(Match m, Random rng) {
   final me = m.turn, o = Match.other(me), reach = m.law == Law.trocada;
+  if (m.canAccuse(o) && rng.nextInt(6) == 0) {
+    m.accuse(o);
+    return;
+  }
   final from = reach ? o : me;
   final usable = [
     for (var i = 0; i < Match.slots; i++)
@@ -53,14 +66,16 @@ void randomMove(Match m, Random rng) {
     final item = m.use(from, usable[rng.nextInt(usable.length)]).item;
     final paid = settle(m, rng);
     if (held(m, 0) + held(m, 1) != before - 1 + paid) throw StateError('${item.name} cost more than itself');
-    if (item.duo && (m.turn != me || '${m.cuffed}' != '$cuffs')) throw StateError('${item.name} moved the turn');
+    if (item.duo && item != Item.watch && '${m.cuffed}' != '$cuffs') throw StateError('${item.name} touched the cuffs');
+    if (m.turn != me) throw StateError('${item.name} moved the turn');
     return;
   }
   final ShotResult r;
   if (rng.nextInt(20) == 0) {
     r = m.timeout();
   } else {
-    r = m.shoot(m.law == Law.garrafa ? m.spin() : rng.nextInt(2));
+    final rival = m.mode == GameMode.house ? Match.house : o;
+    r = m.shoot(m.law == Law.garrafa ? m.spin() : (rng.nextBool() ? me : rival));
     if (m.law == Law.firme) {
       for (var p = 0; p < 2; p++) {
         if (rng.nextInt(6) == 0) m.flinch(p);
@@ -106,12 +121,16 @@ void randomMatch(Match m, Random rng, void Function(Match m) check) {
             step();
           }
           if (m.phase == MatchPhase.payback) m.payback();
-        case GameMode.quick || GameMode.classic || GameMode.chaos:
+        case GameMode.house when m.houseTurn:
+          m
+            ..houseAsks()
+            ..houseFront(rng.nextBool(), rng.nextBool());
+        case GameMode.quick || GameMode.classic || GameMode.chaos || GameMode.house:
           if (m.chamber.isEmpty) {
             final l = m.load();
             if (l.draw) m.takeTurn(rng.nextInt(2));
           }
-          randomMove(m, rng);
+          if (!m.houseTurn) randomMove(m, rng);
       }
       step();
     }

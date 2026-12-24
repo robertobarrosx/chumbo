@@ -97,6 +97,11 @@ Stage _everything(GameAssets assets) {
     if (i < Match.slots) s.items[0][i] = ItemActor(it, slotPos(0, i))..glow = .5;
   }
   s
+    ..seal = SealActor(tableCenter)
+    ..watch = (WatchActor(tableCenter)
+      ..shown[0] = 1
+      ..run[0] = 5
+      ..miss[0] = 1)
     ..held = (ItemActor(Item.coin, tableCenter)..flip = .5)
     ..barrel = Actor(tableCenter);
   for (final k in Shell.values) {

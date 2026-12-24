@@ -1,28 +1,51 @@
 part of 'director.dart';
 
+/// What the watch has to show once nobody counts any more.
+class WatchView {
+  final WatchResult result;
+
+  /// The hand of each person has stopped: their time can be read.
+  final told = [false, false];
+
+  /// Everybody has seen who was closer.
+  bool judged = false;
+  WatchView(this.result);
+}
+
 /// The items for two people: the phone measures, the rules make something of
-/// it. `docs/ITENS_DUO.md` has the last word on all three.
+/// it. `docs/ITENS_DUO.md` has the last word on all four.
 mixin Duo on Core {
   /// The contest going on, if any.
   SticksDuel? sticks;
   RopeTug? tug;
   EyesShut? blind;
+  ClockDuel? clock;
 
-  /// What the sticks added up to, while it can be read.
+  /// What the sticks added up to, and what the watch tells, while they can be
+  /// read.
   SticksResult? sum;
+  WatchView? times;
 
-  /// The order to pull has just been given.
+  /// The order to pull, or to count, has just been given.
   bool shout = false;
 
   /// Two people have their hands on the table: nothing else answers.
   @override
-  bool get contest => sticks != null || tug != null || blind != null;
+  bool get contest => sticks != null || tug != null || blind != null || clock != null;
 
   int get _me => match.turn;
   int get _rival => 1 - match.turn;
 
   /// The house cut the barrel, and it stays that way after a shot.
   bool get _staysCut => match.late || match.law == Law.dobro;
+
+  /// What everybody sees of a shot: fire and what it takes, or a click.
+  Future<void> _bang(ShotResult r, {bool? killed}) {
+    final side = sideOf(r.target), saint = r.saint != null;
+    return r.shell == Shell.live
+        ? show.fireLive(side, heavy: r.wasSawed, damage: r.damage, killed: killed ?? r.killed, keepCut: _staysCut, saint: saint)
+        : show.fireBlank(side, keepCut: _staysCut, saint: saint);
+  }
 
   void _open(VoidCallback f, [Dica? d]) {
     set(() {
@@ -159,11 +182,7 @@ mixin Duo on Core {
     });
     // Both look at who it points to.
     await stage.wait(.3);
-    if (shot.shell == Shell.live) {
-      await show.fireLive(target, heavy: shot.wasSawed, damage: shot.damage, killed: shot.killed, keepCut: _staysCut);
-    } else {
-      await show.fireBlank(target, keepCut: _staysCut);
-    }
+    await _bang(shot);
     if (shot.killed) return;
     speak(line, hold: 1.9);
     await show.eject(shot.shell);
@@ -203,6 +222,73 @@ mixin Duo on Core {
   @override
   bool get _mayLook => blind?.dark ?? true;
 
+  // ------------------------------------------------------------- watch
+
+  Future<void> _playWatch(ItemActor it) async {
+    final me = _me, over = Completer<void>();
+    final c = ClockDuel(rng: rng, byLuck: setup.byLuck, tapHolds: setup.tapToArm);
+    var lucky = false;
+    c
+      ..onState = (s) {
+        switch (s) {
+          case ClockState.grip:
+            show.watchLit(.5);
+          case ClockState.steady:
+            show.lampTo(t: .5, k: .2);
+          case ClockState.counting:
+            // From here on there is only one voice, and it is no help.
+            _hush();
+            _dropRules();
+            shout = true;
+            show.watchGo();
+            stage.wait(.7).then((_) => set(() => shout = false));
+          case ClockState.luck:
+            lucky = true;
+            show
+              ..watchLit(.8)
+              ..watchDraws(sideOf(c.drawn!), ClockDuel.luckSeconds - .2);
+          case ClockState.done:
+            over.complete();
+          case ClockState.coming:
+            break;
+        }
+        set(() {});
+      }
+      ..onTick = show.watchTick
+      ..onCount = () => cutIn(voice.conta(), hold: 1.4);
+    _open(() => clock = c, Dica.relogio);
+    show.openWatch(it);
+    await over.future;
+    final r = match.settleWatch(c.let[0], c.let[1]), loser = r.loser, line = voice.relogio(match, r, sorte: lucky, sozinho: !c.contested);
+    if (!lucky) {
+      final v = WatchView(r)..judged = !c.contested;
+      set(() => times = v);
+      show.watchLit(1);
+      if (c.contested) {
+        await show.watchTells([for (final s in const [0, 1]) (r.times[personAt(s)] ?? watchLimit) / 1000], (s) => set(() => v.told[personAt(s)] = true));
+        await show.watchJudges(loser == null ? null : sideOf(loser));
+        set(() => v.judged = true);
+      }
+    }
+    await stage.wait(lucky ? .4 : 1.3);
+    set(() {
+      clock = null;
+      times = null;
+      phase = Phase.busy;
+    });
+    audio.still(false);
+    speak(line, hold: 1.8);
+    if (loser == null) {
+      await show.shutWatch();
+    } else {
+      // Whoever has the turn still plays it: it is the next one they lose.
+      await show.watchPays(sideOf(loser), later: loser == me);
+      if (loser != me) hint(Dica.algemas, loser);
+    }
+    await show.gunHome();
+    await _handsOff();
+  }
+
   // ------------------------------------------------------------- clock
 
   @override
@@ -221,6 +307,7 @@ mixin Duo on Core {
       final s = seats[_me];
       b.tick(dt, holding: s.eyeHeld, open: s.eyeOpen);
     }
+    clock?.tick(dt, at);
     _patience(dt);
     notifyListeners();
   }
@@ -231,10 +318,11 @@ mixin Duo on Core {
   /// wheel says that it will not wait for ever. It burns towards them.
   void _patience(double dt) {
     const quiet = 2.0;
-    final (double t, double limit, int late) = switch ((sticks, tug, blind)) {
-      (final s?, _, _) when s.state == SticksState.waiting => (s.t, SticksDuel.patience, s.ready(_rival) ? _me : _rival),
-      (_, final r?, _) when r.state == RopeState.grip => (r.t, RopeTug.patience, r.held(_rival) ? _me : _rival),
-      (_, _, final b?) when b.state == BlindState.waiting => (b.t, EyesShut.patience, _rival),
+    final (double t, double limit, int late) = switch ((sticks, tug, blind, clock)) {
+      (final s?, _, _, _) when s.state == SticksState.waiting => (s.t, SticksDuel.patience, s.ready(_rival) ? _me : _rival),
+      (_, final r?, _, _) when r.state == RopeState.grip => (r.t, RopeTug.patience, r.held(_rival) ? _me : _rival),
+      (_, _, final b?, _) when b.state == BlindState.waiting => (b.t, EyesShut.patience, _rival),
+      (_, _, _, final c?) when c.state == ClockState.grip => (c.waited, ClockDuel.patience, c.held(_rival) ? _me : _rival),
       _ => (0, 1, _rival),
     };
     if (t <= quiet) {
@@ -259,6 +347,7 @@ mixin Duo on Core {
     sticks?.interrupted();
     tug?.interrupted();
     blind?.interrupted();
+    clock?.interrupted();
     super.interrupted();
   }
 
@@ -279,6 +368,11 @@ mixin Duo on Core {
     }
     _fingers[id] = p;
     sticks?.down(p, id, at, when);
+    if (clock case final c?) {
+      final had = c.held(p);
+      c.down(p, id, when);
+      if (!had && c.held(p)) hap.tap();
+    }
     if (tug case final r?) {
       final had = r.held(p);
       r.down(p, id, at, when);
@@ -293,6 +387,7 @@ mixin Duo on Core {
     if (p == null) return;
     blind?.up();
     if (sticks case final d?) cancelled ? d.cancel(id) : d.up(id, when);
+    if (clock case final c?) cancelled ? c.cancel(id) : c.up(id, when);
     if (tug case final r?) {
       cancelled ? r.cancel(id) : r.up(id);
       if (r.state == RopeState.grip && !r.held(p)) show.taut(sideOf(p), false);

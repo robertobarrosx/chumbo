@@ -1,6 +1,6 @@
-# CHUMBO: os três itens de duas pessoas
+# CHUMBO: os itens de duas pessoas
 
-Palitinho, Corda e Venda só fazem sentido com duas pessoas e um celular na mesa. Este documento manda nas regras e nas cenas dos três; nos outros seis itens, vale o `MODOS.md`. Números com **(b)** podem ser ajustados no balanceamento. O resto é decisão fechada em 24/12/2026.
+Palitinho, Corda, Venda e Relógio só fazem sentido com duas pessoas e um celular na mesa. As seções 1 a 9 tratam dos três primeiros, que estão no jogo desde o começo. O **Relógio** chega com a terceira carta (`CARTAS.md`) e está na seção 10; a seção 1 vale também para ele. Nos outros itens, vale o `MODOS.md`. Números com **(b)** podem ser ajustados no balanceamento. O resto é decisão fechada em 24/12/2026.
 
 **Quem usou** é a pessoa na vez. **Rival** é a outra.
 
@@ -270,3 +270,45 @@ Decisão da coordenação em 24/12/2026: depois de Palitinho, Corda ou Venda o p
 
 - Os outros seis itens já funcionam assim (`BALANCO.md`, "Reinicie o pavio depois de cada `use`"). Uma exceção só para estes três pediria código próprio no palco.
 - Em `quick`, da 4ª carga em diante o pavio tem 4 s. Quem levasse 2,5 s para ler o cartão e tocar em USAR voltaria com 1,5 s para entender a mesa nova e já estar segurando um alvo. A Venda entregaria uma informação que não dá tempo de usar, e a Corda viraria convite a um estouro logo depois.
+
+---
+
+## 10. Relógio
+
+**Sete segundos de cabeça. Quem errar por mais perde a próxima vez.** É o único momento em que ninguém fala, ninguém olha para a tela e ninguém pode ajudar.
+
+| Tempo | O que se vê | Som e vibração |
+|---|---|---|
+| 0 a 0,85 s | O relógio vai para o meio e abre no próprio mostrador, **sem ponteiros**. A arma encosta de lado. A música some: ela daria o compasso. | `use_watch`, uma batida seca |
+| até 8 s | Cada pessoa segura a marca grande. Meio segundo com os dois dedos, e a mesa espera de 0,5 a 1,1 s. | nenhum |
+| **sinal** | A luz cai de uma vez, só o latão brilha: **JÁ!** Aqui começam os sete segundos. | `watch_go`, um golpe |
+| contagem | Cada pessoa solta quando achar que deu. **Soltar não muda nada na mesa.** O tique-taque corre ou se arrasta, diferente a cada vez, e a Mesa conta em voz alta, tudo errado. | `watch_tick` |
+| fim | Quando os dois soltaram, ou aos 14 s, a luz volta e dois ponteiros correm até o tempo de cada pessoa: **6,49, errou por 0,51**. | `watch_run`, `watch_stop` |
+| pagamento | O relógio vai até quem errou por mais e as algemas se fecham ali. Se for quem usou, elas esperam abertas até a vez acabar. | como nas *Algemas* |
+
+- **Por que soltar não aparece.** Quem solta depois só precisaria esperar um pouco mais que a outra pessoa. Som, luz, vibração e textos seguem iguais até os dois soltarem.
+- **Por que o tique para.** O último vem entre 2,4 e 6 s, e a voz entre 0,7 e 3,9 s: ninguém aprende a contar por eles, e o final fica em silêncio.
+- **Quem perde** fica como quem foi algemado: a mesma regra, a mesma peça na mesa. Se for quem usou, joga a vez de agora e perde a seguinte.
+- **Empate**: diferença de até 0,05 s entre os dois erros. Ninguém perde a vez.
+- **Conta o que a mesa mostra**, em centésimos: quem lê os dois números chega ao mesmo resultado que as regras.
+- **Bloqueado** com alguém já algemado, com rival que acabou de se soltar, na lei *Saque* e depois de girar a arma.
+
+| Caso | O que acontece |
+|---|---|
+| Soltou antes de 1,5 s | foi sem querer: recomeça, uma vez por disputa. A segunda vale |
+| Soltou antes do sinal | volta a esperar os dois dedos |
+| Só uma pessoa aparece em 8 s | quem não veio perde a vez, sem contagem |
+| Ninguém aparece | nada; o relógio se vai |
+| Ainda segurando aos 14 s | perde. Se forem as duas pessoas, ninguém perde |
+| Dois dedos na marca | não conta como pronto: ninguém saberia qual deles soltou |
+| O sistema cancelou o toque ou o app saiu da tela | recomeça; na segunda vez, a mesa sorteia |
+| Disputas na sorte | ninguém conta: os ponteiros correm e a arma escolhe |
+| Tocar em vez de segurar | o primeiro toque segura, o segundo solta |
+
+```dart
+m.use(dono, slot);                  // gasta; phase = watch
+final r = m.settleWatch(ms0, ms1);  // tempo de cada pessoa em ms; null: ainda segurava
+r.times; r.loser;                   // o que mostrar; quem fica nas algemas, ou null
+```
+
+A lógica está em `lib/stage/clock_duel.dart`, sem tela, com os testes em `test/stage/clock_duel_test.dart`; a cena, em `scenes_clock.dart`.

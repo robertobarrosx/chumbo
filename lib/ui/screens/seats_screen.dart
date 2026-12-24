@@ -13,6 +13,7 @@ import '../core_space.dart';
 import '../hud/seat_plate.dart';
 import '../icons.dart';
 import '../lettering.dart';
+import '../letters/key_switch.dart';
 import '../mode_emblems.dart';
 import '../motion.dart';
 import '../ornaments.dart';
@@ -41,6 +42,12 @@ class SeatsScreen extends StatefulWidget {
   /// Three lines; the ones of the first time in [mode] when empty.
   final List<String> rules;
 
+  /// Whether the match will be worth something (`Gift.tab`): a lock on the
+  /// table, where a pair that never opened that letter reads how to lay the
+  /// phone. Null leaves it out, and so does the house: nobody loses to anybody.
+  final bool? stakes;
+  final ValueChanged<bool>? onStakes;
+
   /// Both people on the same edge of the phone: nothing is upside down.
   final bool sideBySide;
   const SeatsScreen({
@@ -52,6 +59,8 @@ class SeatsScreen extends StatefulWidget {
     required this.onBack,
     required this.mode,
     this.rules = const [],
+    this.stakes,
+    this.onStakes,
     this.sideBySide = false,
   });
 
@@ -144,7 +153,7 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
       final near = math.min(mid + 969, h - core.safe.bottom - 142), other = math.max(h - near - 135, core.safe.top + 7);
       final r = 345 + 73 * core.tall, low = mid + r, room = near - low - 118 - 186, gap = room / 3;
       final rules = widget.rules.isEmpty ? widget.mode.texto.primeiraVez : widget.rules;
-      final lay = _Lay(key: const ValueKey('lay'), wide: 880);
+      final lay = _Lay(key: const ValueKey('lay'), wide: 880), stakes = widget.mode == GameMode.house ? null : widget.stakes;
       return Stack(
         children: [
           Positioned(left: core.left + 500 - r - 170, width: (r + 170) * 2, top: mid - r - 170, height: (r + 170) * 2, child: const Pool(color: Color(0xB3050201), core: .5)),
@@ -175,7 +184,24 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
               child: RulesMat(mode: widget.mode, rules: rules),
             ),
           ),
-          Positioned(left: core.left + 60, width: 880, top: low + gap, height: 118, child: Entrance(order: 7, distance: 30, child: lay)),
+          Positioned(
+            left: core.left + 60,
+            width: 880,
+            top: low + gap,
+            height: 118,
+            child: Entrance(
+              order: 7,
+              distance: 30,
+              child: stakes == null
+                  ? lay
+                  : OverflowBox(
+                      maxHeight: KeySwitch.height,
+                      child: Center(
+                        child: KeySwitch(value: stakes, label: Rotulo.valendo, detail: Rotulo.quemPerderDeve, onChanged: (on) => widget.onStakes?.call(on)),
+                      ),
+                    ),
+            ),
+          ),
           Positioned(
             left: core.left + 215,
             width: 570,

@@ -26,7 +26,11 @@ class OptionsScreen extends StatelessWidget {
 
   /// Shows the advice of the first match again; the plank is missing when null.
   final VoidCallback? onResetHints;
-  const OptionsScreen({super.key, required this.value, required this.onChanged, required this.onBack, this.onResetHints});
+
+  /// Whether some letter is still sealed. With all of them open, there is
+  /// nothing left to set free and the plank goes away.
+  final bool drawer;
+  const OptionsScreen({super.key, required this.value, required this.onChanged, required this.onBack, this.onResetHints, this.drawer = true});
 
   @override
   Widget build(BuildContext context) => CoreFit(
@@ -74,6 +78,10 @@ class OptionsScreen extends StatelessWidget {
         const SizedBox(height: 22),
         _Plank(Rotulo.tremor, glyph: Glyph.spin, on: v.shake, onChanged: (b) => onChanged(v.copyWith(shake: b))),
         _Plank(Rotulo.clarao, detail: Rotulo.claraoDetalhe, glyph: Glyph.flash, on: v.flashes, onChanged: (b) => onChanged(v.copyWith(flashes: b))),
+        if (drawer) ...[
+          const SizedBox(height: 22),
+          _Plank(Rotulo.abrirGaveta, detail: v.openDrawer ? Rotulo.gavetaAberta : Rotulo.abrirGavetaDetalhe, glyph: Glyph.key, on: v.openDrawer, onChanged: (b) => onChanged(v.copyWith(openDrawer: b))),
+        ],
         if (onResetHints != null) ...[
           const SizedBox(height: 34),
           _Again(onResetHints!),

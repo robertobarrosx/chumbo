@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:chumbo/audio/audio.dart';
 import 'package:chumbo/audio/haptics.dart';
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/assets.dart';
 import 'package:chumbo/stage/bot.dart';
@@ -25,9 +26,9 @@ class Sim {
 
   /// The bot plays both seats. Without it nobody touches the table.
   bool hands = true;
-  Sim(GameMode mode, int seed, {TableSetup setup = const TableSetup(), bool lesson = false, double folly = .06})
-    : stage = Stage(GameAssets(), rng: Random(seed)),
-      m = Match(mode, rng: Random(seed), lesson: lesson) {
+  Sim(GameMode mode, int seed, {TableSetup setup = const TableSetup(), bool lesson = false, double folly = .06, Set<Gift> gifts = const {}, bool lawful = false, GameAssets? assets})
+    : stage = Stage(assets ?? GameAssets(), rng: Random(seed)),
+      m = Match(mode, rng: Random(seed), lesson: lesson, gifts: gifts, lawful: lawful) {
     final audio = GameAudio(), hap = Haptics();
     d = Director(stage: stage, show: Choreography(stage, audio, hap), audio: audio, hap: hap, match: m, names: const ['Brasa', 'Cinza'], rng: Random(seed), setup: setup)..now = () => now;
     bot = Bot(d, rng: Random(seed), folly: folly);
@@ -63,18 +64,21 @@ class Sim {
     for (var s = 0; s < 2; s++) {
       final p = d.personAt(s);
       expect(stage.litCount(s), m.lives[p], reason: 'candles of person $p on side $s, ${d.phase}, $where');
-      expect(stage.cuffs[s] > .5, m.cuffed[p], reason: 'cuffs of $p, $where');
+      // Half shut, they wait for the end of a turn that is still theirs.
+      expect(stage.cuffs[s] >= .5, m.cuffed[p], reason: 'cuffs of $p, $where');
+      expect(stage.saints[s] != null, m.saints[p], reason: 'saint of $p, $where');
       for (var i = 0; i < Match.slots; i++) {
         expect(stage.items[s][i]?.item, m.items[p][i], reason: 'slot $s/$i of person $p, $where');
       }
     }
+    expect(stage.cups.where((c) => c.lit).length, m.flames, reason: 'flames of the house, $where');
     expect(stage.gun.sawed, m.doubled, reason: 'barrel, ${d.phase}, law ${m.law}, $where');
     expect(stage.held, null, reason: 'an item was left in the air, $where');
     expect(stage.timeScale, closeTo(1, .9), reason: where);
   }
 
-  Future<double> play({bool ritual = true, int seed = 0}) async {
-    d.play(first: ritual ? null : seed % 2);
+  Future<double> play({bool ritual = true, int seed = 0, Gift? sealed, GameMode? guise}) async {
+    d.play(first: ritual ? null : seed % 2, sealed: sealed, guise: guise);
     while (d.ending == null) {
       await step();
       check('seed $seed at ${t.toStringAsFixed(1)}s');

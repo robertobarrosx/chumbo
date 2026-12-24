@@ -22,6 +22,10 @@ class OptionsData {
   /// By person: the peephole on the left.
   final List<bool> leftHanded;
 
+  /// What the letters bring, all at once, and a law with every load of the
+  /// plain tables.
+  final bool openDrawer, lawful;
+
   const OptionsData({
     this.sound = true,
     this.music = true,
@@ -33,9 +37,11 @@ class OptionsData {
     this.byLuck = false,
     this.alwaysCount = false,
     this.leftHanded = const [false, false],
+    this.openDrawer = false,
+    this.lawful = false,
   });
 
-  OptionsData copyWith({bool? sound, bool? music, bool? haptics, bool? voice, bool? shake, bool? flashes, bool? tapToArm, bool? byLuck, bool? alwaysCount, List<bool>? leftHanded}) => OptionsData(
+  OptionsData copyWith({bool? sound, bool? music, bool? haptics, bool? voice, bool? shake, bool? flashes, bool? tapToArm, bool? byLuck, bool? alwaysCount, List<bool>? leftHanded, bool? openDrawer, bool? lawful}) => OptionsData(
     sound: sound ?? this.sound,
     music: music ?? this.music,
     haptics: haptics ?? this.haptics,
@@ -46,6 +52,8 @@ class OptionsData {
     byLuck: byLuck ?? this.byLuck,
     alwaysCount: alwaysCount ?? this.alwaysCount,
     leftHanded: leftHanded ?? this.leftHanded,
+    openDrawer: openDrawer ?? this.openDrawer,
+    lawful: lawful ?? this.lawful,
   );
 
   factory OptionsData.of(Ledger l) => OptionsData(
@@ -59,6 +67,8 @@ class OptionsData {
     byLuck: l[Option.luck],
     alwaysCount: l[Option.alwaysCount],
     leftHanded: [l[Option.lefty0], l[Option.lefty1]],
+    openDrawer: l[Option.openDrawer],
+    lawful: l[Option.lawful],
   );
 
   void saveTo(Ledger l) {
@@ -74,6 +84,8 @@ class OptionsData {
       (Option.alwaysCount, alwaysCount),
       (Option.lefty0, leftHanded[0]),
       (Option.lefty1, leftHanded[1]),
+      (Option.openDrawer, openDrawer),
+      (Option.lawful, lawful),
     ]) {
       if (l[o] != on) l[o] = on;
     }

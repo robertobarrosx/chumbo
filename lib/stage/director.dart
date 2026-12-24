@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show Color, Offset;
 
+import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_soloud/flutter_soloud.dart' show SoundHandle;
@@ -9,20 +10,28 @@ import 'package:flutter_soloud/flutter_soloud.dart' show SoundHandle;
 import '../audio/audio.dart';
 import '../audio/haptics.dart';
 import '../content/roteiro.dart';
+import '../game/ledger.dart' show Owed;
+import '../game/letters.dart';
 import '../game/rules.dart';
 import 'actors.dart' show ItemActor;
 import 'choreography.dart';
+import 'clock_duel.dart';
 import 'eyes_shut.dart';
 import 'layout.dart';
+import 'mood.dart';
 import 'quick_draw.dart';
 import 'rope_tug.dart';
 import 'stage.dart';
+import 'step_in.dart';
 import 'sticks_duel.dart';
 
 part 'flow_duo.dart';
 part 'flow_turns.dart';
 part 'flow_bluff.dart';
 part 'flow_wager.dart';
+part 'flow_house.dart';
+part 'flow_letter.dart';
+part 'flow_stake.dart';
 
 /// What the table waits for.
 enum Phase {
@@ -101,6 +110,11 @@ class Doubt extends Move {
 
 class Pull extends Move {
   const Pull();
+}
+
+/// `silencio`: whoever waits says that the other person has talked.
+class Accuse extends Move {
+  const Accuse();
 }
 
 /// `wager`: everybody who had to has looked at their shell.
@@ -219,7 +233,7 @@ abstract class Core extends ChangeNotifier {
     required this.flipped,
     Set<String>? hints,
     List<int>? tally,
-  }) : voice = VozDaMesa(names),
+  }) : voice = VozDaMesa(names, casa: match.mode == GameMode.house),
        hints = hints ?? {},
        tally = tally ?? [0, 0];
 
@@ -287,8 +301,15 @@ abstract class Core extends ChangeNotifier {
 
   int? roundWinner;
 
+  /// Whether [p] is on the side of [winner]: against the house both people win,
+  /// or nobody does.
+  bool wins(int p, int winner) => match.mode == GameMode.house ? winner == 0 : winner == p;
+
+  /// It is the house that plays now.
+  bool get houses => match.mode == GameMode.house && match.houseTurn && phase != Phase.turn;
+
   /// Set when the match is over, with a bill for each person and the matches
-  /// each has won at this table.
+  /// each has won at this table: in [GameMode.house], the pair and the house.
   MatchSummary? ending;
   List<Bill>? bills;
   final List<int> tally;
@@ -562,7 +583,7 @@ abstract class Core extends ChangeNotifier {
   void padDown(int p, int pad) {
     if (holds[p] != null || paused || !open) return;
     if (p != asked) {
-      if (canClaim) _start(p, Hold(pad, setup.tapToArm ? .16 : holdSeconds, done: _claim, sure: setup.tapToArm));
+      if (waiting(pad) case final done?) _start(p, Hold(pad, setup.tapToArm ? .16 : holdSeconds, done: done, sure: setup.tapToArm));
       return;
     }
     if (seats[p].eyeHeld) return;
@@ -678,6 +699,12 @@ abstract class Core extends ChangeNotifier {
 
   /// A fuse was lit by the waiting side.
   bool claiming = false;
+
+  /// What a pad does for whoever waits, if anything.
+  VoidCallback? waiting(int pad) => canAccuse && pad == 0 ? () => _finish(const Accuse()) : (canClaim ? _claim : null);
+
+  /// The waiting side may say that the other one has talked.
+  bool get canAccuse => false;
 
   /// The waiting side may now press for a move.
   bool get canClaim => false;
@@ -1126,7 +1153,7 @@ abstract class Core extends ChangeNotifier {
 
 /// Runs a match: asks the rules what happens, tells the choreography to show
 /// it, and exposes to the interface what can be touched.
-class Director extends Core with Duo, Turns, Bluff, Wager {
+class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stakes {
   Director({
     required super.stage,
     required super.show,
@@ -1146,6 +1173,14 @@ class Director extends Core with Duo, Turns, Bluff, Wager {
   /// The match has just ended, before anybody chooses what to do next.
   VoidCallback? onOver;
 
+  /// What the match that has just ended left owing, for as long as its bill is
+  /// on the table.
+  Owed? settled;
+
+  /// The letter that waits after it, asked right after [onOver].
+  Gift? Function()? next;
+  Gift? arrived;
+
   /// How many matches in a row the winner has now, asked right after [onOver].
   /// Null for people who left no name.
   ({int run, int broken})? Function()? streak;
@@ -1155,21 +1190,41 @@ class Director extends Core with Duo, Turns, Bluff, Wager {
   Future<After> get after => _after.future;
 
   /// Plays the whole match. [first] skips the ritual, for tests and demos.
-  /// After a rematch, [before] is who won the last one.
-  Future<After> play({int? first, bool rematch = false, int? before}) async {
-    audio.tableMusic(match.mode.name);
+  /// After a rematch, [before] is who won the last one. A [sealed] letter comes
+  /// before anything else, and one of them turns the table people had chosen,
+  /// [guise], into another. With [stakes], both agree on what it is worth.
+  Future<After> play({int? first, bool rematch = false, int? before, Gift? sealed, GameMode? guise, StakeView? stakes}) async {
+    audio.tableMusic((guise ?? match.mode).name);
     stage
       ..lampBase = 1
       ..lamp = .02
       ..black = 1;
     stage.run(rematch ? .4 : 1, (v) => stage.black = 1 - v);
     show.lampTo(t: 1, k: .3);
-    if (before != null) {
+    if (sealed != null) {
+      await stage.wait(.6);
+      await openLetter(sealed);
+      if (guise != null && guise != match.mode) {
+        audio.tableMusic(match.mode.name);
+        await show.tableTurns(Mood.of(match.mode));
+      }
+    }
+    if (stakes != null) {
+      if (sealed == null) await stage.wait(.6);
+      await agreeStake(stakes);
+    }
+    // They drew in a darker room.
+    if (sealed != null || stakes != null) show.lampTo(t: 1, k: .3);
+    // After a letter, or a stake, the table has already said what it had to.
+    if (sealed != null || stakes != null) {
+      if (caption == null) speak(voice.inicio(match), hold: 3);
+    } else if (before != null) {
       speak(voice.revanche(before), hold: 2);
     } else if (first == null) {
       speak(voice.inicio(match), hold: 3);
     }
-    final starter = first ?? await _ritual(rematch);
+    final together = match.mode == GameMode.house;
+    final starter = first ?? await (together ? houseRitual() : _ritual(rematch));
     while (!match.matchOver) {
       final opener = match.nextStarter ?? starter;
       match.startRound(first: opener);
@@ -1182,6 +1237,8 @@ class Director extends Core with Duo, Turns, Bluff, Wager {
           await bluffRound();
         case GameMode.wager:
           await wagerRound();
+        case GameMode.house:
+          await houseRound();
         case GameMode.classic || GameMode.quick || GameMode.chaos:
           await turnsRound();
       }
@@ -1193,40 +1250,67 @@ class Director extends Core with Duo, Turns, Bluff, Wager {
       });
       if (last) break;
       await show.roundOver(sideOf(w));
-      speak(voice.fimRodada(w), hold: 2);
+      speak(voice.fimRodada(w, match), hold: 2);
       await stage.wait(1.6);
       set(() => roundWinner = null);
       await show.resetTable();
     }
     // Everything at once, so the bill is there three seconds and a half after
     // the shot: nobody should cool down on the way to a rematch.
-    show.roundOver(sideOf(match.matchWinner), last: true);
+    final over = together ? show.houseOver(wins(0, match.matchWinner)) : show.roundOver(sideOf(match.matchWinner), last: true);
     onOver?.call();
-    final s = streak?.call();
-    speak(voice.fimPartida(match.matchWinner, seguidas: s?.run ?? 1, jejum: (s?.broken ?? 0) >= 3), hold: 2.6);
-    await stage.wait(.2);
-    show.sweep(sideOf(match.matchWinner));
-    verdicts[0].clear();
-    verdicts[1].clear();
-    await stage.wait(.6);
+    final s = streak?.call(), debt = worth == null ? null : owed?.call();
+    speak(
+      debt == null
+          ? voice.fimPartida(match.matchWinner, seguidas: s?.run ?? 1, jejum: (s?.broken ?? 0) >= 3, m: match)
+          : voice.fiado(debt.times == 0 ? Fala.fiadoSumiu : Fala.fiadoDeve, match.matchWinner),
+      hold: 2.6,
+    );
+    if (together) {
+      await over;
+    } else {
+      await stage.wait(.2);
+      show.sweep(sideOf(match.matchWinner));
+      verdicts[0].clear();
+      verdicts[1].clear();
+      await stage.wait(.6);
+    }
     final m = Marks(bigMark, bigMarkRadius, Rotulo.revanche.toUpperCase(), need: .6);
     final sum = match.summary();
     tally[sum.winner]++;
     if (hints.add(_learnt)) onHint?.call();
-    // The capsule changes hands before the bill covers the table.
-    await show.award(sideOf(sum.winner), max(0, (s?.run ?? 1) - 1));
-    show.afterglow(sideOf(1 - sum.winner));
+    if (!together) {
+      // The capsule changes hands before the bill covers the table.
+      await show.award(sideOf(sum.winner), max(0, (s?.run ?? 1) - 1));
+      show.afterglow(sideOf(1 - sum.winner));
+    }
     set(() {
       phase = Phase.over;
       asked = 1 - sum.winner;
       ending = sum;
+      settled = debt;
+      arrived = next?.call();
       bills = _bills(sum);
       caption = null;
       marks = m;
       open = true;
     });
     m.done.future.then((_) => end(After.rematch));
+    if (arrived != null) _knocking().ignore();
     return _after.future;
+  }
+
+  /// There is something in the drawer, and it wants out.
+  Future<void> _knocking() async {
+    await stage.wait(1.6);
+    for (var i = 0; i < 3 && !closed; i++) {
+      audio.play('drawer_knock', vol: .6 - i * .06, jitter: .03);
+      hap.clunk();
+      stage
+        ..knock(tableCenter, .3)
+        ..trauma = max(stage.trauma, .1);
+      await stage.wait(i == 1 ? .42 : .24);
+    }
   }
 
   /// The loser never gets the nickname the winner has just earned.
@@ -1237,6 +1321,8 @@ class Director extends Core with Duo, Turns, Bluff, Wager {
   }
 
   Bill _billFor(int p, MatchSummary s, Titulo title) {
+    // Of two people together the bill has its own sums.
+    if (s.house != null) return (blow: golpeFinal(s, p, names, rng), title: title, lines: const []);
     final me = s.stats[p], it = s.stats[1 - p];
     final quick = s.mode == GameMode.quick, duels = me.duelsWon + it.duelsWon > 0;
     return (

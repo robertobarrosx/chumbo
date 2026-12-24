@@ -13,13 +13,21 @@ abstract final class Pace {
   /// Items for two, as planned in `docs/ITENS_DUO.md`: nobody has timed them on
   /// the stage yet. Choosing among the spoils comes on top of the sticks, and
   /// the shot on top of the rope: 9 s in all.
-  static const sticks = 5.5, spoils = 2.5, rope = 6.2, blindfold = 6.0;
+  static const sticks = 5.5, spoils = 2.5, rope = 6.2, blindfold = 6.0, watch = 13.0;
   static double use(Item it) => switch (it) {
     Item.sticks => sticks,
     Item.rope => rope,
     Item.blindfold => blindfold,
+    Item.watch => watch,
     _ => item,
   };
+
+  /// `silencio`: somebody tells on the other and the gun turns to them.
+  static const word = 2.5;
+
+  /// `house`: a whole question. The shells come, thumbs down, the clock of the
+  /// question, then two shots.
+  static const front = 14.7;
 
   /// Between two rounds, and around the match: the opening ritual and the end.
   static const round = 3.9, match = 8.0;

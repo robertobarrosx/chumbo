@@ -8,10 +8,14 @@ import '../audio/haptics.dart';
 import '../game/rules.dart';
 import 'actors.dart';
 import 'layout.dart';
+import 'mood.dart';
 import 'stage.dart';
 
+part 'scenes_clock.dart';
 part 'scenes_duo.dart';
+part 'scenes_house.dart';
 part 'scenes_items.dart';
+part 'scenes_letter.dart';
 part 'scenes_modes.dart';
 
 double _lerp(double a, double b, double v) => a + (b - a) * v;
@@ -247,7 +251,7 @@ class Choreography {
   /// Swings the barrel to [target] and closes the ring for [seconds].
   /// Completes only if [releaseAim] is not called first.
   Future<void> holdAim(int target, double seconds) async {
-    final g = s.gun, a0 = g.angle, d = turnDelta(a0, aimAngle(target)), l0 = g.lift, sc0 = g.scale, am0 = g.aim;
+    final g = s.gun, a0 = g.angle, d = turnDelta(a0, _aimAt(target)), l0 = g.lift, sc0 = g.scale, am0 = g.aim;
     s.stop(_aim);
     s.stop(_lamp);
     if (d.abs() > .1) audio.play('aim_swing', vol: .8);
@@ -260,7 +264,7 @@ class Choreography {
       g.lift = _lerp(l0, 1, v);
       g.scale = _lerp(sc0, 1.12, v);
     }, curve: Curves.easeOutCubic, tag: _aim);
-    s.fuseAngle = aimAngle(target);
+    s.fuseAngle = _aimAt(target);
     s.zoomTo = 1.05;
     s.panTo = s.dir(s.fuseAngle) * 34;
     final l0lamp = s.lamp;
@@ -340,8 +344,9 @@ class Choreography {
     await s.wait(.10 + s.rng.nextDouble() * .38);
   }
 
-  /// [keepCut]: the barrel stays sawn after this shot.
-  Future<void> fireLive(int target, {required bool heavy, required int damage, required bool killed, bool keepCut = false, bool breath = true}) async {
+  /// [keepCut]: the barrel stays sawn after this shot. [saint]: one of those got
+  /// it in the place of the candles.
+  Future<void> fireLive(int target, {required bool heavy, required int damage, required bool killed, bool keepCut = false, bool breath = true, bool saint = false}) async {
     if (breath) await _breath();
     final g = s.gun, aim = aimAngle(target);
     s.stop(_lamp);
@@ -357,19 +362,19 @@ class Choreography {
       ..zoom = 1.13
       ..zoomTo = 1;
     s.fire(angle: aim, heavy: heavy);
-    s.impact(target, heavy: heavy);
-    s.blood[target] = 1;
+    s.impact(target, heavy: heavy, blood: !saint);
+    if (!saint) s.blood[target] = 1;
     s.dark[target] = .55;
     s.sway = 1;
     s.timeScale = .16;
     // The world hangs for a moment, then catches up.
     s.run(.075, (_) {}).then((_) => s.run(.5, (v) => s.timeScale = _lerp(.16, 1, v)));
-    s.run(killed ? 4.2 : 2.6, (v) => s.blood[target] = 1 - v, curve: Curves.easeInCubic);
+    if (!saint) s.run(killed ? 4.2 : 2.6, (v) => s.blood[target] = 1 - v, curve: Curves.easeInCubic);
     if (!killed) s.run(2.4, (v) => s.dark[target] = .55 * (1 - v), delay: .7, tag: 'shade');
     s.run(3, (v) => s.sway = 1 - v);
     s.panTo = Offset.zero;
     await s.wait(.30);
-    await loseCandles(target, damage);
+    await (saint ? saintBurns(target) : loseCandles(target, damage));
     if (killed) return;
     s.fill = 1;
     lampOn(t: 1);
@@ -379,7 +384,7 @@ class Choreography {
   }
 
   /// [snap]: the short version, for many triggers in a row.
-  Future<void> fireBlank(int target, {bool keepCut = false, bool snap = false, double pitch = 1}) async {
+  Future<void> fireBlank(int target, {bool keepCut = false, bool snap = false, double pitch = 1, bool saint = false}) async {
     await _breath();
     audio.play('click_empty', vol: 1.1, jitter: .02, rate: pitch);
     hap.dryClick();
@@ -393,6 +398,7 @@ class Choreography {
     lampTo(t: .5);
     s.run(.4, (v) => s.focus = f * (1 - v));
     audio.hush(false);
+    if (saint) s.wait(.12).then((_) => saintFalls(target));
     await s.wait(snap ? .3 : .55);
     if (s.gun.sawed && !keepCut) mend();
   }
@@ -538,6 +544,7 @@ class Choreography {
       for (final side in s.slips) ...side,
       for (final side in s.files) ...side,
       ...s.shells,
+      ...s.saints.nonNulls,
     ];
     for (final (i, a) in gone.indexed) {
       _move(a, .34, to: a.pos + Offset(a.pos.dx < 500 ? -520 : 520, 0), alpha: 0, curve: Curves.easeInCubic, delay: i * .014);

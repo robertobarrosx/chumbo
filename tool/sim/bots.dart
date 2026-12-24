@@ -33,6 +33,10 @@ abstract class Bot {
 
   /// Slot of the rival's item to take after winning the sticks.
   int spoils(Match m);
+
+  /// `silencio`: whether to tell on the other person now, while waiting. Nobody
+  /// checks it, so whoever plays to win tells when the turn is worth it.
+  bool accuses(Match m);
 }
 
 /// Any legal move. The floor every other policy must beat.
@@ -53,6 +57,9 @@ class RandomBot extends Bot {
     }
     return at;
   }
+
+  @override
+  bool accuses(Match m) => rng.nextInt(6) == 0;
 }
 
 /// Counts shells and follows fixed rules of thumb, without looking ahead.
@@ -69,7 +76,7 @@ class GreedyBot extends Bot {
       return null;
     }
 
-    final free = find(Item.drink) ?? find(Item.sticks);
+    final free = find(Item.drink) ?? find(Item.saint) ?? find(Item.sticks) ?? find(Item.watch);
     if (free != null) return free;
     if (m.law == Law.garrafa) return Act.spin;
     if (p > 0 && p < 1 && !belief.flipped) {
@@ -85,8 +92,11 @@ class GreedyBot extends Bot {
     return find(Item.pliers) ?? find(Item.rope) ?? Act.rival;
   }
 
+  @override
+  bool accuses(Match m) => belief.pLive >= .5;
+
   /// What everybody wants, best first.
-  static const _wanted = [Item.drink, Item.cuffs, Item.saw, Item.magnifier, Item.blindfold];
+  static const _wanted = [Item.drink, Item.saint, Item.cuffs, Item.saw, Item.magnifier, Item.blindfold];
 
   @override
   int spoils(Match m) {
@@ -108,6 +118,9 @@ class SearchBot extends Bot {
 
   @override
   int spoils(Match m) => solver.spoils(m, belief);
+
+  @override
+  bool accuses(Match m) => solver.accuses(m, belief);
 }
 
 /// Plays like a careful person: the same instincts as [SearchBot], but loses
@@ -205,4 +218,8 @@ class HumanBot extends Bot {
 
   @override
   int spoils(Match m) => solver.spoils(m, _memory);
+
+  /// Most people only tell when the other did talk: once in a while.
+  @override
+  bool accuses(Match m) => rng.nextInt(8) == 0;
 }

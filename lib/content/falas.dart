@@ -45,6 +45,33 @@ enum Fala {
   /// Partida nova, com a cara do modo: `{'modo': mode.name}`.
   inicioModo(Olhar.ambos, 3),
 
+  // ------------------------------------------------------ cartas e fiado
+  /// Uma carta espera lacrada: na conta final (`{'caso': 'conta'}`), ou em cima da
+  /// mesa quando o app abre (`{'caso': 'abertura'}`).
+  cartaEspera(Olhar.ambos, 3),
+
+  /// Três batidas vindas de baixo, a gaveta range e o envelope desliza. Divide a tela
+  /// com ele. `{'carta': '1'}` a `'7'`.
+  cartaChega(Olhar.ambos, 3),
+
+  /// Abertura do app depois que o bar passou a ser da dupla: `{a}` e `{b}`.
+  aberturaDonos(Olhar.ambos, 3),
+
+  /// O par escolheu o que quem perder vai dever.
+  fiadoAnotado(Olhar.ambos, 2),
+
+  /// Conta final com dívida nova. `{vencedor}`, `{perdedor}`.
+  fiadoDeve(Olhar.ambos, 3),
+
+  /// Pediram revanche valendo dobro ou nada.
+  fiadoDobro(Olhar.ambos, 3),
+
+  /// Quem devia venceu a revanche, e a dívida sumiu.
+  fiadoSumiu(Olhar.ambos, 3),
+
+  /// Quem tinha a receber riscou a dívida.
+  fiadoPago(Olhar.ambos, 2),
+
   // ---------------------------------------------------------------- saque
   /// Dedos nas marcas, à espera do clarão.
   saquePreparar(Olhar.ambos, 2),
@@ -177,6 +204,15 @@ enum Fala {
   /// O alicate tirou um vazio.
   alicateVazio(Olhar.ambos, 2),
 
+  /// `{vez}` pôs um santinho em pé diante das próprias velas.
+  santinhoDePe(Olhar.ambos, 2),
+
+  /// Um cheio em `{alvo}`, e quem queimou foi o santinho: nenhuma vela se apagou.
+  santinhoQueimou(Olhar.ambos, 3),
+
+  /// Um vazio em `{alvo}` derrubou o santinho.
+  santinhoAToa(Olhar.ambos, 3),
+
   // ----------------------------------------------- itens de duas pessoas
   // `{vez}` é quem usou o item. A cena já é longa: aqui a Mesa fala em segundo e
   // meio (`Limite.falaCena`).
@@ -226,6 +262,33 @@ enum Fala {
 
   /// O sino tocou e o pano saiu. A Mesa fala com quem ficou no escuro.
   vendaSai(Olhar.rival, 2),
+
+  /// Os dois lados vão contar sete segundos em silêncio.
+  relogioAbre(Olhar.ambos, 1),
+
+  /// Enquanto contam, a Mesa conta em voz alta, tudo errado, de propósito: duas ou
+  /// três por disputa, sem combinar com a hora certa.
+  relogioConta(Olhar.ambos, 1),
+
+  /// `{perdedor}` errou por mais, mas por pouco.
+  relogioPerto(Olhar.ambos, 2),
+
+  /// `{perdedor}` errou por muito mais.
+  relogioLonge(Olhar.ambos, 2),
+
+  /// Erraram igual: ninguém perde a vez.
+  relogioEmpate(Olhar.ambos, 2),
+
+  /// `{alvo}` ainda segurava quando o tempo acabou. `{'caso': 'ambos'}` se os dois.
+  relogioSegurou(Olhar.ambos, 2),
+
+  /// Na sorte ninguém conta: a casa sorteou `{alvo}`.
+  relogioSorte(Olhar.ambos, 2),
+
+  /// Só um lado segurou: `{alvo}` não veio e perde a próxima vez. Com
+  /// `{'caso': 'ambos'}` ninguém segurou, e ninguém perde nada. Nos dois casos a
+  /// contagem nem começou.
+  relogioFaltou(Olhar.ambos, 2),
 
   // ---------------------------------------------------------------- tempo
   /// `{vez}` demora demais. A Mesa cochicha com quem espera e lhe dá serviço.
@@ -312,6 +375,19 @@ enum Fala {
   /// Lei `firme`: `{vez}` tirou o dedo no susto e perdeu uma vela.
   tremeu(Olhar.ambos, 3),
 
+  /// Lei `troco`: `{vez}` acertou `{rival}`, a arma girou sozinha e devolveu um cheio.
+  devolveuCheio(Olhar.ambos, 3),
+
+  /// O mesmo, mas a devolução saiu vazia.
+  devolveuVazio(Olhar.ambos, 3),
+
+  /// Lei `silencio`: a Mesa puxa conversa com quem não pode falar.
+  puxaConversa(Olhar.ambos, 2),
+
+  /// Lei `silencio`: `{vez}` segurou FALOU, e `{alvo}` perdeu a vez. A Mesa não ouviu
+  /// nada: acreditou. `{'caso': 'algema'}` se em vez disso `{vez}` se soltou.
+  falou(Olhar.ambos, 3),
+
   // -------------------------------------------------------------- Duvido
   /// Cada pessoa vai espiar um cartucho; depois vêm os lances.
   espiaDupla(Olhar.ambos, 2),
@@ -343,6 +419,64 @@ enum Fala {
 
   /// O troco: o cheio saiu em quem duvidou.
   contaDaDuvida(Olhar.alvo, 3),
+
+  // --------------------------------------------------------- A Casa Joga
+  // Aqui a Mesa não narra: joga contra a dupla. Não existe `{rival}`. `{vez}` é quem
+  // agiu, `{outro}` é a outra pessoa. O começo é [inicioModo].
+
+  /// `{vez}` acertou a casa e apagou uma chama azul. `{'humor': 'calma'}` na primeira
+  /// fileira, `'aflita'` na segunda. `{'caso': 'duas'}` se foram duas de uma vez.
+  casaChama(Olhar.ambos, 3),
+
+  /// A primeira fileira apagou: a casa acende a segunda, e dali em diante a gaveta dela
+  /// tem mais cheios. É aqui que isso se conta.
+  casaFileira(Olhar.ambos, 3),
+
+  /// Sobrou uma chama azul, e não vem outra fileira.
+  casaUltimaChama(Olhar.ambos, 3),
+
+  /// `{vez}` atirou na casa e era vazio.
+  casaVazio(Olhar.ambos, 2),
+
+  /// `{vez}` atirou em si e era vazio: a vez continua.
+  casaSorte(Olhar.ambos, 2),
+
+  /// `{vez}` atirou em si e era cheio.
+  casaAjuda(Olhar.ambos, 3),
+
+  /// `{vez}` usou um item: `{'item': 'saw'}`.
+  casaItem(Olhar.ambos, 2),
+
+  /// Enquanto cada pessoa vê o cartucho da outra e resolve se entra na frente. A Mesa
+  /// cochicha uma coisa diferente a cada lado, sobre o que `{outro}` não sabe.
+  ///
+  /// Nunca diz nem deixa entender se é cheio ou vazio: o papel se lê dos dois lados.
+  casaCochicho(Olhar.vez, 2),
+
+  /// Só `{vez}` entrou na frente, e o cartucho era cheio. O de `{outro}` voltou na casa:
+  /// `{'caso': 'troca'}` se também era cheio, `'errada'` se era vazio, e aí quem devia
+  /// ter ido era `{outro}`.
+  casaPagou(Olhar.ambos, 3),
+
+  /// Só `{vez}` entrou na frente, de um vazio, e o cartucho de `{outro}` voltou na casa:
+  /// `{'caso': 'cheio'}` ou `'vazio'`.
+  casaDevolvido(Olhar.ambos, 3),
+
+  /// As duas pessoas entraram na frente, e cada uma levou o seu cartucho.
+  /// `{'caso': 'cheio'}` se algum era.
+  casaTrombada(Olhar.ambos, 3),
+
+  /// Ninguém entrou, e deu no mesmo. `{'caso': 'cheio'}` ou `'vazio'`.
+  casaNinguem(Olhar.ambos, 3),
+
+  /// Por causa de qualquer um dos dois desencontros, a casa acendeu uma chama de volta.
+  casaAcendeu(Olhar.ambos, 3),
+
+  /// As chamas acabaram: a dupla venceu.
+  casaPerdeu(Olhar.ambos, 3),
+
+  /// `{alvo}` ficou no escuro, e as duas pessoas perderam.
+  casaVenceu(Olhar.ambos, 3),
 
   // ------------------------------------------------------------------ fim
   /// `{vencedor}`, `{perdedor}`.

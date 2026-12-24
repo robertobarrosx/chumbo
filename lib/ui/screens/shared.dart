@@ -84,7 +84,16 @@ class ScreenHead extends StatelessWidget {
     height: height,
     child: Stack(
       children: [
-        Positioned(left: 180, right: 180, top: 0, bottom: 0, child: Center(child: NightTitle(title))),
+        Positioned(
+          left: 180,
+          right: 180,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            // Only the ledger changes its title, when the drawer comes out.
+            child: AnimatedSwitcher(duration: Pace.exit * 1.5, child: NightTitle(title, key: ValueKey(title))),
+          ),
+        ),
         Positioned(
           left: 44,
           top: 10,

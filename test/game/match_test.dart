@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -121,13 +122,18 @@ void main() {
   });
 
   // Limits make an item for two a little rarer in `quick`.
-  test('os nove itens saem em todo modo de câmara, com chance parecida', () {
-    for (final mode in [GameMode.quick, GameMode.classic, GameMode.chaos]) {
-      final m = Match(mode, rng: Random(4))
+  test('os itens da vez saem em todo modo de câmara, com chance parecida, e os lacrados nunca', () {
+    for (final (mode, gifts, sealed) in [
+      for (final mode in [GameMode.quick, GameMode.classic, GameMode.chaos]) ...[
+        (mode, const <Gift>{}, const {Item.saint, Item.watch}),
+        (mode, all, const <Item>{}),
+      ],
+    ]) {
+      final m = Match(mode, rng: Random(4), gifts: gifts)
         ..round = 1
         ..startRound(first: 0);
       final dealt = <Item, int>{};
-      var all = 0;
+      var n = 0;
       for (var i = 0; i < 3000; i++) {
         m
           ..loads = 1
@@ -136,11 +142,16 @@ void main() {
         m.items[1].fillRange(0, 8, null);
         for (final (_, item) in m.load().dealt.expand((d) => d)) {
           dealt.update(item, (n) => n + 1, ifAbsent: () => 1);
-          all++;
+          n++;
         }
       }
       for (final item in Item.values) {
-        expect(dealt[item]! / all, closeTo(1 / 9, .025), reason: '${mode.name}, ${item.name}');
+        final share = (dealt[item] ?? 0) / n;
+        if (sealed.contains(item)) {
+          expect(share, 0, reason: '${mode.name}, ${item.name}');
+        } else {
+          expect(share, closeTo(1 / (Item.values.length - sealed.length), .025), reason: '${mode.name}, ${item.name}');
+        }
       }
     }
   });
@@ -178,8 +189,8 @@ void main() {
   test('entrega: até 8 na bandeja, 2 cópias, 1 de cada item para dois e só 1 deles em quick', () {
     for (final (mode, duos) in [(GameMode.quick, 1), (GameMode.classic, 3), (GameMode.chaos, 3)]) {
       var most = 0;
-      for (var seed = 0; seed < 40; seed++) {
-        final m = Match(mode, rng: Random(seed))
+      for (var seed = 0; seed < 80; seed++) {
+        final m = Match(mode, rng: Random(seed), gifts: seed.isEven ? const {} : all)
           ..round = mode.rounds.length - 1
           ..startRound(first: 0);
         for (var i = 0; i < 6; i++) {
@@ -242,15 +253,20 @@ void main() {
   });
 
   for (final mode in GameMode.values) {
-    test('5000 partidas aleatórias de ${mode.name} terminam com estado válido', () {
+    test('5000 partidas aleatórias de ${mode.name}, com e sem cartas, terminam com estado válido', () {
       final rng = Random(7);
       for (var g = 0; g < 5000; g++) {
-        final m = Match(mode, rng: rng, record: g % 50 == 0);
+        final open = g.isOdd;
+        final m = Match(mode, rng: rng, record: g % 50 < 2, gifts: open ? all : const {}, lawful: open && g % 4 == 1);
         randomMatch(m, rng, (m) {
           for (var p = 0; p < 2; p++) {
             if (m.lives[p] < 0 || m.lives[p] > m.maxLives) fail('lives ${m.lives}');
           }
-          if (m.lives[0] == 0 && m.lives[1] == 0) fail('both out');
+          if (m.flames < 0 || m.flames > mode.flames) fail('flames ${m.flames}');
+          // Only the house may take the last candle of both at once.
+          if (m.lives[0] == 0 && m.lives[1] == 0 && mode != GameMode.house) fail('both out');
+          if (!open && (m.saints.contains(true) || m.law == Law.troco || m.law == Law.silencio)) fail('sealed');
+          if (m.law != null && !m.lawful) fail('law ${m.law} in ${mode.name}');
         });
         expect(m.wins[m.matchWinner], mode.winsNeeded);
         if (m.record) {

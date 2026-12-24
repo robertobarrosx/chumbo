@@ -49,6 +49,7 @@ abstract final class Tone {
 abstract final class Face {
   static const display = 'NewRocker';
   static const text = 'Bitter';
+  static const pen = 'HomemadeApple';
 
   static TextStyle title(double size, {Color color = Tone.ink, double spacing = 0}) => TextStyle(
     fontFamily: display,
@@ -70,6 +71,15 @@ abstract final class Face {
     fontStyle: italic ? FontStyle.italic : FontStyle.normal,
     fontWeight: FontWeight.values[((weight / 100).round() - 1).clamp(0, 8)],
     fontVariations: [FontVariation('wght', weight.toDouble())],
+    decoration: TextDecoration.none,
+  );
+
+  /// Written with a pen. Its letters are small for their size and hang low.
+  static TextStyle hand(double size, {Color color = const Color(0xFF1E1A2B)}) => TextStyle(
+    fontFamily: pen,
+    fontSize: size,
+    height: 1.6,
+    color: color,
     decoration: TextDecoration.none,
   );
 

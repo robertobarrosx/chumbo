@@ -33,10 +33,16 @@ final class Eval {
   static const _ownMood = _pace + 8 * 5 * 5;
   static const _oppMood = _ownMood + _types * _moods;
   static const _flags = _oppMood + _types * _moods;
-  static const size = _flags + 4;
 
-  /// No law, each of the ten laws, and the small hours.
-  static const _moods = 12;
+  /// Who has a saint up, by kind of chamber and by candles.
+  static const _saints = _flags + 4;
+
+  /// Who wears cuffs on their own turn, and `silencio`: who may still tell.
+  static const _held = _saints + 4 * 8 * 5 * 5, _words = _held + 8;
+  static const size = _words + 4 * 8;
+
+  /// No law, each of the twelve laws, and the small hours.
+  static const _moods = 14, _small = _moods - 1;
 
   final Float64List w;
   final idx = Int32List(256);
@@ -58,7 +64,7 @@ final class Eval {
     final int my4 = min(my, 4), his4 = min(his, 4);
     // Once the chamber is empty its law is gone; only the hour still counts.
     final mood = m.late
-        ? 11
+        ? _small
         : (m.law == null || b.n == 0 ? 0 : 1 + m.law!.index);
     final pair = my4 * 5 + his4;
     idx[k++] = _duel + (mood * 25 + pair) * 200 + chamber;
@@ -96,6 +102,12 @@ final class Eval {
     if (m.immune[me]) idx[k++] = _flags;
     if (m.immune[o]) idx[k++] = _flags + 1;
     if (m.sawed) idx[k++] = _flags + 2;
+    final up = (m.saints[me] ? 1 : 0) + (m.saints[o] ? 2 : 0);
+    if (up != 0) idx[k++] = _saints + (up * 8 + odds) * 25 + pair;
+    if (m.cuffed[me]) idx[k++] = _held + odds;
+    if (m.law == Law.silencio && b.n > 0) {
+      idx[k++] = _words + ((m.accused[me] ? 1 : 0) + (m.accused[o] ? 2 : 0)) * 8 + odds;
+    }
     len = k;
   }
 

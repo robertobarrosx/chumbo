@@ -46,7 +46,11 @@ class SlateBoard extends StatefulWidget {
 
   /// The whole field lights up: hit it anywhere.
   final bool lit;
-  const SlateBoard({super.key, this.left = '', this.right = '', required this.line, this.warning = false, this.fingers = false, this.lit = false});
+
+  /// A result as big as the slate allows, '6,41', with [line] under it, when
+  /// there is nothing left to touch.
+  final String number;
+  const SlateBoard({super.key, this.left = '', this.right = '', required this.line, this.warning = false, this.fingers = false, this.lit = false, this.number = ''});
 
   /// Chalks up ahead of time what will have to be there on the very frame of a
   /// signal. [ratio] is the pixel ratio of the core.
@@ -359,6 +363,12 @@ class SlateBoard extends StatefulWidget {
     }
   }
 
+  static void _result(Canvas c, String number, String line, Color? color) {
+    final n = Label(number, Face.title(270), maxWidth: 800, jitter: .4, seed: 3), l = Label(line, Face.body(74, weight: 780), maxWidth: 800, jitter: .35);
+    n.paint(c, n.centredOn(Offset(field.center.dx, field.top + 158)), Craft.chalk, color: color);
+    l.paint(c, Offset(field.center.dx - l.width / 2, field.bottom - 74 - l.height / 2), Craft.chalk, color: color);
+  }
+
   static void _words(Canvas c, String left, String right, {required bool lit}) {
     final (size, narrow) = setting(left, right);
     final pair = [(left, mark.dx - _far), (right, mark.dx + _far)];
@@ -479,13 +489,13 @@ class _SlateBoardState extends State<SlateBoard> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final w = widget, big = '${w.left}${w.right}'.isNotEmpty;
+    final w = widget, big = '${w.left}${w.right}'.isNotEmpty, result = w.number.isNotEmpty;
     return IgnorePointer(
       child: Semantics(
         container: true,
         liveRegion: true,
         excludeSemantics: true,
-        label: [if (big) '${w.left} ${w.right}'.trim(), if (w.line.isNotEmpty) w.line].join('. '),
+        label: [if (big) '${w.left} ${w.right}'.trim(), if (result) w.number, if (w.line.isNotEmpty) w.line].join('. '),
         child: SizedBox.fromSize(
           size: SlateBoard.size,
           child: RepaintBoundary(
@@ -494,6 +504,16 @@ class _SlateBoardState extends State<SlateBoard> with SingleTickerProviderStateM
               child: Stack(
                 children: [
                   if (w.fingers) Positioned.fill(child: Baked(bakeKey: 'slate-hand', paint: (c, _) => SlateBoard._hand(c))),
+                  if (result)
+                    Positioned.fill(
+                      child: Entrance(
+                        arrival: Arrival.drop,
+                        child: Baked(
+                          bakeKey: ('slate-result', w.number, w.line, w.warning),
+                          paint: (c, _) => SlateBoard._result(c, w.number, w.line, w.warning ? SlateBoard.redChalk : null),
+                        ),
+                      ),
+                    ),
                   if (big && w.line.isNotEmpty) Positioned.fill(child: _Chalked(w.left, w.right, w.lit)),
                   if (big && w.line.isEmpty) Positioned.fill(child: Baked(bakeKey: ('slate-verdict', w.left, w.right, w.warning), paint: (c, _) => SlateBoard._verdict(c, w.left, w.right, w.warning ? SlateBoard.redChalk : null))),
                   Positioned.fill(
@@ -502,7 +522,7 @@ class _SlateBoardState extends State<SlateBoard> with SingleTickerProviderStateM
                       exit: const Duration(milliseconds: 90),
                       first: false,
                       builder: (context, shown, _, t) => FadeTransition(opacity: t, child: shown),
-                      child: _Line(w.line, key: ValueKey((w.line, w.warning, big)), red: w.warning, low: big),
+                      child: _Line(result ? '' : w.line, key: ValueKey((w.line, w.warning, big, result)), red: w.warning, low: big),
                     ),
                   ),
                 ],

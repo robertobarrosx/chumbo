@@ -43,4 +43,13 @@ abstract final class UiSounds {
   static void Function(UiCue cue, double strength)? onCue;
 
   static void play(UiCue cue, [double strength = 1]) => onCue?.call(cue, strength);
+
+  /// For the few things with a recording of their own, by the name of its file:
+  /// 'drawer_open'. Until this is plugged, the nearest cue stands in.
+  static void Function(String name, double strength)? onSound;
+
+  static void sound(String name, {required UiCue or, double strength = 1}) {
+    final play = onSound;
+    play == null ? onCue?.call(or, strength) : play(name, strength);
+  }
 }

@@ -15,6 +15,7 @@ Color modeColor(GameMode m) => switch (m) {
   GameMode.bluff => const Color(0xFF1D4560),
   GameMode.chaos => const Color(0xFF5E2350),
   GameMode.wager => const Color(0xFF2C5636),
+  GameMode.house => const Color(0xFF1B5597),
 };
 
 final _cache = <GameMode, LawArt>{};
@@ -48,6 +49,8 @@ LawArt _draw(GameMode m) {
       return _cards();
     case GameMode.wager:
       return _drum();
+    case GameMode.house:
+      return _house();
   }
 }
 
@@ -224,6 +227,49 @@ LawArt _cards() {
     ink.addPath(edge, Offset.zero);
   }
   return LawArt(ink, accent);
+}
+
+/// The blue fire of the house in its cup, and the two candles that face it from
+/// the same side.
+LawArt _house() {
+  Path fire(double x, double base, double h, double lean) => Path()
+    ..moveTo(x + lean, base - h)
+    ..cubicTo(x + h * .08 + lean * .5, base - h * .72, x + h * .40, base - h * .55, x + h * .36, base - h * .22)
+    ..cubicTo(x + h * .33, base + h * .03, x - h * .33, base + h * .03, x - h * .36, base - h * .22)
+    ..cubicTo(x - h * .39, base - h * .46, x - h * .20, base - h * .52, x - h * .17, base - h * .70)
+    ..cubicTo(x - h * .10, base - h * .60, x - h * .06, base - h * .62, x - h * .05, base - h * .58)
+    ..cubicTo(x - h * .10, base - h * .78, x + lean * .4, base - h * .88, x + lean, base - h)
+    ..close();
+  // The heart of the fire stays empty, and something in it looks back.
+  final flame = _minus(fire(0, 27, 124, 7), _place(fire(0, 0, 66, 4), by: const Offset(0, 21))), pupil = lozenge(const Offset(0, 2), 9, 26);
+  final cup = _minus(
+    Path()
+      ..moveTo(-46, 32)
+      ..lineTo(46, 32)
+      ..quadraticBezierTo(43, 59, 12, 66)
+      ..lineTo(8, 79)
+      ..quadraticBezierTo(10, 87, 31, 90)
+      ..lineTo(31, 97)
+      ..lineTo(-31, 97)
+      ..lineTo(-31, 90)
+      ..quadraticBezierTo(-10, 87, -8, 79)
+      ..lineTo(-12, 66)
+      ..quadraticBezierTo(-43, 59, -46, 32)
+      ..close(),
+    _box(-60, 39.5, 60, 42.5),
+  );
+  final ink = _new()..addPath(cup, Offset.zero);
+  for (final s in [1.0, -1.0]) {
+    var wax = _box(-12, 33, 12, 97, 3);
+    wax = _union(wax, _box(-17, 91, 17, 97, 1.5));
+    wax = _minus(wax, _poly([-7, 38, -3.4, 38, -4.4, 60, -6.6, 66]));
+    // Both lean the same way: towards the fire.
+    final candle = _union(_union(wax, _box(-1.4, 26, 1.4, 34)), _minus(fire(0, 27, 44, 6), _place(fire(0, 0, 20, 2), by: const Offset(0, 24))));
+    ink.addPath(_place(candle, by: const Offset(-75, 0)).transform(Matrix4.diagonal3Values(s, 1, 1).storage), Offset.zero);
+  }
+  return LawArt(ink, _new()
+    ..addPath(flame, Offset.zero)
+    ..addPath(pupil, Offset.zero));
 }
 
 /// The drum seen from behind: one live primer among the blanks.

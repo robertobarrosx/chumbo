@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import '../game/letters.dart';
 import '../game/rules.dart';
+import 'cartas.dart';
 import 'falas.dart';
 import 'itens.dart';
 
@@ -18,13 +20,31 @@ class Dito {
   double get tempo => .5 + texto.length / 18;
 }
 
-/// A frase da tela de título. [devedor] é quem perdeu a última partida da dupla
-/// e foi embora sem revanche.
-String abertura({String? devedor, DateTime? agora, Narrador? narrador}) {
+/// A frase da tela de título. [devedor] é quem perdeu a última partida da dupla e foi
+/// embora sem revanche. Com [carta], há uma lacrada em cima da mesa, e só se fala dela.
+/// [donos] são os nomes gravados no latão: metade das vezes, a Mesa fala com eles.
+String abertura({
+  String? devedor,
+  bool carta = false,
+  (String, String)? donos,
+  DateTime? agora,
+  Narrador? narrador,
+  Random? rng,
+}) {
   final tarde = (agora ?? DateTime.now()).hour < 5;
+  final fala = switch (donos) {
+    _ when carta => Fala.cartaEspera,
+    _ when devedor != null => Fala.revanchePendente,
+    _? when (rng ?? Random()).nextBool() => Fala.aberturaDonos,
+    _ => tarde ? Fala.aberturaMadrugada : Fala.abertura,
+  };
   return (narrador ?? Narrador.daNoite).falar(
-    devedor != null ? Fala.revanchePendente : (tarde ? Fala.aberturaMadrugada : Fala.abertura),
-    vars: {'perdedor': ?devedor},
+    fala,
+    vars: {
+      'perdedor': ?devedor,
+      if (carta) 'caso': 'abertura',
+      if (donos case (final a, final b)) ...{'a': a, 'b': b},
+    },
   );
 }
 
@@ -36,7 +56,8 @@ String abertura({String? devedor, DateTime? agora, Narrador? narrador}) {
 /// sequência, virada e última vela.
 class VozDaMesa {
   /// Sem [narrador] nem [rng], usa [Narrador.daNoite].
-  VozDaMesa(this.nomes, {Narrador? narrador, Random? rng})
+  /// [casa]: é A Casa Joga, também para o que se diz antes de [inicio].
+  VozDaMesa(this.nomes, {Narrador? narrador, Random? rng, this._casa = false})
     : narrador = narrador ?? (rng == null ? Narrador.daNoite : Narrador(rng)),
       _rng = rng ?? Random() {
     this.narrador.baixo = false;
@@ -53,15 +74,35 @@ class VozDaMesa {
   final _avisou = [false, false], _escapou = [false, false];
   final _desvantagem = [0, 0];
 
+  /// A Casa Joga: a Mesa está do outro lado, e ninguém ali é rival de ninguém.
+  bool _casa;
+
+  // --------------------------------------------------------------- cartas
+
+  /// O envelope desliza até o centro.
+  Dito cartaChega(Gift g) => dizer(Fala.cartaChega, vars: {'carta': '${g.index + 1}'});
+
+  /// A carta voltou para a gaveta. Na sétima, deixe passar o silêncio antes.
+  Dito cartaGuardada(Gift g) => Dito(Fala.cartaChega, g.carta.linhaDaMesa, null);
+
+  /// Na conta final em que uma carta passa a esperar.
+  Dito cartaEspera() => dizer(Fala.cartaEspera, vars: const {'caso': 'conta'});
+
+  /// [f] é um dos momentos `fiado*`. [vencedor], quando há um.
+  Dito fiado(Fala f, [int? vencedor]) => dizer(f, vars: {if (vencedor != null) ..._final(vencedor)});
+
   // --------------------------------------------------------------- começo
 
   /// Antes de tudo. Com a partida em mãos, a Mesa sabe se é a primeira do
   /// aparelho e, metade das vezes, comenta o modo.
-  Dito inicio([Match? m]) => switch (m) {
-    Match(lesson: true) => dizer(Fala.primeiraVez),
-    final m? when _rng.nextBool() => dizer(Fala.inicioModo, vars: {'modo': m.mode.name}),
-    _ => dizer(Fala.inicioPartida),
-  };
+  Dito inicio([Match? m]) {
+    _casa = m?.mode == GameMode.house;
+    return switch (m) {
+      Match(lesson: true) when !_casa => dizer(Fala.primeiraVez),
+      final m? when _casa || _rng.nextBool() => dizer(Fala.inicioModo, vars: {'modo': m.mode.name}),
+      _ => dizer(Fala.inicioPartida),
+    };
+  }
 
   /// O saque decidiu quem começa. [reacao] em milésimos, por pessoa.
   ///
@@ -79,6 +120,7 @@ class VozDaMesa {
 
   /// Logo depois de `startRound`.
   Dito rodada(Match m) {
+    _casa = m.mode == GameMode.house;
     _seguidos = 0;
     _credor = null;
     _virou = false;
@@ -98,8 +140,10 @@ class VozDaMesa {
 
   // ------------------------------------------------- Duelo, Pavio Curto, Lei
 
-  /// Logo depois de `load`, com os cartuchos à mostra. Null no Apagão.
+  /// Logo depois de `load`, com os cartuchos à mostra. Null no Apagão, e em A Casa
+  /// Joga: ali quem comentaria está jogando.
   Dito? carga(LoadInfo c) => switch (falaDaCarga(c)) {
+    _ when _casa => null,
     null => null,
     final f => dizer(f, vars: {'cheios': '${c.live}', 'vazios': '${c.blank}'}),
   };
@@ -129,23 +173,37 @@ class VozDaMesa {
   /// de vez em quando no resto.
   Dito? vez(Match m) {
     if (m.chamber.length == 1 && m.law != Law.apagao) return dizer(Fala.ultimoCartucho);
-    return _rng.nextInt(3) == 0 ? dizer(Fala.passaVez, vez: m.turn) : null;
+    return !_casa && _rng.nextInt(3) == 0 ? dizer(Fala.passaVez, vez: m.turn) : null;
   }
 
   /// Logo depois de `shoot` ou `timeout`. Null quando a rodada acabou.
+  ///
+  /// Com `r.back`, na lei Chumbo trocado, a arma já girou e atirou de volta: a fala é
+  /// da devolução, e só entra depois dela.
   Dito? tiro(Match m, ShotResult r) {
-    final cheio = r.shell == Shell.live, emSi = r.target == r.shooter;
+    if (_casa) return _naCasa(m, r);
+    final cheio = r.shell == Shell.live, emSi = r.target == r.shooter, feriu = r.damage > 0, volta = r.back;
     _seguidos = emSi && !cheio && !r.forced ? _seguidos + 1 : 0;
-    final troco = cheio && !emSi && _credor == r.shooter;
-    if (cheio) _credor = emSi ? null : r.target;
-    final marco = _marco(m, cheio ? r.target : null);
+    final troco = feriu && !emSi && _credor == r.shooter, devolveu = (volta?.damage ?? 0) > 0;
+    if (feriu) _credor = emSi || devolveu ? null : r.target;
+    final marco = _marco(m, [if (feriu) r.target, if (devolveu) r.shooter]);
     if (m.roundOver) return null;
+    if (volta != null) {
+      final fala = switch (volta.shell) {
+        _ when volta.saint != null => null,
+        _ when marco != null => marco.$1,
+        Shell.live => volta.damage > 1 ? Fala.serradoAcertou : Fala.devolveuCheio,
+        Shell.blank => Fala.devolveuVazio,
+      };
+      return fala == null ? _santinho(volta) : dizer(fala, vez: r.shooter, alvo: marco?.$2 ?? r.shooter);
+    }
+    if (r.saint != null) return _santinho(r);
     final porPouco = _porPouco(m, r);
     final garrafa = m.law == Law.garrafa, casaSerrou = m.late || m.law == Law.dobro;
     return dizer(
       switch (cheio) {
         _ when r.forced => cheio ? Fala.estouroCheio : Fala.estouroVazio,
-        _ when marco != null => marco,
+        _ when marco != null => marco.$1,
         true when garrafa => Fala.garrafaCheio,
         true when r.damage > 1 => Fala.serradoAcertou,
         true when emSi => Fala.cheioEmSi,
@@ -162,11 +220,24 @@ class VozDaMesa {
     );
   }
 
-  /// Logo depois de `use`. No Palitinho, na Corda e na Venda é a abertura da cena,
-  /// e pode dar lugar a uma dica. Com [sorte] as duas primeiras duram um piscar de
-  /// olhos: null, e quem fala é o resultado.
+  /// O santinho de quem levou o tiro queimou com um cheio ou caiu com um vazio.
+  Dito _santinho(ShotResult r) =>
+      dizer(r.saint == Saint.held ? Fala.santinhoQueimou : Fala.santinhoAToa, vez: r.shooter, alvo: r.target);
+
+  /// Lei Silêncio: de vez em quando, com a mesa calada, uma pergunta para os dois.
+  Dito conversa() => dizer(Fala.puxaConversa);
+
+  /// Lei Silêncio, logo depois de `accuse`.
+  Dito acusou(Accusation a) =>
+      dizer(Fala.falou, vez: a.by, alvo: Match.other(a.by), vars: {if (a.cuffsBroke) 'caso': 'algema'});
+
+  /// Logo depois de `use`. No Palitinho, na Corda, na Venda e no Relógio é a abertura
+  /// da cena, e pode dar lugar a uma dica. Com [sorte], Palitinho, Corda e Relógio duram
+  /// um piscar de olhos: null, e quem fala é o resultado.
   Dito? item(Match m, ItemResult r, {bool sorte = false}) {
     final fala = switch (r.item) {
+      Item.saint => Fala.santinhoDePe,
+      _ when _casa => Fala.casaItem,
       Item.magnifier => Fala.lupa,
       Item.drink => Fala.bebida,
       Item.pliers => r.shell == Shell.live ? Fala.alicateCheio : Fala.alicateVazio,
@@ -176,8 +247,10 @@ class VozDaMesa {
       Item.sticks => sorte ? null : Fala.palitinhoAbre,
       Item.rope => sorte ? null : Fala.cordaAbre,
       Item.blindfold => Fala.vendaCai,
+      Item.watch => sorte ? null : Fala.relogioAbre,
     };
-    return fala == null ? null : dizer(_marco(m) ?? fala, vez: m.turn, alvo: m.turn);
+    if (fala == null) return null;
+    return dizer(_marco(m)?.$1 ?? fala, vez: m.turn, alvo: m.turn, vars: {if (_casa) 'item': r.item.name});
   }
 
   // ----------------------------------------------- itens de duas pessoas
@@ -209,15 +282,16 @@ class VozDaMesa {
   /// rodada acabou.
   Dito? corda(Match m, ShotResult? r, {bool arrebentou = false, bool sozinho = false, bool sorte = false}) {
     if (r == null) return dizer(arrebentou ? Fala.cordaArrebentou : Fala.cordaNinguem, vez: m.turn);
-    final cheio = r.shell == Shell.live, alvo = r.target;
+    final cheio = r.shell == Shell.live, alvo = r.target, feriu = r.damage > 0;
     _seguidos = 0;
-    if (cheio) _credor = alvo;
-    final marco = _marco(m, cheio ? alvo : null);
+    if (feriu) _credor = alvo;
+    final marco = _marco(m, [if (feriu) alvo]);
     if (m.roundOver) return null;
+    if (r.saint != null) return _santinho(r);
     final porPouco = _porPouco(m, r);
     return dizer(
       switch (cheio) {
-        _ when marco != null => marco,
+        _ when marco != null => marco.$1,
         true when r.damage > 1 => Fala.serradoAcertou,
         false when porPouco => Fala.escapou,
         _ when sozinho => Fala.cordaSoUm,
@@ -236,6 +310,27 @@ class VozDaMesa {
   Dito? venda(Match m, ItemResult r) =>
       dizer(Fala.vendaSai, vez: m.turn, vars: {if (r.seen.length > 1) 'n': '${r.seen.length}'});
 
+  /// Uma contagem errada em voz alta, enquanto os dois contam em silêncio.
+  Dito conta() => dizer(Fala.relogioConta);
+
+  /// Logo depois de `settleWatch`. Com [sorte] ninguém contou: a casa sorteou. Com
+  /// [sozinho] a contagem nem começou, porque um lado não segurou, ou nenhum: sem isso
+  /// a Mesa diria que alguém esqueceu de soltar.
+  Dito relogio(Match m, WatchResult r, {bool sorte = false, bool sozinho = false}) {
+    final perdeu = r.loser;
+    final [a, b] = r.times;
+    if (sorte && perdeu != null) return dizer(Fala.relogioSorte, vez: m.turn, alvo: perdeu);
+    if (sozinho) return dizer(Fala.relogioFaltou, vez: m.turn, alvo: perdeu, vars: {if (perdeu == null) 'caso': 'ambos'});
+    if (a == null && b == null) return dizer(Fala.relogioSegurou, vez: m.turn, vars: const {'caso': 'ambos'});
+    if (a == null || b == null) return dizer(Fala.relogioSegurou, vez: m.turn, alvo: a == null ? 0 : 1);
+    if (perdeu == null) return dizer(Fala.relogioEmpate, vez: m.turn);
+    final folga = ((a - watchGoal).abs() - (b - watchGoal).abs()).abs();
+    return dizer(folga <= _porUmTique ? Fala.relogioPerto : Fala.relogioLonge, vars: _final(Match.other(perdeu)));
+  }
+
+  /// Até aqui, em milésimos, quem perdeu o Relógio perdeu por pouco.
+  static const _porUmTique = 500;
+
   // --------------------------------------------------------- Olho no Olho
 
   /// Logo depois de `bluffBegin`. Na primeira troca com uma vela de cada lado,
@@ -252,7 +347,7 @@ class VozDaMesa {
 
   /// Logo depois de `bluffAnswer` ou `bluffMute`.
   Dito? troca(Match m, BluffResult r) {
-    _marco(m, r.loser);
+    _marco(m, [?r.loser]);
     return dizer(
       falaDaTroca(r),
       vez: r.bySilence ? r.loader : Match.other(r.loader),
@@ -283,7 +378,7 @@ class VozDaMesa {
         final falta => dizer(Fala.clique, vez: r.shooter, vars: {'n': '${m.bid - falta}'}),
       };
     }
-    final ultima = _marco(m, r.target) == Fala.ultimaVela;
+    final ultima = _marco(m, [r.target])?.$1 == Fala.ultimaVela;
     if (m.roundOver) return null;
     return dizer(
       ultima ? Fala.ultimaVela : (r.target == r.shooter ? Fala.caiuNoLance : Fala.contaDaDuvida),
@@ -292,33 +387,111 @@ class VozDaMesa {
     );
   }
 
+  // --------------------------------------------------------- A Casa Joga
+  // Aqui a Mesa fala como quem joga. Use [inicio], [rodada], [vez], [item], [tiro], as
+  // duas daqui e as do fim: o resto do repertório é para quem tem rival.
+
+  /// Já disse que desencontro acende chama. Da segunda vez em diante, só às vezes.
+  var _acendeu = false;
+
+  /// `tiro`, quando do outro lado está a Casa.
+  Dito? _naCasa(Match m, ShotResult r) {
+    final eu = r.shooter, cheio = r.shell == Shell.live;
+    final marco = _marco(m, [if (r.target == eu && r.damage > 0) eu]);
+    if (m.roundOver) return null;
+    if (r.target != eu) return cheio ? _apagou(m, r.damage, vez: eu) : dizer(Fala.casaVazio, vez: eu);
+    if (r.saint != null) return _santinho(r);
+    return dizer(marco?.$1 ?? (cheio ? Fala.casaAjuda : Fala.casaSorte), vez: eu, alvo: eu);
+  }
+
+  /// [vez] apagou uma chama ou mais. Na segunda fileira, a Mesa perde a compostura.
+  Dito _apagou(Match m, int chamas, {required int vez}) =>
+      _escureceu(m) ??
+      dizer(
+        Fala.casaChama,
+        vez: vez,
+        vars: chamas > 1 ? const {'caso': 'duas'} : {'humor': m.row == 0 ? 'calma' : 'aflita'},
+      );
+
+  /// O que vale mais do que saber quem apagou: acabou uma fileira, ou só falta uma chama.
+  Dito? _escureceu(Match m) => switch (m) {
+    Match(relit: true) => dizer(Fala.casaFileira),
+    Match(flamesLeft: 1) => dizer(Fala.casaUltimaChama),
+    _ => null,
+  };
+
+  /// "Quem entra na frente?": um cochicho para cada pessoa, nunca o mesmo. Mostre os
+  /// dois ao mesmo tempo, cada um virado para quem ele olha. Não sabem o que saiu da
+  /// gaveta, e por isso não entregam.
+  List<Dito> cochichos() => [for (var p = 0; p < 2; p++) dizer(Fala.casaCochicho, vez: p)];
+
+  /// Logo depois de `houseFront`. Null quando a rodada acabou.
+  Dito? casa(Match m, HouseResult r) {
+    final marco = _marco(m, [for (var p = 0; p < 2; p++) if (r.damage[p] > 0) p]);
+    if (m.roundOver) return null;
+    if (r.flames > 0) {
+      if (_escureceu(m) case final d?) return d;
+    }
+    for (final (fim, fala) in const [(Saint.held, Fala.santinhoQueimou), (Saint.fell, Fala.santinhoAToa)]) {
+      final p = r.saints.indexOf(fim);
+      if (p >= 0) return dizer(fala, alvo: p);
+    }
+    if (marco case (final fala, final p)?) return dizer(fala, alvo: p);
+    if (r.alone case final p?) {
+      final voltou = r.back == Shell.live;
+      return r.shells[p] == Shell.live
+          ? dizer(Fala.casaPagou, vez: p, vars: {'caso': voltou ? 'troca' : 'errada'})
+          : dizer(Fala.casaDevolvido, vez: p, vars: {'caso': voltou ? 'cheio' : 'vazio'});
+    }
+    if (r.lit > 0 && (!_acendeu || _rng.nextBool())) {
+      _acendeu = true;
+      return dizer(Fala.casaAcendeu);
+    }
+    return dizer(
+      r.stepped[0] ? Fala.casaTrombada : Fala.casaNinguem,
+      vars: {'caso': r.shells.contains(Shell.live) ? 'cheio' : 'vazio'},
+    );
+  }
+
+  /// Em A Casa Joga, [vencedor] 0 são as duas pessoas e 1 é a Casa.
+  Dito _fimDaCasa(int vencedor, [Match? m]) {
+    if (vencedor == 0) return dizer(Fala.casaPerdeu);
+    final noEscuro = [for (var p = 0; p < 2; p++) if ((m?.lives[p] ?? 1) <= 0) p];
+    return dizer(Fala.casaVenceu, alvo: noEscuro.length == 1 ? noEscuro.single : null);
+  }
+
   // ----------------------------------------------------------------- fim
 
-  /// Logo depois de `finishRound`, que devolve [vencedor].
-  Dito fimRodada(int vencedor) {
-    final virou = _desvantagem[vencedor] > 1 && !_virou;
+  /// Logo depois de `finishRound`, que devolve [vencedor]. Em A Casa Joga, passe a
+  /// partida: a Mesa quer dizer quem ficou no escuro.
+  Dito fimRodada(int vencedor, [Match? m]) {
     narrador.baixo = false;
+    if (_casa) return _fimDaCasa(vencedor, m);
+    final virou = _desvantagem[vencedor] > 1 && !_virou;
     return dizer(virou ? Fala.virada : Fala.fimRodada, vars: _final(vencedor));
   }
 
   /// Com a caderneta à mão: quantas partidas seguidas [vencedor] já levou,
-  /// contando esta, ou se acabou de quebrar três derrotas.
-  Dito fimPartida(int vencedor, {int seguidas = 1, bool jejum = false}) => dizer(
-    jejum ? Fala.jejum : (seguidas >= 3 ? Fala.sequencia : Fala.fimPartida),
-    vars: {..._final(vencedor), 'n': '$seguidas'},
-  );
-  Dito revanche(int vencedor) => dizer(Fala.revanche, vars: _final(vencedor));
+  /// contando esta, ou se acabou de quebrar três derrotas. [m] é como em [fimRodada].
+  Dito fimPartida(int vencedor, {int seguidas = 1, bool jejum = false, Match? m}) => _casa
+      ? _fimDaCasa(vencedor, m)
+      : dizer(
+          jejum ? Fala.jejum : (seguidas >= 3 ? Fala.sequencia : Fala.fimPartida),
+          vars: {..._final(vencedor), 'n': '$seguidas'},
+        );
+  Dito revanche(int vencedor) => dizer(Fala.revanche, vars: {if (!_casa) ..._final(vencedor)});
 
   // --------------------------------------------------------------- comum
 
-  /// Qualquer outra fala, com os nomes no lugar.
+  /// Qualquer outra fala, com os nomes no lugar. A outra pessoa é `{rival}`, ou
+  /// `{outro}` em A Casa Joga: linha que fala de rival nunca sai ali.
   Dito dizer(Fala f, {int? vez, int? alvo, Map<String, String> vars = const {}}) {
     final rival = vez == null ? null : Match.other(vez);
     return Dito(
       f,
       narrador.falar(f, vars: {
         if (vez != null) 'vez': nomes[vez],
-        if (rival != null) 'rival': nomes[rival],
+        if (rival != null) _casa ? 'outro' : 'rival': nomes[rival],
         if (alvo != null) 'alvo': nomes[alvo],
         ...vars,
       }),
@@ -352,22 +525,22 @@ class VozDaMesa {
     return nova;
   }
 
-  /// O que as velas contam depois que [ferido] perdeu alguma, ou ninguém:
-  /// última vela ou virada. Também acerta a voz baixa.
-  Fala? _marco(Match m, [int? ferido]) {
+  /// O que as velas contam depois que alguém de [feridos] perdeu alguma: última vela, e
+  /// de quem, ou virada. Também acerta a voz baixa.
+  (Fala, int?)? _marco(Match m, [List<int> feridos = const []]) {
     narrador.baixo = !m.roundOver && m.lives.contains(1);
     if (m.roundOver) return null;
-    Fala? marco;
+    (Fala, int?)? marco;
     for (var p = 0; p < 2; p++) {
       final o = Match.other(p);
       _desvantagem[p] = max(_desvantagem[p], m.lives[o] - m.lives[p]);
       if (m.lives[p] > 1) _avisou[p] = false;
       if (m.lives[p] == 1 && !_avisou[p] && m.maxLives > 1) {
         _avisou[p] = true;
-        if (p == ferido) marco = m.lives[o] == 1 ? Fala.ultimaVelaDosDois : Fala.ultimaVela;
-      } else if (!_virou && _desvantagem[p] > 1 && m.lives[p] > m.lives[o]) {
+        if (feridos.contains(p)) marco = (!_casa && m.lives[o] == 1 ? Fala.ultimaVelaDosDois : Fala.ultimaVela, p);
+      } else if (!_casa && !_virou && _desvantagem[p] > 1 && m.lives[p] > m.lives[o]) {
         _virou = true;
-        marco ??= Fala.virada;
+        marco ??= (Fala.virada, null);
       }
     }
     return marco;

@@ -13,6 +13,7 @@ import 'package:chumbo/stage/layout.dart';
 import 'package:chumbo/stage/stage.dart';
 import 'package:chumbo/ui/hud/bet.dart';
 import 'package:chumbo/ui/hud/blind_cloth.dart';
+import 'package:chumbo/ui/hud/pair_result.dart';
 import 'package:chumbo/ui/hud/seat_result.dart';
 import 'package:chumbo/ui/hud/slate.dart';
 import 'package:flutter/widgets.dart';
@@ -49,8 +50,9 @@ void main() {
             await Future<void>.value();
           }
         }
-        // Every round starts with one of each contest in front of both.
-        if (d.phase == Phase.turn && laid != m.round) {
+        // Every round starts with one of each contest in front of both. The house
+        // has none of them: there, the contest is the house itself.
+        if (d.phase == Phase.turn && laid != m.round && mode != GameMode.house) {
           laid = m.round;
           for (final p in const [0, 1]) {
             for (final (i, it) in Item.values.where((e) => e.duo).indexed) {
@@ -67,8 +69,8 @@ void main() {
         if ((t += .1) > 1500) fail('stuck in ${d.phase}');
       }
       await tester.pump(const Duration(seconds: 2));
-      expect(find.byType(SeatResult), findsNWidgets(2));
-      if (mode.rounds.any((r) => r.itemsPerLoad > 0)) {
+      expect(find.byType(mode == GameMode.house ? PairResult : SeatResult), findsNWidgets(2));
+      if (mode != GameMode.house && mode.rounds.any((r) => r.itemsPerLoad > 0)) {
         expect(met, containsAll([BetPlaque, SumPlaque, BlindCloth, if (!setup.byLuck) ...[SlateBoard, GoStamp]]));
       }
       await tester.pumpWidget(const SizedBox());

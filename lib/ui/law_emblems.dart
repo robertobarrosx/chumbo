@@ -21,8 +21,8 @@ class LawArt {
 final _cache = <int, LawArt>{};
 
 /// In the order of the laws: dobro, fartura, garrafa, apagao, decor,
-/// indenizacao, trocada, saque, firme, vira.
-LawArt lawArt(int i) => _cache[i % 10] ??= _draw(i % 10);
+/// indenizacao, trocada, saque, firme, vira, troco, silencio.
+LawArt lawArt(int i) => _cache[i % 12] ??= _draw(i % 12);
 
 Path _new() => Path()..fillType = PathFillType.evenOdd;
 Path _turn(Path p, double a, [Offset by = Offset.zero]) => p.transform((Matrix4.translationValues(by.dx, by.dy, 0)..rotateZ(a)).storage);
@@ -204,6 +204,54 @@ LawArt _draw(int i) {
         }
       }
       return LawArt(p, loops);
+    case 10:
+      // One slug comes and another goes back, each into its own flash.
+      final slug = _new()
+        ..moveTo(-26, -19)
+        ..lineTo(14, -19)
+        ..quadraticBezierTo(46, -17, 56, 0)
+        ..quadraticBezierTo(46, 17, 14, 19)
+        ..lineTo(-26, 19)
+        ..close()
+        ..addRect(const Rect.fromLTRB(-18, -19, -13, 19))
+        ..addRect(const Rect.fromLTRB(-8, -19, -3, 19));
+      for (final (y, x) in const [(-13.0, -78.0), (0.0, -96.0), (13.0, -70.0)]) {
+        slug.addPath(_poly([x, y, -52, y - 3.6, -31, y, -52, y + 3.6]), Offset.zero);
+      }
+      final flash = pathOp(PathOperation.difference, _turn(_burst(9, 30, 15), 0, const Offset(70, -30)), _turn(Path()..addOval(Rect.fromCenter(center: Offset.zero, width: 98, height: 54)), 0, const Offset(6, -30)));
+      return LawArt(_twice(_turn(slug, 0, const Offset(0, -30))), _twice(flash));
+    case 11:
+      // A mouth sewn shut.
+      final lip = Path()
+        ..moveTo(-92, -2)
+        ..cubicTo(-62, -20, -38, -47, -17, -44)
+        ..quadraticBezierTo(-6, -42, 0, -35)
+        ..quadraticBezierTo(6, -42, 17, -44)
+        ..cubicTo(38, -47, 62, -20, 92, -2)
+        ..quadraticBezierTo(46, -9, 0, -3)
+        ..quadraticBezierTo(-46, -9, -92, -2)
+        ..close();
+      final thread = _new(), room = Path();
+      for (var k = -2; k <= 2; k++) {
+        final x = k * 27.0, h = 36.0 - k.abs() * 6;
+        thread
+          ..addPath(_poly([x - 9.5, -h, x - 3.5, -h - 3, x + 9.5, h, x + 3.5, h + 3]), Offset.zero)
+          ..addOval(Rect.fromCircle(center: Offset(x - 6.5, -h - 1), radius: 5.4))
+          ..addOval(Rect.fromCircle(center: Offset(x + 6.5, h + 1), radius: 5.4));
+        room
+          ..addPolygon([Offset(x - 14, -h), Offset(x - 1, -h - 5), Offset(x + 14, h), Offset(x + 1, h + 5)], true)
+          ..addOval(Rect.fromCircle(center: Offset(x - 6.5, -h - 1), radius: 9.4))
+          ..addOval(Rect.fromCircle(center: Offset(x + 6.5, h + 1), radius: 9.4));
+      }
+      var clear = Path();
+      for (final m in room.computeMetrics()) {
+        clear = pathOp(PathOperation.union, clear, m.extractPath(0, m.length)..close());
+      }
+      var sewn = _new();
+      for (final m in thread.computeMetrics()) {
+        sewn = pathOp(PathOperation.union, sewn, m.extractPath(0, m.length)..close());
+      }
+      return LawArt(pathOp(PathOperation.difference, _twice(lip), clear), sewn);
     default:
       // The phone, being turned around.
       final phone = _new()

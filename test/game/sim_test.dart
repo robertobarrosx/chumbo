@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,6 +11,7 @@ import '../../tool/sim/bluff.dart';
 import '../../tool/sim/bots.dart';
 import '../../tool/sim/eval.dart';
 import '../../tool/sim/exact.dart';
+import '../../tool/sim/house.dart';
 import '../../tool/sim/solver.dart';
 import '../../tool/sim/wager.dart';
 
@@ -51,6 +53,8 @@ class Watched extends Bot {
   int act(Match m) => _ask(m, bot.act);
   @override
   int spoils(Match m) => _ask(m, bot.spoils);
+  @override
+  bool accuses(Match m) => _ask(m, (m) => bot.accuses(m) ? 1 : 0) == 1;
 
   int _ask(Match m, int Function(Match m) question) {
     final real = [...m.chamber];
@@ -68,13 +72,19 @@ class Watched extends Bot {
 }
 
 void main() {
-  for (final mode in [GameMode.quick, GameMode.classic, GameMode.chaos]) {
-    test('os robôs de ${mode.name} decidem só com o que a pessoa saberia', () {
+  for (final table in [
+    for (final mode in [GameMode.quick, GameMode.classic, GameMode.chaos]) ...[
+      Table(mode),
+      Table(mode, gifts: const {Gift.saint, Gift.watch, Gift.laws}, lawful: mode.plain),
+    ],
+  ]) {
+    test('os robôs de ${table.name} decidem só com o que a pessoa saberia', () {
       final rng = Random(11), weights = Float64List(Eval.size);
       for (var i = 0; i < weights.length; i++) {
         weights[i] = rng.nextDouble() - .5;
       }
-      final solver = Solver(Eval(weights), 2, mode), arena = Arena(Table(mode), rng);
+      // With the letters open a second shell ahead costs minutes, and asks nothing new.
+      final solver = Solver(Eval(weights), table.gifts.isEmpty ? 2 : 1, table.mode), arena = Arena(table, rng);
       var asked = 0;
       final bots = [
         for (final b in [SearchBot(solver), GreedyBot()]) Watched(b, solver, Random(12), () => asked++),
@@ -120,5 +130,19 @@ void main() {
     }
     final t = playWager(all, const [PerfectWager(), PerfectWager()], 40000, 1);
     expect(t.first / t.matches, closeTo(wagerMatch(openers, 3, 3), .01));
+  });
+
+  test('a casa joga: sem itens, a conta exata é a da mesa, e só vence quem se lê', () {
+    double value(Pair pair) {
+      final players = HousePlayers(HouseSolver(pair), Random(3)), t = HouseTally();
+      for (var i = 0; i < 8000; i++) {
+        players.play(items: false, tally: t);
+      }
+      expect(t.won / t.games, closeTo(players.solver.opener, .015), reason: pair.name);
+      return players.solver.opener;
+    }
+
+    final alternate = Pair.fixed.singleWhere((p) => p.name == 'alternam');
+    expect(value(alternate), lessThan(value(Pair.attentive(.85)) - .15));
   });
 }

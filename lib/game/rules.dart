@@ -4,8 +4,9 @@
 /// stage drives it and records every number that was tuned.
 library;
 
-import 'dart:math' show Random, max, min;
+import 'dart:math' show Random, max, min, sqrt;
 
+import 'letters.dart';
 import 'modes.dart';
 import 'results.dart';
 import 'stats.dart';
@@ -15,12 +16,17 @@ export 'results.dart';
 export 'stats.dart';
 
 part 'bluff.dart';
+part 'house.dart';
 part 'wager.dart';
 
 /// What every mode shares: people, candles, trays and the gun.
 abstract class _Board {
   final GameMode mode;
   final Random rng;
+
+  /// What the letters opened so far bring to this match. With none, it is dealt
+  /// and drawn exactly like before there were letters.
+  final Set<Gift> gifts;
 
   /// First match ever on this device: it opens with one live and two blanks.
   final bool lesson;
@@ -42,11 +48,20 @@ abstract class _Board {
   /// The barrel was cut for the next shot. Lasts until that shot or a [Match.load].
   bool sawed = false;
 
+  /// `garrafa`: where the gun stopped, until it fires.
+  int? spun;
+
   /// Player wears cuffs and will miss the next turn.
   final cuffed = [false, false];
 
   /// Player just missed a turn, and cannot be cuffed until they play.
   final immune = [false, false];
+
+  /// Player has a saint up, which takes the next shot at them.
+  final saints = [false, false];
+
+  /// `house`: blue flames still lit.
+  int flames = 0;
 
   final shotsFired = [0, 0], selfBlanks = [0, 0], itemsUsed = [0, 0], damageDealt = [0, 0];
 
@@ -69,11 +84,16 @@ abstract class _Board {
   /// Positions each person has peeked at, one bit each.
   final _seen = [0, 0];
 
-  _Board(this.mode, {Random? rng, this.lesson = false, this.record = true}) : rng = rng ?? Random();
+  _Board(this.mode, {Random? rng, this.lesson = false, this.record = true, Set<Gift> gifts = const {}})
+    : rng = rng ?? Random(),
+      gifts = {...gifts};
 
   RoundConfig get config => mode.rounds[min(round, mode.rounds.length - 1)];
-  bool get roundOver => lives[0] <= 0 || lives[1] <= 0;
-  int get roundWinner => lives[0] > 0 ? 0 : 1;
+  bool get roundOver => lives[0] <= 0 || lives[1] <= 0 || mode.flames > 0 && flames <= 0;
+
+  /// Who won the round. In [GameMode.house], here and in [wins], 0 stands for
+  /// both people and 1 for the house.
+  int get roundWinner => (mode.flames > 0 ? flames <= 0 : lives[0] > 0) ? 0 : 1;
   bool get matchOver => wins[0] >= mode.winsNeeded || wins[1] >= mode.winsNeeded;
   int get matchWinner => wins[0] >= wins[1] ? 0 : 1;
 
@@ -94,9 +114,12 @@ abstract class _Board {
   /// The next live shell takes two candles. Reasons never add up.
   bool get doubled => sawed || late || law == Law.dobro;
 
-  /// Sticks or rope were used and wait to be settled, spoils included: until
-  /// then nobody can shoot or use anything.
-  bool get duel => phase == MatchPhase.sticks || phase == MatchPhase.rope || phase == MatchPhase.take;
+  /// Sticks, rope or watch were used and wait to be settled, spoils included:
+  /// until then nobody can shoot or use anything.
+  bool get duel => switch (phase) {
+    MatchPhase.sticks || MatchPhase.rope || MatchPhase.watch || MatchPhase.take => true,
+    _ => false,
+  };
 
   /// Seconds for the decision at hand; 0 when nothing is burning.
   int get fuseSeconds {
@@ -150,6 +173,16 @@ abstract class _Board {
     return lost;
   }
 
+  /// Sends the current shell through the barrel at [target], whose saint, if one
+  /// is up, takes it. Returns what it was and what it cost.
+  ({Shell shell, int damage, Saint? saint}) _discharge(int target, FinalBlow how) {
+    final strong = doubled, shell = _eject(), live = shell == Shell.live;
+    final saint = !saints[target] ? null : (live ? Saint.held : Saint.fell);
+    sawed = saints[target] = false;
+    spun = null;
+    return (shell: shell, damage: live && saint == null ? _hurt(target, strong ? 2 : 1, how) : 0, saint: saint);
+  }
+
   void _note(
     Deed deed,
     int who, {
@@ -163,6 +196,7 @@ abstract class _Board {
     bool lied = false,
     bool stuck = false,
     List<int>? fingers,
+    Saint? saint,
   }) {
     if (!record) return;
     log.add(
@@ -182,13 +216,14 @@ abstract class _Board {
         lied: lied,
         stuck: stuck,
         fingers: fingers,
+        saint: saint,
       ),
     );
   }
 
   /// Chance that the current shell ends the round for [p], as far as they know.
   double _risk(int p) {
-    if (!record || lives[p] > (doubled ? 2 : 1)) return 0;
+    if (!record || saints[p] || lives[p] > (doubled ? 2 : 1)) return 0;
     return _seen[p] & 1 == 0 ? odds : (chamber.first == Shell.live ? 1 : 0);
   }
 }
@@ -197,19 +232,63 @@ abstract class _Board {
 ///
 /// People are 0 and 1 and never change index, even when a law makes them swap
 /// sides. Every change the rules make on their own is in the returned result.
-class Match extends _Board with _Bluff, _Wager {
+class Match extends _Board with _Bluff, _Wager, _House {
   static const slots = 8;
+
+  /// Target of a shot at the flames, in [GameMode.house].
+  static const house = 2;
   static int other(int p) => 1 - p;
 
-  Match(super.mode, {super.rng, super.lesson, super.record});
+  /// [gifts] is `Ledger.gifts`.
+  Match(super.mode, {super.rng, super.lesson, super.record, super.gifts, bool lawful = false})
+    : _lawful = lawful && mode.plain;
 
-  /// `garrafa`: where the gun stopped, until it fires.
-  int? spun;
+  bool _lawful;
+
+  /// Every load brings a [Law]: always in [GameMode.chaos] and, for who turned
+  /// the switch of `Gift.lawful`, in the plain tables.
+  bool get lawful => mode.laws || _lawful;
 
   /// `saque`: a quick draw must decide who plays before anything else.
   bool drawPending = false;
 
+  /// `silencio`: who has already told on the other person in this load.
+  final accused = [false, false];
+
   final List<Law> _deck = [];
+
+  /// The item and the laws of a letter opened at this table, until they come.
+  Item? _newItem;
+  final List<Law> _newLaws = [];
+
+  /// Those laws, once they came: the first deck does not bring them again.
+  final Set<Law> _taught = {};
+
+  /// Both people have just read a letter, before the first load. Returns whether
+  /// what it brings is already in this match: a new item goes to both trays with
+  /// the first load, the new laws come with the first two, and the switch of
+  /// `Gift.lawful` is on.
+  bool receive(Gift gift) {
+    assert(round == 0 && loads == 0);
+    gifts.add(gift);
+    switch (gift) {
+      case Gift.saint || Gift.watch:
+        final item = gift == Gift.saint ? Item.saint : Item.watch;
+        if (!_dealable(item)) return false;
+        _newItem = item;
+        return true;
+      case Gift.laws:
+        if (!mode.laws && !mode.plain) return false;
+        _newLaws.addAll([Law.troco, Law.silencio]);
+        return true;
+      case Gift.lawful:
+        return _lawful = mode.plain;
+      case Gift.house:
+        return mode == GameMode.house;
+      case Gift.tab || Gift.owners:
+        return true;
+    }
+  }
 
   void startRound({required int first}) {
     turn = first;
@@ -217,8 +296,9 @@ class Match extends _Board with _Bluff, _Wager {
     for (var p = 0; p < 2; p++) {
       lives[p] = maxLives;
       items[p].fillRange(0, slots, null);
-      cuffed[p] = immune[p] = false;
+      cuffed[p] = immune[p] = saints[p] = accused[p] = false;
     }
+    _startHouse();
     chamber.clear();
     sawed = flipped = drawPending = false;
     loads = 0;
@@ -247,6 +327,7 @@ class Match extends _Board with _Bluff, _Wager {
     wins: List.of(wins),
     blow: _blow,
     stats: MatchStats.of(log),
+    house: mode == GameMode.house ? houseBill : null,
   );
 
   // ---------------------------------------------------------------- loading
@@ -256,11 +337,16 @@ class Match extends _Board with _Bluff, _Wager {
     loads++;
     final mended = sawed;
     sawed = flipped = drawPending = false;
+    accused.fillRange(0, 2, false);
     spun = null;
     _seen.fillRange(0, 2, 0);
     if (mode == GameMode.wager) return _newAuction();
 
-    law = mode.laws ? _drawLaw() : null;
+    if (_newLaws.isNotEmpty) {
+      _taught.add(law = _newLaws.removeAt(0));
+    } else {
+      law = lawful ? _drawLaw() : null;
+    }
     if (law == Law.vira) _turnTables();
     final shown = _shells();
     chamber
@@ -268,9 +354,15 @@ class Match extends _Board with _Bluff, _Wager {
       ..addAll(shown);
     if (law != Law.decor) chamber.shuffle(rng);
 
+    final gift = _newItem;
+    _newItem = null;
+    final dealt = [for (var p = 0; p < 2; p++) gift == null ? <Dealt>[] : _deal(p, 1, gift)];
     final consoled = loads == 1 && config.itemsPerLoad > 0 ? _trailing : null;
     final solace = consoled == null ? const <Dealt>[] : _deal(consoled, 1, Item.pliers);
-    final dealt = [_deal(0, config.itemsPerLoad), _deal(1, config.itemsPerLoad)];
+    final ration = mode == GameMode.house ? _ration() : config.itemsPerLoad;
+    for (var p = 0; p < 2; p++) {
+      dealt[p].addAll(_deal(p, ration));
+    }
     if (consoled != null) dealt[consoled].addAll(solace);
     final relit = [0, 0];
     if (law == Law.fartura) {
@@ -295,6 +387,7 @@ class Match extends _Board with _Bluff, _Wager {
       consoled: consoled,
       freed: freed,
       draw: drawPending,
+      gift: gift,
     );
   }
 
@@ -315,7 +408,7 @@ class Match extends _Board with _Bluff, _Wager {
     var live = max(1, total ~/ 2);
     if (total >= 4 && rng.nextDouble() < .3) live += rng.nextBool() ? 1 : -1;
     // With the order known, an even count favours nobody.
-    if (law == Law.decor) live = rng.nextBool() ? 2 : 4;
+    if (law == Law.decor) live = rng.nextBool() || !_spares(2) ? 2 : 4;
     live = live.clamp(1, total - 1);
     final all = [for (var i = 0; i < total; i++) i < live ? Shell.live : Shell.blank];
     return law == Law.decor ? (all..shuffle(rng)) : all;
@@ -340,48 +433,47 @@ class Match extends _Board with _Bluff, _Wager {
     final mine = items[p].nonNulls, duos = mine.where((e) => e.duo).length;
     final free = [
       for (final it in Item.values)
-        if (it.duo
-            ? duos < mode.duos && !mine.contains(it)
-            : mine.where((e) => e == it).length < 2 && !(late && it == Item.saw))
+        if (_dealable(it) &&
+            (it.duo
+                ? duos < mode.duos && !mine.contains(it)
+                : mine.where((e) => e == it).length < 2 && !(late && it == Item.saw)))
           it,
     ];
     return free[rng.nextInt(free.length)];
   }
 
+  /// Whether [it] is out of the drawer and has a place at this table.
+  bool _dealable(Item it) =>
+      switch (it) {
+        Item.saint => gifts.contains(Gift.saint),
+        Item.watch => gifts.contains(Gift.watch),
+        // They would take away the one question that table is about.
+        Item.cuffs => mode != GameMode.house,
+        _ => true,
+      } &&
+      mode.rounds.any((r) => r.itemsPerLoad > 0) &&
+      (!it.duo || mode.duos > 0);
+
   // ------------------------------------------------------------------- turns
 
-  /// Fires at [target]. A blank at oneself keeps the turn.
-  ShotResult shoot(int target) => _fire(target);
+  /// Fires at [target]. A blank at oneself keeps the turn. In [GameMode.house]
+  /// people shoot at themselves or at [house].
+  ShotResult shoot(int target) => mode == GameMode.house ? _face(target) : _fire(target);
 
   /// The fuse ran out: the gun turns on who was deciding, and not even a blank
   /// keeps the turn.
-  ShotResult timeout() => _fire(turn, forced: true);
+  ShotResult timeout() => mode == GameMode.house ? _face(turn, forced: true) : _fire(turn, forced: true);
 
   ShotResult _fire(int target, {bool forced = false}) {
     assert(chamber.isNotEmpty && !roundOver && !duel);
     assert(spun == null || forced || target == spun, 'The gun has already chosen');
     final shooter = turn, self = target == shooter, strong = doubled, risk = _risk(target);
-    final (shell, damage) = _discharge(
+    final (:shell, :damage, :saint) = _discharge(
       target,
       forced ? FinalBlow.timeout : (self ? FinalBlow.self : FinalBlow.rival),
     );
     shotsFired[shooter]++;
     if (!self) damageDealt[shooter] += damage;
-    final keeps = shell == Shell.blank && self && !forced;
-    if (keeps) selfBlanks[shooter]++;
-    var passed = false, broke = false;
-    if (!keeps && !roundOver) {
-      final o = other(shooter);
-      immune[shooter] = false;
-      if (cuffed[o]) {
-        cuffed[o] = false;
-        immune[o] = broke = true;
-      } else {
-        turn = o;
-        passed = true;
-      }
-    }
-    drawPending = law == Law.saque && passed && chamber.isNotEmpty;
     _note(
       Deed.shot,
       shooter,
@@ -391,7 +483,19 @@ class Match extends _Board with _Bluff, _Wager {
       credit: self ? null : shooter,
       risk: risk,
       forced: forced,
+      saint: saint,
     );
+    final returns = law == Law.troco && !self && shell == Shell.live && chamber.isNotEmpty;
+    final back = returns ? _return(target, shooter) : null;
+    final keeps = shell == Shell.blank && self && !forced;
+    if (keeps) selfBlanks[shooter]++;
+    var passed = false, broke = false;
+    if (!keeps && !roundOver) {
+      immune[shooter] = false;
+      passed = _passTurn();
+      broke = !passed;
+    }
+    drawPending = law == Law.saque && passed && chamber.isNotEmpty;
     return ShotResult(
       shell: shell,
       shooter: shooter,
@@ -404,15 +508,42 @@ class Match extends _Board with _Bluff, _Wager {
       forced: forced,
       dealt: _damages(target, damage),
       draw: drawPending,
+      saint: saint,
+      back: back,
     );
   }
 
-  /// Sends the current shell through the barrel. Returns it and what it cost.
-  (Shell, int) _discharge(int target, FinalBlow how) {
-    final strong = doubled, shell = _eject();
-    sawed = false;
-    spun = null;
-    return (shell, shell == Shell.live ? _hurt(target, strong ? 2 : 1, how) : 0);
+  /// Hands the turn over, unless who should get it wears cuffs: then those break
+  /// and it stays. Returns whether it changed hands.
+  bool _passTurn() {
+    final o = other(turn);
+    if (cuffed[o]) {
+      cuffed[o] = false;
+      immune[o] = true;
+      return false;
+    }
+    turn = o;
+    return true;
+  }
+
+  /// `troco`: whoever got the live shell gives [to] the next one at once. That
+  /// one is never returned.
+  ShotResult _return(int from, int to) {
+    final strong = doubled, risk = _risk(to);
+    final (:shell, :damage, :saint) = _discharge(to, FinalBlow.rival);
+    damageDealt[from] += damage;
+    _note(Deed.back, from, target: to, shell: shell, amount: damage, credit: from, risk: risk, saint: saint);
+    return ShotResult(
+      shell: shell,
+      shooter: from,
+      target: to,
+      damage: damage,
+      wasSawed: strong,
+      killed: roundOver,
+      turnPassed: false,
+      cuffsBroke: false,
+      saint: saint,
+    );
   }
 
   /// `indenizacao`: a candle lost to a shot pays two items.
@@ -439,13 +570,21 @@ class Match extends _Board with _Bluff, _Wager {
       case Item.sticks:
         if (stolen) return 'As bandejas já estão trocadas';
         return items[o].nonNulls.isEmpty ? 'Nada para ganhar do outro lado' : null;
+      case Item.saint:
+        return saints[turn] ? 'Você já tem um santinho em pé' : null;
+      case Item.watch:
+        if (law == Law.saque) return 'No saque, só vale o reflexo';
+        if (cuffed[turn]) return 'Você já perde a próxima vez';
+        if (cuffed[o]) return 'Rival já está nas algemas';
+        return immune[o] ? 'Rival acabou de se soltar' : null;
       case Item.magnifier || Item.pliers || Item.coin || Item.rope || Item.blindfold:
         return null;
     }
   }
 
   /// Consumes the item in [slot] of [owner] and applies it for the active
-  /// player. Sticks and rope then wait for [settleSticks] or [settleRope].
+  /// player. Sticks, rope and watch then wait for [settleSticks], [settleRope]
+  /// or [settleWatch].
   ItemResult use(int owner, int slot) {
     final item = items[owner][slot]!;
     assert(blocked(item, stolen: owner != turn) == null);
@@ -483,6 +622,12 @@ class Match extends _Board with _Bluff, _Wager {
         return ItemResult(item);
       case Item.rope:
         phase = MatchPhase.rope;
+        return ItemResult(item);
+      case Item.saint:
+        saints[me] = true;
+        return ItemResult(item);
+      case Item.watch:
+        phase = MatchPhase.watch;
         return ItemResult(item);
     }
   }
@@ -542,9 +687,9 @@ class Match extends _Board with _Bluff, _Wager {
       return null;
     }
     final loser = other(winner), strong = doubled, risk = _risk(loser);
-    final (shell, damage) = _discharge(loser, FinalBlow.rope);
+    final (:shell, :damage, :saint) = _discharge(loser, FinalBlow.rope);
     damageDealt[winner] += damage;
-    _note(Deed.rope, turn, target: loser, shell: shell, amount: damage, credit: winner, risk: risk);
+    _note(Deed.rope, turn, target: loser, shell: shell, amount: damage, credit: winner, risk: risk, saint: saint);
     return ShotResult(
       shell: shell,
       shooter: winner,
@@ -556,45 +701,83 @@ class Match extends _Board with _Bluff, _Wager {
       cuffsBroke: false,
       rope: true,
       dealt: _damages(loser, damage),
+      saint: saint,
     );
+  }
+
+  /// The watch is over: when each person let go, in milliseconds from the
+  /// signal, or null for who was still holding at [watchLimit]. Whoever is
+  /// further from [watchGoal] misses the next turn as if in cuffs.
+  ///
+  /// What counts is what the table shows, in hundredths of a second.
+  WatchResult settleWatch(int? ms0, int? ms1) {
+    assert(phase == MatchPhase.watch);
+    phase = MatchPhase.idle;
+    final times = [
+      for (final ms in [ms0, ms1]) ms == null || ms >= watchLimit ? null : (ms / 10).round() * 10,
+    ];
+    final [a, b] = [for (final t in times) t == null ? watchLimit : (t - watchGoal).abs()];
+    final loser = (a - b).abs() <= watchTie ? null : (a > b ? 0 : 1);
+    if (loser != null) cuffed[loser] = true;
+    _note(
+      Deed.watch,
+      turn,
+      credit: loser == null ? null : other(loser),
+      fingers: [for (final t in times) t ?? watchLimit],
+    );
+    return WatchResult(times, loser);
   }
 
   // -------------------------------------------------------------------- laws
 
-  /// Laws that need no explaining, for the first load.
-  static const _openers = {Law.dobro, Law.garrafa, Law.indenizacao};
+  /// Laws that need no explaining, for the first load of a match. The plain
+  /// tables open with too few candles for the first one, and get another.
+  late final _openers = {Law.dobro, Law.garrafa, Law.indenizacao, if (!mode.laws) Law.fartura};
 
   /// Next card of the deck. One that cannot be played now goes to the bottom;
   /// when nothing left can, which takes 8 loads or more, a new deck joins it.
   Law _drawLaw() {
-    if (loads == 1) _deck.clear();
+    if (loads == 1 && round == 0) _deck.clear();
     while (true) {
       for (var n = _deck.length; n > 0; n--) {
         final card = _deck.removeAt(0);
         if (_fits(card)) return card;
         _deck.add(card);
       }
-      _deck.addAll([...Law.values]..shuffle(rng));
+      _deck.addAll([
+        for (final l in Law.values)
+          if (l != Law.troco && l != Law.silencio || gifts.contains(Gift.laws) && !_taught.contains(l)) l,
+      ]..shuffle(rng));
+      _taught.clear();
     }
   }
 
   bool _fits(Law card) {
-    if (loads == 1) return _openers.contains(card);
+    if (loads == 1 && round == 0 && !_openers.contains(card)) return false;
     return switch (card) {
-      Law.dobro => !late,
-      Law.vira => loads >= 3 && lives[0] != lives[1],
+      Law.dobro => !late && _spares(3),
+      Law.trocada => mode.laws || config.itemsPerLoad > 0,
+      Law.decor => _spares(1),
+      Law.vira => loads >= 3 && lives[0] != lives[1] && _spares(1),
       Law.saque => law != Law.firme,
       Law.firme => law != Law.saque,
       _ => true,
     };
   }
 
-  /// `vira`: candles, items and cuffs change owners; the turn stays.
+  /// Whether both people would live through [hits] live shells. The plain tables
+  /// have few candles, and there a law must not kill before one can play: with
+  /// the order known, two people just hand each other the live shells, and with
+  /// the candles swapped somebody may find themselves with the last one.
+  bool _spares(int hits) => mode.laws || min(lives[0], lives[1]) > hits * (late ? 2 : 1);
+
+  /// `vira`: candles, items, cuffs and saints change owners; the turn stays.
   void _turnTables() {
     void swap<T>(List<T> pair) => pair.setAll(0, [pair[1], pair[0]]);
     swap(lives);
     swap(cuffed);
     swap(immune);
+    swap(saints);
     for (var i = 0; i < slots; i++) {
       final mine = items[0][i];
       items[0][i] = items[1][i];
@@ -635,5 +818,25 @@ class Match extends _Board with _Bluff, _Wager {
     lives[p]--;
     _note(Deed.flinch, p, amount: 1);
     return 1;
+  }
+
+  /// `silencio`: whether [p] may say that the other person talked. Only who
+  /// waits can, once per load.
+  bool canAccuse(int p) =>
+      law == Law.silencio &&
+      p != turn &&
+      !accused[p] &&
+      phase == MatchPhase.idle &&
+      chamber.isNotEmpty &&
+      !roundOver;
+
+  /// `silencio`: [p] says so, nobody checks, and the turn is theirs. The gun
+  /// stays as it is, saw and coin included.
+  Accusation accuse(int p) {
+    assert(canAccuse(p));
+    accused[p] = true;
+    _note(Deed.accuse, p, target: other(p));
+    final passed = _passTurn();
+    return (by: p, turnPassed: passed, cuffsBroke: !passed);
   }
 }

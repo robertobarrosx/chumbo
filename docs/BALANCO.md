@@ -1,6 +1,6 @@
 # CHUMBO: balanço e uso das regras
 
-Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra lê o resto: o que foi medido, o que mudou em relação aos documentos e como medir de novo. Vale para os nove itens da v2, com Palitinho, Corda e Venda.
+Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra lê o resto: o que foi medido, o que mudou em relação aos documentos e como medir de novo. Vale para a v7: seis mesas, onze itens, doze leis e as sete cartas do `CARTAS.md`.
 
 ## Resumo
 
@@ -18,12 +18,13 @@ Metas: de 49% a 53% para quem começa, 2ª pessoa agindo em pelo menos 97% dos r
 
 ## Como o palco usa
 
-Importe só `lib/game/rules.dart`. Pessoa é sempre 0 ou 1 e nunca muda de índice. O palco **anima os objetos devolvidos**, nunca compara estados: tudo o que as regras fazem sozinhas está no resultado, na ordem em que deve aparecer.
+Importe `lib/game/rules.dart`, e `letters.dart` para os presentes. Pessoa é sempre 0 ou 1 e nunca muda de índice. O palco **anima os objetos devolvidos**, nunca compara estados: tudo o que as regras fazem sozinhas está no resultado, na ordem em que deve aparecer.
 
 ### Laço comum: `classic`, `quick`, `chaos`
 
 ```dart
-final m = Match(mode, lesson: primeiraPartidaDoAparelho);
+final m = Match(mode, lesson: primeiraPartidaDoAparelho,
+    gifts: caderneta.gifts, lawful: caderneta[Option.lawful]);
 var starter = vencedorDoSaque;
 while (!m.matchOver) {
   m.startRound(first: m.nextStarter ?? starter);
@@ -43,10 +44,37 @@ while (!m.matchOver) {
 final fim = m.summary();                        // resultado, caderneta
 ```
 
+- `lawful` põe uma lei em cada carga de `quick` e `classic`; nas outras mesas não faz nada. `m.lawful` diz se esta partida tem leis.
 - `m.thought(tempo)`: chame antes de cada `use`, `shoot`, `raise`, `bluffSay` etc. com o tempo que a pessoa levou. Alimenta "maior hesitação".
 - Reinicie o pavio depois de **cada** `use` e **cada** tiro. *Cobrar* (modos sem relógio): `claimAfterSeconds` (25) e `claimFuseSeconds` (10), depois `timeout()`.
 - Caixa da espiada: `m.knownBy(p)` lista `(posição a partir de 1, tipo atual)` de tudo o que `p` já viu e ainda está na arma. Já anda com a câmara e já inverte com a moeda.
 - "Contagem sempre à vista": `m.liveLeft` (CHEIOS como foram carregados) e `m.chamber.length`; se `m.flipped`, o cartucho da vez foi invertido por moeda e ninguém sabe para que lado a conta foi. Não mostre em *Apagão*.
+
+#### Cartas e presentes
+
+O que cada carta abriu entra na partida por `gifts`. Sem presente nenhum, a mesma semente dá a mesma partida da v6, jogada por jogada: `test/game/v6_test.dart` confere 600.
+
+```dart
+if (caderneta.due case final carta?) {          // uma por partida, antes do saque
+  caderneta.openLetter();                       // quando os dois viram a folha
+  final jaVale = m.receive(carta);              // o que o cartão pode prometer
+}
+```
+
+| Carta aberta agora | `receive` devolve `true` em | Nesta partida |
+|---|---|---|
+| Santinho | `quick`, `classic`, `chaos`, `house` | um em cada bandeja já na primeira carga, mesmo no round sem itens: `LoadInfo.gift` |
+| Relógio | `quick`, `classic`, `chaos` | o mesmo |
+| Chumbo trocado e Silêncio | `quick`, `classic`, `chaos` | uma em cada uma das duas primeiras cargas, nessa ordem. Depois a mesa volta ao normal: em `chaos`, o primeiro baralho não repete as duas |
+| A Casa Joga | `house` | é outra mesa: vale na partida que for jogada nela |
+| Com leis | `quick`, `classic` | uma lei por carga |
+| Fiado, O bar é de vocês | todas | as regras não mudam |
+
+#### Santinho e Relógio
+
+- **Santinho**: age no `use`. `m.saints[p]` diz quem tem um em pé. O próximo tiro em `p`, venha de onde vier, traz `saint` no resultado: `held` (era CHEIO, queimou no lugar da vela, `damage` 0) ou `fell` (era VAZIO, caiu à toa).
+- **Relógio**: `use` deixa `m.phase == MatchPhase.watch` e `m.duel` em `true`. O palco mede e chama `final w = m.settleWatch(ms0, ms1)`, em milissegundos desde o sinal, `null` para quem ainda segurava. `w.times` volta arredondado em centésimos: é o que a mesa mostra e o que as regras comparam. `w.loser` já está com as algemas (`m.cuffed`), com a mesma cena delas; `null` é empate. Os números são `watchGoal`, `watchTie` e `watchLimit`.
+- Nenhum dos dois passa a vez: a pessoa continua com a arma.
 
 #### Palitinho, Corda e Venda
 
@@ -79,11 +107,12 @@ switch (m.phase) {
 | Campo | O que animar |
 |---|---|
 | `mended` | o cano serrado sem uso é consertado (a serra se perdeu). `m.sawed` continua `true` até o `load()`, então o cano segue cortado enquanto a câmara está vazia |
-| `law` | carta da lei (`null` fora de `chaos`) |
-| `turned` | *Vira a mesa*: velas, itens e algemas trocaram de pessoa. Tudo o que vem depois já está no novo dono |
+| `law` | carta da lei (`null` quando a carga não tem) |
+| `turned` | *Vira a mesa*: velas, itens, algemas e santinhos trocaram de pessoa. Tudo o que vem depois já está no novo dono |
 | `lateStarted` | começa a madrugada: a casa serra o cano até o fim do round (`m.late` continua `true`) |
 | `shown` | cartuchos. CHEIOS primeiro, ou a ordem real se `ordered` (*De cor*). Se `hidden` (*Apagão*), mostre só `shown.length` |
 | `live`, `blank` | contagem (não mostrar se `hidden`) |
+| `gift` | o item da carta que acabou de abrir: é o primeiro de `dealt[p]` nos dois lados |
 | `dealt[p]` | itens entregues a `p`: `(slot, item)`, extras no fim |
 | `consoled` | quem perdeu o round anterior e está atrás no placar: ganhou um *Alicate* por conta da casa, o último de `dealt[consoled]`. `null` no round que decide a partida |
 | `relit[p]` | velas reacesas (*A casa paga*) |
@@ -99,7 +128,9 @@ switch (m.phase) {
 | `skipped` | VAZIOS cuspidos antes do tiro (só no troco de `wager`) |
 | `shell`, `shooter`, `target`, `damage` | o tiro. `damage` é 0, 1 ou 2, já limitado às velas que restavam |
 | `wasSawed` | o CHEIO valia dois (serra, madrugada ou *Dose dupla*). Depois do tiro use `m.sawed` para o sprite; em madrugada e *Dose dupla* o visual serrado fica (`m.doubled`) |
-| `killed` | última vela: o round acabou e o resto da câmara foi descartado |
+| `saint` | o que houve com o santinho de `target`: `held`, `fell` ou `null` se não havia |
+| `back` | *Chumbo trocado*: a arma gira na hora e dispara outro `ShotResult`, de quem levou em quem atirou. Mostre inteiro antes dos campos abaixo |
+| `killed` | última vela de `target`: o round acabou e o resto da câmara foi descartado. Se houver `back`, olhe também `back.killed`: a devolução pode ter apagado a última de `shooter` |
 | `cuffsBroke` | as algemas de `1 - shooter` quebram e `shooter` segue na vez |
 | `turnPassed` | a luz atravessa a mesa até `m.turn` |
 | `dealt` | *Indenização*: itens entregues a `target` |
@@ -116,6 +147,8 @@ switch (m.phase) {
 | `saque` | veja `draw` acima |
 | `firme` | depois do tiro, `m.flinch(p)` para cada pessoa que tremeu; devolve velas perdidas (0 ou 1). Não use após `timeout()` |
 | `vira` | alterne `flipped` (só frente a frente) ao ver `info.turned` |
+| `troco` | nada a chamar: veja `back` acima |
+| `silencio` | se `m.canAccuse(p)`, quem espera pode acusar: `m.accuse(p)` devolve `(by, turnPassed, cuffsBroke)`. A vez é de quem acusou. Se essa pessoa estava nas algemas, elas quebram e a vez não muda. Uma vez por pessoa em cada carga; serra e moeda continuam no cano. Reinicie o pavio |
 | demais | nada além dos campos de `LoadInfo` e `ShotResult` |
 
 ### `bluff`
@@ -161,11 +194,35 @@ m.finishRound(); m.summary();
 
 Depois de cada carga `m.phase` volta a `idle` e `m.turn` já é quem perdeu a vela, que abre a próxima. `m.bids` guarda `(pessoa, lance)`; `m.pullsLeft` é o contador da cena. Com 1 vela de cada lado: ÚLTIMA VELA.
 
+### `house`
+
+```dart
+m.startRound(first: starter);
+while (!m.roundOver) {
+  if (m.houseTurn) {
+    final s = m.houseAsks();                    // s[p] é o cartucho de p: mostre a p só s[1 - p]
+    final r = m.houseFront(entrou0, entrou1);   // pavio de m.fuseSeconds (6)
+  } else {
+    if (m.chamber.isEmpty) m.load();
+    // itens das duas bandejas: m.use(dono, slot), se m.blocked(item, stolen: dono != m.turn) == null
+    // m.shoot(Match.house) ou m.shoot(m.turn); pavio acabou: m.timeout()
+  }
+}
+m.finishRound(); m.summary();
+```
+
+- Disputas na sorte: no lugar dos polegares, `final [a, b] = m.houseDraws()`, e depois `m.houseFront(a, b)`.
+- Alguém soltou cedo demais: `m.houseTakesBack()` recolhe os dois cartuchos, e a Casa pergunta de novo com outros. Só uma vez por partida: depois devolve `false`, e vale o que cada pessoa fez.
+- `m.flames` são as chamas acesas da fileira `m.row` (0 ou 1); `m.flamesLeft` soma a que ainda vem.
+- Depois do tiro de uma pessoa a vez já é da outra. `m.houseTurn` diz se antes disso vem a pergunta: não vem depois de um VAZIO em si, que mantém a vez, nem depois do tiro que apaga a primeira fileira (`m.relit`).
+- `HouseResult`: `stepped` e `shells` por pessoa; `alone` (quem entrou sem companhia, ou `null`); `damage` e `saints` por pessoa; `back` (o cartucho que voltou nas chamas) e `flames` (quantas ele apagou, 0 ou 1); `lit` (chama que a Casa reacendeu porque não entrou exatamente uma pessoa); `inTune` (entrou só a pessoa certa); `relit` (acabou a primeira fileira, a segunda está acesa); `killed`.
+- `m.summary().house` é a conta única. `won`; `row` e `flames` (onde parou); `asked`, `inTune` e `strangers` (o que duas moedas teriam feito com os mesmos cartuchos); `stepped`, `crashes` e `blanks` (quantas vezes cada pessoa entrou, entraram as duas, ninguém entrou); `tune` (o jeito da dupla); `missed` (quem devia ter entrado na última pergunta). `winner` 0 são as duas pessoas, 1 é a Casa.
+
 ### Fim de partida
 
 `MatchSummary`: `mode`, `winner`, `rounds`, `wins`, `blow` (`self`, `rival`, `fear`, `silence`, `rope`, `timeout`), `lies`, `stuckLies` e `stats`.
-`stats[p]`: `shots`, `hits` (CHEIO no outro lado), `selfHits`, `selfBlanks`, `damage` (velas que o outro lado perdeu por sua causa, contando corda, medo e lances duvidados), `duelsWon` (palitinhos e cordas vencidos, não importa quem usou), `items` (por tipo) e `itemsUsed`, `bestStreak` (tiros seguidos que saíram como a pessoa queria), `comebacks` e `widestComeback` (rounds vencidos depois de estar 2 ou mais velas atrás), `closestCall` (maior risco, de 0 a 1, de perder o round num tiro que saiu VAZIO), `longestThought`, `timeouts`, `lies`, `stuckLies`.
-O tiro da Corda não entra em `shots`, `hits`, `selfHits` nem `bestStreak`: ninguém escolheu o alvo.
+`stats[p]`: `shots`, `hits` (CHEIO no outro lado), `selfHits`, `selfBlanks`, `damage` (velas que o outro lado perdeu por sua causa, contando corda, medo e lances duvidados), `duelsWon` (palitinhos, cordas e relógios vencidos, não importa quem usou), `saintsHeld` e `saintsFell` (santinhos que seguraram um CHEIO e que caíram à toa), `closestCount` (menor erro no Relógio, em milissegundos), `items` (por tipo) e `itemsUsed`, `bestStreak` (tiros seguidos que saíram como a pessoa queria), `comebacks` e `widestComeback` (rounds vencidos depois de estar 2 ou mais velas atrás), `closestCall` (maior risco, de 0 a 1, de perder o round num tiro que saiu VAZIO), `longestThought`, `timeouts`, `lies`, `stuckLies`.
+O tiro da Corda e a devolução do Chumbo trocado não entram em `shots`, `hits`, `selfHits` nem `bestStreak`: ninguém escolheu o alvo. As velas que eles tiram contam em `damage`.
 `m.log` é o registro completo, só cresce e vira JSON (`GameEvent.toJson`).
 
 ### Caderneta e ajustes
@@ -173,12 +230,16 @@ O tiro da Corda não entra em `shots`, `hits`, `selfHits` nem `bestStreak`: ning
 ```dart
 final caderneta = await Ledger.open(PrefsStore());   // lib/game/ledger.dart e ledger_prefs.dart
 caderneta.page('Ana', 'José');                       // em qualquer ordem, sem ligar para acento ou caixa
-caderneta.record(m, nomes, bestReaction: [231, null]); // uma vez, depois do último finishRound
+caderneta.record(m, nomes, bestReaction: [231, null], stake: 'lavar a louça'); // uma vez, no fim
 caderneta[Option.music] = false;                     // já grava
 ```
 
 - `record` devolve a `Page`, ou `null` para visita (nome em branco, "Visita" ou o mesmo nome dos dois lados). `page.holder` e `page.streak`: quem está com a cápsula e quantas seguidas; `page.broken`: tamanho da sequência que acabou agora (3 ou mais é jejum quebrado); `page.pending`: quem tem revanche a cobrar, até `clearPending(page)`.
-- `record`, `clearPending`, `erase` e as opções gravam sozinhos. Depois de mexer em `hints`, `names` ou `lastMode`, chame `save()`.
+- **Cartas**: `due` é a carta que espera, `matchesToNext` diz quantas partidas faltam (`null` depois da sétima) e `openLetter()` abre a da vez. `opened` conta as abertas, `night` é a data da sétima e `owners` são os nomes do anel. `gifts` é o que passar a `Match`; com `Option.openDrawer`, tudo.
+- **Fiado**: `stake` é o que quem perder vai dever. `page.debts` são as dívidas abertas (`what`, `times`, `at`), com `page.debtor(d)` e `page.creditor(d)`; `settle(page, d)` risca uma vez. A mesma aposta entre as mesmas duas pessoas é dobro ou nada: quem deve perdeu, conta mais uma; ganhou, some inteira. Outra aposta abre outra linha e não mexe na antiga; partida sem aposta não mexe em nada.
+- `caderneta.owed` (`who`, `what`, `times`) é o que a última partida fez com a aposta, para a conta final: `times` 0 é dívida que acabou de sumir. Vale também para visitas, que não têm página: ponha `null` quando elas levantarem.
+- **Contra a Casa** ninguém ganha de ninguém: não há aposta, e cápsula, sequência e revanche ficam como estavam. A página soma `houseWon`, `houseLost`, `asked` e `inTune`.
+- `record`, `openLetter`, `settle`, `owners`, `clearPending`, `erase` e as opções gravam sozinhos. Depois de mexer em `hints`, `names` ou `lastMode`, chame `save()`.
 - Dado corrompido nunca derruba o jogo: campo ilegível some sozinho, página ilegível some sem levar as outras.
 
 ## O que mudou em relação aos documentos

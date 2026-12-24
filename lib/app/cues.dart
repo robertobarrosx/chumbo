@@ -47,4 +47,8 @@ void wireCues(GameAudio audio, Haptics hap) {
         hap.tick();
     }
   };
+  UiSounds.onSound = (name, k) {
+    audio.play(name, vol: k);
+    name.startsWith('drawer') ? hap.clunk() : hap.tick();
+  };
 }

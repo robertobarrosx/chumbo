@@ -21,7 +21,7 @@ class GameAssets {
   late final ui.Image dot;
 
   static const _shaders = [
-    'table', 'sprite', 'plain', 'flame', 'smoke', 'flash', 'ring', 'overlay', 'post', 'menu', //
+    'table', 'sprite', 'seal', 'plain', 'flame', 'smoke', 'flash', 'ring', 'overlay', 'post', 'menu', //
   ];
   static const menuLayers = ['menu_lamp', 'menu_can_near', 'menu_can_far', 'menu_red'];
 
@@ -29,6 +29,7 @@ class GameAssets {
     for (final t in ['table_a', 'table_l1', 'table_l2', ...menuLayers]) '$t.jpg',
     'menu_depth.webp',
     'logo.webp',
+    'seal.webp',
     for (final s in [
       'gun', 'gun_sawed', 'pump', //
       for (final i in Item.values) 'item_${i.name}',
@@ -36,6 +37,7 @@ class GameAssets {
         for (final x in ['', '_spent']) 'shell_$k$x',
       'coin_lead', 'coin_skull', 'candle_a', 'candle_b', 'candle_c', 'cuffs_shut',
       'stick', 'stick_burnt', 'rope_knot', 'rope_end_a', 'rope_end_b',
+      'watch_dial', 'watch_hand', 'saint_up', 'cup', 'cup_broken',
     ])
       for (final x in ['', '_n', '_sh']) '$s$x.webp',
     for (final s in [
@@ -44,12 +46,21 @@ class GameAssets {
       'coin_spin', 'coin_spin_back', 'cuffs_snap',
       'card_back', 'card_live', 'card_blank',
       'candle_a_glow', 'candle_b_glow', 'candle_c_glow',
-      'rope_strand', 'blind_cloth',
+      'rope_strand', 'blind_cloth', 'cup_glow',
       for (var i = 1; i <= 4; i++) 'decal_hole_$i',
       for (var i = 1; i <= 2; i++) 'decal_crack_$i',
       for (var i = 1; i <= 3; i++) 'decal_blood_$i',
     ])
       '$s.webp',
+  ];
+
+  /// What only a letter of the drawer needs. It is big, it is seen seven times
+  /// in a lifetime, and there is time to [bring] it once one waits.
+  static List<String> get letterFiles => [
+    for (final s in ['env', 'seal', 'seal_l', 'seal_r', 'letter_paper'])
+      for (final x in ['', '_n', '_sh'])
+        if (s != 'letter_paper' || x.isEmpty) '$s$x.webp',
+    'env_open.webp', 'env_open_sh.webp', 'seal_cracks.webp',
   ];
 
   static Future<GameAssets> load({ValueChanged<double>? onProgress}) async {
@@ -64,24 +75,35 @@ class GameAssets {
     a.passes = await _json('passes');
     a.menu = await _json('menu');
     a.aim = await _json('gun_aim');
-    final queue = files.toList();
     var done = 0;
+    await a.bring(files, onEach: () => onProgress?.call(++done / files.length));
+    return a;
+  }
+
+  /// Decodes whatever of [names] is not here yet.
+  Future<void> bring(List<String> names, {VoidCallback? onEach}) async {
+    final queue = [for (final f in names) if (!_asked.contains(f)) f];
+    _asked.addAll(queue);
     Future<void> worker() async {
       while (queue.isNotEmpty) {
-        final f = queue.removeLast();
-        final key = f.substring(0, f.indexOf('.'));
+        final f = queue.removeLast(), key = f.substring(0, f.indexOf('.'));
         try {
-          a._img[key] = await _decode('assets/img/$f');
+          _img[key] = await _decode('assets/img/$f');
+          // Whoever drew it before it came was holding an empty picture.
+          for (final made in ['lit $key', 'plain $key', if (key.startsWith('seal')) 'seal']) {
+            _made.remove(made);
+          }
         } catch (e) {
           debugPrint('CHUMBO asset $f: $e');
         }
-        onProgress?.call(++done / files.length);
+        onEach?.call();
       }
     }
 
     await Future.wait([for (var i = 0; i < 4; i++) worker()]);
-    return a;
   }
+
+  final _asked = <String>{};
 
   static Future<Map<String, dynamic>> _json(String name) async {
     try {
@@ -146,6 +168,15 @@ class GameAssets {
       ..setImageSampler(1, _img['${k}_n'] ?? _flat, filterQuality: ui.FilterQuality.medium),
   );
 
+  /// Shader for the wax of a letter, whose cracks come from a picture of their own.
+  ui.FragmentShader seal() => _own(
+    'seal',
+    () => _prog['seal']!.fragmentShader()
+      ..setImageSampler(0, image('seal'), filterQuality: ui.FilterQuality.medium)
+      ..setImageSampler(1, _img['seal_n'] ?? _flat, filterQuality: ui.FilterQuality.medium)
+      ..setImageSampler(2, image('seal_cracks'), filterQuality: ui.FilterQuality.medium),
+  );
+
   /// Shader for a sheet or sprite without one.
   ui.FragmentShader plain(String k) => _own('plain $k', () => _prog['plain']!.fragmentShader()..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium));
 
@@ -177,6 +208,16 @@ class GameAssets {
   }
 
   double pass(String k) => ((passes[k] ?? 4) as num).toDouble();
+
+  /// What the whole picture of [k] takes of the table, in table pixels: one
+  /// frame of it, for a sheet.
+  ui.Size frame(String k, ui.Size other) {
+    final about = (props['sprites'] as Map?)?[k] ?? (props['sheets'] as Map?)?[k];
+    return switch ((about as Map?)?['units']) {
+      [final num w, final num h] => ui.Size(w * 100, h * 100),
+      _ => other,
+    };
+  }
 
   /// Wick tip and base of a candle, relative to the sprite size.
   ({ui.Offset wick, ui.Offset base}) candle(String k) {

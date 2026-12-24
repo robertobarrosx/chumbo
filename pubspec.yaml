@@ -33,9 +33,13 @@ flutter:
         - asset: assets/fonts/Bitter-Variable.ttf
         - asset: assets/fonts/Bitter-Italic-Variable.ttf
           style: italic
+    - family: HomemadeApple
+      fonts:
+        - asset: assets/fonts/HomemadeApple-Regular.ttf
   shaders:
     - shaders/table.frag
     - shaders/sprite.frag
+    - shaders/seal.frag
     - shaders/plain.frag
     - shaders/flame.frag
     - shaders/smoke.frag

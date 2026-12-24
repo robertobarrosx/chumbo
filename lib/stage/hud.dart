@@ -3,6 +3,7 @@ import 'dart:math' show max;
 import 'package:flutter/widgets.dart';
 
 import '../content/roteiro.dart';
+import '../game/letters.dart';
 import '../game/rules.dart';
 import '../ui/core_space.dart';
 import '../ui/bakery.dart';
@@ -14,10 +15,12 @@ import '../ui/hud/bet.dart';
 import '../ui/hud/blind_cloth.dart';
 import '../ui/hud/bluff.dart';
 import '../ui/hud/caption.dart';
+import '../ui/hud/front_panel.dart';
 import '../ui/hud/item_card.dart';
 import '../ui/hud/law_card.dart';
 import '../ui/hud/moon_pads.dart';
 import '../ui/hud/pause.dart';
+import '../ui/hud/pair_result.dart';
 import '../ui/hud/peek_pad.dart';
 import '../ui/hud/question_card.dart';
 import '../ui/hud/round_banner.dart';
@@ -27,7 +30,11 @@ import '../ui/hud/shell_count.dart';
 import '../ui/hud/slate.dart';
 import '../ui/hud/thumb_mark.dart';
 import '../ui/hud/wager.dart';
+import '../ui/letters/gift_card.dart';
+import '../ui/letters/letter_sheet.dart';
+import '../ui/letters/stake_sheet.dart';
 import '../ui/motion.dart' show Arrival, Entrance, HudSlot;
+import 'clock_duel.dart';
 import 'director.dart';
 import 'eyes_shut.dart';
 import 'layout.dart';
@@ -35,6 +42,7 @@ import 'quick_draw.dart';
 import 'rope_tug.dart';
 import 'stage.dart';
 import 'stage_painter.dart';
+import 'step_in.dart';
 import 'sticks_duel.dart';
 
 /// Everything drawn over the table that people read or press: one identical
@@ -145,8 +153,11 @@ class _Contest extends StatelessWidget {
 abstract final class Choices {
   static const claim = Choice(Rotulo.cobrar, Rotulo.cobrarDetalhe, PadTone.brass);
   static const claimTap = Choice(Rotulo.cobrar, Rotulo.cobrarToque, PadTone.brass);
+  static const accuse = Choice(Rotulo.falou, Rotulo.falouDetalhe, PadTone.brass);
+  static const accuseTap = Choice(Rotulo.falou, Rotulo.falouToque, PadTone.brass);
   static const spin = Choice(Rotulo.girar, Rotulo.girarDetalhe, PadTone.brass, arrow: MoonArrow.spin);
   static const rival = Choice('NO RIVAL', 'A vez passa', PadTone.wax, arrow: MoonArrow.up);
+  static const house = Choice(Rotulo.naCasa, Rotulo.naCasaDetalhe, PadTone.wax, arrow: MoonArrow.up);
   static const self = Choice('EM VOCÊ', 'Vazio: jogue de novo', PadTone.lead, arrow: MoonArrow.down);
   static const full = Choice(Rotulo.ehCheio, Rotulo.palavraDetalhe, PadTone.brass);
   static const empty = Choice(Rotulo.ehVazio, Rotulo.palavraDetalhe, PadTone.brass);
@@ -161,6 +172,7 @@ abstract final class Choices {
     GameMode.bluff => const [(full, empty), (giveBack, face)],
     GameMode.wager => [(null, bid(1)), (doubt, bid(2)), (doubt, null), (null, pull(2)), (null, pull(1))],
     GameMode.chaos => const [(rival, self), (spin, null)],
+    GameMode.house => const [(house, self)],
     _ => const [(rival, self)],
   };
 }
@@ -199,10 +211,13 @@ class _LitState extends State<_Lit> {
   }
 
   void _read() {
-    // The bill of the winner shines; the other has to be readable all the same.
+    // The bill of the winner shines; the other has to be readable all the same,
+    // and so does what people read before there are candles.
     final floor = switch (widget.d.ending) {
-      null => widget.floor,
-      final e => e.winner == widget.d.personAt(widget.side) ? 1.0 : .62,
+      null => widget.d.letter != null || widget.d.staking != null ? .86 : widget.floor,
+      // Both read the same one, and lost it together.
+      MatchSummary(house: HouseBill(won: false)) => .8,
+      _ => widget.d.wins(widget.d.personAt(widget.side), widget.d.ending!.winner) ? 1.0 : .62,
     };
     final v = max(floor, widget.d.stage.edgeLight(widget.side)) * 20;
     if ((v - _level).abs() > .75) setState(() => _level = v.round());
@@ -337,10 +352,13 @@ abstract class _Side extends StatelessWidget {
 
   /// The two halves of whatever this person can decide right now.
   (Choice?, Choice?) get choices {
-    if (!asked) return (d.canClaim ? (d.setup.tapToArm ? Choices.claimTap : Choices.claim) : null, null);
+    if (!asked) {
+      final tap = d.setup.tapToArm, claim = d.canClaim ? (tap ? Choices.claimTap : Choices.claim) : null;
+      return d.canAccuse ? (tap ? Choices.accuseTap : Choices.accuse, claim) : (claim, null);
+    }
     return switch (d.phase) {
       Phase.turn when m.law == Law.garrafa => (Choices.spin, null),
-      Phase.turn => (Choices.rival, Choices.self),
+      Phase.turn => (m.mode == GameMode.house ? Choices.house : Choices.rival, Choices.self),
       Phase.word => (Choices.full, Choices.empty),
       Phase.answer => (Choices.giveBack, Choices.face),
       Phase.bid => (m.bid > 0 ? Choices.doubt : null, d.pick <= m.maxBid && d.pick >= m.minBid ? Choices.bid(d.pick) : null),
@@ -359,7 +377,12 @@ abstract class _Side extends StatelessWidget {
   /// middle of the table, the best place first. Often there is none: no word is
   /// worth hiding what somebody reads, holds, aims with or chooses from.
   List<double> get room {
+    // The table counts out loud over the dial, while there is nothing on it.
+    if (d.clock case final c? when d.ending == null) return c.state == ClockState.done || c.state == ClockState.luck ? const [] : const [214];
+    // Under the window of the question, or under what came of it.
+    if ((d.front != null || d.stepped != null || d.slip != null) && d.ending == null) return d.gunUp ? const [] : const [365];
     if (d.ending != null || d.question?.to == p || d.contest && (d.blind == null || !asked)) return const [];
+    if (d.letter case final it? when it.step.index >= LetterStep.opening.index) return const [];
     final (left, right) = choices;
     final at = d.marks?.at;
     final leather =
@@ -373,6 +396,7 @@ abstract class _Side extends StatelessWidget {
         d.lawCard == null &&
         d.verdict == null &&
         d.roundBanner == null &&
+        d.staking == null &&
         at != midMark &&
         !(d.wordAside && d.word != null && !asked) &&
         !(d.phase == Phase.bid && d.bidPlaque != null && !asked);
@@ -416,9 +440,10 @@ class _Seat extends _Side {
     final law = d.lawSeal, pads = (left != null || right != null) && !reading;
     final hold = d.holds[p], marks = d.marks, blind = d.blind, lefty = d.setup.leftHanded[p];
     // In a contest only who used the blindfold has something to look at.
-    final eye = d.hasEye(p) && (!d.contest || blind != null && asked);
+    final front = d.front, asks = front != null && front.state.index < StepState.shut.index;
+    final eye = asks || d.hasEye(p) && (!d.contest || blind != null && asked);
     final question = d.question?.to == p ? d.question!.text : null;
-    final line = d.caption, places = room, speaks = line != null && (line.to ?? p) == p && places.isNotEmpty;
+    final line = _paper, places = room, speaks = line != null && places.isNotEmpty;
     final slips = m.mode == GameMode.wager ? d.stage.slips[side].length : 0, count = d.count;
     return Stack(
       clipBehavior: Clip.none,
@@ -468,7 +493,7 @@ class _Seat extends _Side {
               also: places.length > 1 ? places.last : null,
               limit: _Side.flames,
               rule: line?.rule ?? false,
-              late: line != null && !line.rule && d.captionAge > .6,
+              late: line != null && line.id == d.caption?.id && !line.rule && d.captionAge > .6,
             ),
           ),
         ),
@@ -509,8 +534,19 @@ class _Seat extends _Side {
               enabled: hold == null && d.holds.every((h) => h?.aimAt == null) && (blind == null || blind.state == BlindState.shut),
               canSwap: d.phase == Phase.word,
               onHold: (on) => on ? d.eyeDown(p) : d.eyeUp(p),
+              boxed: asks,
+              whose: asks ? d.names[1 - p] : null,
+              hint: !asks
+                  ? Rotulo.espiarCobrir
+                  : front.strayed(p)
+                  ? Rotulo.volte
+                  : front.held(p) || front.state != StepState.invite
+                  ? Rotulo.esteEhDe(d.names[1 - p])
+                  : Rotulo.quemEntra,
             ),
           ),
+        _at('beats', BeatMarks.origin, BeatMarks.size, IgnorePointer(child: HudSlot(instant: true, child: front == null || !_counting(front, speaks) ? null : BeatMarks(beat: front.beats)))),
+        _at('front', FrontPlate.origin, FrontPlate.size, IgnorePointer(child: HudSlot(instant: true, child: d.gunUp ? null : _step()))),
         _at(
           'card',
           const Offset(40, 1240),
@@ -561,6 +597,17 @@ class _Seat extends _Side {
                   : PauseNail(progress: ((d.nails[p] ?? 0) / Core.nailSeconds).clamp(0, 1), pending: d.pausePending, onStart: () => d.nailDown(p), onCancel: () => d.nailUp(p)),
             ),
           ),
+        // Folded shut it shows nothing, but the paper is ready when it opens.
+        if (d.letter case final it?)
+          _at(
+            'letter',
+            LetterSheet.origin,
+            LetterSheet.size,
+            IgnorePointer(
+              child: AnimatedBuilder(animation: it.pages, builder: (context, _) => _letter(it)),
+            ),
+          ),
+        _at('stake', StakeSheet.origin, StakeSheet.size, HudSlot(child: d.staking == null ? null : _stake(d.staking!))),
         if (marks != null && d.ending == null)
           Positioned.fromRect(
             key: const ValueKey('mark'),
@@ -577,6 +624,54 @@ class _Seat extends _Side {
       ],
     );
   }
+
+  /// What the paper on this side says: what the house whispers to this person,
+  /// where a shell is going, or what the table tells everybody.
+  ({String text, Object id, bool rule})? get _paper {
+    if (d.whispers case final w?) return (text: w[p].texto, id: ('whisper', m.asked), rule: false);
+    if (d.goingBack) return (text: Rotulo.voltaNaCasa, id: ('back', m.asked), rule: false);
+    if (d.slip == Slip.again) return (text: Rotulo.casaDaOutros, id: ('slip', m.asked), rule: true);
+    final line = d.caption;
+    return line == null || (line.to ?? p) != p ? null : (text: line.text, id: line.id, rule: line.rule);
+  }
+
+  /// The lamps come up once nothing covers their place, and always with a beat.
+  bool _counting(StepIn f, bool papered) => f.state == StepState.asking && (f.beats > 0 || !papered);
+
+  /// Who stepped in, and who has let go too soon.
+  Widget? _step() {
+    if (d.slip != null) return FrontPlate(key: const ValueKey('slip'), inFront: null, text: '${Rotulo.soltaramCedo.$1} ${Rotulo.soltaramCedo.$2}');
+    final s = d.stepped;
+    return s == null ? null : FrontPlate(key: ValueKey(s[p]), inFront: s[p], text: s[p] ? Rotulo.entrou : Rotulo.ficou);
+  }
+
+  /// One of the seven, and what came along on its other side.
+  Widget _letter(LetterView it) {
+    final assets = d.stage.assets, name = switch (it.gift) {
+      Gift.saint => 'item_saint',
+      Gift.watch => 'item_watch',
+      _ => null,
+    };
+    return LetterSheet(
+      letter: LetterText.of(it.gift, year: dataDaCarta(it.night)),
+      open: it.open.value,
+      ink: it.ink.value,
+      turn: it.turn.value,
+      paper: assets.has('letter_paper') ? assets.image('letter_paper') : null,
+      back: GiftCard(gift: it.gift, picture: name != null && assets.has(name) ? assets.image(name) : null, note: it.here ? it.gift.carta.agora : null),
+    );
+  }
+
+  Widget _stake(StakeView v) => StakeSheet(
+    key: ObjectKey(v),
+    heading: Rotulo.quemPerderDeve,
+    options: v.options,
+    mine: v.picks[p],
+    theirs: v.picks[1 - p],
+    agreed: v.agreed,
+    badge: v.again ? Rotulo.dobroOuNada : null,
+    onPick: (line) => d.pickStake(p, line),
+  );
 
   /// What this person bet on, and then what it added up to.
   Widget? _bet() {
@@ -605,6 +700,7 @@ class _Seat extends _Side {
       final many = s.tooMany(p);
       return SlateBoard(line: many ? Rotulo.dedosDemais : Rotulo.mostreDedos, warning: many, fingers: true);
     }
+    if (d.clock case final c?) return c.byLuck || c.state == ClockState.luck ? null : _count(c, context);
     final r = d.tug;
     if (r == null || r.byLuck || r.state == RopeState.luck) return null;
     final go = r.contested, over = r.state == RopeState.done;
@@ -627,6 +723,38 @@ class _Seat extends _Side {
           Positioned.fromRect(
             rect: Rect.fromCircle(center: SlateBoard.mark, radius: bigMarkRadius),
             child: ThumbMark(radius: bigMarkRadius, progress: go ? 0 : r.grip, state: r.held(p) ? ThumbState.held : ThumbState.idle),
+          ),
+      ],
+    );
+  }
+
+  /// Where to hold while counting, and then how long it was. From the signal on
+  /// it looks the same whatever anybody does.
+  Widget _count(ClockDuel c, BuildContext context) {
+    if (c.state == ClockState.coming) GoStamp.prepare(CoreSpace.ratioOf(context), Rotulo.ja);
+    SlateBoard words((String, String) w, String line, {bool bad = false}) => SlateBoard(left: w.$1, right: w.$2, line: line, warning: bad);
+    final v = d.times, over = c.state == ClockState.done, ms = v?.result.times[p], pays = v != null && v.judged && v.result.loser == p, crowded = c.crowded(p);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (v != null && v.told[p])
+          ms == null ? words(Rotulo.segurouDemais, '', bad: pays) : SlateBoard(number: Rotulo.segundos(ms), line: Rotulo.errouPor(ms), warning: pays)
+        else if (over && !c.contested && c.let[p] == null)
+          words(Rotulo.naoSegurou, '', bad: true)
+        else if (v != null)
+          // Wiped, while its hand is still on the way.
+          const SlateBoard(line: '')
+        else
+          words(Rotulo.segureConte, Rotulo.solteNosSete),
+        if (!over)
+          Positioned.fromRect(
+            rect: Rect.fromCircle(center: SlateBoard.mark, radius: bigMarkRadius),
+            child: ThumbMark(
+              radius: bigMarkRadius,
+              label: crowded ? Rotulo.umDedoSo : null,
+              progress: c.grip,
+              state: crowded ? ThumbState.warning : (c.held(p) ? ThumbState.held : ThumbState.idle),
+            ),
           ),
       ],
     );
@@ -719,7 +847,34 @@ class _Result extends _Side {
   );
 
   Widget _result() {
-    final won = d.ending!.winner == p, bill = d.bills![p], m = d.marks;
+    final won = d.wins(p, d.ending!.winner), bill = d.bills![p], m = d.marks, assets = d.stage.assets;
+    final held = m != null && m.held(p) ? ThumbState.held : ThumbState.idle, leaving = ((d.leaving[p] ?? 0) / Core.holdSeconds).clamp(0.0, 1.0);
+    final arrived = d.arrived?.carta.chegou, opens = arrived == null ? null : Rotulo.abreNaProxima, seal = assets.has('seal') ? assets.image('seal') : null;
+    void change() => d.end(After.change);
+    if (d.ending!.house case final house?) {
+      return PairResult(
+        bill: house,
+        seat: p,
+        blow: bill.blow,
+        title: bill.title.nome,
+        reason: bill.title.motivo,
+        won: d.tally[0],
+        lost: d.tally[1],
+        mark: held,
+        markProgress: m?.progress ?? 0,
+        markLabel: Rotulo.revanche,
+        onChangeMode: change,
+        changeLabel: Rotulo.trocarModo,
+        leaveLabel: Rotulo.sair,
+        leaveProgress: leaving,
+        onLeaveStart: () => d.leaveDown(p),
+        onLeaveCancel: () => d.leaveUp(p),
+        arrived: arrived,
+        arrivedHint: opens,
+        seal: seal,
+      );
+    }
+    final debt = d.settled, gone = debt?.times == 0;
     return SeatResult(
       won: won,
       verdict: won ? Rotulo.venceu : Rotulo.perdeu,
@@ -731,15 +886,24 @@ class _Result extends _Side {
       myScore: d.tally[p],
       rivalScore: d.tally[1 - p],
       stats: [for (final (label, mine, theirs) in bill.lines) StatLine(label, mine, theirs)],
-      mark: m != null && m.held(p) ? ThumbState.held : ThumbState.idle,
+      mark: held,
       markProgress: m?.progress ?? 0,
       markLabel: Rotulo.revanche,
-      onChangeMode: won ? null : () => d.end(After.change),
+      onChangeMode: won ? null : change,
       changeLabel: Rotulo.trocarModo,
       leaveLabel: Rotulo.sair,
-      leaveProgress: ((d.leaving[p] ?? 0) / Core.holdSeconds).clamp(0, 1),
+      leaveProgress: leaving,
       onLeaveStart: () => d.leaveDown(p),
       onLeaveCancel: () => d.leaveUp(p),
+      // Won away, it is whoever has just won that owed it.
+      owed: switch (debt) {
+        null => null,
+        (:final who, :final what, :final times) => (who == p) != gone ? Rotulo.deve(what, times) : Rotulo.quemDeve(d.names[1 - p], what, times),
+      },
+      owedGone: gone,
+      arrived: arrived,
+      arrivedHint: opens,
+      seal: seal,
     );
   }
 }
@@ -764,14 +928,50 @@ class _Plate extends _Side {
   /// who are learning.
   String? get _news {
     if (d.pausePending) return d.contest ? Rotulo.pausaDepoisDaDisputa : Rotulo.pausaDepoisDoTiro;
-    if (d.sticks?.cut ?? d.tug?.cut ?? false) return d.sticks?.state == SticksState.luck || d.tug?.state == RopeState.luck ? Rotulo.toqueCortadoSorte : Rotulo.toqueCortado;
+    if (d.letter case final it?) return _opening(it);
+    if (d.staking case final it?) return _agreeing(it);
+    if (d.sticks?.cut ?? d.tug?.cut ?? d.clock?.cut ?? false) {
+      return d.sticks?.state == SticksState.luck || d.tug?.state == RopeState.luck || d.clock?.state == ClockState.luck ? Rotulo.toqueCortadoSorte : Rotulo.toqueCortado;
+    }
+    if (d.clock?.slipped ?? false) return Rotulo.dedoEscapou;
+    if (d.front case final it?) return _stepping(it);
+    if (d.choosing) return Rotulo.armaGira;
+    if (d.times case final v? when v.judged) {
+      return switch (v.result.loser) {
+        null => Rotulo.ninguemPerdeAVez,
+        final who => who == p ? Rotulo.vocePerdeAProxima : Rotulo.rivalPerdeAProxima,
+      };
+    }
     if (d.draw case final it?) return _drawing(it);
     if (asked && d.armedPad != null) return Rotulo.fazConfirmar;
     if (d.seats[p].nudges > 0) return Rotulo.fazSegurar;
+    if (!asked && d.canAccuse) return Rotulo.fazAcusar;
     if (!asked && d.canClaim) return d.setup.tapToArm ? Rotulo.fazCobrarToque : Rotulo.fazCobrar;
     if (d.guided && d.seats[p].card != null && d.phase != Phase.take) return Rotulo.fazGuardar;
+    // The irons lie open over their tray: this turn is still theirs.
+    if (_owing && asked && d.phase == Phase.turn) return Rotulo.vocePerdeAProxima;
     return null;
   }
+
+  /// A letter wants both thumbs: whoever is late reads that it is them.
+  String? _opening(LetterView it) => switch (it.step) {
+    LetterStep.sealed => switch ((d.marks?.held(p) ?? false, d.marks?.held(1 - p) ?? false)) {
+      (false, true) => Rotulo.cartaFaltaVoce,
+      (true, false) => Rotulo.cartaFaltaRival,
+      _ => Rotulo.cartaDoisPolegares,
+    },
+    LetterStep.reading => Rotulo.cartaVirar,
+    LetterStep.gift => it.gift == Gift.owners ? Rotulo.cartaAssinar : Rotulo.cartaGuardar,
+    _ => null,
+  };
+
+  /// What it is worth takes both of them too.
+  String? _agreeing(StakeView it) => switch ((it.picks[p], it.picks[1 - p])) {
+    (final mine?, final theirs?) => mine == theirs ? null : Rotulo.fiadoSemAcordo,
+    (null, _?) => Rotulo.fiadoFaltaVoce,
+    (_?, null) => Rotulo.cartaFaltaRival,
+    _ => Rotulo.fiadoCombinar,
+  };
 
   /// Each step of the draw stays in sight until it is done: nobody loses it for
   /// not knowing what was wanted.
@@ -784,12 +984,27 @@ class _Plate extends _Side {
     DrawState.falseStart || DrawState.done => null,
   };
 
+  /// The question of the house. Once both hold it says the same to both, and
+  /// nothing of who still does.
+  String? _stepping(StepIn it) => switch (it.state) {
+    StepState.invite => it.held(p) ? Rotulo.falta(d.names[1 - p]) : Rotulo.segureEcubra,
+    StepState.ready || StepState.asking => Rotulo.fazEntrar,
+    _ => null,
+  };
+
   bool get _peeking => d.phase == Phase.eyes && d.hasEye(p) && !d.hasSeen(p);
 
+  /// The watch has cost them their next turn, not the one they are playing.
+  bool get _owing => m.cuffed[p] && m.turn == p;
+
+  /// Their turn goes by without them, as far as the table has told by now.
+  bool get _bound => m.cuffed[p] && !_owing && d.clock == null;
+
   SeatMood get _mood {
-    if (d.drawWinner == p) return SeatMood.active;
-    if (d.roundWinner != null) return d.roundWinner == p ? SeatMood.winner : SeatMood.out;
-    if (m.cuffed[p]) return SeatMood.cuffed;
+    if (d.drawWinner == p || d.letter != null || d.staking != null) return SeatMood.active;
+    if (d.roundWinner case final w?) return d.wins(p, w) ? SeatMood.winner : SeatMood.out;
+    if (_bound) return SeatMood.cuffed;
+    if (d.houses) return SeatMood.active;
     if (d.phase == Phase.eyes) return _peeking ? SeatMood.active : SeatMood.waiting;
     if (d.phase == Phase.contest) return d.blind == null || asked ? SeatMood.active : SeatMood.waiting;
     return asked && d.phase != Phase.busy && d.phase != Phase.thumbs ? SeatMood.active : SeatMood.waiting;
@@ -824,8 +1039,10 @@ class _Plate extends _Side {
 
   String get _state {
     if (d.reactions?[p] case final ms?) return '${(ms / 1000).toStringAsFixed(3).replaceAll('.', ',')} s';
-    if (d.roundWinner != null) return d.roundWinner == p ? 'Venceu' : 'No escuro';
-    if (m.cuffed[p]) return Rotulo.algemado;
+    if (d.roundWinner case final w?) return d.wins(p, w) ? 'Venceu' : 'No escuro';
+    if (d.houses) return Rotulo.vezDaCasa;
+    if (_bound) return Rotulo.algemado;
+    if (d.letter != null) return Rotulo.chegouCarta;
     if (d.phase == Phase.thumbs || m.loads == 0 && m.mode != GameMode.bluff) return m.wins[0] + m.wins[1] > 0 ? '${m.wins[p]} a ${m.wins[1 - p]}' : 'À mesa';
     if (d.phase == Phase.eyes) return _peeking ? 'Espie' : 'Espiou';
     if (d.phase == Phase.contest) return Rotulo.valendo;

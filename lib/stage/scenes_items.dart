@@ -137,12 +137,89 @@ extension ItemScenes on Choreography {
     final to = seat(rivalSide, const Offset(500, 1745));
     await _move(it, .36, to: to, scale: 2, angle: it.angle + pi, arc: .6);
     s.held = null;
-    audio.play('use_cuffs');
-    hap.cuffs();
-    await s.run(.36, (v) => s.cuffs[rivalSide] = v);
-    s.trauma = .38;
-    s.sparks(to, 0, 16, spread: 6.2, speed: 520);
+    await irons(rivalSide);
+  }
+
+  /// Half of it: they have fallen over the tray and lie there open.
+  static const ironsOpen = .5;
+
+  /// Irons fall over the tray of [side] and snap shut, or shut the ones that lay
+  /// there. [open]: they wait, for somebody who still has this turn to play.
+  Future<void> irons(int side, {bool open = false}) async {
+    final from = s.cuffs[side], to = open ? ironsOpen : 1.0;
+    if (from >= to) return;
+    final sound = audio.play('use_cuffs', skip: from * .36);
+    if (open) {
+      s.wait(.2).then((_) => audio.stop(sound, fade: .12));
+      hap.clunk();
+    } else if (from > 0) {
+      hap.clunk();
+    } else {
+      hap.cuffs();
+    }
+    await s.run(.36 * (to - from), (v) => s.cuffs[side] = _lerp(from, to, v));
+    s.trauma = max(s.trauma, open ? .22 : .38);
+    if (!open) s.sparks(seat(side, const Offset(500, 1745)), 0, 16, spread: 6.2, speed: 520);
     await s.wait(.25);
+  }
+
+  /// A saint stands up at the free end of the rail and minds the candles.
+  Future<void> useSaint(ItemActor it, int side) async {
+    final to = saintPos(side);
+    await _move(it, .34, to: to, scale: 1.4, lift: .7, arc: .4);
+    s.held = null;
+    final saint = s.saints[side] = PropActor('saint_up', saintSize, to, angle: seatAngle(side), scale: 1.25, lift: .4);
+    s.props.add(saint);
+    audio.play('saint_up');
+    await _move(saint, .15, scale: 1, lift: 0, curve: Curves.easeInCubic);
+    hap.tap();
+    s.puff(to, size: 200, life: .9, density: .2);
+    _spot(to, const Color(0xFFFFE3A6), 1.6);
+    for (final c in s.candles[side]) {
+      if (c.power > .5) s.run(.7, (v) => c.power = 1 + .45 * sin(v * pi));
+    }
+    // The end of the rail is a dark corner, and both people have to see at any
+    // time that somebody is under its protection.
+    s.run(.9, (v) => saint.glow = _saintGlow * v, delay: .1);
+    await s.wait(.3);
+  }
+
+  static const _saintGlow = .55;
+
+  PropActor? _saintLeaves(int side) {
+    final it = s.saints[side];
+    s.saints[side] = null;
+    return it;
+  }
+
+  /// It got the shell in the place of a candle, and burns for it.
+  Future<void> saintBurns(int side) async {
+    final it = _saintLeaves(side);
+    if (it == null) return;
+    audio.play('saint_burn');
+    hap.snuff();
+    s.run(1.3, (v) {
+      it
+        ..burn = v
+        ..glow = 1.6 * sin(v * pi);
+      if (s.rng.nextDouble() < .55) s.embers(it.pos + _rot(Offset(0, 80 - 160 * v), it.angle), 1, 60);
+    }).then((_) {
+      s.props.remove(it);
+      s.puff(it.pos, size: 260, life: 1.6, density: .4);
+    });
+    await s.wait(.7);
+  }
+
+  /// A blank only knocked it down.
+  Future<void> saintFalls(int side) async {
+    final it = _saintLeaves(side);
+    if (it == null) return;
+    audio.play('saint_fall');
+    s.run(.3, (v) => it.glow = _saintGlow * (1 - v));
+    await _move(it, .3, angle: it.angle + 1.35, to: it.pos + _rot(const Offset(44, 40), it.angle), scale: .92, curve: Curves.bounceOut);
+    hap.tap();
+    _move(it, .5, alpha: 0, delay: .5).then((_) => s.props.remove(it));
+    await s.wait(.2);
   }
 
   Future<void> breakCuffs(int side) async {
@@ -151,7 +228,8 @@ extension ItemScenes on Choreography {
     hap.cuffs();
     s.sparks(at, 0, 30, spread: 6.2, speed: 760);
     s.trauma = max(s.trauma, .35);
-    await s.run(.3, (v) => s.cuffs[side] = 1 - v, curve: Curves.easeIn);
+    final from = s.cuffs[side];
+    await s.run(.3, (v) => s.cuffs[side] = from * (1 - v), curve: Curves.easeIn);
     s.cuffs[side] = 0;
   }
 

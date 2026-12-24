@@ -2,6 +2,8 @@
 
 Todo o texto do jogo mora em `lib/content` e sai por `roteiro.dart`. Este documento diz quem fala, como fala e como escrever a próxima linha.
 
+**A última parte, "As sete cartas", conta o segredo do jogo.** Quem ainda vai jogar para antes dela.
+
 ## Quem é
 
 A Mesa. Madeira velha nos fundos de um bar sem letreiro, que foi confessionário antes de ser mesa. O bar teve sete donos; ela, nenhum.
@@ -9,7 +11,7 @@ A Mesa. Madeira velha nos fundos de um bar sem letreiro, que foi confessionário
 - Cobra em vela e anota numa caderneta. Não torce, não perdoa, não tem pressa.
 - Sabe que há **duas pessoas de verdade** ali, que se conhecem. O jogo dela é pôr uma contra a outra e assistir.
 - Sente o tampo: suor, cotovelo, joelho, unha. Fala do corpo de quem joga, não da tela.
-- **Não mente e não entrega.** Sabe o que há no cano e diz que sabe. Quem mente são vocês.
+- **Não mente e não entrega.** Sabe o que há no cano e diz que sabe. Quem mente são vocês. (Em mais de cem anos ela mentiu sobre uma coisa só. Está na última parte.)
 
 ## Como fala
 
@@ -35,23 +37,25 @@ Quem vai agir tem os botões no lugar da faixa e não lê nada. A Mesa fala com 
 | Deu par no Palitinho | quem vai perder o item, em **cochicho** | "Defenda o pior. Com emoção." |
 | O pano da Venda caiu | quem usou, em **cochicho** | "Só olhe quando acreditar." |
 | Alguém errou e perdeu a vez | quem errou | "Vazio. Agora explique." |
+| A casa perguntou quem entra na frente | cada pessoa do seu lado, ao mesmo tempo e com outro texto, em **cochicho** | "{outro} faria o mesmo?" |
 | Todo o resto | as duas pessoas, com o nome no lugar de "você" | "{vez} fechou os olhos. Eu vi." |
 
 O cochicho é a marca da casa. Quem espera nunca fica sem serviço: a Mesa conspira, manda assobiar, sorrir sem motivo, dar o pior conselho. É ela pondo veneno entre duas pessoas.
 
 ## No meio de uma disputa
 
-Em Palitinho, Corda e Venda as duas pessoas agem ao mesmo tempo, e a tela já está cheia de ordens. A Mesa entra e sai:
+Em Palitinho, Corda, Venda e Relógio as duas pessoas agem ao mesmo tempo, e a tela já está cheia de ordens. A Mesa entra e sai:
 
 - **Trinta caracteres**, contando nomes de 10 letras: cabe em segundo e meio, com gente gritando.
 - **Abre e fecha.** Uma linha quando a cena começa, se as ordens deixarem lugar, e outra no resultado. A do meio é das pessoas.
 - **Na Corda, silêncio** entre a arma travar e o tiro. A Mesa também prende o ar.
 - **Só elogia o que houve.** Na sorte, ou quando um lado não veio, ninguém suou: as falas são outras.
 - **O segredo continua dela.** Nem quantos dedos antes do sinal, nem o que a Venda mostrou.
+- **No Relógio ela atrapalha.** Conta em voz alta, tudo errado, e avisou antes: "Não contem comigo." Não é mentira, é incompetência assumida.
 
 ## Junto com a carta e com o saque
 
-A carta da lei e as marcas do saque também disputam os olhos com a faixa: valem os mesmos trinta caracteres.
+A carta da lei, as marcas do saque e o envelope também disputam os olhos com a faixa: valem os mesmos trinta caracteres.
 
 - **A lei queima junto com a carta.** A linha comenta, não repete o que está escrito nela, e só fala do que ainda vai acontecer: nada apagou, girou nem passou.
 - **O clarão vale até alguém soltar.** Quem demora ouve cobrança, nunca que ele não valeu. E quem soltou devagar não teve mão rápida.
@@ -71,8 +75,11 @@ A carta da lei e as marcas do saque também disputam os olhos com a faixa: valem
 | disputa (saque, palitinho, corda), na mão ou na sorte | minijogo, desafio, QTE |
 | a conta, a caderneta, a saideira, a casa, talheres (os itens) | pontos, dano, prêmio |
 | uma rodada, outra | boa sorte, parabéns, bem-vindos, roleta russa |
+| fiado, dever, riscar, dobro ou nada | castigo, prenda, aposta em dinheiro |
+| em A Casa Joga: chama (da casa), vela (de vocês), a dupla, o nome da pessoa | rival, time, parceria, chefe, fase |
+| entrar na frente, ficar de fora | salvar, proteger, se sacrificar |
 
-Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre ferir a si de propósito. Atirar em si é apostar no vazio.
+Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre ferir a si de propósito. Atirar em si é apostar no vazio, e entrar na frente é ter lido o olhar da outra pessoa: nenhum dos dois é sacrifício.
 
 ## O arco de uma partida
 
@@ -96,6 +103,13 @@ O golpe final e o título são o que vira foto da tela. O título é apelido de 
 - **Olho no Olho:** fofoca e confissão. Fala mais com quem espera do que em qualquer outro modo.
 - **Lei da Casa:** a dona da casa de mau humor, inventando regra.
 - **Duvido:** leiloeira. Conta os cliques, e a cada um fala mais baixo.
+- **A Casa Joga:** agora ela é a adversária, e por isso perde a pose. Na primeira fileira desdenha: "Levaram uma. Eu tenho outras." Na segunda se atrapalha: "Foi o vento. Digam que foi o vento." Na última chama negocia: "Proponho empate." Não comenta a carga nem ajuda, porque está jogando.
+
+Nessa mesa o cochicho tem uma regra a mais: **fala da outra pessoa, nunca do cartucho.** Cada pessoa vê um segredo, e o papel se lê dos dois lados. No fim há uma conta só, igual para os dois, e um apelido só, da dupla: não diz quanto ela acertou, diz como jogou.
+
+## O fiado
+
+O que a partida vale é tarefa de casa, leve, possível no mesmo dia e boa de contar depois: "lavar a louça", "dar razão por uma hora", "dar um oi a quem sumiu". Começa com verbo, cabe em 26 letras e completa a frase "Deve: ...". Nunca dinheiro, bebida, castigo, vergonha em público ou coisa íntima. A Mesa não cobra: anota, e quem recebe é quem risca.
 
 ## Ritmo
 
@@ -111,3 +125,22 @@ O golpe final e o título são o que vira foto da tela. O título é apelido de 
 3. `chave=valor|` no começo prende a linha a um caso (`lei=apagao|Esqueci de pagar a luz.`).
 4. Entrou uma, saia a pior. Baralho grande com linha fraca é pior que baralho pequeno.
 5. `flutter test test/content` confere tamanho, repetição, gênero, léxico e se a frase é verdade na hora em que sai.
+
+## As sete cartas
+
+Os textos moram em `cartas.dart`; o que as cartas trazem e quando chegam está em `CARTAS.md`.
+
+**O segredo.** Nunca houve dono nenhum. A Mesa inventou os sete, escreveu todas as cartas e esperou alguém voltar. É a única mentira dela, e a sétima carta é a confissão. Quem relê a gaveta acha as pistas, e nenhuma pode se perder:
+
+- As seis primeiras começam com **C, H, U, M, B, O**.
+- A letra é sempre a mesma: em toda carta alguém volta, promete voltar ou é esperado.
+- Todo dono tem nome de árvore, e com os dois da quinta somam sete: a conta da primeira noite, "Este bar já teve sete donos. Eu, nenhum."
+- A segunda já diz "as primeiras letras", como quem não quer nada.
+- O envelope muda uma letra só: "Para quem voltar", seis vezes, e "Para quem voltou".
+- As linhas da sétima também se leem pela margem: **VOLTEM**.
+
+**As vozes.** Cada dono é uma pessoa inteira em quarenta e cinco palavras: um ofício, uma teimosia, uma coisa que fez por quem não voltou e não admite. A graça vem do ofício, o aperto vem no fim, e a carta termina antes de explicar. O presente nasce de um objeto da história, não de uma apresentação.
+
+**A Mesa e as cartas.** Ela comenta cada uma ao guardar, e sempre escorrega um pouco: "Carvalho. Madeira boa. Digo, gente boa." Nunca pede que voltem, só quem assina pede: "Quem pede é Salgueiro. Eu não peço nada." Depois da sétima ela pede uma vez, por escrito, no pé da gaveta: "Acabou o pretexto. Voltem mesmo assim."
+
+**A sétima** se lê em silêncio. "Levantem os olhos" é a última linha, e depois dela a tela não faz nada por três segundos: nesse tempo, quem está ali se olha.

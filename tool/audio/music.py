@@ -1,10 +1,11 @@
-"""CHUMBO music and room tone. Build with:  python build.py music_menu music_table music_tension amb_room
+"""CHUMBO: the menu, the first table and the room tone.  python build.py music_menu amb_room
 
 Everything is written into circular buffers (notes, tails, reverb, filters, tape, limiter), so the
 last sample flows into the first one by construction.
 
-music_table and music_tension share tempo, key, harmony and exact length: 18 bars of 5/4 at 84 BPM,
-a sixteenth is exactly 7875 samples. Pulse is a limping 3+3+4 twice per bar.
+music_table and music_tension are the Duelo: music_modes.py writes them out as music_classic_a and music_classic_t.
+They share tempo, key, harmony and exact length: 18 bars of 5/4 at 84 BPM, a sixteenth is exactly 7875 samples.
+Pulse is a limping 3+3+4 twice per bar.
 """
 from instruments import *
 
@@ -437,4 +438,4 @@ def amb_room(r):
     return limit(y, -8.0, 2, 80, circ=True)
 
 
-TRACKS = dict(music_menu=music_menu, music_table=music_table, music_tension=music_tension, amb_room=amb_room)
+TRACKS = dict(music_menu=music_menu, amb_room=amb_room)

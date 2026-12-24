@@ -11,6 +11,7 @@ import '../audio/haptics.dart';
 import '../content/roteiro.dart';
 import '../game/ledger.dart';
 import '../game/ledger_prefs.dart';
+import '../game/letters.dart';
 import '../game/rules.dart';
 import '../stage/assets.dart';
 import '../stage/backdrop.dart';
@@ -22,6 +23,7 @@ import '../ui/core_space.dart' show Flipped;
 import '../ui/grit.dart';
 import '../ui/hud/pause.dart';
 import '../ui/icons.dart';
+import '../ui/letters/envelope.dart' show LetterArt;
 import '../ui/screens/howto_screen.dart';
 import '../ui/screens/ledger_screen.dart';
 import '../ui/screens/mode_screen.dart';
@@ -41,7 +43,10 @@ class Shell extends StatefulWidget {
   /// Test entry, from the address bar: "demo-chaos~40" (seconds to skip),
   /// "demo-quick~end" (straight to the bill), "play-bluff", "modes". With
   /// "+rope,sticks" both sides start with those items and no ritual. "+luck",
-  /// "+tap" and "+count" turn on the options of the same name.
+  /// "+tap" and "+count" turn on the options of the same name. "+letter3" opens
+  /// with the third letter sealed on the table, "+gifts" with everything the
+  /// letters bring, "+lawful" also with a law in every load, and "+stakes" with
+  /// the match worth something.
   final String entry;
   const Shell({super.key, this.entry = ''});
 
@@ -51,7 +56,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   final audio = GameAudio(), haptics = Haptics(), keeper = FrameKeeper();
-  final _curtain = GlobalKey<CurtainState>(), _table = GlobalKey<GameScreenState>();
+  final _curtain = GlobalKey<CurtainState>(), _table = GlobalKey<GameScreenState>(), _book = GlobalKey<LedgerScreenState>();
   GameAssets? _assets;
   Ledger _ledger = Ledger();
   double _loaded = 0;
@@ -64,12 +69,35 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// Matches won at this sitting, or by the pair since ever.
   List<int> _tally = [0, 0];
 
+  /// The pair has just got up to change tables: names and places stay.
+  bool _seated = false;
+
   /// Who picks the next mode, after losing, and from which edge of the phone.
   int? _chooser;
   bool _chooserAbove = false;
 
   bool get _testing => widget.entry.startsWith('demo') || widget.entry.startsWith('play');
-  bool _asked(String option) => _testing && widget.entry.contains('+$option');
+  bool get _rehearsing => _testing || widget.entry.contains('+');
+  bool _asked(String option) => widget.entry.contains('+$option');
+
+  /// A rehearsal has a ledger of its own, with the letters and the switches the
+  /// entry asks for. Nothing of it is kept.
+  Ledger _rehearsal() {
+    final letter = Gift.values.where((g) => _asked('letter${g.index + 1}')).firstOrNull, owned = _asked('owned');
+    return Ledger.fromJson({
+      'matches': owned ? 99 : letter?.after ?? 0,
+      'opened': owned ? Gift.values.length : letter?.index ?? 0,
+      if (owned) ...{'owners': ['Ana', 'Beto'], 'night': '2026-12-24T22:10:00'},
+      'options': {
+        Option.alwaysCount.name: _asked('count'),
+        Option.luck.name: _asked('luck'),
+        Option.tapToShoot.name: _asked('tap'),
+        Option.openDrawer.name: _asked('gifts') || _asked('lawful') || _asked('stakes'),
+        Option.lawful.name: _asked('lawful'),
+        Option.stakes.name: _asked('stakes'),
+      },
+    });
+  }
 
   @override
   void initState() {
@@ -101,7 +129,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _assets = got[0] as GameAssets;
-      _ledger = got[1] as Ledger;
+      _ledger = _rehearsing ? _rehearsal() : got[1] as Ledger;
       _opening = _greet();
       _mode = _ledger.lastMode ?? GameMode.classic;
       _names = _ledger.names.every((n) => n.isEmpty) ? [duplas.first.$1, duplas.first.$2] : _ledger.names.toList();
@@ -110,10 +138,23 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         _mode = GameMode.values.firstWhere((m) => widget.entry.contains(m.name), orElse: () => GameMode.classic);
         _names = ['Brasa', 'Cinza'];
       } else {
-        _place = Place.values.asNameMap()[widget.entry] ?? Place.title;
+        _place = Place.values.asNameMap()[widget.entry.split('+').first] ?? Place.title;
       }
     });
     _applyOptions();
+    _letterArt();
+  }
+
+  /// A letter that waits needs its pictures.
+  Future<void> _letterArt() async {
+    final a = _assets!;
+    // The wax also closes the poster of the sixth table, and the rest of it lies
+    // in the drawer.
+    await a.bring(_ledger.due != null ? GameAssets.letterFiles : ['seal.webp', if (_ledger.opened > 0) ...['env.webp', 'letter_paper.webp']]);
+    LetterArt.seal = a.has('seal') ? a.image('seal') : null;
+    LetterArt.envelope = a.has('env') ? a.image('env') : null;
+    LetterArt.paper = a.has('letter_paper') ? a.image('letter_paper') : null;
+    if (mounted && _place == Place.title) setState(() {});
   }
 
   Future<void> _ready() async {
@@ -162,7 +203,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   /// What the table has to say at the door, drawn once per visit.
   late String _opening = _greet();
-  String _greet() => abertura(devedor: _ledger.recent.firstOrNull?.pending);
+  String _greet() => abertura(
+    devedor: _ledger.recent.firstOrNull?.pending,
+    carta: _ledger.due != null,
+    donos: switch (_ledger.owners) {
+      [final a, final b] => (a, b),
+      _ => null,
+    },
+  );
 
   bool _walking = false;
 
@@ -228,21 +276,52 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         _table.currentState?.back();
       case Place.seats:
         _go(Place.modes);
+      // What is out of the drawer goes back into it first.
+      case Place.ledger when _book.currentState?.back() ?? false:
+        break;
       case Place.modes || Place.howTo || Place.options || Place.ledger:
-        _go(Place.title, then: () => _chooser = null);
+        _go(Place.title, then: _getUp);
     }
+  }
+
+  void _getUp() {
+    _seated = false;
+    _chooser = null;
+    _ledger.owed = null;
   }
 
   void _sit() {
     final guest = Ledger.guests(_names[0], _names[1]);
     final page = _ledger.page(_names[0], _names[1]);
-    _tally = [for (final n in _names) page?.wins(n) ?? 0];
+    _tally = _mode == GameMode.house ? [page?.houseWon ?? 0, page?.houseLost ?? 0] : [for (final n in _names) page?.wins(n) ?? 0];
     _ledger
       ..names = guest ? const ['', ''] : _names.toList()
       ..lastMode = _mode
       ..save();
     if (page?.pending != null) _ledger.clearPending(page!);
+    _own();
     _go(Place.table, then: () => _chooser = null);
+  }
+
+  /// The bar belongs to the pair that opened the last letter. If they gave no
+  /// names, to the next one that does.
+  void _own() {
+    if (_ledger.opened < Gift.values.length || _ledger.owners != null || Ledger.guests(_names[0], _names[1])) return;
+    _ledger.owners = _names;
+  }
+
+  void _letterRead(Gift g) {
+    _ledger.openLetter();
+    _own();
+  }
+
+  /// What the table suggests that whoever loses will owe: first what is already
+  /// owed between these two, and nothing at all in the end.
+  StakeView? _stakes({bool letter = false}) {
+    if (_mode == GameMode.house || !letter && !(_ledger[Option.stakes] && _ledger.gifts.contains(Gift.tab))) return null;
+    final owed = _ledger.owed, open = _ledger.page(_names[0], _names[1])?.debts.firstOrNull?.what ?? (owed != null && owed.times > 0 ? owed.what : null);
+    final ideas = apostas.where((a) => a != open).toList()..shuffle();
+    return StakeView([?open, ...ideas.take(open == null ? 3 : 2), Rotulo.fiadoNada], again: open != null);
   }
 
   /// Person with the trophy of this pair, and how many wins in a row.
@@ -257,23 +336,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _picked(GameMode m) {
     _mode = m;
     audio.prepare(m.name);
-    _chooser != null ? _sit() : _go(Place.seats);
+    _seated ? _sit() : _go(Place.seats);
   }
 
   void _matchOver(Director d) {
-    if (_testing) return;
-    _ledger.record(d.match, d.names, bestReaction: d.bestReaction);
+    _ledger.record(d.match, d.names, bestReaction: d.bestReaction, stake: d.worth);
+    _letterArt();
   }
 
   void _leaveTable(After after, Director d) {
-    if (after == After.change) {
-      _go(Place.modes, then: () {
-        _chooser = 1 - d.match.matchWinner;
-        _chooserAbove = d.sideOf(_chooser!) == 1;
-      });
-    } else {
-      _go(Place.title, then: () => _chooser = null);
-    }
+    if (after != After.change) return _go(Place.title, then: _getUp).ignore();
+    final together = d.match.mode == GameMode.house, loser = 1 - d.match.matchWinner;
+    _go(Place.modes, then: () {
+      _seated = true;
+      _chooser = together ? null : loser;
+      _chooserAbove = !together && d.sideOf(loser) == 1;
+    });
   }
 
   void _shuffleNames() {
@@ -305,6 +383,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     Place.title => TitleScreen(
       logo: a.has('logo') ? a.image('logo') : null,
       pending: _opening,
+      letter: _ledger.due != null,
       onPlay: () => _go(Place.modes),
       onHowTo: () => _go(Place.howTo),
       onOptions: () => _go(Place.options),
@@ -317,6 +396,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         onSelect: (m) => setState(() => _mode = m),
         onConfirm: _picked,
         onBack: _back,
+        house: _ledger.gifts.contains(Gift.house),
+        lawful: _ledger.gifts.contains(Gift.lawful) ? _options.lawful : null,
+        onLawful: (on) => _setOptions(_options.copyWith(lawful: on)),
         chooser: _chooser == null ? null : Rotulo.escolhe(_names[_chooser!]),
       ),
     ),
@@ -324,6 +406,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       names: _names,
       mode: _mode,
       rules: _mode.texto.primeiraVez,
+      stakes: _ledger.gifts.contains(Gift.tab) ? _ledger[Option.stakes] : null,
+      onStakes: (on) => setState(() => _ledger[Option.stakes] = on),
       onName: (p, n) => setState(() => _names[p] = n),
       onShuffle: _shuffleNames,
       onStart: _sit,
@@ -334,13 +418,21 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       value: _options,
       onChanged: _setOptions,
       onBack: _back,
+      drawer: _ledger.opened < Gift.values.length,
       onResetHints: () {
         _ledger.hints.clear();
         _ledger.save();
       },
     ),
     Place.ledger => LedgerScreen(
+      key: _book,
       ledger: _ledger,
+      tapToPay: _options.tapToArm,
+      picture: (g) => switch (g) {
+        Gift.saint => a.image('item_saint'),
+        Gift.watch => a.image('item_watch'),
+        _ => null,
+      },
       onBack: _back,
       onChanged: () => setState(() {}),
       onRematch: (a, b) {
@@ -364,9 +456,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       names: _names,
       setup: TableSetup(
         sideBySide: false,
-        alwaysCount: o.alwaysCount || _asked('count'),
-        byLuck: o.byLuck || _asked('luck'),
-        tapToArm: o.tapToArm || _asked('tap'),
+        alwaysCount: o.alwaysCount,
+        byLuck: o.byLuck,
+        tapToArm: o.tapToArm,
         voiceOn: o.voice,
         leftHanded: o.leftHanded,
       ),
@@ -379,6 +471,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         final p? => (run: p.streak, broken: p.broken),
         null => null,
       },
+      gifts: () => _ledger.gifts,
+      letter: () => _ledger.due,
+      onLetter: _letterRead,
+      lawful: o.lawful && _ledger.gifts.contains(Gift.lawful),
+      stakes: _stakes,
+      owed: () => _ledger.owed,
       onOver: _matchOver,
       onExit: _leaveTable,
       tools: _tools,
@@ -410,7 +508,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 if (!_warm) Warmup(assets: a, onDone: _ready),
                 if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
                 if (_baking case final b?)
-                  Prebake(mode: _mode, names: _names, count: _options.alwaysCount || _asked('count'), leftHanded: _options.leftHanded, onDone: b.complete)
+                  Prebake(mode: _mode, names: _names, count: _options.alwaysCount, leftHanded: _options.leftHanded, onDone: b.complete)
                 else if (_warm)
                   KeyedSubtree(key: ValueKey(_place), child: _page(a)),
               ],

@@ -4,7 +4,10 @@ import '../game/rules.dart';
 
 /// Uma frase sobre o golpe final, para o painel de [pessoa]. Quem venceu e quem
 /// perdeu leem frases diferentes.
+///
+/// Em A Casa Joga a conta é uma só, e os dois lados leem a mesma frase.
 String golpeFinal(MatchSummary s, int pessoa, List<String> nomes, [Random? rng]) {
+  if (s.house case final c?) return _golpeDaCasa(c, s.blow, nomes);
   final venceu = s.winner == pessoa;
   final linhas =
       (venceu ? _modoVenceu : _modoPerdeu)[(s.mode, s.blow)] ?? (venceu ? _golpeVenceu : _golpePerdeu)[s.blow]!;
@@ -122,6 +125,86 @@ const _golpePerdeu = <FinalBlow, List<String>>{
   ],
 };
 
+/// Contra a casa, o que dói mais vem primeiro: por quanto foi, e de quem era o cartucho
+/// vazio que só a outra pessoa viu.
+String _golpeDaCasa(HouseBill c, FinalBlow golpe, List<String> nomes) {
+  final certa = c.missed == null ? null : nomes[c.missed!];
+  if (!c.won && c.row == houseRows - 1 && c.flames <= 2) {
+    final faltou = c.flames == 1 ? 'Faltava uma chama.' : 'Faltavam duas chamas.';
+    return certa == null ? '$faltou Eu já suava verniz.' : '$faltou E o cartucho de $certa era vazio.';
+  }
+  final linhas = certa == null ? _golpeNaCasa[(c.won, golpe)] ?? _golpeNaCasa[(c.won, FinalBlow.rival)]! : _sabia;
+  return linhas[c.asked % linhas.length]
+      .replaceAll('{certa}', certa ?? '')
+      .replaceAll('{outra}', certa == null ? '' : nomes[1 - c.missed!]);
+}
+
+/// `{certa}` devia ter entrado, e não foi só ela quem entrou. `{outra}` viu o cartucho.
+const _sabia = [
+  'O cartucho de {certa} era vazio. Só {outra} sabia.',
+  'Bastava {certa} na frente. Só {outra} viu isso.',
+  'Um dos dois era vazio. {outra} sabia qual.',
+];
+
+/// Se a dupla venceu, e como. Quem fala perdeu, ou venceu sem levantar.
+const _golpeNaCasa = <(bool, FinalBlow), List<String>>{
+  (true, FinalBlow.rival): [
+    'Apagaram a última. Eu estava usando.',
+    'Escureceu do meu lado. Agora entendo vocês.',
+  ],
+  (false, FinalBlow.rival): [
+    'A última vela era de uma pessoa. O escuro é da dupla.',
+    'Fui eu. Sem cadeira e sem pressa.',
+  ],
+  (false, FinalBlow.self): [
+    'A última apagou do lado de vocês. Eu só olhei.',
+    'Nem precisei de cartucho. Vocês trouxeram.',
+  ],
+  (false, FinalBlow.timeout): [
+    'O pavio acabou. Vocês ainda se olhavam.',
+    'Pensaram a dois. O pavio, por conta própria.',
+  ],
+};
+
+/// O apelido da dupla em A Casa Joga, um só para os dois lados: não é quanto ela acertou,
+/// é como. "Acertar" é só a pessoa certa entrar na frente.
+Titulo apelidoDaDupla(HouseBill c) {
+  final acertos = '${c.inTune} de ${c.asked}', moedas = c.strangers;
+  return switch (c.tune) {
+    _ when c.asked == 0 => const Titulo('Nunca Se Viram', 'Não deu tempo nem de trocar um olhar.'),
+    Tune.breath when c.inTune == c.asked =>
+      Titulo('Unha e Carne', 'Acertaram todas as ${c.asked}. Isso não se combina.'),
+    Tune.breath => Titulo('Unha e Carne', 'Acertaram $acertos. Nem eu leio vocês tão bem.'),
+    Tune.shield => Titulo('Costas Largas', 'Uma pessoa entrou ${c.stepped.reduce(max)} vezes. A outra fez sala.'),
+    Tune.turns => Titulo('Gangorra', 'Uma vez cada, e eu percebi. Acertaram $acertos.'),
+    Tune.heroes => Titulo('Dois Bicudos', 'Entraram juntos ${c.crashes} vezes. Sobrou coragem, faltou olhar.'),
+    Tune.polite => Titulo('Você Primeiro', 'Ninguém entrou, ${c.blanks} vezes. A educação custou caro.'),
+    Tune.tuned => Titulo('Meia Palavra Basta', 'Acertaram $acertos. Eu não ouvi nem meia.'),
+    Tune.strangers when c.inTune < moedas =>
+      Titulo('Nunca Se Viram', 'Acertaram $acertos. Duas moedas acertariam $moedas.'),
+    Tune.strangers when c.inTune > moedas =>
+      Titulo('Nunca Se Viram', 'Acertaram $acertos. Duas moedas, $moedas. Quase um elogio.'),
+    Tune.strangers => Titulo('Nunca Se Viram', 'Acertaram $acertos. Duas moedas fariam igual.'),
+  };
+}
+
+/// Na Caderneta: o que a Mesa acha de [certas] em [total], somando todas as noites da
+/// dupla. A mesma conta dá sempre a mesma frase.
+String fraseDaSintonia(int certas, int total) {
+  if (total == 0) return 'Ainda não me enfrentaram.';
+  final porcento = certas * 100 ~/ total, frases = _sintonia.entries.firstWhere((f) => porcento <= f.key).value;
+  return frases[total % frases.length];
+}
+
+const _sintonia = <int, List<String>>{
+  19: ['Alguém apresente essas duas pessoas.', 'Dois lados, duas novelas.'],
+  39: ['Pensaram ao mesmo tempo. Em coisas diferentes.', 'Duas rádios na mesma mesa.'],
+  59: ['Metade sintonia, metade trombada.', 'Entenderam o olhar. Às vezes.'],
+  79: ['Quase não precisaram de boca.', 'Um olhar bastava. Quase sempre.'],
+  99: ['Nem piscaram para combinar.', 'Isso leva anos ou leva sorte.'],
+  100: ['Cem por cento. Isso não se combina.', 'Toda vez, uma pessoa só. Eu contei.'],
+};
+
 /// Honraria de fim de partida.
 class Titulo {
   const Titulo(this.nome, this.motivo);
@@ -136,7 +219,10 @@ class Titulo {
 ///
 /// A ordem saiu de partidas simuladas. Título novo entra no lugar da sua
 /// raridade; no fim da fila, só aparece quando não há nada melhor a dizer.
+///
+/// Em A Casa Joga o apelido é da dupla: [apelidoDaDupla], o mesmo dos dois lados.
 List<Titulo> titulosPara(int jogador, Match m) {
+  if (m.summary().house case final c?) return [apelidoDaDupla(c)];
   final p = jogador, o = Match.other(jogador), geral = MatchStats.of(m.log);
   final eu = geral[p], rival = geral[o];
   final venceu = m.matchWinner == p, perdeu = !venceu;
@@ -164,6 +250,10 @@ List<Titulo> titulosPara(int jogador, Match m) {
   final levou = vezes(Deed.take), entregou = quantos((e) => e.deed == Deed.take && e.who == o);
   final naCorda = m.log.where((e) => e.deed == Deed.rope && e.target == p).fold(0, (n, e) => n + e.amount);
   final trouxe = quantos((e) => e.deed == Deed.rope && e.who == p && e.target == p && e.amount > 0);
+  // Cartas
+  final acusou = vezes(Deed.accuse), falou = quantos((e) => e.deed == Deed.accuse && e.who == o);
+  final voltou = quantos((e) => e.deed == Deed.back && e.target == p && e.amount > 0);
+  final relogio = eu.closestCount;
 
   return [
     // Uma vez na vida
@@ -195,10 +285,21 @@ List<Titulo> titulosPara(int jogador, Match m) {
       Titulo('Virou a Mesa', 'Esteve ${eu.widestComeback} velas atrás e virou. Eu senti.'),
     if (olho && perdeu && eu.lies == 0)
       const Titulo('Boa-Fé', 'Perdeu sem mentir uma vez. Que desperdício de mesa.'),
+    if (relogio != null && relogio <= 50)
+      Titulo('Relógio Suíço', 'Contou sete segundos ${relogio < 10 ? 'e cravou' : 'e errou por 0,0${relogio ~/ 10}'}. Sem ponteiro.'),
+    if (eu.saintsHeld >= 2)
+      Titulo('Dia de São Nunca', 'O santinho segurou ${eu.saintsHeld} cheios. O dia chegou.'),
+    if (falou >= 2) Titulo('Língua Solta', 'Perdeu a vez por falar, $falou vezes. É o que dizem.'),
     // De vez em quando
     if (risco >= 60) Titulo('Por um Sopro', 'Teve $risco% de chance de apagar. Não apagou.'),
     if (levou >= 2) Titulo('Palito Premiado', 'Levou $levou itens no palitinho. Nenhum era sorvete.'),
     if (entregou >= 2) Titulo('Bolso Furado', 'Perdeu $entregou itens no palitinho. O bolso nem avisou.'),
+    if (acusou >= 2) Titulo('Dedo-Duro', 'Acusou $acusou vezes. A Mesa acreditou em todas.'),
+    if (voltou > 1)
+      Titulo('Bumerangue', 'Atirou e recebeu de volta, $voltou vezes.')
+    else if (voltou > 0)
+      const Titulo('Bumerangue', 'Atirou e recebeu de volta. Na hora.'),
+    if (eu.saintsFell >= 2) Titulo('Santo de Barro', 'O santinho caiu ${eu.saintsFell} vezes. Para um vazio.'),
     if (perdeu && roleta && tiros <= 9)
       const Titulo('Visita de Médico', 'Sentou, perdeu, levantou. O copo nem suou.'),
     if (perdeu && dano > rival.damage)
@@ -235,7 +336,7 @@ List<Titulo> titulosPara(int jogador, Match m) {
     if (roleta && eu.shots >= 5 && eu.hits + errou == eu.shots)
       Titulo('Ideia Fixa', '${eu.shots} tiros, todos no mesmo alvo. Isso já é carinho.'),
     if (dano > 0 && dano == rival.damage)
-      const Titulo('Chumbo Trocado', 'Estrago igual dos dois lados. Dizem que não dói.'),
+      const Titulo('Taco a Taco', 'Estrago igual dos dois lados. A conta é que não.'),
     if (trouxe > 1)
       Titulo('Nó Cego', 'A corda era sua. O tiro também, $trouxe vezes.')
     else if (trouxe > 0)

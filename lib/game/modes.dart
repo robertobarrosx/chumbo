@@ -13,15 +13,22 @@ enum Item {
   /// tug and closed eyes.
   sticks(duo: true),
   rope(duo: true),
-  blindfold(duo: true);
+  blindfold(duo: true),
+
+  /// These come in letters (`Gift`). A saint takes the next shot in the place of
+  /// whoever put it up; the watch is a contest of counting in silence.
+  saint,
+  watch(duo: true);
 
   /// Needs both people at once.
   final bool duo;
   const Item({this.duo = false});
 }
 
-/// House rules of [GameMode.chaos]: one per load, until the chamber empties.
-enum Law { dobro, fartura, garrafa, apagao, decor, indenizacao, trocada, saque, firme, vira }
+/// House rules, one per load until the chamber empties: always in
+/// [GameMode.chaos], and in the plain tables for who turned the switch of
+/// `Gift.lawful`. The last two come in a letter (`Gift.laws`).
+enum Law { dobro, fartura, garrafa, apagao, decor, indenizacao, trocada, saque, firme, vira, troco, silencio }
 
 /// What the table waits for, and the seconds of [fuse] it waits.
 enum MatchPhase {
@@ -34,6 +41,9 @@ enum MatchPhase {
 
   /// Both people pull. The stage times it.
   rope(0),
+
+  /// Both people count seven seconds. The stage times it.
+  watch(0),
 
   /// Who won the sticks picks an item of the rival's. In the end: any of them.
   take(8),
@@ -54,7 +64,10 @@ enum MatchPhase {
   pull(8),
 
   /// `wager`: the bidder made it, the live shell goes to who doubted.
-  payback(0);
+  payback(0),
+
+  /// `house`: who steps in front of the gun? In the end: whoever is holding.
+  front(6);
 
   final int fuse;
   const MatchPhase(this.fuse);
@@ -66,6 +79,14 @@ const claimAfterSeconds = 25, claimFuseSeconds = 10;
 
 /// Shells a blindfold lets its owner see, from the current one on.
 const blindfoldShells = 2;
+
+/// The watch, in milliseconds: what both people try to count, how close two
+/// errors must be to call it a tie, and when whoever still holds has lost.
+const watchGoal = 7000, watchTie = 50, watchLimit = 14000;
+
+/// What a shot did to the saint in front of its target: a live shell burnt it in
+/// the place of the candles, or a blank only knocked it down.
+enum Saint { held, fell }
 
 /// What put out the last candle of a round.
 enum FinalBlow { self, rival, fear, silence, rope, timeout }
@@ -91,7 +112,10 @@ enum GameMode {
   bluff([RoundConfig(4, 0)], 1),
 
   /// Duvido: an auction of courage around a single live shell.
-  wager([RoundConfig(3, 0)], 1, shells: (6, 8));
+  wager([RoundConfig(3, 0)], 1, shells: (6, 8)),
+
+  /// A Casa Joga: both people on the same side, against the house.
+  house([RoundConfig(3, 2)], 1, shells: (4, 7), duos: 0, flames: 8);
 
   final List<RoundConfig> rounds;
   final int winsNeeded;
@@ -110,6 +134,13 @@ enum GameMode {
   final int duos;
   final bool laws;
 
+  /// Blue flames in a row of the house: `houseRows`. 0: people play against each
+  /// other.
+  final int flames;
+
+  /// The two tables of turns without laws of their own.
+  bool get plain => this == quick || this == classic;
+
   const GameMode(
     this.rounds,
     this.winsNeeded, {
@@ -118,5 +149,6 @@ enum GameMode {
     this.fuse = const [],
     this.duos = 3,
     this.laws = false,
+    this.flames = 0,
   });
 }

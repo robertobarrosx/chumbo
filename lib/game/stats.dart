@@ -11,7 +11,7 @@ enum Deed {
   load,
   shot,
 
-  /// `who` used an item. For sticks and rope, the outcome comes next.
+  /// `who` used an item. For sticks, rope and watch, the outcome comes next.
   item,
 
   /// `who` used the sticks or the rope; `credit` won, nobody if the rope broke.
@@ -31,6 +31,18 @@ enum Deed {
 
   /// `firme`: `who` let go of the mark.
   flinch,
+
+  /// `who` used the watch; `credit` won, nobody if it was a tie.
+  watch,
+
+  /// `troco`: the gun gave back at `target` a live shell `who` had just got.
+  back,
+
+  /// `silencio`: `who` said that `target` talked.
+  accuse,
+
+  /// `house`: the house fired, at `target` or at both people. `who` plays next.
+  house,
 
   /// `who` took `amount` milliseconds to decide.
   thought,
@@ -67,8 +79,12 @@ final class GameEvent {
   /// `bluff`: the word was a lie, and the rival paid for it.
   final bool lied, stuck;
 
-  /// Shown by each person in the `sticks`.
+  /// By person: fingers shown in the `sticks`, milliseconds of the `watch`, and
+  /// 1 for who stepped in front of the `house`.
   final List<int>? fingers;
+
+  /// What became of the saint [target] had up.
+  final Saint? saint;
 
   const GameEvent(
     this.deed,
@@ -86,6 +102,7 @@ final class GameEvent {
     this.lied = false,
     this.stuck = false,
     this.fingers,
+    this.saint,
   });
 
   Map<String, Object> toJson() => {
@@ -102,6 +119,7 @@ final class GameEvent {
     if (forced) 'f': 1,
     if (lied) 'x': stuck ? 2 : 1,
     'h': ?fingers,
+    if (saint case final s?) 'm': s.name,
   };
 
   factory GameEvent.fromJson(Map<String, dynamic> j) => GameEvent(
@@ -120,6 +138,7 @@ final class GameEvent {
     lied: j['x'] != null,
     stuck: j['x'] == 2,
     fingers: (j['h'] as List?)?.cast<int>(),
+    saint: j['m'] == null ? null : Saint.values.byName(j['m'] as String),
   );
 }
 
@@ -137,8 +156,14 @@ class PersonStats {
   /// doubted.
   int damage = 0;
 
-  /// Sticks and tugs won, whoever started them.
+  /// Sticks, tugs and watches won, whoever started them.
   int duelsWon = 0;
+
+  /// Saints that burnt in the place of a candle, and saints a blank knocked down.
+  int saintsHeld = 0, saintsFell = 0;
+
+  /// Smallest error in a watch, in milliseconds.
+  int? closestCount;
   final items = <Item, int>{};
 
   /// Longest run of shots that went their way: live at the rival, blank at self.
@@ -171,6 +196,9 @@ class PersonStats {
     'selfBlanks': selfBlanks,
     'damage': damage,
     'duelsWon': duelsWon,
+    'saintsHeld': saintsHeld,
+    'saintsFell': saintsFell,
+    'closestCount': ?closestCount,
     'items': {for (final MapEntry(:key, :value) in items.entries) key.name: value},
     'bestStreak': bestStreak,
     'comebacks': comebacks,
@@ -200,6 +228,8 @@ class MatchStats {
       gap[0] = max(gap[0], e.lives1 - e.lives0);
       gap[1] = max(gap[1], e.lives0 - e.lives1);
       if (e.credit case final c?) people[c].damage += e.amount;
+      if (e.saint == Saint.held) people[e.target!].saintsHeld++;
+      if (e.saint == Saint.fell) people[e.target!].saintsFell++;
       switch (e.deed) {
         case Deed.shot:
           final self = e.target == e.who, live = e.shell == Shell.live;
@@ -208,7 +238,8 @@ class MatchStats {
             self ? me.selfHits++ : me.hits++;
           } else {
             if (self && !e.forced) me.selfBlanks++;
-            people[e.target!].spared(e.risk);
+            // A shot at the flames of the house spares nobody.
+            if (e.target! < 2) people[e.target!].spared(e.risk);
           }
           if (e.forced) me.timeouts++;
           streak[e.who] = live != self && !e.forced ? streak[e.who] + 1 : 0;
@@ -217,6 +248,14 @@ class MatchStats {
           me.items.update(e.item!, (n) => n + 1, ifAbsent: () => 1);
         case Deed.sticks || Deed.rope:
           if (e.credit case final c?) people[c].duelsWon++;
+          if (e.shell == Shell.blank) people[e.target!].spared(e.risk);
+        case Deed.watch:
+          if (e.credit case final c?) people[c].duelsWon++;
+          for (final (p, ms) in e.fingers!.indexed) {
+            final off = (ms - watchGoal).abs(), best = people[p].closestCount;
+            if (ms < watchLimit && (best == null || off < best)) people[p].closestCount = off;
+          }
+        case Deed.back:
           if (e.shell == Shell.blank) people[e.target!].spared(e.risk);
         case Deed.silence:
           me.timeouts++;
@@ -229,7 +268,7 @@ class MatchStats {
         case Deed.end:
           me.widestComeback = max(me.widestComeback, gap[e.who]);
           if (gap[e.who] >= 2) me.comebacks++;
-        case Deed.round || Deed.load || Deed.take || Deed.fear || Deed.flinch:
+        case Deed.round || Deed.load || Deed.take || Deed.fear || Deed.flinch || Deed.accuse || Deed.house:
           break;
       }
     }

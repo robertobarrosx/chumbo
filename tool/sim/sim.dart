@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print
 import 'dart:math';
 
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 
 import 'arena.dart';
@@ -9,6 +10,7 @@ import 'bots.dart';
 import 'crew.dart';
 import 'eval.dart';
 import 'exact.dart';
+import 'house.dart';
 import 'pace.dart';
 import 'solver.dart';
 import 'wager.dart';
@@ -21,7 +23,14 @@ dart tool/sim/sim.dart [relatório] [modo] [--n=] [--train=] [--depth=] [--round
   itens     quanto vale cada item no começo de um round
   abertura  quanto vale abrir o round, e o alicate da casa para quem perdeu
   corda     quanto pesa bater mais rápido que a outra pessoa
+  relogio   quanto pesa contar o tempo melhor que a outra pessoa
+  presente  quem recebe Santinho, ou Relógio, contra quem nunca recebe
 
+Na mesa `house` são duas pessoas contra a Casa: `base` compara jeitos de
+responder a ela, e `itens` diz quanto vale cada item para um par atento.
+
+  --cartas  presentes já abertos, como saint,watch,laws; ou `todas`
+  --leis    com a chave das leis ligada, em quick e classic
   --n       partidas (ou rounds) por medida
   --train   rounds de treino dos robôs
   --depth   cartuchos que a pessoa forte olha à frente: 1, ou 2, que demora
@@ -43,10 +52,17 @@ Future<void> main(List<String> args) async {
     return or;
   }
 
+  final gifts = <Gift>{
+    for (final a in args)
+      if (a == '--cartas=todas')
+        ...const [Gift.saint, Gift.watch, Gift.laws]
+      else if (a.startsWith('--cartas='))
+        for (final name in a.substring(9).split(',')) Gift.values.byName(name),
+  };
   final report = words.isEmpty ? 'base' : words.first;
   final modes = words.length > 1
       ? [GameMode.values.byName(words[1])]
-      : (report == 'base' ? GameMode.values : _guns);
+      : (report == 'base' && gifts.isEmpty ? GameMode.values : _guns);
   for (final mode in modes) {
     if (mode == GameMode.bluff) {
       bluff(option('n', 100000));
@@ -56,8 +72,13 @@ Future<void> main(List<String> args) async {
       wager(option('n', 100000));
       continue;
     }
+    if (mode == GameMode.house) {
+      final n = option('n', 2000);
+      report == 'itens' ? await houseItems(n) : await house(n);
+      continue;
+    }
     final job = Job(
-      Table(mode),
+      Table(mode, gifts: report == 'presente' ? {Gift.saint, Gift.watch, ...gifts} : gifts, lawful: args.contains('--leis')),
       n: option('n', mode == GameMode.quick ? 8000 : 2000),
       train: option('train', mode == GameMode.quick ? 60000 : 12000),
       depth: option('depth', 1),
@@ -74,6 +95,10 @@ Future<void> main(List<String> args) async {
         await openings(job);
       case 'corda':
         await arms(job);
+      case 'relogio':
+        await clocks(job);
+      case 'presente':
+        await giftWorth(job);
       default:
         print(_usage);
         return;
@@ -89,7 +114,7 @@ class Job {
   final int n, train, depth, round;
   const Job(this.table, {required this.n, required this.train, required this.depth, this.round = 0});
   bool skips(int r) => round != 0 && round != r + 1;
-  Future<List<double>> get weights => weightsFor(table, table.mode.name, rounds: train);
+  Future<List<double>> get weights => weightsFor(table, rounds: train);
 }
 
 String pct(double x, [int digits = 1]) => '${(x * 100).toStringAsFixed(digits)}%';
@@ -113,7 +138,7 @@ Future<void> base(Job job) async {
     });
     final t = Tally();
     parts.forEach(t.merge);
-    show('${table.mode.name}, ${people ? 'gente comum' : 'gente forte'}', t);
+    show('${table.name}, ${people ? 'gente comum' : 'gente forte'}', t);
   }
 }
 
@@ -147,16 +172,18 @@ void show(String name, Tally t) {
   }
   print('  tiros em si ${share(Sum.selfShots, Sum.roundShots)}, acerto no outro lado ${share(Sum.rivalHits, Sum.rivalShots)}, '
       'rounds perdidos por tiro em si ${share(Sum.selfDeaths)}; '
-      'por uma corda ${share(Sum.tugDeaths)}');
+      'por uma corda ${share(Sum.tugDeaths)}'
+      '${t[Sum.backs] + t[Sum.told] == 0 ? '' : '; trocos ${per(t[Sum.backs], 2)} e acusações ${per(t[Sum.told], 2)} por round'}');
   print('  usos por partida: '
       '${[for (final it in Item.values) '${it.name} ${(t.byItem[it.index * 3 + 2] / n).toStringAsFixed(1)}'].join(', ')}');
   print('  com o item à mão, foi usado naquele cartucho: '
       '${list([for (final it in Item.values) (it.name, t.byItem[it.index * 3 + 1], t.byItem[it.index * 3])])}');
   if (t.byLaw.every((x) => x == 0)) return;
   for (final l in Law.values) {
-    final seen = max(1.0, t.byLaw[l.index * 3]);
-    print('    ${l.name.padRight(12)} em ${pct(t.byLaw[l.index * 3] / r, 0).padLeft(4)} das partidas, '
-        '${(t.byLaw[l.index * 3 + 1] / seen).toStringAsFixed(1)} velas, acaba ali ${pct(t.byLaw[l.index * 3 + 2] / seen, 0)}');
+    final [seen, lost, over, held] = t.byLaw.sublist(l.index * 4, l.index * 4 + 4);
+    if (seen == 0) continue;
+    print('    ${l.name.padRight(12)} em ${pct(seen / r, 0).padLeft(4)} dos rounds, ${(lost / seen).toStringAsFixed(1)} velas, '
+        'acaba ali ${pct(over / seen, 0)}, quem está na vez quando ela chega vence ${pct(held / seen)}');
   }
 }
 
@@ -218,7 +245,7 @@ Future<void> itemValues(Job job) async {
     final none = await trial(job, w, r, (m, info, _) => swap(m, info, null));
     final any = await trial(job, w, r, (_, _, _) {});
     final all = <(Item, double)>[];
-    for (final it in Item.values) {
+    for (final it in job.table.pool) {
       all.add((it, await trial(job, w, r, (m, info, _) => swap(m, info, it)) - none));
     }
     all.sort((a, b) => b.$2.compareTo(a.$2));
@@ -243,7 +270,7 @@ Future<void> openings(Job job) async {
     void give(Match m, Item Function(List<Item> room) pick) {
       final mine = m.items[0], duos = mine.nonNulls.where((e) => e.duo).length;
       final room = [
-        for (final it in Item.values)
+        for (final it in job.table.pool)
           if (it.duo ? duos < mode.duos && !mine.contains(it) : mine.where((e) => e == it).length < 2) it,
       ];
       mine[mine.indexOf(null)] = pick(room);
@@ -282,6 +309,60 @@ Future<void> arms(Job job) async {
   }
 }
 
+/// What counting time better is worth: a watch won 65% of the time, which is a
+/// person off by .6 s against one off by 1 s.
+Future<void> clocks(Job job) async {
+  final w = await job.weights, table = job.table, each = job.n ~/ lanes, n = each * lanes;
+  for (final (name, watches) in const [('contando igual', evenClocks), ('contando melhor', steadyClock)]) {
+    final wins = await spread(lanes, (j) {
+      final rng = Random(300 + j), s = Solver(Eval.of(w), job.depth, table.mode, watches: watches);
+      final a = Arena(table, rng, watches: watches), bots = [SearchBot(s), SearchBot(s)];
+      return [for (var i = 0; i < each; i++) a.match(bots, first: i & 1)].where((x) => x == 0).length;
+    });
+    print('${table.name}: $name, vence ${pct(wins.reduce((a, b) => a + b) / n)} ${margin(n)} das partidas');
+  }
+}
+
+/// Whole matches between somebody who may be dealt an item of the letters and
+/// somebody who gets any other instead. Both know how to use everything.
+Future<void> giftWorth(Job job) async {
+  final w = await job.weights, table = job.table, each = job.n ~/ lanes, n = each * lanes;
+  for (final gift in const [Item.saint, Item.watch]) {
+    final parts = await spread(lanes, (j) {
+      final rng = Random(700 + j), other = Random(800 + j);
+      final s = Solver(Eval.of(w), job.depth, table.mode), a = Arena(table, rng), bots = [SearchBot(s), SearchBot(s)];
+      a.onLoad = (m, info) {
+        for (final (slot, item) in info.dealt[1]) {
+          if (item == gift) m.items[1][slot] = instead(m, 1, gift, other);
+        }
+      };
+      final wins = [for (var i = 0; i < each; i++) a.match(bots, first: i & 1)].where((x) => x == 0).length;
+      return (wins, a.tally.byItem[gift.index * 3 + 2]);
+    });
+    var wins = 0, used = 0.0;
+    for (final (won, times) in parts) {
+      wins += won;
+      used += times;
+    }
+    print('${table.name}: quem recebe ${gift.name} vence ${pct(wins / n)} ${margin(n)} de quem nunca recebe, '
+        'com ${(used / n).toStringAsFixed(1)} usos por partida');
+  }
+}
+
+/// Any item [p] could have been dealt in the place of [gift].
+Item instead(Match m, int p, Item gift, Random rng) {
+  final mine = m.items[p], duos = mine.nonNulls.where((e) => e.duo && e != gift).length;
+  final room = [
+    for (final it in Item.values)
+      if (it != Item.saint && it != Item.watch &&
+          (it.duo
+              ? duos < m.mode.duos && !mine.contains(it)
+              : mine.where((e) => e == it).length < 2 && !(m.late && it == Item.saw)))
+        it,
+  ];
+  return room[rng.nextInt(room.length)];
+}
+
 void bluff(int n) {
   final s = BluffSolver();
   print('== bluff: no equilíbrio, quem carrega primeiro vence ${pct(s.plan(4, 4, 3, 0).value)}');
@@ -309,4 +390,56 @@ void wager(int n) {
     print('    por carga ${(t.bids / x).toStringAsFixed(1)} lances, o último de ${(t.last / x).toStringAsFixed(1)}, '
         '${(t.pulls / x).toStringAsFixed(1)} gatilhos, cumpriu ${pct(t.made / x)}; venceu depois de estar atrás ${pct(t.behind / n)}');
   }
+}
+
+/// Kinds of pair against the house. The first column is worked out in full, for
+/// a table without items; the second plays that same table with the real rules.
+Future<void> house(int n) async {
+  final pairs = [
+    ...Pair.fixed,
+    Pair.best(.5),
+    for (final r in const [.6, .7, .8, .85, .9, .95, 1.0]) Pair.attentive(r),
+    Pair.best(.85),
+    Pair.lucky(),
+  ];
+  print('== house: $n partidas de cada par ${margin(n)}, com itens bem usados e com itens gastos ao acaso');
+  print('  ${''.padRight(32)} sem itens: conta, mesa |  com itens  acertos  perguntas  itens  min (p5 a p95)  2ª fileira | ao acaso');
+  final rows = await spread(pairs.length, (i) {
+    final s = HouseSolver(pairs[i]), rng = Random(40 + i);
+    final well = HousePlayers(s, rng), badly = HousePlayers(s, rng, careful: false);
+    final bare = HouseTally(), full = HouseTally(), dull = HouseTally();
+    for (var g = 0; g < n; g++) {
+      well
+        ..play(items: false, tally: bare)
+        ..play(tally: full);
+      badly.play(tally: dull);
+    }
+    String each(num x, int width) => (x / n).toStringAsFixed(1).padLeft(width);
+    String minutes(double q) => full.quantile(q).toStringAsFixed(1);
+    return '  ${pairs[i].name.padRight(32)}           ${pct(s.opener).padLeft(6)} ${pct(bare.won / n).padLeft(6)} |     ${pct(full.won / n).padLeft(6)}   '
+        '${pct(full.inTune / full.asked).padLeft(6)} ${each(full.asked, 10)} ${each(full.used, 6)}  ${minutes(.5)} (${minutes(.05)} a ${minutes(.95)}) '
+        '${pct(full.second / n).padLeft(11)} |   ${pct(dull.won / n).padLeft(6)}';
+  });
+  rows.forEach(print);
+}
+
+/// What one more item in the first load is worth to an attentive pair, in points
+/// and in the log odds that [HousePlayers.worth] wants.
+Future<void> houseItems(int n) async {
+  final kinds = [null, ...HousePlayers.kinds];
+  final won = await spread(kinds.length, (i) {
+    final players = HousePlayers(HouseSolver(Pair.attentive(.85)), Random(60)), tally = HouseTally();
+    for (var g = 0; g < n; g++) {
+      players.play(
+        tally: tally,
+        onStart: (m) {
+          if (kinds[i] case final it?) m.items[g & 1][m.items[g & 1].indexOf(null)] = it;
+        },
+      );
+    }
+    return tally.won / n;
+  });
+  double odds(double p) => log(p / (1 - p));
+  print('house: par atento que lê 85%, ${pct(won[0])} ${margin(n)}; com um item a mais:');
+  print('  ${[for (var i = 1; i < kinds.length; i++) '${kinds[i]!.name} ${signed(won[i] - won[0])} (${(odds(won[i]) - odds(won[0])).toStringAsFixed(2)})'].join(', ')}');
 }

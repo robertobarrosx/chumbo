@@ -17,7 +17,7 @@ Rgb _add(Rgb a, Rgb b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
 /// Tints and gains of the rig, shared by the table and by every sprite on it.
 abstract final class Rig {
   static const Rgb candle = (1.0, .47, .14);
-  static const Rgb red = (1.0, .045, .03), blast = (1.0, .70, .40);
+  static const Rgb red = (1.0, .045, .03), blast = (1.0, .70, .40), cold = (.13, .38, 1.0);
   static const lampGain = .50, fillGain = .34, candleGain = .62, redGain = 1.25, blastGain = .50;
 
   /// Same light on sprites, whose bake is already normalised.
@@ -76,6 +76,12 @@ class StagePainter extends CustomPainter {
       if (s.cuffs[p] > 0) _cuffs(p);
     }
     _candles();
+    _cups();
+    for (final p in s.props) {
+      if (!p.above) _prop(p);
+    }
+    if (s.seal case final k?) _seal(k);
+    if (s.watch case final w?) _watch(w);
     _gun();
     for (final sh in s.shells.where((e) => e.lift > 0)) {
       _shell(sh);
@@ -88,6 +94,9 @@ class StagePainter extends CustomPainter {
     }
     if (s.barrel case final b?) _barrel(b);
     if (s.held case final h?) _item(h);
+    for (final p in s.props) {
+      if (p.above) _prop(p);
+    }
     _specks();
     for (final p in s.puffs) {
       _puff(p);
@@ -139,10 +148,11 @@ class StagePainter extends CustomPainter {
     return (dir, _mul(Rig.candle, w * Rig.spriteCandle * _dark(p)));
   }
 
-  /// The one other moving light: blast, spot or alarm.
+  /// The one other moving light: blast, spot, alarm or the flames of the house.
   (Offset, Rgb) _hotAt(Offset p) {
     final d = s.spot - p;
     final k = s.spotPower / (1 + d.distanceSquared / 1.6e5);
+    if (k < .2 && s.cups.isNotEmpty) return _coldAt(p);
     final sc = s.spotColor;
     final spot = _mul((sc.r * sc.r, sc.g * sc.g, sc.b * sc.b), k * 1.6);
     if (s.red > .02 && k < .2) return (Offset(p.dx < 500 ? -400 : 400, 0), _mul(Rig.red, s.red * 1.4));
@@ -179,15 +189,17 @@ class StagePainter extends CustomPainter {
     c.restore();
   }
 
-  void _shadow(String name, Offset pos, double angle, double scale, Size size, double lift, double alpha, {Offset pivot = const Offset(.5, .5)}) {
-    final img = a.image('${name}_sh');
+  Offset _turn(Offset o, double a) => Offset(o.dx * cos(a) - o.dy * sin(a), o.dx * sin(a) + o.dy * cos(a));
+
+  void _shadow(String name, Offset pos, double angle, double scale, Size size, double lift, double alpha, {Offset pivot = const Offset(.5, .5), int cols = 1, int rows = 1, int frame = 0}) {
+    final img = a.image('${name}_sh'), cell = Size(img.width / cols, img.height / rows);
     // The lamp hangs over the centre: shadows fall outwards and grow with height.
     final out = pos - tableCenter + const Offset(0, .001) - s.lampSwing * .4;
     final off = out * (.012 + lift * .10) + out / out.distance * (4 + lift * 46);
     _at(pos + off, angle, scale * (1 + lift * .10), size, pivot, () {
       c.drawImageRect(
         img,
-        Offset.zero & Size(img.width.toDouble(), img.height.toDouble()),
+        Offset(frame % cols * cell.width, frame ~/ cols * cell.height) & cell,
         Offset.zero & size,
         Paint()
           ..filterQuality = FilterQuality.medium
@@ -209,37 +221,44 @@ class StagePainter extends CustomPainter {
     (double, double, double) heat = (0, 1, 0),
     double boost = 1,
     (double, double) crop = (0, 1),
+    double burn = 0,
   }) {
-    final (cd, cc) = _candleAt(pos);
-    final (hd, hc) = _hotAt(pos);
-    void dir(Offset d, double z) {
-      // Into sprite space, with y up.
-      final x = d.dx * cos(-angle) - d.dy * sin(-angle), y = d.dx * sin(-angle) + d.dy * cos(-angle);
-      final n = sqrt(x * x + y * y) + 1e-6, k = 1 / sqrt(1 + z * z);
-      _f(x / n * k * sx.sign);
-      _f(-y / n * k);
-      _f(z * k);
-    }
-
     _at(pos, angle, scale, size, pivot, sx: sx, () {
       _begin(a.lit(name), size);
       _f(crop.$1);
       _f(0);
       _f(crop.$2 - crop.$1);
       _f(1);
-      _rgb(_mul(_ambient(pos), boost));
-      dir(cd, .75);
-      _rgb(cc);
-      dir(hd, .55);
-      _rgb(hc);
+      _lights(pos, angle, boost, sx.sign);
       _f(heat.$1);
       _f(heat.$2);
       _f(heat.$3);
-      _f(0);
+      _f(burn);
       _f(alpha.clamp(0, 1));
       _f(glow);
       _quad(size);
     });
+  }
+
+  /// What the lit shaders ask first: the light around [pos] and the two that
+  /// come from somewhere, as seen by a sprite turned by [angle].
+  void _lights(Offset pos, double angle, double boost, [double mirror = 1]) {
+    final (cd, cc) = _candleAt(pos);
+    final (hd, hc) = _hotAt(pos);
+    void dir(Offset d, double z) {
+      // Into sprite space, with y up.
+      final x = d.dx * cos(-angle) - d.dy * sin(-angle), y = d.dx * sin(-angle) + d.dy * cos(-angle);
+      final n = sqrt(x * x + y * y) + 1e-6, k = 1 / sqrt(1 + z * z);
+      _f(x / n * k * mirror);
+      _f(-y / n * k);
+      _f(z * k);
+    }
+
+    _rgb(_mul(_ambient(pos), boost));
+    dir(cd, .75);
+    _rgb(cc);
+    dir(hd, .55);
+    _rgb(hc);
   }
 
   void _plain(
@@ -374,6 +393,71 @@ class StagePainter extends CustomPainter {
     }
   }
 
+  void _prop(PropActor p) {
+    if (p.alpha <= 0 || !a.has(p.sprite)) return;
+    final hop = s.hop(p.pos), scale = p.scale * (1 + hop * .05), sheet = p.cols * p.rows > 1;
+    if (a.has('${p.sprite}_sh')) _shadow(p.sprite, p.pos, p.angle, scale, p.size, p.lift + hop * .4, p.alpha * (1 - p.burn), cols: p.cols, rows: p.rows, frame: p.frame);
+    if (sheet) {
+      // As bright as `_lit` would have it: a sheet takes the place of a sprite.
+      final light = _add(_mul(_ambient(p.pos), 1.1 + p.lift * .25), _mul(_candleAt(p.pos).$2, .7));
+      _plain(p.sprite, p.pos, p.angle, scale, p.size, cols: p.cols, rows: p.rows, frame: p.frame, alpha: p.alpha, light: light);
+    } else {
+      _lit(p.sprite, p.pos, p.angle, scale, p.size, alpha: p.alpha, glow: p.glow, boost: 1.1 + p.lift * .25, burn: p.burn);
+    }
+  }
+
+  void _seal(SealActor k) {
+    final size = a.frame('seal', SealActor.frame);
+    _shadow('seal', k.pos, k.angle, k.scale, size, k.lift, k.alpha);
+    _at(k.pos, k.angle, k.scale, size, const Offset(.5, .5), () {
+      _begin(a.seal(), size);
+      _lights(k.pos, k.angle, 1.15);
+      _f(k.warm[0]);
+      _f(k.warm[1]);
+      _f(k.crack);
+      _f(k.alpha.clamp(0, 1));
+      _quad(size);
+    });
+  }
+
+  /// The open watch. In the end each hand runs from the rival of its owner to
+  /// them, and what it is off by burns on the rim, from seven to its tip.
+  void _watch(WatchActor w) {
+    if (w.alpha <= 0 || !a.has('watch_dial')) return;
+    _shadow('watch_dial', w.pos, w.angle, w.scale, WatchActor.size, w.lift, w.alpha);
+    _lit('watch_dial', w.pos, w.angle, w.scale, WatchActor.size, alpha: w.alpha, glow: w.glow * .5, boost: 1.1 + w.lift * .25);
+    for (final side in const [1, 0]) {
+      if (w.miss[side] > 0) _missed(w, side, w.miss[side] * w.alpha);
+    }
+    for (final side in const [1, 0]) {
+      final k = w.shown[side] * w.alpha;
+      if (k <= 0) continue;
+      _shadow('watch_hand', w.pos, w.angleOf(side), w.scale, WatchActor.hand, .1, k, pivot: WatchActor.hub);
+      _lit('watch_hand', w.pos, w.angleOf(side), w.scale, WatchActor.hand, pivot: WatchActor.hub, alpha: k, boost: 1.4);
+    }
+  }
+
+  /// Glowing iron laid on pale enamel: the scorch around it is what shows there.
+  void _missed(WatchActor w, int side, double k) {
+    final box = Rect.fromCircle(center: w.pos, radius: 240 * w.scale), from = w.goalOf(side), sweep = w.missOf(side) * w.miss[side], pays = w.loser == side;
+    final p = Paint()..style = PaintingStyle.stroke;
+    void stroke(double wide, Color color, {double blur = 0, BlendMode mode = BlendMode.srcOver}) {
+      p
+        ..strokeWidth = wide * w.scale
+        ..color = color.withValues(alpha: color.a * k)
+        ..blendMode = mode
+        ..maskFilter = blur > 0 ? MaskFilter.blur(BlurStyle.normal, blur) : null;
+      c.drawArc(box, from, sweep, false, p);
+      // Seven itself: a notch across the ring of minutes.
+      c.drawLine(w.pos + s.dir(from) * (box.width / 2 - 20), w.pos + s.dir(from) * (box.width / 2 + 20), p..strokeWidth = p.strokeWidth * .7);
+    }
+
+    stroke(30, const Color(0xB3240803), blur: 9);
+    stroke(17, pays ? const Color(0xFFA8140A) : const Color(0xFFB2590E));
+    stroke(8, pays ? const Color(0xFFFF5A33) : const Color(0xFFFFCB6B));
+    stroke(26, pays ? const Color(0x80FF2A10) : const Color(0x59FF9A30), blur: 12, mode: BlendMode.plus);
+  }
+
   void _slip(SlipActor i) {
     final front = cos(i.flip * pi) < 0;
     final name = !front ? 'card_back' : (i.face == Shell.live ? 'card_live' : 'card_blank');
@@ -381,6 +465,7 @@ class StagePainter extends CustomPainter {
   }
 
   void _shell(ShellActor sh) {
+    if (sh is StandingShell && sh.up) return _upright(sh);
     if (sh.tumble case final t?) {
       _plain(
         '${shellSprite(sh.kind, spent: sh.spent)}_tumble', sh.pos, sh.angle, sh.scale, const Size(200, 200), //
@@ -392,6 +477,25 @@ class StagePainter extends CustomPainter {
     final name = shellSprite(sh.kind, spent: sh.spent), hop = s.hop(sh.pos), scale = sh.scale * (1 + hop * .14);
     _shadow(name, sh.pos, sh.angle, scale, size, sh.lift + hop * .6, sh.alpha);
     _lit(name, sh.pos, sh.angle + hop * .12, scale, size, alpha: sh.alpha, boost: 1.1);
+  }
+
+  /// All there is to be seen of a shell on its end is its brass: the end of a
+  /// blank one, whichever it is.
+  void _upright(StandingShell sh) {
+    if (sh.alpha <= 0) return;
+    final hop = s.hop(sh.pos), scale = sh.scale * (1 + hop * .14), out = sh.pos - tableCenter, up = sh.lift + hop * .5;
+    c.drawCircle(
+      sh.pos + out / (out.distance + .01) * (9 + 46 * up) * scale,
+      30 * scale,
+      Paint()
+        ..color = Color.fromRGBO(0, 0, 0, (.8 - up * .4).clamp(0, 1) * sh.alpha.clamp(0, 1))
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 7 + 14 * up),
+    );
+    final light = _add(_mul(_ambient(sh.pos), 1.5), _add(_mul(_candleAt(sh.pos).$2, .7), _mul(_hotAt(sh.pos).$2, .7)));
+    c.save();
+    c.clipPath(Path()..addOval(Rect.fromCircle(center: sh.pos, radius: 29.4 * scale)));
+    _plain('shell_blank_tumble', sh.pos - _turn(const Offset(-1, 32.8), sh.angle) * scale, sh.angle, scale, const Size(200, 200), cols: 8, rows: 2, frame: 4, alpha: sh.alpha, light: light);
+    c.restore();
   }
 
   /// The trophy: a spent shell with one cut for every win in a row.
@@ -445,38 +549,76 @@ class StagePainter extends CustomPainter {
         }
       }
     }
-    const fs = Size(250, 330);
     for (final side in s.candles) {
       for (final k in side) {
         final m = a.candle('candle_${'abc'[k.variant]}'), rot = seatAngle(k.player);
         final local = Offset((m.wick.dx - m.base.dx) * size.width, (m.wick.dy - m.base.dy) * size.height);
         final wick = k.base + (k.player == 0 ? local : -local);
-        if (k.power > .01) {
-          _at(wick, rot, .86, fs, const Offset(.5, .72), () {
-            _begin(a.fx('flame'), fs);
-            _f(s.time);
-            _f(k.index * .37 + k.player * .5 + .1);
-            _f(_burning(k) * (.93 + .12 * noise1(s.time * 5 + k.index * 9, 33)));
-            _f(k.wind);
-            _f(1);
-            _quad(fs);
-          });
-        }
-        if (k.smoke > 0) {
-          const sz = Size(150, 230);
-          _at(wick, rot, 1, sz, const Offset(.5, .86), () {
-            _begin(a.fx('smoke'), sz);
-            _f(1 - k.smoke);
-            _f(k.index * .23 + k.player * .4);
-            _f(.75);
-            _rgb(_add(_mul(_ambient(wick), .5), (.03, .035, .04)));
-            _f(0);
-            _f(-1.6);
-            _quad(sz);
-          });
-        }
+        if (k.power > .01) _flame(wick, rot, .86, k.index * .37 + k.player * .5 + .1, _burning(k) * (.93 + .12 * noise1(s.time * 5 + k.index * 9, 33)), wind: k.wind);
+        if (k.smoke > 0) _wisp(wick, rot, 1 - k.smoke, k.index * .23 + k.player * .4);
       }
     }
+  }
+
+  double _blaze(CupActor k) => k.power * (1 - .5 * s.cower) * (.88 + .2 * noise1(s.time * 6 + k.seed * 40, 35));
+
+  /// What the flames of the house throw on [p].
+  (Offset, Rgb) _coldAt(Offset p) {
+    var dir = Offset.zero, w = 0.0;
+    for (final k in s.cups) {
+      if (k.power <= 0) continue;
+      final d = k.pos - p, f = k.power / (1 + d.distanceSquared / 4.2e4);
+      dir += d / (d.distance + 60) * f;
+      w += f;
+    }
+    return (dir, _mul(Rig.cold, w * .9 * _dark(p)));
+  }
+
+  /// The house has cups for candles, and the bare fires that run round the ring.
+  void _cups() {
+    if (s.cups.isEmpty || !a.has('cup')) return;
+    const size = CupActor.size;
+    for (final k in s.cups) {
+      if (k.bare || k.alpha <= 0) continue;
+      final name = k.torn && a.has('cup_broken') ? 'cup_broken' : 'cup', hop = s.hop(k.pos), scale = k.scale * (1 + hop * .06);
+      _shadow(name, k.pos, k.angle, scale, size, k.lift + hop * .5, k.alpha);
+      _lit(name, k.pos, k.angle, scale, size, alpha: k.alpha, boost: 1.1 + k.lift * .25);
+      if (k.power > 0) _plain('cup_glow', k.pos, k.angle, scale, size, alpha: k.alpha * min(1, _blaze(k)), add: true, light: const (1.25, 1.25, 1.25));
+    }
+    for (final k in s.cups) {
+      if (k.power > .01) _flame(k.pos, k.lean, k.bare ? 1.15 : .84, k.seed, _blaze(k), wind: k.wind, cold: 1);
+      if (k.smoke > 0) _wisp(k.pos, k.lean, 1 - k.smoke, k.seed);
+    }
+  }
+
+  /// Fire on a wick at [at]. [cold] is the blue one of the house.
+  void _flame(Offset at, double angle, double scale, double seed, double power, {double wind = 0, double cold = 0}) {
+    const size = Size(250, 330);
+    _at(at, angle, scale, size, const Offset(.5, .72), () {
+      _begin(a.fx('flame'), size);
+      _f(s.time);
+      _f(seed);
+      _f(power);
+      _f(wind);
+      _f(1);
+      _f(cold);
+      _quad(size);
+    });
+  }
+
+  /// The thread of smoke of a fire that has just gone out, [age] from 0 to 1.
+  void _wisp(Offset at, double angle, double age, double seed) {
+    const size = Size(150, 230);
+    _at(at, angle, 1, size, const Offset(.5, .86), () {
+      _begin(a.fx('smoke'), size);
+      _f(age);
+      _f(seed);
+      _f(.75);
+      _rgb(_add(_mul(_ambient(at), .5), (.03, .035, .04)));
+      _f(0);
+      _f(-1.6);
+      _quad(size);
+    });
   }
 
   static const gunFrame = Size(840, 240);
@@ -534,22 +676,22 @@ class StagePainter extends CustomPainter {
           rects.add(src);
           cols.add(Color.fromRGBO(255, (90 + 120 * l).round(), 30, l * (.6 + .4 * noise1(s.time * 9 + p.spin, 41))));
         case Speck.spark:
-          final l = (p.life / p.maxLife).clamp(0.0, 1.0);
+          final l = (p.life / p.maxLife).clamp(0.0, 1.0), mid = (120 + 120 * l).round(), low = (40 + 150 * l * l).round();
           add
             ..strokeWidth = p.size * (.5 + l)
             ..strokeCap = StrokeCap.round
-            ..color = Color.fromRGBO(255, (120 + 120 * l).round(), (40 + 150 * l * l).round(), l);
+            ..color = p is ColdSpark ? Color.fromRGBO(low, mid, 255, l) : Color.fromRGBO(255, mid, low, l);
           c.drawLine(p.pos, p.pos - p.vel * .022, add);
         case Speck.splinter || Speck.wax:
           final l = min(1.0, p.life * 2);
           final amb = _ambient(p.pos);
           final k = (amb.$1 * .8).clamp(.05, 1.0);
-          wood.color = Color.fromRGBO((150 * k).round(), (92 * k).round(), (52 * k).round(), l);
+          wood.color = p.kind == Speck.wax ? Color.fromRGBO((176 * k).round(), (26 * k).round(), (18 * k).round(), l) : Color.fromRGBO((150 * k).round(), (92 * k).round(), (52 * k).round(), l);
           c.save();
           c.translate(p.pos.dx, p.pos.dy);
           c.rotate(p.angle);
           c.scale(1 + p.z / 300);
-          c.drawRect(Rect.fromCenter(center: Offset.zero, width: p.size, height: p.size * .22), wood);
+          c.drawRect(Rect.fromCenter(center: Offset.zero, width: p.size, height: p.size * (p.kind == Speck.wax ? .7 : .22)), wood);
           c.restore();
       }
     }
@@ -636,17 +778,8 @@ class ContestPainter extends StagePainter {
     if (k.burnt > 0) _lit('stick_burnt', k.pos, k.angle, k.scale, _stickSize, alpha: k.alpha * k.burnt, boost: 1.15);
     if (k.flame <= .01) return;
     // The flame walks from the head towards the fingers.
-    const fs = Size(250, 330);
     final at = k.pos + s.dir(k.angle) * (92 - 150 * k.burnt) * k.scale;
-    _at(at, seatAngle(k.side), .42 * k.scale, fs, const Offset(.5, .72), () {
-      _begin(a.fx('flame'), fs);
-      _f(s.time);
-      _f((k.pos.dx * .013 + k.side * .4) % 1);
-      _f(k.flame);
-      _f(0);
-      _f(1);
-      _quad(fs);
-    });
+    _flame(at, seatAngle(k.side), .42 * k.scale, (k.pos.dx * .013 + k.side * .4) % 1, k.flame);
   }
 
   // ------------------------------------------------------------- the rope
@@ -669,8 +802,6 @@ class ContestPainter extends StagePainter {
       _pulled(m);
     }
   }
-
-  Offset _turn(Offset o, double a) => Offset(o.dx * cos(a) - o.dy * sin(a), o.dx * sin(a) + o.dy * cos(a));
 
   /// One half of the rope, from the knot to the hand of [side]: slack makes it
   /// sag, a pull tightens it and runs along it as a shiver.

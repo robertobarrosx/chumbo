@@ -4,6 +4,7 @@ quick   caixa de fosforos, muted cavaquinho, seven-string guitar, tamborim, surd
 bluff   musical saw, rubbed glass, two hearts
 chaos   street organ (flue pipes, one reed rank) and the machine that blows it
 wager   bandoneon, plucked double bass, knuckles on the table
+house   two blown bottles, one for each person; a length of lead pipe, for the house; gas burning blue
 
 Strings are sums of stiff, damped partials driven at a real plucking point; reeds and pipes read
 band-limited wave tables through a phase that is never quite steady. Bodies are applied to a whole bus.
@@ -379,3 +380,131 @@ def chicharra(r, dur=.16, vel=1.0, up=True):
     y = modal(p, [980, 1660, 2380, 3150, 4400], [.012, .011, .009, .008, .006], [.6, 1, .9, .7, .35], N)
     e = curve(N, [(0, 0), (dur * .35, 1), (dur * .8, .8), (dur, 0), (dur + .05, 0)])
     return fade(y / (np.abs(y).max() + 1e-9) * e * vel, 1, 15)
+
+
+# ---------------------------------------------------------------- the house
+BOTTLE = dict(q=22, breath=.17, jet=.07, two=.035, three=.017, rise=18, slow=.085, flutter=.05)
+
+
+def bottle(r, midi, dur, vel=.8, release=.14, air=1.0, flutter=0.0, attack=1.0):
+    """Somebody blowing across the neck of a bottle: first only breath, then one round note that the breath keeps pushing about.
+    `flutter` rolls the tongue, that many times a second."""
+    s = BOTTLE
+    f0 = float(hz(midi))
+    N = ns(dur + release)
+    t = tt(N)
+    a = attack * s["slow"] * (260 / f0) ** .3 / (.45 + .6 * vel)
+    push = (1 - np.exp(-t / a)) * np.interp(t, [0, dur * .35, dur, dur + release], [1, 1, .80, 0]) ** 1.2
+    push = push * np.clip(1 + wander(r, N, 5.5, s["flutter"]) + wander(r, N, 1.1, .05), .3, 1.6)
+    if flutter:
+        push = push * (.52 + .48 * np.sin(2 * np.pi * np.cumsum(flutter * (1 + wander(r, N, 2, .05))) / SR))
+    push = np.clip(push, 0, None)
+    tone = push ** 1.5                                                               # below a certain push the bottle does not speak
+    cents = s["rise"] * (push * vel - .78) + wander(r, N, 3.5, 3.0) + wander(r, N, .6, 3.0)
+    ph = 2 * np.pi * np.cumsum(f0 * 2 ** (cents / 1200)) / SR + r.random() * 6
+    y = np.sin(ph) + s["two"] * tone * np.sin(2 * ph + .6) + s["three"] * tone ** 2 * np.sin(3 * ph + 1.1)
+    white_ = r.standard_normal(N)
+    neck = modal(white_, [f0, f0 * 5.3], [2.2 * s["q"] / f0, .02], [1.0, .10], N)    # the breath, heard through the bottle
+    jet = bp(white_, 550, 6500, 1) * (1 + 2.2 * np.exp(-t / .045))
+    out = y * tone + air * push ** .7 * (s["breath"] * neck / neck.std() * .7 + s["jet"] * jet / jet.std())
+    return fade(out * vel, 4, 20)
+
+
+LEAD_PIPE = dict(thirds=.28, rest=.65, tilt=.23, odd=.33, f1=369, f2=973, open1=171, open2=709, w1=.38, w2=.145, second=.65, spit=.027, half=.264, shim=.10, jit=.54, wind=.021, drive=1.97)
+
+
+def lead_pipe(r, midi, dur, vel=.8, vowel=((0, .3), (.5, .7), (1, .2)), growl=.25, attack=.45, release=.6, slide=0.0):
+    """Two metres of lead pipe and very large lungs. A slow lip buzz behind a mouth that moves: that is what makes it somebody.
+    When it growls every second puff is smaller, as in the throat of an animal. `slide`: semitones it comes from."""
+    s = LEAD_PIPE
+    f0 = float(hz(midi))
+    N = ns(dur + release)
+    t = tt(N)
+    v = np.interp(t / dur, [p[0] for p in vowel], [p[1] for p in vowel])             # 0 closed "oo" .. 1 open "ah"
+    v = np.clip(ndimage.uniform_filter1d(v + wander(r, N, 1.6, .06), ns(.16), mode="nearest"), 0, 1.2)
+    e = curve(N, [(0, 0), (min(attack, dur * .5), 1), (dur, .85), (dur + release, 0)])
+    f1, f2 = s["f1"] + s["open1"] * v, s["f2"] + s["open2"] * v
+    cyc = int(f0 * (dur + release) * 1.3) + 4                                        # each puff has its own size and its own moment
+    ph = np.cumsum(f0 * 2 ** ((wander(r, N, 2.6, 6) - 35 * np.exp(-t / .12) + slide * 100 / (1 + np.exp((t - .22) / .045))) / 1200)) / SR
+    k = np.arange(cyc)
+    size = np.interp(ph, k, 1 + s["shim"] * np.clip(r.standard_normal(cyc), -2, 2)) * (1 + np.clip(growl * s["half"] * 2, 0, .8) * np.cos(np.pi * ph) * (.35 + .65 * v))
+    ph = ph + np.interp(ph, k, r.standard_normal(cyc)) * s["jit"] * .01
+    y = np.zeros(N)
+    for n in range(1, min(46, int(3600 / f0)) + 1):
+        f = n * f0
+        g = np.exp(-.5 * (np.log2(f / f1) / s["w1"]) ** 2) + s["second"] * np.exp(-.5 * (np.log2(f / f2) / s["w2"]) ** 2) + (.50 if n == 1 else .25 if n == 2 else .10 if n == 3 else .015)
+        g *= 1.0 if n in (1, 2, 3, 4, 6, 8, 12, 16, 24, 32) else s["thirds"] if n % 5 == 0 else s["rest"]       # root and fifth: it takes no side between minor and major
+        y += g * n ** -s["tilt"] * (1.0 if n % 2 else s["odd"]) * np.sin(2 * np.pi * n * ph + n * n * .21)
+    puff = np.clip(np.sin(2 * np.pi * ph), 0, 1) ** 2
+    spit = bp(r.standard_normal(N), 420, 2600, 1)                                    # the air that gets past the lips comes in puffs too
+    wind = bp(r.standard_normal(N), 180, 1200, 1)
+    y = y * .34 * size + spit / spit.std() * puff * s["spit"] * (.3 + .7 * v) * size + wind / wind.std() * s["wind"]
+    y = np.tanh(y * s["drive"]) / s["drive"]
+    return fade(y * e * vel, 5, 60)
+
+
+def blue_gas(r, N, flick=1.0, body=1.0):
+    """Gas burning blue: hollow, even, closer to a breath than to a fire. Periodic over N."""
+    am = np.clip(1 + flick * (wander(r, N, 11, .22, periodic=True) + wander(r, N, 3.1, .22, periodic=True)), .1, 2.5)
+    roar = filt_circ(colored(r, N, -3.0), lambda f: np.exp(-.5 * (np.log2(np.maximum(f, 1) / 460) / .62) ** 2))
+    hiss = filt_circ(colored(r, N, -1.0), lambda f: np.exp(-.5 * (np.log2(np.maximum(f, 1) / 3000) / .85) ** 2))
+    return (roar / roar.std() * body + hiss / hiss.std() * .75) * am * .2
+
+
+def cup(r, midi, dur=3.2, vel=.8, hard=.35, ring=1.0):
+    """A brass cup that holds a flame, touched with something soft: few partials, and every one of them two that beat."""
+    f0 = float(hz(midi))
+    N = ns(dur)
+    q = np.array([1, 2.71, 5.15, 8.10, 11.6])
+    a = np.array([1, .62, .34, .16, .08])
+    split = r.uniform(.0014, .0040, 5)
+    t60 = 3.4 * ring * (440 / f0) ** .35 / q ** .75
+    y = [hit(r, np.concatenate([f0 * q * (1 - split / 2), f0 * q * (1 + split / 2)]) * (1 + (c - .5) * 5e-4), np.tile(t60, 2), np.tile(a, 2) * r.uniform(.7, 1.2, 10) * .5, N,
+             contact=3.4 - 3.0 * hard, noise=.12, noise_ms=1.5) for c in range(2)]
+    return fade(np.stack(y) * vel, 0, 250)
+
+
+TREMOR = dict(lo=1500, hi=4900, ring=.080, dirt=1.5, wide=.08, rate=44)
+
+
+def tremor(r, dur=.34, vel=1.0, n=5):
+    """The cups shiver on their feet after a blow: each one chatters by itself until it stands still again."""
+    s = TREMOR
+    N = ns(dur + .25)
+    y = np.zeros((2, N))
+    for k in range(n):
+        f = r.uniform(s["lo"], s["hi"])
+        rate = s["rate"] * r.uniform(.8, 1.27)                                        # rattles a second
+        t, v, g = r.uniform(.004, .030), 1.0, np.zeros(N)
+        while t < dur and v > .04:
+            i = ns(t)
+            g[i] += v
+            m = min(N - i, ns(.0016))
+            g[i:i + m] += v * s["dirt"] * r.standard_normal(m) * np.exp(-tt(m) / .0005)
+            t += r.uniform(.70, 1.30) / rate
+            v *= r.uniform(.62, .88)
+            rate *= 1.06
+        q = np.array([1, 1.53, 2.09, 2.71, 3.4]) * (1 + s["wide"] * r.uniform(-.2, .2, 5))
+        z = modal(g, f * q, s["ring"] * r.uniform(.6, 1.6, 5), [1, .7, .8, .55, .4], N)
+        y += pan(z, r.uniform(-.8, .8)) * r.uniform(.5, 1)
+    return fade(y / (np.abs(y).max() + 1e-9) * vel, 0, 30)
+
+
+UNDER = dict(low=1.0, t0=.30, slope=.88, contact=3.0, tilt=.42, drop=.25, fall=.55, tau=.066, skin=.06, sk_tau=.008, knock=.09, drive=1.9, hollow=.62)
+
+
+def under(r, vel=1.0, dur=.75, hard=.35, deep=1.0):
+    """Something heavy hits the table from below, through oak and leather."""
+    s = UNDER
+    N = ns(dur)
+    t = tt(N)
+    f = 58 * s["low"] / deep * np.array([1, 1.48, 2.13, 2.71, 3.66, 4.9, 6.4, 8.8, 11.9, 15.7]) * r.uniform(.98, 1.02, 10)
+    k = np.arange(10)
+    y = hit(r, f, s["t0"] * (f[0] / f) ** s["slope"], 10 ** (-s["tilt"] * k / 5), N, contact=s["contact"] * (1.35 - hard), noise=s["knock"], noise_ms=4, jit=.012)
+    y = y / np.abs(y).max()
+    fall = np.sin(2 * np.pi * np.cumsum(46 / deep * (1 + s["fall"] * np.exp(-t / .028))) / SR) * np.exp(-t / s["tau"]) * (1 - np.exp(-t / .003))
+    skin = bp(r.standard_normal(N), 260, 1900) * exp_env(N, s["sk_tau"], .002) * s["skin"] * (.6 + hard)
+    board = hit(r, np.array([318, 437, 562, 731, 968]) * r.uniform(.985, 1.015, 5), [.070, .060, .046, .034, .024], [.9, 1, .8, .5, .25], N, contact=2.2, noise=.3)
+    y = y * .8 + board / np.abs(board).max() * s["hollow"]                           # the part of it that a phone can play
+    y = sat((y + fall * s["drop"] + skin) * (.5 + .7 * vel), s["drive"], bias=.10)
+    return fade(y * vel, .5, 40)

@@ -20,7 +20,8 @@ void main() {
   /// What the endings can say, read from the script itself.
   (List<String>, List<(String, String)>) endings() {
     String real(String s) => s.replaceAll(RegExp(r'\{(vencedor|perdedor)\}'), longA).replaceAll(RegExp(r'\$\{[^}]*\}|\$\w+'), '12');
-    final source = File('lib/content/fim.dart').readAsStringSync(), at = source.indexOf('titulosPara');
+    // The house has a bill of its own: test/ui/pair_test.dart.
+    final all = File('lib/content/fim.dart').readAsStringSync(), house = all.indexOf('String _golpeDaCasa'), source = all.replaceRange(house, all.indexOf('class Titulo', house), ''), at = source.indexOf('titulosPara');
     return (
       [for (final m in RegExp(r"^    '([^']+)',$", multiLine: true).allMatches(source.substring(0, at))) real(m[1]!)],
       [for (final m in RegExp(r"Titulo\('([^']+)', '([^']+)'\)").allMatches(source)) (m[1]!, real(m[2]!))],
@@ -73,7 +74,9 @@ void main() {
     final lines = <String>[
       for (final f in ['falas', 'linhas', 'roteiro'])
         if (File('lib/content/$f.dart') case final File s when s.existsSync())
-          for (final m in RegExp(r"'([^'\n]{40,})'").allMatches(s.readAsStringSync())) m[1]!.replaceAll(RegExp(r'\{([nN]|[cC]heios|[vV]azios)\}|\$\{[^}]*\}|\$\w+'), 'Quinze').replaceAll(RegExp(r'\{\w+\}'), longA),
+          for (final m in RegExp(r"'([^'\n]{40,})'").allMatches(s.readAsStringSync()))
+            // "caso=conta|" only tells when a line is said: it never reaches the table.
+            m[1]!.replaceFirst(RegExp(r'^\w+=\w+\|'), '').replaceAll(RegExp(r'\{([nN]|[cC]heios|[vV]azios)\}|\$\{[^}]*\}|\$\w+'), 'Quinze').replaceAll(RegExp(r'\{\w+\}'), longA),
     ]..sort((a, b) => b.length.compareTo(a.length));
     for (final l in lines.take(24)) {
       await type.table(tester, const Size(1000, 2222), NarratorCaption(text: l, seat: 0, instant: true), 100);

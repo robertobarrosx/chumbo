@@ -7,11 +7,13 @@
 /// - `modos.dart`: textos dos modos e das leis de `chaos`.
 /// - `fim.dart`: [golpeFinal] e os títulos de fim de partida.
 /// - `itens.dart`: nome, efeito e sabor de cada item.
+/// - `cartas.dart`: as sete cartas da gaveta. Conta o segredo do jogo.
 /// - `rotulos.dart`: rótulos, avisos, "como jogar", dicas e apelidos.
 ///
 /// As regras de voz estão em `docs/ROTEIRO.md`.
 library;
 
+export 'cartas.dart';
 export 'falas.dart';
 export 'fim.dart';
 export 'itens.dart';
@@ -42,4 +44,16 @@ abstract final class Limite {
   static const tituloNome = 22, tituloMotivo = 60;
   static const modoNome = 16, modoGancho = 34, modoDescricao = 110, modoLinha = 46;
   static const leiNome = 16, leiFrase = 44, leiDetalhe = 90;
+
+  /// A regra de um presente, no cartão que vem com a carta.
+  static const presenteRegra = 120;
+
+  /// O que fica valendo, da lista da casa ou da linha em branco: o campo corta aqui.
+  static const aposta = 26;
+
+  /// O que se escreve num anel de polegar, e cada linha da placa do nome, que tem duas.
+  static const anel = 12, placa = 20;
+
+  /// Embaixo da marca, na lousa das disputas.
+  static const lousa = 38;
 }

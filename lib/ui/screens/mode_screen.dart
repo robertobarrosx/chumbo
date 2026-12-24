@@ -11,6 +11,8 @@ import '../core_space.dart';
 import '../deck.dart';
 import '../icons.dart';
 import '../lettering.dart';
+import '../letters/house_poster.dart';
+import '../letters/key_switch.dart';
 import '../mode_emblems.dart';
 import '../motion.dart';
 import '../ornaments.dart';
@@ -18,12 +20,14 @@ import '../surfaces.dart';
 import '../theme.dart';
 import 'shared.dart';
 
-/// Order of the posters: the duel first, then from the quickest to learn.
-const modeOrder = [GameMode.classic, GameMode.quick, GameMode.bluff, GameMode.chaos, GameMode.wager];
+/// Order of the posters: the duel first, then from the quickest to learn. The
+/// house comes last, and until its letter has been read it hangs the wrong way
+/// round.
+const modeOrder = [GameMode.classic, GameMode.quick, GameMode.bluff, GameMode.chaos, GameMode.wager, GameMode.house];
 
-/// Five posters, one for each way to play. Transparent over the room; works
+/// Six posters, one for each way to play. Transparent over the room; works
 /// upside down too (see [Flipped]) for whoever lost and chooses the next one.
-class ModeScreen extends StatelessWidget {
+class ModeScreen extends StatefulWidget {
   final GameMode selected;
   final ValueChanged<GameMode> onSelect;
   final void Function(GameMode mode) onConfirm;
@@ -31,30 +35,86 @@ class ModeScreen extends StatelessWidget {
 
   /// Takes the place of the title: "Cinza escolhe".
   final String? chooser;
-  const ModeScreen({super.key, required this.selected, required this.onSelect, required this.onConfirm, required this.onBack, this.chooser});
+
+  /// Whether the house plays already (`Gift.house`). Until then its poster is
+  /// turned to the wall: one can look at it, but nobody is told that it was
+  /// chosen and there is nothing to confirm.
+  final bool house;
+
+  /// A law with every load of the plain tables (`Gift.lawful`): a lock on the
+  /// brass that holds the foot of their posters. Null leaves it out.
+  final bool? lawful;
+  final ValueChanged<bool>? onLawful;
+  const ModeScreen({
+    super.key,
+    required this.selected,
+    required this.onSelect,
+    required this.onConfirm,
+    required this.onBack,
+    this.chooser,
+    this.house = false,
+    this.lawful,
+    this.onLawful,
+  });
+
+  @override
+  State<ModeScreen> createState() => _ModeScreenState();
+}
+
+class _ModeScreenState extends State<ModeScreen> {
+  /// In front of the poster that shows its back.
+  late bool _wall = widget.selected == GameMode.house && !widget.house;
+
+  /// How far the brass reaches up over the paper, and down from there.
+  static const _grip = 14.0, _foot = KeySwitch.height - _grip;
+
+  Widget _page(int i, double h) {
+    final m = modeOrder[i], lawful = widget.lawful, poster = ModePoster(m, turned: m == GameMode.house && !widget.house, foot: lawful == null ? 0 : _grip + 10);
+    if (lawful == null) return poster;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(left: 0, right: 0, top: 0, height: h, child: poster),
+        if (m.plain)
+          Positioned(
+            left: (760 - KeySwitch.width) / 2,
+            top: h - _grip,
+            child: KeySwitch(value: lawful, label: Rotulo.comLeis, detail: Rotulo.comLeisDetalhe, onChanged: (on) => widget.onLawful?.call(on)),
+          ),
+      ],
+    );
+  }
+
+  void _turn(int i) {
+    final m = modeOrder[i], wall = m == GameMode.house && !widget.house;
+    if (wall != _wall) setState(() => _wall = wall);
+    if (!wall) widget.onSelect(m);
+  }
 
   @override
   Widget build(BuildContext context) => CoreFit(
     builder: (context, core) {
+      final chooser = widget.chooser, selected = widget.selected;
       final top = core.safe.top + 30, floor = core.height - core.safe.bottom - 44 - 76 * core.tall;
       final confirm = floor - 186, belt = confirm - 34 - Belt.height, under = top + ScreenHead.height + 26;
-      final h = math.min(1330.0, belt - 40 - under), at = under + (belt - 40 - under - h) * .5, i = modeOrder.indexOf(selected);
+      final foot = widget.lawful == null ? 0.0 : _foot, room = belt - 40 - under - foot, h = math.min(1330.0, room), at = under + (room - h) * .5;
+      final i = _wall ? modeOrder.length - 1 : modeOrder.indexOf(selected);
       return Stack(
         children: [
-          Positioned(left: core.left, width: 1000, top: top, child: ScreenHead(title: chooser ?? Rotulo.modos, onBack: onBack)),
+          Positioned(left: core.left, width: 1000, top: top, child: ScreenHead(title: chooser ?? Rotulo.modos, onBack: widget.onBack)),
           Positioned(
             left: 0,
             right: 0,
             top: at,
-            height: h,
+            height: h + foot,
             child: Entrance(
               distance: 260,
               child: Deck(
                 count: modeOrder.length,
                 index: i,
-                card: Size(760, h),
-                onIndex: (i) => onSelect(modeOrder[i]),
-                builder: (context, i) => ModePoster(modeOrder[i]),
+                card: Size(760, h + foot),
+                onIndex: _turn,
+                builder: (context, i) => _page(i, h),
               ),
             ),
           ),
@@ -62,7 +122,7 @@ class ModeScreen extends StatelessWidget {
             left: 0,
             right: 0,
             top: belt,
-            child: Entrance(order: 3, child: Center(child: Belt(count: modeOrder.length, index: i, onIndex: (i) => onSelect(modeOrder[i])))),
+            child: Entrance(order: 3, child: Center(child: Belt(count: modeOrder.length, index: i, onIndex: _turn))),
           ),
           Positioned(
             left: core.left + 200,
@@ -70,7 +130,7 @@ class ModeScreen extends StatelessWidget {
             top: confirm,
             child: Entrance(
               order: 4,
-              child: PlateButton(label: Rotulo.confirmar.toUpperCase(), onTap: () => onConfirm(selected), height: 172, sweep: true, grand: true),
+              child: PlateButton(label: Rotulo.confirmar.toUpperCase(), onTap: _wall ? null : () => widget.onConfirm(selected), height: 172, sweep: !_wall, grand: true),
             ),
           ),
         ],
@@ -79,20 +139,23 @@ class ModeScreen extends StatelessWidget {
   );
 }
 
-/// Where things go on a bill. The words come first: the longest of the five has
+/// Where things go on a bill. The words come first: the longest of them has
 /// to end above the wax, and all the bills share the same lines so nothing jumps
 /// from one to the next. The picture takes what is left.
 class BillPlan {
   /// Radius of the seal; the blob never spills further than [_spill] times it.
   static const wax = 84.0, _spill = 1.1;
   final Size size;
+
+  /// What something else covers of the lower edge: the seal keeps above it.
+  final double foot;
   late final Offset seal;
   late final Rect art, words;
   late final double name, nameMiddle, rule;
 
-  BillPlan(this.size) {
-    final roomy = ((size.height - 1000) / 330).clamp(0.0, 1.0), tallest = GameMode.values.map((m) => _say(m).height).reduce(math.max);
-    seal = Offset(size.width - 128, size.height - 88);
+  BillPlan(this.size, {this.foot = 0}) {
+    final roomy = ((size.height - foot - 1000) / 330).clamp(0.0, 1.0), tallest = GameMode.values.map((m) => _say(m).height).reduce(math.max);
+    seal = Offset(size.width - 128, size.height - 88 - foot);
     name = 150 + 14 * roomy;
     // From the wax upwards: words, rule, name, picture.
     const band = 142.0, least = 210.0;
@@ -115,21 +178,30 @@ class BillPlan {
 
 /// A bill printed in two inks and sealed with the wax of the mode. Fills the
 /// box it is given: 760 wide, 940 to 1330 tall.
+///
+/// The house has a bill of its own, black and blue; [turned], it hangs with its
+/// face to the wall and only shows a seal.
 class ModePoster extends StatelessWidget {
   final GameMode mode;
-  const ModePoster(this.mode, {super.key});
+  final bool turned;
+
+  /// What of the lower edge is under a bar ([BillPlan.foot]).
+  final double foot;
+  const ModePoster(this.mode, {super.key, this.turned = false, this.foot = 0});
 
   @override
   Widget build(BuildContext context) {
+    if (turned) return const TurnedPoster();
     final t = mode.texto;
     return Semantics(
       label: '${t.nome}. ${t.gancho} ${t.descricao} ${t.duracao}.${t.seloFrente ? ' ${Rotulo.melhorFrente}.' : ''}',
-      child: Baked(bakeKey: ('poster', mode), bleed: const EdgeInsets.fromLTRB(56, 28, 56, 84), paint: _paint),
+      child: Baked(bakeKey: ('poster', mode, foot), bleed: const EdgeInsets.fromLTRB(56, 28, 56, 84), paint: _paint),
     );
   }
 
   void _paint(Canvas c, Size s) {
-    final t = mode.texto, color = modeColor(mode), r = Offset.zero & s, plan = BillPlan(s);
+    if (mode == GameMode.house) return paintHousePoster(c, s, foot: foot);
+    final t = mode.texto, color = modeColor(mode), r = Offset.zero & s, plan = BillPlan(s, foot: foot);
     final sheet = sheetPath(r, 300 + mode.index, wear: 2.2);
     paintShadow(c, sheet, lift: 24);
     paintPaper(c, r, seed: 210 + mode.index, age: .82, thickness: 4, outline: sheet, shadow: false, foldsY: const [.5]);
@@ -192,31 +264,10 @@ class ModePoster extends StatelessWidget {
     final seal = plan.seal, time = Label(t.duracao, Face.body(39, weight: 780), maxWidth: 300);
     paintGlyph(c, Glyph.clock, Rect.fromCenter(center: Offset(field.left + 58, seal.dy), width: 60, height: 60), Craft.letterpress, color: color);
     time.paint(c, Offset(field.left + 104, seal.dy - time.height / 2), Craft.letterpress);
-    if (t.seloFrente) _stamp(c, Offset(field.right - 128, art.bottom - 52));
+    if (t.seloFrente) paintFaceStamp(c, Offset(field.right - 128, art.bottom - 52));
     paintWax(c, seal, BillPlan.wax, seed: 30 + mode.index, wax: color);
     const k = BillPlan.wax * .6 / 100;
     final die = emblem.whole.transform((Matrix4.translationValues(seal.dx, seal.dy, 0)..scaleByDouble(k, k, 1, 1)).storage);
     work(c, Rect.fromCircle(center: seal, radius: 60), (cv, p) => cv.drawPath(die, p), Craft.embossed, color: Color.lerp(color, const Color(0xFFFFFFFF), .14), size: 40);
-  }
-
-  void _stamp(Canvas c, Offset at) {
-    final l = Label(Rotulo.melhorFrente, Face.body(35, weight: 820, height: 1.06), maxWidth: 236, maxHeight: 84, maxLines: 2, align: TextAlign.center), box = Rect.fromCenter(center: Offset.zero, width: l.width + 40, height: l.height + 26);
-    c.save();
-    c.translate(at.dx, at.dy);
-    c.rotate(-.1);
-    c.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(8)), Paint()..color = const Color(0xD9E9D3A2));
-    work(c, box, (cv, p) {
-      l.stampAt(Offset(-l.width / 2, -l.height / 2))(cv, p);
-      cv.drawRRect(
-        RRect.fromRectAndRadius(box, const Radius.circular(8)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..color = p.color
-          ..maskFilter = p.maskFilter
-          ..blendMode = p.blendMode,
-      );
-    }, Craft.rubber, color: Tone.redInk, size: 34);
-    c.restore();
   }
 }

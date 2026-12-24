@@ -10,6 +10,7 @@ import '../core_space.dart';
 import '../grit.dart';
 import '../icons.dart';
 import '../lettering.dart';
+import '../letters/waiting_letter.dart';
 import '../motion.dart';
 import '../ornaments.dart';
 import '../sounds.dart';
@@ -24,10 +25,12 @@ class TitleScreen extends StatelessWidget {
   /// The cast-lead logo; lettering takes its place while it is null.
   final ui.Image? logo;
 
-  /// A debt between the last two people: a note slipped under the plate.
+  /// What the table remembers about the last two people: a note slipped under the
+  /// plate. With a [letter] waiting it is written on the envelope instead.
   final String? pending;
+  final bool letter;
   final VoidCallback onPlay, onHowTo, onOptions, onLedger;
-  const TitleScreen({super.key, this.logo, this.pending, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
+  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
 
   @override
   Widget build(BuildContext context) => CoreFit(
@@ -58,7 +61,17 @@ class TitleScreen extends StatelessWidget {
           ),
           Positioned(left: core.left, width: 1000, top: sign + 168, child: const Entrance(order: 7, distance: 26, child: Center(child: _Motto()))),
           Positioned(left: core.left + 20, width: 960, top: edge - 120, height: 470, child: const _Candlelight()),
-          if (pending != null) Positioned(left: core.left + 128, width: 744, top: edge - 92, height: 168, child: Entrance(order: 13, distance: 70, lean: .05, child: _Note(pending!))),
+          // A corner of paper over the bodies of the candles, never over a flame.
+          if (letter)
+            Positioned(
+              left: core.left + 100,
+              width: WaitingLetter.size.width,
+              top: edge - 98,
+              height: WaitingLetter.size.height,
+              child: Entrance(order: 12, distance: 150, lean: .06, onLand: () => UiSounds.play(UiCue.cardLand, .8), child: WaitingLetter(text: pending ?? Rotulo.cartaNaMesa, onTap: onPlay)),
+            )
+          else if (pending != null)
+            Positioned(left: core.left + 128, width: 744, top: edge - 92, height: 168, child: Entrance(order: 13, distance: 70, lean: .05, child: _Note(pending!))),
           Positioned(
             left: core.left + 170,
             width: 660,

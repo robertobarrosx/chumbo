@@ -2,6 +2,20 @@ import 'dart:math';
 
 import 'package:chumbo/game/rules.dart';
 
+/// Chance of each (live, blank) at the [load]-th load of a match, from 1: asks
+/// the real rules how the gun is loaded, instead of repeating them.
+Map<(int, int), double> loadsOf(GameMode mode, int load) {
+  const n = 200000;
+  final m = Match(mode, rng: Random(load), record: false), out = <(int, int), double>{};
+  for (var i = 0; i < n; i++) {
+    m.startRound(first: 0);
+    var info = m.load();
+    if (load > 1) info = m.load();
+    out.update((info.live, info.blank), (x) => x + 1 / n, ifAbsent: () => 1 / n);
+  }
+  return out;
+}
+
 /// Perfect play of a round without items, worked out in full: the yardstick
 /// for the learnt bots, which must come close to it.
 class ExactRound {
@@ -9,20 +23,7 @@ class ExactRound {
   final Map<(int, int), double> _first, _next;
   final _known = <(int, int, int, int), double>{};
 
-  ExactRound(GameMode mode) : _first = _mixes(mode, 1), _next = _mixes(mode, 2);
-
-  /// Asks the real rules how the gun is loaded, instead of repeating them.
-  static Map<(int, int), double> _mixes(GameMode mode, int load) {
-    const n = 200000;
-    final m = Match(mode, rng: Random(load), record: false), out = <(int, int), double>{};
-    for (var i = 0; i < n; i++) {
-      m.startRound(first: 0);
-      var info = m.load();
-      if (load > 1) info = m.load();
-      out.update((info.live, info.blank), (x) => x + 1 / n, ifAbsent: () => 1 / n);
-    }
-    return out;
-  }
+  ExactRound(GameMode mode) : _first = loadsOf(mode, 1), _next = loadsOf(mode, 2);
 
   /// Win chance of who opens the match, with [candles] on each side.
   double opener(int candles) => _mean(_first, candles, candles);

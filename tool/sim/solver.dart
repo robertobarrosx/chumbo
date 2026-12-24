@@ -63,6 +63,10 @@ const evenArms = [(won: .55, lost: .41), (won: .55, lost: .41)];
 const quickerArm = [(won: .67, lost: .30), (won: .40, lost: .57)];
 const doubleArm = [(won: .74, lost: .24), (won: .31, lost: .66)];
 
+/// Chance that who uses the watch counts better, by person: equals, and somebody
+/// with a clock in their head.
+const evenClocks = [.5, .5], steadyClock = [.65, .35];
+
 /// Expectimax over beliefs: every sequence of items in the turn, every
 /// outcome of the hidden shell, [depth] shells ahead, then [Eval].
 ///
@@ -74,6 +78,9 @@ final class Solver {
 
   /// How a tug ends, by person who used the rope.
   final List<Tug> tugs;
+
+  /// Chance of winning a watch, by person who used it.
+  final List<double> watches;
   static const _slots = 1 << 18;
   final _keys = Int64List(_slots);
   final _vals = Float64List(_slots);
@@ -81,7 +88,7 @@ final class Solver {
   final _dice = ScriptedRandom();
   var nodes = 0;
 
-  Solver(this.eval, this.depth, GameMode mode, {this.tugs = evenArms}) {
+  Solver(this.eval, this.depth, GameMode mode, {this.tugs = evenArms, this.watches = evenClocks}) {
     for (var i = 0; i < 64; i++) {
       _pool.add(Scratch(mode, _dice));
       _beliefs.add(Belief());
@@ -128,6 +135,23 @@ final class Solver {
     return at;
   }
 
+  /// `silencio`: whether who waits does better with the gun in their hands now.
+  bool accuses(Match m, Belief b) {
+    final me = 1 - m.turn;
+    double worth(Match c, Belief cb) {
+      final v = _best(c, cb, depth, 2, _open).$2;
+      return c.turn == me ? v : 1 - v;
+    }
+
+    final (wait, theirs) = _branch(_pool[0]..copyFrom(m), b, 1);
+    theirs.forgetPeeks();
+    final waiting = worth(wait, theirs);
+    final (tell, mine) = _branch(_pool[0]..copyFrom(m), b, 1);
+    tell.accuse(me);
+    if (tell.turn != me) mine.forgetPeeks();
+    return worth(tell, mine) > waiting;
+  }
+
   /// How far a turn has got. Each step only allows the next ones, which drops
   /// orderings that can never beat another and leaves every useful plan:
   /// spoils first, then reading and changing the chamber, cuffs, saw, shot.
@@ -144,6 +168,8 @@ final class Solver {
     Item.coin || Item.pliers => phase < _cuffed && !b.flipped,
     // One more way to fire: it may follow anything.
     Item.rope => true,
+    // Best before a plan is made: it says who plays next.
+    Item.watch => phase < _cuffed,
     _ => phase < _cuffed,
   };
 
@@ -254,6 +280,17 @@ final class Solver {
           won = max(won, _value(c, cb, d, lvl + 1, phase));
         }
         return (won + lost) / 2;
+      case Item.watch:
+        final won = watches[me];
+        var v = 0.0;
+        for (final (ms, p) in [(watchGoal, won), (0, 1 - won)]) {
+          final (c, cb) = _branch(m, b, lvl);
+          Act.apply(c, a);
+          // Whoever counts seven seconds wins against a second and a bit.
+          c.settleWatch(me == 0 ? ms : 1200, me == 0 ? 1200 : ms);
+          v += p * _value(c, cb, d, lvl + 1, phase);
+        }
+        return v;
       case Item.coin:
         final (c, cb) = _branch(m, b, lvl);
         Act.apply(c, a);
@@ -263,7 +300,7 @@ final class Solver {
         final (c, cb) = _branch(m, b, lvl);
         Act.apply(c, a);
         return _value(c, cb, d, lvl + 1, it == Item.saw ? _sawed : _cuffed);
-      case Item.drink:
+      case Item.drink || Item.saint:
         final (c, cb) = _branch(m, b, lvl);
         Act.apply(c, a);
         return _value(c, cb, d, lvl + 1, phase);
@@ -275,11 +312,30 @@ final class Solver {
 
   double _shot(Match m, Belief b, int target, bool live, int d, int lvl) {
     final me = m.turn;
+    if (live && target != me && m.law == Law.troco && b.n > 1) return _answered(m, b, d, lvl);
     final (c, cb) = _branch(m, b, lvl);
     c.chamber[0] = live ? Shell.live : Shell.blank;
     c.shoot(target);
     cb.remove(live);
     return _after(c, cb, me, d, lvl);
+  }
+
+  /// `troco`: a live shell at the rival, and the next one, whatever it is, back.
+  double _answered(Match m, Belief b, int d, int lvl) {
+    final me = m.turn;
+    var v = 0.0;
+    for (final live in const [true, false]) {
+      final (c, cb) = _branch(m, b, lvl);
+      cb.remove(true);
+      final p = live ? cb.pLive : 1 - cb.pLive;
+      if (p == 0) continue;
+      c
+        ..chamber[0] = Shell.live
+        ..chamber[1] = live ? Shell.live : Shell.blank;
+      if (c.shoot(1 - me).back != null) cb.remove(live);
+      v += p * _after(c, cb, me, d, lvl);
+    }
+    return v;
   }
 
   /// Value for [me] of a tug that [winner] wins.
@@ -330,8 +386,11 @@ final class Solver {
     if (m.immune[0]) a |= 1 << 12;
     if (m.immune[1]) a |= 1 << 13;
     if (m.sawed) a |= 1 << 14;
-    a |= phase << 15 | (m.law == null ? 0 : 1 + m.law!.index) << 17 | min(m.loads, 15) << 21;
-    a |= d << 25 | _hand(m.items[0]) << 28;
+    a |= phase << 15 | (m.law == null ? 0 : 1 + m.law!.index) << 17 | min(m.loads, 15) << 21 | d << 25;
+    if (m.saints[0]) a |= 1 << 28;
+    if (m.saints[1]) a |= 1 << 29;
+    if (m.accused[0]) a |= 1 << 30;
+    if (m.accused[1]) a |= 1 << 31;
     final c =
         b.n |
         b.live << 4 |
@@ -340,15 +399,16 @@ final class Solver {
         (b.flipped ? 1 << 24 : 0) |
         b.total << 25 |
         b.gone << 29 |
-        (b.common ? 1 << 33 : 0) |
-        _hand(m.items[1]) << 34;
+        (b.common ? 1 << 33 : 0);
     var k = a * 0x9E3779B97F4A7C15 ^ (c + 1) * 0x2545F4914F6CDD1D;
     k ^= k >>> 32;
+    k += _hand(m.items[0]) * 0xD6E8FEB86659FD93 ^ (_hand(m.items[1]) + 1) * 0xA0761D6478BD642F;
+    k ^= k >>> 31;
     k *= 0x6C8E9CF570932BD5;
     return (k ^ k >>> 29) | 1;
   }
 
-  /// Copies of each item in three bits each: 27 in all.
+  /// Copies of each item in three bits each: 33 in all.
   static int _hand(List<Item?> tray) {
     var h = 0;
     for (final it in tray) {

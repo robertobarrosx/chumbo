@@ -5,15 +5,17 @@ quick    Pavio Curto    7/8 at 140, E phrygian, 40 bars             matchbox, mu
 bluff    Olho no Olho   4/4 at 50, B minor, 12 bars                 musical saw, rubbed glass, two hearts
 chaos    Lei da Casa    waltz at 115 in phrases of 11 beats, G minor, 12 phrases    a street organ falling apart
 wager    Duvido         milonga in 4/4 at 94.5, A minor, 28 bars    bandoneon, double bass, knuckles that count
+house    A Casa Joga    3/4 at 60, D minor, 24 bars, 12 breaths     two blown bottles, a lead pipe that growls, brass cups
 
 Three parts per table on one grid and one harmony: a and b take turns, t lies over either of them. Everything is
-circular and starts LEAD samples before the first downbeat, like the rest of the music.
+circular and starts LEAD samples before the first downbeat, like the rest of the music; only the house starts right on
+it, because its question counts beats from the beginning of the file.
 The question of the menu (root, fifth, flat sixth, sharp fourth) is hidden once in each of them.
 """
 import music as M
 from music import *
 from voices import *
-from sfx import beat, creak, scrape, swish
+from sfx import beat, creak, leather, scrape, swish
 
 
 class Grid:
@@ -85,6 +87,31 @@ def blend(parts, room, back=0.0, low=170):
         if s is not None:
             send = send + x * db(s)
     return y if np.ndim(send) == 0 else y + conv_circ(thin(send, low), room_ir(room), back)
+
+
+def ease(x, target, ceil=-5.5, drive=1.2, ratio=1.3, lead=LEAD):
+    """Like `master`, with a lighter hand: the holes between the notes stay holes."""
+    x = compress(lvl(x - x.mean(-1, keepdims=True), -17), -17, ratio, 45, 300, circ=True)
+    x = circ(lambda v: sat(v * 1.6, drive), x) / 1.6
+    x = thin(x, 26, 6)
+    for _ in range(4):                                                               # the limiter takes a little away each time; the rest is made up
+        x = limit(lvl(x, target), ceil, 2.0, 140, circ=True)
+    return np.roll(x, -lead, -1)
+
+
+def pedal(r, G, harm, roots, partials=((1, 1.0), (2, .50), (3, .22), (4, .12)), over=.7):
+    """A low held note that moves with the harmony, one breath into the next."""
+    y, b, k = np.zeros((2, G.N)), 0, ns(over)
+    while b < G.bars:
+        e = b
+        while e < G.bars and harm[e] == harm[b]:
+            e += 1
+        L = (e - b) * G.bar + k
+        f = float(hz(roots[harm[b]]))
+        w = np.minimum(1, np.minimum(np.arange(L), np.arange(L)[::-1]) / k)
+        addc(y, drone(r, L, [(f * n, a) for n, a in partials]) * np.sin(np.pi / 2 * w), b * G.bar - k // 2)
+        b = e
+    return y
 
 
 # ================================================================ classic, part b
@@ -296,12 +323,12 @@ def quick_a(r):
     dr = drone(r, N, [(41.2, .5), (82.4, 1), (123.5, .40), (164.8, .45), (246.9, .20), (349.2, .07)])
     grit = lambda x, L, k: circ(lambda v: sat(v, k), lvl(x, -18) * 1.6) / 1.6 * db(L + 18)
     up = soft(boxed(lead, "violao"), 5200, 2)
-    y = blend([(box, -28.0, -9), (soft(boxed(cav, "cavaco"), 4500, 2), -27.5, -10), (grit(up, -23, 1.9), -23.0, -8), (grit(boxed(low, "violao"), -22, 1.9), -22.5, -9), (boxed(bas, "violao"), -22.0, -14),
-               (boxed(ras, "cavaco"), -27.0, -6), (tik, -33, -8), (hand, -25.0, -10), (fx, -30, -4), (iron, -25.5, -4)], "room", -1)
+    y = blend([(box, -28.0, -9), (soft(boxed(cav, "cavaco"), 4500, 2), -29.5, -9), (grit(up, -23, 1.9), -24.0, -8), (grit(boxed(low, "violao"), -22, 1.9), -22.5, -9), (boxed(bas, "violao"), -22.0, -14),
+               (boxed(ras, "cavaco"), -27.0, -6), (tik, -33, -8), (hand, -25.0, -10), (fx, -30, -4), (iron, -21.5, -5)], "room", -1)
     y += conv_circ(thin(lvl(up, -30) + lvl(box, -36) + lvl(hand, -34) + lvl(ras, -31), 200), room_ir("dark"), 0)
     y += lvl(dr, -29)
     y += lvl(vinyl(r, N, 4, 20, 30), -48)
-    return master(tape(y, r, 5, 1.2), -18.5, -5.5, 1.25)
+    return ease(tape(y, r, 5, 1.2), -18.5)
 
 
 def quick_b(r):
@@ -376,11 +403,11 @@ def quick_b(r):
     grit = lambda x, L, k: circ(lambda v: sat(v, k), lvl(x, -18) * 1.6) / 1.6 * db(L + 18)
     line = grit(boxed(lead, "violao"), -20.5, 2.0)
     y = blend([(box, -26, -8), (boxed(slp, "cavaco"), -30, -9), (line, -20.5, -11), (ped, -27, None), (tik, -33.5, -8), (hand, -27, -11),
-               (boxed(bel, "violao"), -31, -3), (iron, -28, -4), (boxed(ras, "cavaco"), -27.5, -6)], "room", -1)
+               (boxed(bel, "violao"), -31, -3), (iron, -23.5, -5), (boxed(ras, "cavaco"), -27.5, -6)], "room", -1)
     y += conv_circ(thin(lvl(line, -31) + lvl(box, -36) + lvl(bel, -34) + lvl(ras, -32), 220), room_ir("dark"), 0)
-    y += lvl(dr, -30.5)
+    y += lvl(dr, -29.5)
     y += lvl(vinyl(r, N, 4, 20, 30), -48)
-    return master(tape(y, r, 5, 1.2), -18.5, -5.5, 1.25)
+    return ease(tape(y, r, 5, 1.2), -18.5)
 
 
 def shiver(T, r, bus, G, b, st, steps, notes, lo, hi, kind="seven", rate=(11.5, 14.5), mute=.20):
@@ -400,8 +427,8 @@ def shiver(T, r, bus, G, b, st, steps, notes, lo, hi, kind="seven", rate=(11.5, 
 Q_RIFF = {"-": [(0, 0, 7, 1.0)],
           "A": [(0, 0, 2.6, 1.0), (4, 0, 1.6, .78), (8, 0, 2.4, .95), (11, 1, 2.4, .70)],
           "B": [(0, 0, 1.4, 1.0), (3, 0, .8, .52), (4, 0, 2.4, .85), (8, 0, 1.2, .95), (10, 0, .8, .50), (11, 1, 2.2, .78)],
-          "C": [(0, 0, .9, 1.0), (1, 0, .8, .42), (3, 0, .8, .60), (4, 12, 1.2, .85), (6, 0, .8, .50), (8, 0, .9, 1.0), (9, 0, .8, .42), (11, 1, 1.4, .85), (13, -1, .8, .60)],
-          "D": [(0, 0, 1.6, 1.0), (4, 1, 1.5, .85), (6, 0, 1.2, .60), (8, 0, .9, .95), (9, 0, .8, .45), (10, 0, .8, .55), (11, 12, .9, .85), (13, 1, .8, .65)]}
+          "C": [(0, 0, .9, 1.0), (1, 0, .8, .42), (3, 0, .8, .60), (4, 6, 1.2, .85), (6, 0, .8, .50), (8, 0, .9, 1.0), (9, 0, .8, .42), (11, 1, 1.4, .85), (13, -1, .8, .60)],
+          "D": [(0, 0, 1.6, 1.0), (4, 1, 1.5, .85), (6, 0, 1.2, .60), (8, 0, .9, .95), (9, 0, .8, .45), (10, 0, .8, .55), (11, 6, .9, .85), (13, 1, .8, .65)]}
 
 
 def quick_t(r):
@@ -434,7 +461,7 @@ def quick_t(r):
             addc(fin, T("f", lambda: fingers(r)), Q.at(b, 12.1) + r.normal(0, .004) * SR, .6 + .4 * arc)
         if cell in "BCD":
             for st, v in (((0, .9), (3, .7), (4, .35), (7, .75), (8, .4), (10, .9), (13, .6)) if b % 2 else ((1, .7), (4, .9), (6, .4), (8, .95), (9, .35), (11, .8))):
-                addc(tam, pan(T(("t", v > .5), lambda: tamborim(r, 1 if v > .5 else .5, r.uniform(.98, 1.02), 0 if v > .5 else 1)), .5), q_at(b, st, r, .004), v * heat)
+                addc(tam, pan(T(("t", v > .5), lambda: tamborim(r, 1 if v > .5 else .5, r.uniform(.60, .64), 0 if v > .5 else 1)), .5), q_at(b, st, r, .004), v * heat)
         if cell in "CD":
             for st in (2, 3, 6, 7, 11, 12, 13):
                 addc(box, pan(T("m", lambda: matchbox(r, 1, .055, .6)), -.45), q_at(b, st, r, .004), (.55 + .45 * (st in (3, 7, 13))) * heat)
@@ -442,7 +469,7 @@ def quick_t(r):
             t = Q.at(b, 2 if cell == "-" else 9)
             gap, k = .150 * SR, 0
             while t < Q.at(b, 13.6 if b != Q.bars else 6):
-                addc(tam, pan(T(("t", True), lambda: tamborim(r, 1, 1, 0)), .5), t + r.normal(0, .002) * SR, .35 + .05 * k)
+                addc(tam, pan(T(("t", True), lambda: tamborim(r, 1, .62, 0)), .5), t + r.normal(0, .002) * SR, .35 + .05 * k)
                 t, gap, k = t + gap, max(gap * .90, .052 * SR), k + 1
         if b % 8 == 1:
             addc(fx, big_drum(r, 2.2, 45, 1.0, .25), Q.at(b, 0), 1.0)
@@ -459,10 +486,10 @@ def quick_t(r):
         for k, m in enumerate(notes):
             addc(iron, pan(bowed(r, m, d, d * .9, .25, bright=.55, shimmer=.75), (-.4, .4, 0)[k]), Q.at(b, 0), 1.0)
     g = duck(N, hits, .28, .10)
-    y = blend([(hand, -21.5, -11), (fin, -27.5, -9), (boxed(gal, "violao"), -20.5, -13), (boxed(trem, "violao"), -22.5, -6), (tam, -28, -7), (box, -31, -8),
-               (iron * g, -27.0, -4), (low, -26.5, None), (fx, -29, -6)], "room", -1)
+    y = blend([(hand, -21.5, -11), (fin, -27.5, -9), (boxed(gal, "violao"), -20.5, -13), (boxed(trem, "violao"), -24.0, -6), (tam, -29, -8), (box, -32, -8),
+               (iron * g, -22.0, -5), (low, -26.5, None), (fx, -29, -6)], "room", -1)
     y += conv_circ(thin(lvl(tam, -35) + lvl(trem, -31) + lvl(hand, -34), 200), room_ir("dark"), 0)
-    return master(tape(y, r, 5, 1.2), -16.5, -5.5, 1.45)
+    return ease(tape(y, r, 5, 1.2), -16.5, -5.5, 1.35)
 
 
 # ================================================================ bluff: two people, one lie
@@ -499,16 +526,15 @@ def bluff_a(r):
             (5, 2, [(.05, 74, .1, .75), (1.6 * s, 73, .35, .85), (3.2 * s, 70, .60, .9), (5.0 * s, 70.6, 1.2, .5)], -.05),
             (8, 0, [(.05, 78, .1, .8), (1.5 * s, 83, .55, .95), (3.9 * s, 84, .35, 1.0), (6.0 * s, 82, .80, .85), (8.0 * s, 82.7, .9, .9), (10.4 * s, 82.4, .8, .45)], -.10),
             (11, 1, [(.05, 66, .1, .75), (1.4 * s, 67, .35, .85), (3.0 * s, 65, .70, .8), (4.8 * s, 64.6, .9, .4)], .0)):
-        addc(sng, pan(saw(r, notes, ring=2.6), p), B.at(b, st))
-    for b, st, m, L, v in ((3, 12, 74, 9, .55), (4, 2, 83, 10, .7), (4, 4, 79, 9, .6), (6, 10, 78, 9, .55), (7, 0, 79, 11, .7), (7, 6, 78, 9, .6), (7, 9, 90, 6, .35),
-                           (10, 13, 86, 8, .5), (11, 14, 83, 6, .35), (12, 2, 78, 9, .6), (12, 5, 85, 8, .5)):
-        addc(gls, pan(rub(r, m, B.sec(L), v, attack=.8, release=1.7, turn=1.45 + .02 * (m - 78)), .35 if m % 2 else -.35), B.at(b, st))
+        addc(sng, pan(saw(r, notes, ring=1.5), p), B.at(b, st))
+    for b, st, m, L, v in ((4, 4, 83, 6, .7), (4, 6, 79, 5, .6), (7, 0, 79, 7, .75), (7, 3, 78, 5, .65), (10, 14, 86, 5, .55), (12, 5, 78, 6, .6), (12, 7, 85, 4, .45)):
+        addc(gls, pan(rub(r, m, B.sec(L), v, attack=.6, release=1.0, turn=1.45 + .02 * (m - 78)), .35 if m % 2 else -.35), B.at(b, st))
     for b, st, f0, v, p in ((1, 6, 155.6, .5, .7), (7, 12, 116.5, .6, -.7), (12, 10, 138.6, .4, .6)):
         addc(far, pan(pipe(r, f0, 2.6, v, ring=1.7, hard=.4), p), B.at(b, st))
     for b, v in ((1, .8), (8, 1.0)):
         addc(far, big_drum(r, 2.6, 44, v, .10), B.at(b, 0), .8)
-    y = blend([(hrt, -21.0, -15), (sng, -25.0, -4), (gls, -29.0, -2), (far, -31, 0)], "dark", 0, 200)
-    y += lvl(b_bed(r, N, .45), -25)
+    y = blend([(hrt, -21.0, -15), (sng, -25.0, -9), (gls, -30.0, -7), (far, -33, -4)], "dark", 0, 200)
+    y += lvl(b_bed(r, N, .25), -26)
     y += lvl(vinyl(r, N, 5, 14, 28), -47)
     return master(y, -18.5, -5.5, 1.15)
 
@@ -531,15 +557,14 @@ def bluff_b(r):
     for bus, who, p in ((one, says, -.42), (two, lies, .42)):
         for b, st, (a, c, d, e), _ in who:
             line = [(.05, a, .1, .75), (.95 * s, c, .28, .90), (1.95 * s, d, .28, .95), (2.9 * s, e, .40, .80), (4.1 * s, e - (.0 if bus is one else .15), .5, .35)]
-            addc(bus, pan(saw(r, line, vib=.9 if bus is one else 1.25, ring=2.0), p), B.at(b, st) + (0 if bus is one else .012 * SR))
-    for b, st, m, L, v in ((3, 0, 66, 13, .7), (3, 4, 71, 10, .5), (6, 0, 67, 13, .7), (6, 5, 71, 9, .45), (9, 0, 66, 14, .75), (9, 3, 70, 11, .6), (9, 7, 88, 8, .30),
-                           (12, 0, 71, 13, .7), (12, 1, 71.22, 12, .7), (12, 6, 78, 8, .35)):   # at the end two glasses try to be the same note
-        addc(gls, pan(rub(r, m, B.sec(L), v, attack=1.0, release=1.9, turn=1.2), .45 if st % 2 else -.45), B.at(b, st))
+            addc(bus, pan(saw(r, line, vib=.9 if bus is one else 1.25, ring=1.2), p), B.at(b, st) + (0 if bus is one else .012 * SR))
+    for b, st, m, L, v in ((3, 9, 66, 5, .7), (6, 8, 67, 6, .7), (6, 10, 71, 4, .5), (9, 8, 66, 6, .75), (9, 10, 70, 5, .6), (12, 7, 71, 7, .7), (12, 8, 71.22, 6, .7)):
+        addc(gls, pan(rub(r, m, B.sec(L), v, attack=.7, release=1.1, turn=1.2), .45 if st % 2 else -.45), B.at(b, st))      # at the end two glasses try to be the same note
     for b, st, f0, v, p in ((3, 10, 123.5, .5, -.7), (6, 11, 92.5, .6, .7), (12, 12, 116.5, .4, -.6)):
         addc(far, pan(pipe(r, f0, 2.6, v, ring=1.7, hard=.4), p), B.at(b, st))
     addc(far, big_drum(r, 2.6, 44, 1.0, .10), B.at(7, 0), .8)
-    y = blend([(hrt, -21.0, -15), (one, -26.0, -5), (two, -26.5, -4), (gls, -28.5, -2), (far, -31, 0)], "dark", 0, 200)
-    y += lvl(b_bed(r, N, .35), -25)
+    y = blend([(hrt, -21.0, -15), (one, -26.0, -9), (two, -26.5, -8), (gls, -29.5, -7), (far, -33, -4)], "dark", 0, 200)
+    y += lvl(b_bed(r, N, .25), -26)
     y += lvl(vinyl(r, N, 5, 14, 28), -47)
     return master(y, -18.5, -5.5, 1.15)
 
@@ -702,10 +727,10 @@ def chaos_a(r):
     c = c_wind()
     org = lvl(boxed(tune, "realejo"), -21.5) + lvl(boxed(oom, "realejo"), -24.5) + lvl(boxed(pah, "realejo"), -31)
     org = bend(soft(org, 4200), c)
-    y = blend([(org, -20.0, -7), (val, -33, -8), (thud, -27, -12), (c_machine(r, N), -30, -8)], "dark", -2, 200)
-    y += lvl(dr, -31)
+    y = blend([(org, -21.5, -7), (val, -32, -8), (thud, -25.5, -12), (c_machine(r, N), -27.0, -8)], "dark", -2, 200)
+    y += lvl(dr, -29.5)
     y += lvl(vinyl(r, N, 5, 24, 26), -46)
-    return master(y, -18.5, -5.5, 1.2)
+    return ease(y, -18.5)
 
 
 def chaos_b(r):
@@ -746,10 +771,10 @@ def chaos_b(r):
     c = c_wind()
     org = lvl(boxed(tune, "realejo"), -21.5) + lvl(boxed(oct_, "realejo"), -24.5) + lvl(boxed(top, "realejo"), -27)
     org = bend(soft(org, 4600), c - 4)
-    y = blend([(org, -20.0, -7), (val, -31, -8), (thud, -27, -12), (c_machine(r, N, 1.2), -29, -8)], "dark", -2, 200)
-    y += lvl(dr, -31)
+    y = blend([(org, -21.5, -7), (val, -31, -8), (thud, -25.5, -12), (c_machine(r, N, 1.2), -26.5, -8)], "dark", -2, 200)
+    y += lvl(dr, -29.5)
     y += lvl(vinyl(r, N, 5, 24, 26), -46)
-    return master(y, -18.5, -5.5, 1.2)
+    return ease(y, -18.5)
 
 
 def chaos_t(r):
@@ -805,6 +830,7 @@ W_HARM = "Am Am Am E7 Am Am Dm Dm E7 E7 Am Am Dm Dm Am Am F F Bb E7 Am G F E7 Dm
 #             low A string register, other foot, guitar shape from bass to top, reed chord
 W_CH = {"Am": (33, 40, (45, 52, 57, 60, 64), (52, 57, 60)), "E7": (40, 35, (40, 52, 56, 62, 64), (50, 56, 59)), "Dm": (38, 33, (50, 57, 62, 65, 69), (53, 57, 62)),
         "F": (41, 36, (41, 53, 57, 60, 65), (53, 57, 60)), "Bb": (34, 41, (46, 53, 58, 62, 65), (53, 58, 62)), "G": (43, 38, (43, 50, 55, 59, 67), (50, 55, 59))}
+W_PED = {"Am": 33, "E7": 40, "Dm": 38, "F": 41, "Bb": 34, "G": 43}
 
 
 def w_count(G, bus, T, r, vel=1.0):
@@ -814,16 +840,16 @@ def w_count(G, bus, T, r, vel=1.0):
             addc(bus, pan(T("knock", lambda: knuckle(r, 1, 1.15)), -.12), G.at(4 * k, 2 * i) + r.normal(0, .004) * SR, (.75 + .25 * (i == k - 1)) * vel)
 
 
-def w_bass(T, r, bus, calm=False, cut=True):
-    """Milonga on two strings: root, fifth, octave, fifth, three and three and two."""
+def w_bass(T, r, bus, walk=()):
+    """Milonga on two strings: root, fifth, octave, fifth, three and three and two. It only walks in the phrases it is told to."""
     for b in range(1, W.bars + 1):
         lo, foot, _, _ = W_CH[W_HARM[b - 1]]
         nxt = W_CH[W_HARM[b % W.bars]][0]
         up = lo + 12 if lo < 40 else lo
-        if b % 4 == 0 and cut:                                                       # the bid
-            notes = [(0, lo, 1.6, 1.0)]
-        elif calm or b % 4 == 1:
-            notes = [(0, lo, 2.8, 1.0), (3, foot, .9, .5), (6, up, 2.4, .8), (12, foot, 2.5, .7)]
+        if b % 4 == 0:                                                               # the bid
+            notes = [(0, lo, 5, 1.0)]
+        elif (b - 1) // 4 not in walk or b % 4 == 1:
+            notes = [(0, lo, 5.8, 1.0), (6, foot, 5.5, .72), (12, up, 3.8, .80)]
         else:
             step_ = nxt - 1 if nxt >= lo else nxt + 1
             notes = [(0, lo, 2.8, 1.0), (3, foot, .9, .5), (4, up, 1.8, .75), (6, foot, 1.7, .6), (8, lo, 2.8, .9), (11, foot, .9, .5), (12, up, 1.8, .75), (14, step_, 1.7, .65)]
@@ -832,11 +858,11 @@ def w_bass(T, r, bus, calm=False, cut=True):
 
 
 def wager_a(r):
-    """A bandoneon that brags: short, low, cut off with contempt. Then it waits while knuckles count."""
+    """A bandoneon that brags: low, slow to let go of a note, leaning on every other one. Then it waits while knuckles count."""
     N = W.N
     bas, ban, left, knk, brm = buses(N, 5)
     T = Takes(r, 3)
-    w_bass(T, r, bas)
+    w_bass(T, r, bas, (3, 4, 5))
     w_count(W, knk, T, r)
     song = [(1, "57 0 3|64 3 3|65 6 4|64 10 2|63 12 4"), (2, "64 0 9"), (3, "72 0 3|71 3 3|69 6 4|68 10 2|69 12 4"), (4, "64 0 2"),
             (5, "57 0 3|64 3 3|67 6 4|65 10 2|64 12 4"), (6, "62 0 3|60 3 3|57 6 9"), (7, "65 0 3|69 3 3|74 6 6|72 12 2|70 14 2"), (8, "69 0 2"),
@@ -850,22 +876,23 @@ def wager_a(r):
     for b, s in song:
         for w in s.split("|"):
             m, st, L = (int(v) for v in w.split())
-            long_ = L >= 7
-            d = W.sec(L * (.97 if long_ else .86 if L > 2 else .72))
-            v = .95 if st in (0, 6) else .78
-            how = dict(swell=.55 if long_ else -.25, shake=.10 if long_ else 0, attack=.030 if long_ else .014)
-            addc(ban, reed(r, m - 12, d, v, octave=.85, bright=.7, **how), W.at(b, st) + r.normal(0, .006) * SR, 1.0)
+            long_ = L >= 6
+            d = W.sec(L * (.99 if L > 2 else .92))
+            v = .92 if st in (0, 6) else .74
+            how = dict(swell=.60 if long_ else .30, shake=.09 if long_ else 0, attack=.050 if st in (0, 6) else .028, release=.07, click=.6)
+            addc(ban, reed(r, m - 12, d, v, octave=.50, bright=.62, **how), W.at(b, st) + r.normal(0, .008) * SR, 1.0)
+            if st == 0 and b % 4 in (1, 3):                                          # pulled up into place
+                addc(ban, drag(r, m - 12, W.sec(1.9), .8), W.at(b, 0) - W.sec(1.9) * SR, .55)
             if b in under and L >= 2:
                 k = m + under[b]
                 while k % 12 not in key and not (b == 19 and k % 12 == 10):
                     k -= 1
-                addc(ban, reed(r, k, d, v * .85, **how), W.at(b, st) + r.normal(0, .006) * SR, .55)
-    for b in range(1, W.bars + 1):                                                   # the other hand: one dry chord, late
-        if b % 4 in (0, 2) or b in (13, 15):
+                addc(ban, reed(r, k, d, v * .85, octave=.40, bright=.55, **how), W.at(b, st) + r.normal(0, .008) * SR, .50)
+    for b in range(1, W.bars + 1):                                                   # the other hand: the chord held behind the back, let go for the count
+        if b % 4 == 0 or b in (13, 15):
             continue
-        for st, L, v in ((11, 1.1, .8),):
-            for m in W_CH[W_HARM[b - 1]][3]:
-                addc(left, T(("l", m, L), lambda: reed(r, m, W.sec(L * .8), .8, attack=.010, swell=-.7, octave=.25, click=.5)), W.at(b, st) + r.normal(0, .004) * SR, v)
+        for m in W_CH[W_HARM[b - 1]][3][:2]:
+            addc(left, reed(r, m, W.sec(13.5), .55, attack=.30, swell=.75, release=.12, octave=.12, bright=.38, click=.3), W.at(b, 2), .8)
     for b, m1, m2 in ((13, 53, 57), (15, 52, 57)):
         for m in (m1, m2):
             addc(left, reed(r, m, W.sec(27), .6, attack=.25, swell=.6, octave=.2, shake=.08), W.at(b, 1), .7)
@@ -873,12 +900,12 @@ def wager_a(r):
         if b % 4:
             addc(brm, T("palm", lambda: palm(r, .8, 1.25)), W.at(b, 0) + r.normal(0, .004) * SR, .8)
             addc(brm, T("palm", None), W.at(b, 8) + r.normal(0, .004) * SR, .4)
-    dr = drone(r, N, [(55.0, 1), (82.4, .35), (110.0, .5), (164.8, .15)])
-    reeds = soft(boxed(ban, "bandoneon"), 5200)
-    y = blend([(boxed(bas, "baixo"), -22.0, -16), (reeds, -21.0, -9), (boxed(left, "bandoneon"), -29.0, -9), (knk, -25.5, -10), (brm, -28.5, -12)], "dark", -2, 190)
-    y += lvl(dr, -33)
+    dr = pedal(r, W, W_HARM, W_PED)
+    reeds = soft(boxed(ban, "bandoneon"), 4300)
+    y = blend([(boxed(bas, "baixo"), -22.0, -16), (reeds, -22.0, -8), (soft(boxed(left, "bandoneon"), 3000), -28.0, -7), (knk, -25.0, -9), (brm, -27.0, -12)], "dark", -2, 190)
+    y += lvl(dr, -29.5)
     y += lvl(vinyl(r, N, 5, 26, 38), -46)
-    return master(y, -18.5, -5.5, 1.2)
+    return ease(y, -18.5)
 
 
 def wager_b(r):
@@ -925,11 +952,11 @@ def wager_b(r):
         if b % 4 and b not in (13, 14, 15):
             addc(brm, pan(T("box", lambda: wood(r, ns(.22), size=.95, vel=.8, hard=.25, ring=1.1)), -.25), W.at(b, 4) + r.normal(0, .004) * SR, .55)   # thumb on the soundboard
             addc(brm, pan(T("box", None), -.25), W.at(b, 12) + r.normal(0, .004) * SR, .8)
-    dr = drone(r, N, [(55.0, 1), (82.4, .35), (110.0, .5), (164.8, .15)])
+    dr = pedal(r, W, W_HARM, W_PED)
     y = blend([(boxed(gui, "violao"), -23.5, -10), (boxed(bas, "baixo"), -21.5, -13), (soft(boxed(sigh, "bandoneon"), 4600), -25.5, -5), (knk, -25.5, -10), (brm, -29.5, -10)], "dark", -2, 190)
-    y += lvl(dr, -33)
+    y += lvl(dr, -30)
     y += lvl(vinyl(r, N, 5, 26, 38), -46)
-    return master(y, -18.5, -5.5, 1.2)
+    return ease(y, -18.5)
 
 
 def drag(r, m_to, dur, vel=1.0, kind="reed"):
@@ -946,56 +973,228 @@ def drag(r, m_to, dur, vel=1.0, kind="reed"):
     return fade(y * vel * .6, 4, 14)
 
 
+#        what climbs over the boots, half a step at a time, until it is somebody's turn: (bar, step, midi, steps)
+W_CLIMB = [(1, 0, 64, 15), (2, 0, 65, 15), (3, 0, 66, 15), (4, 0, 68, 11), (5, 0, 69, 15), (6, 0, 70, 15), (7, 0, 72, 15), (8, 0, 73, 6), (8, 6, 74, 6),
+           (9, 0, 71, 15), (10, 0, 72, 15), (11, 0, 75, 15), (12, 0, 76, 11), (13, 0, 69, 15), (14, 0, 70, 15), (15, 0, 71, 15), (16, 0, 72, 11),
+           (17, 0, 72, 15), (18, 0, 73, 15), (19, 0, 74, 15), (20, 0, 75, 5), (20, 5, 76, 8), (21, 0, 76, 15), (22, 0, 77, 15), (23, 0, 78, 15), (24, 0, 80, 12),
+           (25, 0, 77, 15), (26, 0, 78, 15), (27, 0, 79, 15), (28, 0, 80, 14)]
+
+
 def wager_t(r):
-    """The whole orchestra pushing: chords like boots, a drag into every other bar, sandpaper behind the bridge, and the count that will not stop."""
+    """Yumba: the whole orchestra stamps on one and three and only grunts on two and four, dragging every stamp up from below. One reed climbs."""
     N = W.N
-    chan, bas, foot, cri, knk, hi, dra = buses(N, 7)
+    chan, bas, foot, cri, knk, line, dra = buses(N, 7)
     T = Takes(r, 3)
     hits = []
     for b in range(1, W.bars + 1):
         lo, other, _, trio = W_CH[W_HARM[b - 1]]
-        nxt = W_CH[W_HARM[b % W.bars]][0]
-        arc = ((b - 1) % 4) / 3
-        sec = (b - 1) // 4
-        heat = .70 + .05 * sec / 6 + .25 * arc
-        bid = b % 4 == 0
-        accents = (0, 6, 12) if sec % 2 == 0 else (0, 3, 6, 8, 11, 14)
-        for st in accents:
-            main = st in (0, 8) or (sec % 2 == 0)
-            for m in (lo + 12 if lo < 40 else lo,) + trio:
-                addc(chan, T(("c", m, main), lambda: reed(r, m, W.sec(1.25 if main else .9), .98, attack=.008, swell=-.6, octave=.45, bright=.8)), W.at(b, st) + r.normal(0, .003) * SR, (1.0 if main else .7) * heat)
-            addc(bas, T(("b", lo, main), lambda: pluck(r, lo, W.sec(2.2), 1.0, "baixo", .12)), W.at(b, st), 1.0 if main else .7)
-            addc(foot, T("palm", lambda: palm(r, 1.1, 1.2)), W.at(b, st) + r.normal(0, .003) * SR, (1.0 if main else .5) * heat)
-            hits.append((W.at(b, st), 1.0 if main else .6))
-        if b % 2 == 0:                                                               # into the next bar
-            d = W.sec(3)
-            target = nxt + 12 if nxt < 40 else nxt
-            addc(dra, drag(r, target, d), W.at(b, 13))
-            addc(dra, drag(r, target - 12, d, .8), W.at(b, 13))
-        for st, up in ((4, True), (5, False), (12, True), (13, False)):
-            if st < 6 and arc < .3:
-                continue
-            addc(cri, pan(T(("x", up), lambda: chicharra(r, .085, 1, up)), .45), W.at(b, st) + r.normal(0, .003) * SR, (1.0 if up else .65) * heat)
-        for i in range(8):                                                           # the count, in eighths, and louder when it is somebody's turn
-            v = .35 + .25 * arc if not bid else (1.0 if i <= sec else .35)
-            addc(knk, pan(T("k", lambda: knuckle(r, 1, 1.05)), .1 if i % 2 else -.15), W.at(b, 2 * i) + r.normal(0, .003) * SR, v)
-        # two neighbouring notes, high, on the right hand: fifth and flat sixth again
-        if arc > .3:
-            for st in range(0, 16, 1 if bid else 2):
-                m = (76, 77)[(st // (1 if bid else 2)) % 2] + (12 if sec >= 4 else 0)
-                addc(hi, pan(T(("h", m), lambda: reed(r, m, W.sec(.8), .7, attack=.008, octave=.3, swell=-.4, click=.4)), .3), W.at(b, st) + r.normal(0, .002) * SR, .35 + .55 * arc)
+        low = lo + 12 if lo < 40 else lo
+        sec, k = divmod(b - 1, 4)
+        heat = .74 + .03 * sec + .06 * k
+        for st, v in ((0, 1.0),) if k == 3 else ((0, 1.0), (8, .90)):
+            late = r.normal(0, .004) * SR
+            for m in (low, low + 7 if (low + 7) % 12 in {x % 12 for x in trio} else trio[0]) + trio[1:]:
+                addc(chan, T(("c", m), lambda: reed(r, m, W.sec(3.4), .98, attack=.014, swell=-.9, octave=.30, bright=.66, click=.6)), W.at(b, st) + late, v * heat)
+            addc(bas, T(("b", lo), lambda: pluck(r, lo, W.sec(3.2), 1.0, "baixo", .06)), W.at(b, st) + late, v * heat)
+            addc(foot, T("palm", lambda: palm(r, 1.15, 1.05)), W.at(b, st) + late, v * heat)
+            d = W.sec(2.7 if st else 3.3)                                            # arrastre
+            addc(dra, drag(r, low, d, v), W.at(b, st) + late - d * SR, heat)
+            addc(dra, drag(r, low - 12, d, v * .8), W.at(b, st) + late - d * SR, heat)
+            hits.append((W.at(b, st), v))
+        for st in (4, 12) if k < 3 else ():                                          # the grunt
+            addc(bas, T(("g", lo), lambda: pluck(r, lo, W.sec(1.1), .75, "baixo", .40)), W.at(b, st) + r.normal(0, .005) * SR, .62 * heat)
+            addc(foot, T("heel", lambda: palm(r, .8, 1.35)), W.at(b, st) + r.normal(0, .005) * SR, .50 * heat)
+        if 0 < k < 3:
+            for st, up, v in ((5, True, .8), (6, False, 1.0), (13, True, .8), (14, False, 1.0)) if k == 2 else ((13, True, .7), (14, False, .9)):
+                addc(cri, pan(T(("x", up), lambda: chicharra(r, .10, 1, up)), .45), W.at(b, st) + r.normal(0, .004) * SR, v * heat)
+        if k == 3:                                                                   # the bid: only the count, and everybody's pulse
+            for i in range(sec + 1):
+                addc(knk, pan(T("k", lambda: knuckle(r, 1.1, 1.05)), -.12), W.at(b, 2 * i) + r.normal(0, .004) * SR, .8 + .3 * (i == sec))
+            for st in (4, 8, 12):
+                addc(foot, T("heel", None), W.at(b, st) + r.normal(0, .006) * SR, .45 * heat)
         if b % 8 == 1:
-            addc(foot, big_drum(r, 2.2, 47, 1.0, .35), W.at(b, 0), .9)
-    clu = np.zeros((2, N))
-    for b, lo_, hi_, n in ((6, 76, 78, 8), (14, 77, 80, 9), (22, 76, 80, 12)):
-        addc(clu, cluster(r, lo_, hi_, n, 3 * W.bar / SR * .96, glide=.9), W.at(b, 0))
-    g = duck(N, hits, .32, .12)
-    y = blend([(soft(boxed(chan, "bandoneon"), 5600), -20.5, -11), (boxed(bas, "baixo"), -22.5, -16), (foot, -22.5, -13), (cri, -27.5, -9), (knk, -25.5, -10),
-               (boxed(hi, "bandoneon"), -28, -7), (boxed(dra, "bandoneon"), -26, -9), (clu * g, -31, -3)], "dark", -2, 180)
-    return master(y, -16.5, -5.5, 1.4)
+            addc(foot, big_drum(r, 2.2, 47, 1.0, .25), W.at(b, 0), .9)
+    for b, st, m, L in W_CLIMB:
+        sec, k = divmod(b - 1, 4)
+        v = .52 + .05 * sec + .10 * k
+        addc(line, reed(r, m, W.sec(L), min(v, 1), attack=.10 if st == 0 else .04, swell=.75, release=.10, octave=.22, bright=.60, shake=.12, click=.5), W.at(b, st), v)
+        if sec >= 3:                                                                 # somebody else leans on it from below
+            addc(line, pan(reed(r, m - 1, W.sec(L), min(v, 1), attack=.30, swell=.9, release=.10, octave=0, bright=.5, shake=.10, click=0), .35), W.at(b, st), v * (.30 + .10 * (sec - 3)))
+        if sec in (1, 3, 5, 6):
+            addc(line, pan(reed(r, m - 12, W.sec(L), min(v, 1), attack=.14, swell=.8, release=.10, octave=0, bright=.5, click=0), -.35), W.at(b, st), v * .55)
+    g = duck(N, hits, .25, .16)
+    y = blend([(soft(boxed(chan, "bandoneon"), 4200), -21.0, -10), (boxed(bas, "baixo"), -21.5, -15), (foot, -22.5, -12), (cri, -31, -8), (knk, -28, -9),
+               (soft(boxed(line, "bandoneon"), 4200) * g, -23.5, -7), (soft(boxed(dra, "bandoneon"), 3600), -26, -9)], "dark", -2, 180)
+    return ease(y, -16.5, -5.5, 1.35)
 
 
-MODES = dict(quick=Q, bluff=B, chaos=C, wager=W)
+# ================================================================ house: the two of them against the table
+H = Grid(11025, 12, 24)                                                              # one beat is one second; two bars are a breath: six of them
+H_HARM = "Dm Gm D7 G#o Dm Bb Gm6 A7 Dm D7 G#o A7".split()                            # one chord a breath; the bass asks the question upside down: D G F# G#
+H_ROOT = {"Dm": 38, "Gm": 31, "D7": 30, "G#o": 32, "Bb": 34, "Gm6": 31, "A7": 33}
+
+
+def h_at(breath_, beat_):
+    """Sample of a beat (1 .. 6) of a breath (1 .. 12)."""
+    return int(round(((breath_ - 1) * 6 + beat_ - 1) * SR))
+
+
+class Pair:
+    """The two people. Each has a bottle: the left one is the lower half of every phrase, the right one the upper half."""
+
+    def __init__(s, r, bus):
+        s.r, s.bus = r, bus
+
+    def __call__(s, who, br, bt, m, beats, vel=.8, **k):
+        y = bottle(s.r, m, beats, vel, **k)
+        addc(s.bus, pan(y, -.46 if who == "L" else .46), h_at(br, bt) - ns(.055) + s.r.normal(0, .010) * SR)
+
+
+def lungs(r, N, parts, seed_lag=0.0):
+    """Somebody breathes: in through the nose, bright and thin; out through the mouth, lower and longer. parts = [(start s, in s, out s, vel)]"""
+    y = np.zeros(N)
+    for t0, a, b, v in parts:
+        n = ns(a + b + .3)
+        t = tt(n)
+        e_in = curve(n, [(0, 0), (a * .55, .8), (a * .85, 1), (a, .05), (a + .08, 0), (a + b + .3, 0)])
+        e_out = curve(n, [(0, 0), (a + .06, 0), (a + .06 + b * .18, 1), (a + b * .6, .45), (a + b, 0), (a + b + .3, 0)])
+        g = r.standard_normal(n)
+        g = g * np.clip(1 + wander(r, n, 17, .22), .2, 2)
+        nose = sweep_bp(g, [0, a * .5, a], [900, 1500, 2100], 1.1)
+        mouth = sweep_bp(g, [a, a + b * .3, a + b], [980, 700, 420], 1.5)
+        z = nose / (nose.std() + 1e-9) * e_in * .75 + mouth / (mouth.std() + 1e-9) * e_out
+        addc(y[None], z[None] * v, int((t0 + seed_lag) * SR))
+    return y
+
+
+def h_pulse(r, T, bus, br, level, cups=None):
+    """The table has a pulse as well, one blow a second, from below. The first of every three makes the cups shiver."""
+    for k in range(6):
+        v = level * (1.0 if k % 3 == 0 else .72)
+        addc(bus, T("under", lambda: under(r, .8, .7, .22)), h_at(br, k + 1), v)
+        if cups is not None and k % 3 == 0:
+            addc(cups, T("tremor", lambda: tremor(r, .30)), h_at(br, k + 1) + ns(.012), v * (.9 if k == 0 else .5))
+
+
+def house_a(r):
+    """A tune that neither of them has alone: the left bottle blows one note, the right one the next. Only their breath is together."""
+    N = H.N
+    bot, thud, shiver_, cups, far = buses(N, 5)
+    T, P = Takes(r, 5), Pair(r, bot)
+    # at first a note each, and on 3 and 6 both of them have to breathe; then they pass it on twice as fast
+    tune = {1: "L1 62 .9, R2 69 1.05, L4 70 .9, R5 68 1.2", 2: "L1 67 .9, R2 70 1.05, L4 69 .9, R5 67 1.2", 3: "L1 66 .9, R2 69 1.05, L4 72 .9, R5 70 1.2",
+            4: "R1 65 .9, L2 59 1.05, R4 68 .9, L5 62 1.7", 5: "L1 62 .5, R1.5 69 .5, L2 65 .5, R2.5 70 .8, L4 74 .9, R5 73 1.2", 6: "R1 70 .5, L1.5 62 .5, R2 74 .5, L2.5 65 .8, R4 70 .9, L5 69 1.2",
+            7: "L1 64 .5, R1.5 70 .5, L2 62 .5, R2.5 67 .8, L4 64 .5, R4.5 70 .5, L5 67 .5, R5.5 74 .6", 8: "R1 73 .5, L1.5 67 .5, R2 70 .5, L2.5 64 .8, R4 69 .5, L4.5 61 .5, R5 67 .5, L5.5 64 .9"}
+    for br, line in tune.items():
+        for k, w in enumerate(line.split(", ")):
+            who, m, L = w.split()
+            P(who[0], br, float(who[1:]), int(m), float(L), (.62, .66, .72, .78, .82, .88, .92, .90)[br - 1] * (1.05 if k % 2 == 0 else 1))
+    for br, bt, (lo, hi), L, v in ((10, 1, (62, 66), 2.2, .75), (10, 4, (66, 72), 2.2, .85), (11, 1, (59, 68), 2.2, .85), (11, 4, (65, 71), 2.2, .95),
+                                   (12, 1, (61, 69), 2.2, .95), (12, 4, (64, 67), 1.7, .75)):      # and then they blow at the same time
+        P("L", br, bt, lo, L, v)
+        P("R", br, bt, hi, L, v)
+    for br, v in zip(range(1, 13), (.55, .6, .7, .8, .8, .85, .85, .75, 1.0, .85, .95, .7)):
+        h_pulse(r, T, thud, br, v, shiver_)
+    one = lungs(r, N, [((br - 1) * 6 + .15, 2.5, 2.7, (.5 if br != 9 else 1.0)) for br in range(1, 13)])
+    two = lungs(r, N, [((br - 1) * 6 + .15 + max(0, .42 - .05 * br), 2.5, 2.6, (.5 if br != 9 else 1.0)) for br in range(1, 13)])     # late at first, and then no longer
+    air = pan(one, -.5) + pan(two, .5)
+    for br, bt, m, v, p in ((1, 1, 62, .6, -.7), (3, 1, 66, .5, .7), (5, 1, 65, .6, -.6), (6, 4, 58, .5, .6), (8, 4, 61, .55, -.7), (9, 1, 62, .8, 0), (9, 4, 68, .7, .3), (11, 1, 56, .6, .6)):
+        addc(cups, pan(mono(cup(r, m, 4.0, v, .25, 1.2)), p * .5) + cup(r, m, 4.0, v, .25, 1.2) * .6, h_at(br, bt))
+    for br, bt, m, L, v, vow, gr in ((4, 4, 32, 2.5, .8, ((0, .1), (.6, .5), (1, .1)), .4), (8, 4, 33, 2.5, .9, ((0, .1), (.5, .6), (1, .1)), .5),
+                                     (9, 1, 26, 5.0, 1.0, ((0, .0), (.4, .35), (.55, .7), (1, .0)), .5), (12, 4, 33, 2.3, .7, ((0, .5), (1, .0)), .4)):
+        addc(far, pan(lead_pipe(r, m, L, v, vow, gr, .6, .9), .0), h_at(br, bt))
+    bed = pedal(r, H, sum(([h, h] for h in H_HARM), []), H_ROOT, ((1, 1.0), (2, .62), (3, .30), (4, .16), (5, .06)), 1.1)
+    t = np.arange(N) / SR
+    sw = .10 + .90 * np.sin(np.pi * (t % 3) / 3) ** 1.4 * np.where(t % 6 < 3, 1, .8)     # the floor breathes with them
+    gas = np.stack([blue_gas(r, N, 1.0, .8) for _ in range(2)])
+    for br, bt, v in ((4, 3.1, .7), (7, 6.0, .5), (9, 5.9, 1.0), (12, 5.6, .8)):     # black leather: it leans over the table to hear better
+        k = leather(r, 1.1, (22, 46, 30), 1.35)
+        addc(cups, pan(k, .25), h_at(br, bt), v * .8)
+    y = blend([(bot, -22.5, -8), (thud, -24.5, -13), (shiver_, -40, -8), (cups, -32, -6), (far, -30, -5), (air, -32.5, -11)], "dark", 0, 180)
+    y += lvl(bed * sw, -29) + lvl(gas * (.35 + .65 * sw), -45)
+    return ease(y, -18.5, -5.5, 1.2, 1.3, 0)
+
+
+def house_b(r):
+    """The house speaks, low, through a lead pipe, and the two of them answer with one breath. Then it is quiet and they try to say its words."""
+    N = H.N
+    bot, thud, shiver_, cups, far = buses(N, 5)
+    T, P = Takes(r, 5), Pair(r, bot)
+    says = {1: ((1, 38, 2.3),), 2: ((1, 31, 1.8), (3, 34, 1.5)), 3: ((1, 30, 2.3),), 4: ((1, 32, 1.8), (3, 35, 1.5)), 5: ((1, 38, 1.8), (3, 41, 1.6)),
+            6: ((1, 34, 1.8), (3, 38, 1.6)), 7: ((1, 31, 1.8), (3, 40, 1.6)), 8: ((1, 33, 1.3), (2.5, 37, 1.3), (4, 34, .8)), 10: ((1, 30, 1.8), (4, 33, 1.7)), 11: ((1, 32, 1.8), (4, 35, 1.7)), 12: ((1, 33, 1.7), (3, 37, 1.5))}
+    for br, notes in says.items():
+        for i, (bt, m, L) in enumerate(notes):
+            v = min(1.0, .72 + .035 * br) * (1 if i == 0 else .9)
+            vow = ((0, .05), (.35, .75), (.8, .45), (1, .1)) if i == 0 else ((0, .3), (.3, .15), (.75, .8), (1, .2))
+            addc(far, lead_pipe(r, m, L, v, vow, .30 + .04 * br, .28, .35, 0 if i == 0 else notes[i - 1][1] - m), h_at(br, bt) - ns(.05))
+    reply = {1: (65, 69), 2: (62, 67), 3: (66, 72), 4: (59, 65), 5: (62, 69), 6: (65, 70), 7: (64, 70), 8: (61, 67)}
+    for br, (lo, hi) in reply.items():
+        for who, m in (("L", lo), ("R", hi)):
+            P(who, br, 5 if br % 2 else 5.5, m, 1.1 if br % 2 else .9, .72 + .03 * br)
+    for who, d, v in (("R", 0, .9), ("L", 1, .85)):                                  # now the right one leads, and the left one is a beat behind
+        for i, m in enumerate((62, 69, 70, 68)):
+            P(who, 9, 1 + i + d, m, 1.0 if i < 3 else 1.5, v)
+    for br, bt, (lo, hi), L, v in ((10, 3, (62, 66), 1.2, .7), (10, 6, (66, 72), .9, .75), (11, 3, (62, 68), 1.2, .8), (11, 6, (65, 71), .9, .85), (12, 3, (64, 69), 1.2, .85), (12, 5, (61, 67), 1.7, .75)):
+        P("L", br, bt, lo, L, v)
+        P("R", br, bt, hi, L, v)
+    for br, v in zip(range(1, 13), (.7, .7, .75, .8, .85, .9, .9, .9, .45, .9, 1.0, .8)):
+        h_pulse(r, T, thud, br, v, shiver_)
+    # they hold their breath while it speaks, and let it go together
+    air = sum(pan(lungs(r, N, [((br - 1) * 6 + 3.2 + d, 1.0, 1.4, .8) for br in range(1, 13)]), p) for d, p in ((0, -.5), (.03, .5)))
+    for br, bt, m, v, p in ((2, 1, 55, .5, .7), (4, 1, 56, .6, -.7), (6, 1, 58, .6, .6), (8, 1, 57, .6, -.6), (9, 1, 62, .8, 0), (9, 6, 68, .6, .4), (12, 1, 61, .6, -.5)):
+        addc(cups, pan(mono(cup(r, m, 4.0, v, .25, 1.2)), p * .5) + cup(r, m, 4.0, v, .25, 1.2) * .6, h_at(br, bt))
+    bed = pedal(r, H, sum(([h, h] for h in H_HARM), []), H_ROOT, ((1, 1.0), (2, .50), (3, .20)), 1.1)
+    gas = np.stack([blue_gas(r, N, 1.2, 1.0) for _ in range(2)])
+    t = np.arange(N) / SR
+    sw = .15 + .85 * np.sin(np.pi * np.minimum(t % 6 / 4.6, 1)) ** .8
+    y = blend([(bot, -24.0, -7), (thud, -24.0, -13), (shiver_, -40, -8), (cups, -33, -6), (far, -22.0, -10), (air, -34, -11)], "dark", 0, 180)
+    y += lvl(bed * sw, -31) + lvl(gas * (.3 + .7 * sw), -44)
+    return ease(y, -18.5, -5.5, 1.2, 1.3, 0)
+
+
+def house_t(r):
+    """Every flame at once. The blows from below come twice as often, the bottles tremble a semitone apart, the pipe growls."""
+    N = H.N
+    bot, thud, shiver_, far, ring_ = buses(N, 5)
+    T, P = Takes(r, 6), Pair(r, bot)
+    hits = []
+    for br in range(1, 13):
+        arc = ((br - 1) % 4) / 3
+        for k in range(12):
+            on = k % 2 == 0
+            v = (1.0 if k % 6 == 0 else .82) if on else (.0 if arc < .3 else .28 + .30 * arc)
+            if v:
+                at_ = h_at(br, 1 + k / 2)
+                addc(thud, T(("u", on), lambda: under(r, .95 if on else .6, .6, .30 if on else .15, 1.0 if on else .9)), at_, v)
+                hits.append((at_, v))
+            if on:
+                addc(shiver_, T("t", lambda: tremor(r, .42, 1.0, 7)), h_at(br, 1 + k / 2) + ns(.012), .45 + .55 * arc)
+            elif arc > .6:
+                addc(shiver_, T("t2", lambda: tremor(r, .16, 1.0, 4)), h_at(br, 1 + k / 2) + ns(.010), .4 * arc)
+        root = H_ROOT[H_HARM[br - 1]]
+        for bt, L, up, v in ((1, 2.2, 0, .75), (4, 1.8, 12 if arc > .6 else 0, .9)):
+            addc(far, lead_pipe(r, root + up, L, v, ((0, .1), (.55, .35 + .6 * arc), (1, .15)), .55 + .40 * arc, .35, .35), h_at(br, bt))
+    for br, bt, lo, hi, L, v, fl in ((2, 1, 69, 70, 5.5, .60, 7.0), (3, 1, 69, 70, 5.5, .72, 8.5), (4, 1, 68, 69, 5.4, .88, 10.5),
+                                     (6, 1, 69, 70, 5.5, .62, 7.0), (7, 1, 69, 70, 5.5, .76, 8.5), (8, 1, 69, 70, 5.4, .92, 10.5),
+                                     (10, 1, 72, 74, 5.5, .70, 8.0), (11, 1, 71, 72, 5.5, .85, 9.5), (12, 1, 69, 70, 5.2, 1.0, 12.0)):
+        for who, m, f in (("L", lo, fl), ("R", hi, fl * 1.07)):                      # one swell to a breath, and then nobody has any air left
+            y = bottle(r, m, L - .7, v, flutter=f, attack=9)
+            k = len(y)
+            addc(bot, pan(y * np.linspace(.25, 1, k) ** 1.3, -.46 if who == "L" else .46), h_at(br, bt))
+    for b0 in (1, 5, 9):                                                             # the cups begin to sing, higher with each load of blows
+        for br, m, v in ((b0 + 1, 74, .35), (b0 + 2, 74, .6), (b0 + 3, {1: 74, 5: 73, 9: 73}[b0], .9)):
+            addc(ring_, bowed(r, m, 6.0, 2.6, .5, bright=.5, ratios=(1, 2.71, 5.15), shimmer=.6), h_at(br, 1), v)
+    t = np.arange(N) / SR
+    grow = .30 + .70 * ((t % 24) / 24) ** 1.4
+    grow *= np.clip((24 - t % 24) / .25, 0, 1)
+    gas = np.stack([blue_gas(r, N, 1.6, 1.3) for _ in range(2)]) * ndimage.uniform_filter1d(grow, ns(.12), mode="wrap")
+    g = duck(N, hits, .28, .15)
+    y = blend([(thud, -19.5, -14), (shiver_, -32, -8), (bot * g, -24.5, -7), (far * g, -22.5, -9), (ring_ * g, -33, -4), (gas, -32, None)], "dark", 0, 180)
+    return ease(y, -16.5, -5.5, 1.35, 1.4, 0)
+
+
+MODES = dict(quick=Q, bluff=B, chaos=C, wager=W, house=H)
 TRACKS = dict(music_classic_a=lambda r: M.music_table(rng("music_table")), music_classic_b=classic_b, music_classic_t=lambda r: M.music_tension(rng("music_tension")),
               music_quick_a=quick_a, music_quick_b=quick_b, music_quick_t=quick_t, music_bluff_a=bluff_a, music_bluff_b=bluff_b, music_bluff_t=bluff_t,
-              music_chaos_a=chaos_a, music_chaos_b=chaos_b, music_chaos_t=chaos_t, music_wager_a=wager_a, music_wager_b=wager_b, music_wager_t=wager_t)
+              music_chaos_a=chaos_a, music_chaos_b=chaos_b, music_chaos_t=chaos_t, music_wager_a=wager_a, music_wager_b=wager_b, music_wager_t=wager_t,
+              music_house_a=house_a, music_house_b=house_b, music_house_t=house_t)

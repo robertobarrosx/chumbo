@@ -1,6 +1,6 @@
 /// What stays between matches (`docs/MODOS.md`, section 5): a page for every
-/// pair, who holds the capsule, who may still claim a rematch, and the choices
-/// made on this device.
+/// pair, who holds the capsule, who may still claim a rematch, what is owed, the
+/// letters already opened (`docs/CARTAS.md`) and the choices made on this device.
 ///
 /// Pure Dart; `ledger_prefs.dart` has the storage of the device. Whatever
 /// cannot be read is dropped field by field, so a damaged save never stops the
@@ -8,7 +8,9 @@
 library;
 
 import 'dart:convert';
+import 'dart:math' show max, min;
 
+import 'letters.dart';
 import 'rules.dart';
 
 /// Where the ledger lives: one text, read once and always rewritten whole.
@@ -54,7 +56,16 @@ enum Option {
 
   /// Seat 0 or 1 peeks with the left hand.
   lefty0(false),
-  lefty1(false);
+  lefty1(false),
+
+  /// Every [Gift] at once, without waiting for its letter.
+  openDrawer(false),
+
+  /// With [Gift.lawful]: a law with every load of the plain tables.
+  lawful(false),
+
+  /// With [Gift.tab]: people agree on what a match is worth when they sit down.
+  stakes(false);
 
   final bool initial;
   const Option(this.initial);
@@ -113,6 +124,33 @@ class Account {
   };
 }
 
+/// Something one side of a [Page] owes the other, outside the game.
+class Debt {
+  final String what;
+
+  /// How many times it counts.
+  int times;
+
+  /// When a match last moved it.
+  DateTime at;
+  final int _debtor;
+
+  Debt._(this.what, this._debtor, this.at, {this.times = 1});
+
+  static Debt? _read(Object? j) {
+    if (j is! Map) return null;
+    final what = j['what'], times = _count(j['times']), at = DateTime.tryParse('${j['at']}');
+    if (what is! String || what.trim().isEmpty || times == 0 || at == null) return null;
+    return Debt._(what.trim(), j['who'] == 1 ? 1 : 0, at, times: times);
+  }
+
+  Map<String, Object?> toJson() => {'who': _debtor, 'what': what, 'times': times, 'at': at.toIso8601String()};
+}
+
+/// What the match just recorded did to what it was worth, by seat: [times] is 1
+/// for a new debt, more when who owed lost again, and 0 when they won it away.
+typedef Owed = ({int who, String what, int times});
+
 /// How the last match of a pair ended.
 typedef LastMatch = ({GameMode mode, FinalBlow blow, DateTime at});
 
@@ -133,7 +171,25 @@ class Page {
   /// Null only when a damaged save lost it.
   LastMatch? last;
 
-  Page._(this.people, {this._holder = 0, this._owed = false, this.streak = 0, this.last});
+  /// What is still owed, newest first.
+  final List<Debt> debts;
+
+  /// `house`: matches these two won and lost together, times the house asked who
+  /// steps in front, and times the right person did, alone.
+  int houseWon, houseLost, asked, inTune;
+
+  Page._(
+    this.people, {
+    this._holder = 0,
+    this._owed = false,
+    this.streak = 0,
+    this.last,
+    List<Debt>? debts,
+    this.houseWon = 0,
+    this.houseLost = 0,
+    this.asked = 0,
+    this.inTune = 0,
+  }) : debts = debts ?? [];
 
   /// Who won the last match: the capsule is on their side, with a notch for
   /// every other match of the [streak].
@@ -141,6 +197,10 @@ class Page {
 
   /// Who lost the last match and still has a rematch to claim, or null.
   String? get pending => _owed ? people[1 - _holder].name : null;
+
+  /// Who owes [debt], and who strikes it out once it is paid.
+  String debtor(Debt debt) => people[debt._debtor].name;
+  String creditor(Debt debt) => people[1 - debt._debtor].name;
 
   /// The side of [name], which must be one of the pair.
   Account operator [](String name) => people.firstWhere((a) => _key(a.name) == _key(name));
@@ -160,6 +220,15 @@ class Page {
       final ms = draws[p] ?? 0, best = a.fastestDraw;
       if (ms > 0 && (best == null || ms < best)) a.fastestDraw = ms;
     }
+    last = (mode: s.mode, blow: s.blow, at: at);
+    // Side by side against the house nobody beats anybody: the capsule, the
+    // streak and the rematch wait for the next duel.
+    if (s.house case final bill?) {
+      bill.won ? houseWon++ : houseLost++;
+      asked += bill.asked;
+      inTune += bill.inTune;
+      return;
+    }
     final winner = seats[s.winner], again = streak > 0 && identical(winner, people[_holder]);
     broken = again ? 0 : streak;
     streak = again ? streak + 1 : 1;
@@ -167,7 +236,18 @@ class Page {
     winner.winsByMode.update(s.mode, (n) => n + 1, ifAbsent: () => 1);
     _holder = people.indexOf(winner);
     _owed = true;
-    last = (mode: s.mode, blow: s.blow, at: at);
+  }
+
+  /// The match was worth [what] and [loser] lost it. The same thing already
+  /// owed makes it double or nothing; anything else is left as it was. Returns
+  /// how many times it is owed now.
+  int _stake(String what, String loser, DateTime at) {
+    final who = people.indexOf(this[loser]), open = debts.where((d) => _key(d.what) == _key(what)).firstOrNull;
+    debts.remove(open);
+    if (open != null && open._debtor != who) return 0;
+    final debt = Debt._(open?.what ?? what.trim(), who, at, times: (open?.times ?? 0) + 1);
+    debts.insert(0, debt);
+    return debt.times;
   }
 
   static Page? _read(Object? j) {
@@ -181,6 +261,11 @@ class Page {
       holder: j['holder'] == 1 ? 1 : 0,
       owed: j['owed'] == true,
       streak: _count(j['streak']),
+      debts: [for (final d in _list(j['debts'])) ?Debt._read(d)],
+      houseWon: _count(j['houseWon']),
+      houseLost: _count(j['houseLost']),
+      asked: _count(j['asked']),
+      inTune: min(_count(j['inTune']), _count(j['asked'])),
       last: mode == null || blow == null || at == null ? null : (mode: mode, blow: blow, at: at),
     );
   }
@@ -190,6 +275,13 @@ class Page {
     'holder': _holder,
     'streak': streak,
     'owed': _owed,
+    if (debts.isNotEmpty) 'debts': [for (final d in debts) d.toJson()],
+    if (houseWon + houseLost > 0) ...{
+      'houseWon': houseWon,
+      'houseLost': houseLost,
+      'asked': asked,
+      'inTune': inTune,
+    },
     if (last case final l?) ...{'mode': l.mode.name, 'blow': l.blow.name, 'at': l.at.toIso8601String()},
   };
 }
@@ -214,6 +306,21 @@ class Ledger {
 
   /// Names of the hints already shown.
   final Set<String> hints = {};
+
+  /// Letters already opened, and [matches] when the last one was.
+  int get opened => _opened;
+  int _opened = 0, _openedAt = 0;
+
+  /// When the last of the seven was opened: it has no other date.
+  DateTime? get night => _night;
+  DateTime? _night;
+
+  List<String>? _owners;
+
+  /// What the last [record] left owing, guests included; null when nothing was
+  /// at stake. Not saved. Guests have no page, so this is all that remembers a
+  /// double or nothing between them: clear it when they get up.
+  Owed? owed;
 
   Ledger([this._store]);
 
@@ -245,9 +352,13 @@ class Ledger {
     l
       ..matches = _count(json['matches'])
       ..lastMode = _named(GameMode.values, json['mode'])
-      ..hints.addAll(_list(json['hints']).whereType<String>());
+      ..hints.addAll(_list(json['hints']).whereType<String>())
+      .._night = DateTime.tryParse('${json['night']}')
+      .._opened = min(_count(json['opened']), Gift.values.length)
+      .._openedAt = min(_count(json['openedAt']), l.matches);
     final names = _list(json['names']);
     if (names case [final String a, final String b]) l.names = [a, b];
+    if (_list(json['owners']) case [final String a, final String b] when !guests(a, b)) l._owners = [a, b];
     if (json['options'] case final Map<dynamic, dynamic> on) {
       for (final o in Option.values) {
         if (on[o.name] case final bool v) l._options[o] = v;
@@ -263,6 +374,9 @@ class Ledger {
     'mode': ?lastMode?.name,
     'names': names,
     'hints': [...hints],
+    if (_opened > 0) ...{'opened': _opened, 'openedAt': _openedAt},
+    'night': ?_night?.toIso8601String(),
+    'owners': ?_owners,
     'options': {for (final MapEntry(:key, :value) in _options.entries) key.name: value},
   };
 
@@ -282,6 +396,41 @@ class Ledger {
     save();
   }
 
+  // ----------------------------------------------------------------- letters
+
+  /// Matches to go before the next letter arrives: 0 while one waits, null once
+  /// all seven are open. No match brings more than one, so whoever played before
+  /// there were letters gets one per match until they catch up.
+  int? get matchesToNext => _opened >= Gift.values.length
+      ? null
+      : max(0, max(Gift.values[_opened].after, _openedAt + 1) - matches);
+
+  /// The letter that waits, sealed, for the next match to begin.
+  Gift? get due => matchesToNext == 0 ? Gift.values[_opened] : null;
+
+  /// Both people have read the letter that was [due]. Without one, it does
+  /// nothing.
+  void openLetter([DateTime? at]) {
+    if (due == null) return;
+    _opened++;
+    _openedAt = matches;
+    if (_opened == Gift.values.length) _night = at ?? DateTime.now();
+    save();
+  }
+
+  /// What a `Match` may use: what came in the letters opened so far or, with
+  /// [Option.openDrawer], everything.
+  Set<Gift> get gifts => {...Gift.values.take(this[Option.openDrawer] ? Gift.values.length : _opened)};
+
+  /// The two names engraved on the ring, once the bar is theirs.
+  List<String>? get owners => _owners;
+  set owners(List<String>? two) {
+    _owners = two == null ? null : [for (final n in two) n.trim()];
+    save();
+  }
+
+  // ------------------------------------------------------------------- pages
+
   /// Whether these two leave no trace: a blank name (or "Visita") or the same
   /// name twice, which could not tell who won.
   static bool guests(String a, String b) => _key(a).isEmpty || _key(b).isEmpty || _key(a) == _key(b);
@@ -296,22 +445,55 @@ class Ledger {
   ///
   /// [names] and [bestReaction] (fastest quick draw of each person, in
   /// milliseconds) go by seat. Returns the page, or null for guests.
-  Page? record(Match m, List<String> names, {List<int?> bestReaction = const [null, null], DateTime? at}) {
+  ///
+  /// [stake] is what whoever loses will owe. While that same thing is still
+  /// owed, by either of them, the match is double or nothing: who owes loses
+  /// again and it counts once more, or wins and it is gone. A different [stake]
+  /// leaves what is owed alone and opens its own line, and none moves nothing.
+  /// Against the house nobody loses to anybody, so nothing is at stake. [owed]
+  /// tells what came of it.
+  Page? record(
+    Match m,
+    List<String> names, {
+    List<int?> bestReaction = const [null, null],
+    String? stake,
+    DateTime? at,
+  }) {
     assert(m.matchOver);
+    at ??= DateTime.now();
     final guest = guests(names[0], names[1]);
+    final loser = 1 - m.matchWinner, before = owed;
+    owed = null;
     matches++;
     lastMode = m.mode;
     this.names = guest ? const ['', ''] : [for (final n in names) n.trim()];
     Page? page;
     if (!guest) {
       page = this.page(names[0], names[1]) ?? Page._([for (final n in names) Account(n)]);
-      page._add(m.summary(), names, bestReaction, at ?? DateTime.now());
+      page._add(m.summary(), names, bestReaction, at);
       _pages
         ..remove(page)
         ..insert(0, page);
     }
+    if (stake != null && stake.trim().isNotEmpty && m.mode != GameMode.house) {
+      final int times;
+      if (page != null) {
+        times = page._stake(stake, names[loser], at);
+      } else {
+        final again = before != null && before.times > 0 && _key(before.what) == _key(stake);
+        times = again ? (before.who == loser ? before.times + 1 : 0) : 1;
+      }
+      owed = (who: loser, what: stake.trim(), times: times);
+    }
     save();
     return page;
+  }
+
+  /// Who is owed [debt] says that it was paid, once: when it counts for more,
+  /// the rest stays.
+  void settle(Page page, Debt debt) {
+    if (--debt.times <= 0) page.debts.remove(debt);
+    save();
   }
 
   /// The rematch was claimed, or given up for good.

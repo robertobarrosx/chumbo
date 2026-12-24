@@ -87,6 +87,19 @@ const textosModo = <GameMode, TextoModo>{
     ],
     duracao: '2 a 4 min',
   ),
+  // Só depois da carta 5. Aqui não há rival: vale o nome da pessoa, e o par é "a dupla".
+  GameMode.house: TextoModo(
+    'A Casa Joga',
+    'Vocês dois contra mim.',
+    'Desta vez, do mesmo lado. Apaguem as chamas azuis da casa antes que alguém fique no escuro.',
+    [
+      'Cheio na casa apaga chama. São duas fileiras.',
+      'Você só vê o cartucho da outra pessoa.',
+      'Uma só na frente: o da outra volta na casa.',
+    ],
+    duracao: '4 a 7 min',
+    seloFrente: true,
+  ),
 };
 
 /// Uma carta de `chaos`.
@@ -157,5 +170,16 @@ const textosLei = <Law, TextoLei>{
     'Vira a mesa',
     'Girem o celular. Tudo muda de mãos.',
     'Velas, itens e algemas mudaram de mãos. A vez não mudou.',
+  ),
+  // Estas duas vêm na carta 4.
+  Law.troco: TextoLei(
+    'Chumbo trocado',
+    'Quem leva cheio devolve na hora.',
+    'A arma gira sozinha e dispara o cartucho seguinte em quem atirou. Uma vez por tiro.',
+  ),
+  Law.silencio: TextoLei(
+    'Silêncio',
+    'Quem falar perde a vez.',
+    'Quem espera acusa uma vez por carga, no FALOU. A Mesa acredita. Reclamar é falar.',
   ),
 };

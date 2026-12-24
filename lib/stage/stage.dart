@@ -7,8 +7,11 @@ import 'package:flutter/foundation.dart';
 import '../game/rules.dart';
 import 'actors.dart';
 import 'assets.dart';
+import 'cups.dart';
 import 'layout.dart';
 import 'mood.dart';
+
+export 'cups.dart';
 
 class _Tween {
   final double seconds, delay;
@@ -68,7 +71,18 @@ class Stage extends ChangeNotifier {
   /// tug, and how far the black cloth has fallen over each side.
   final sticks = <StickActor>[];
   RopeActor? rope;
+  WatchActor? watch;
   final cloth = [0.0, 0.0];
+
+  /// What does not belong to a turn: letters, saints, cups.
+  final props = <PropActor>[];
+  SealActor? seal;
+
+  /// `house`: the row of flames that burns against both people.
+  final cups = <CupActor>[];
+
+  /// The one of the [props] that stands before the candles of each side.
+  final saints = <PropActor?>[null, null];
 
   /// The sawn-off end of the barrel, falling away.
   Actor? barrel;
@@ -98,6 +112,9 @@ class Stage extends ChangeNotifier {
   // Ring: the hot edge of a hold, and the cord that times a decision.
   double fuse = 0, fuseAngle = 0, ringIdle = 0;
   double cord = 0, cordOn = 0, cordAngle = 0, alarm = 0;
+
+  /// How low every flame crouches, 0..1: the room is as good as dark.
+  double cower = 0;
 
   /// How much a hand makes the candles of each side shiver, 0..1.
   final shiver = [0.0, 0.0];
@@ -195,6 +212,14 @@ class Stage extends ChangeNotifier {
         it?.glow = .9 + .7 * sin(time * 5.2 - (i % 4) * .8);
       }
     }
+    if (watch case final w?) {
+      w.glow = max(0, w.glow - dt * 4);
+      if (w.light > 0) {
+        spot = w.pos + dir(w.shine) * 330;
+        spotColor = const Color(0xFFFFC98A);
+        spotPower = w.light;
+      }
+    }
     white = max(0, white - dt * 9);
     // The lamp hangs from a wire: a damped pendulum with a slow idle sway.
     final idle = Offset(sin(time * .43) * 34, cos(time * .31) * 26);
@@ -225,10 +250,14 @@ class Stage extends ChangeNotifier {
     for (final side in candles) {
       for (final c in side) {
         c.wind += -c.wind * min(1, dt * 2.6);
-        c.flinch = max(0, c.flinch - dt * 2.8);
+        c.flinch = max(cower, c.flinch - dt * 2.8);
         if (shiver[c.player] > 0) c.wind += (noise1(time * 13 + c.index * 7, 51) - .5) * shiver[c.player] * dt * 26;
         if (c.smoke > 0) c.smoke = max(0, c.smoke - dt / 3.4);
       }
+    }
+    for (final c in cups) {
+      c.wind += -c.wind * min(1, dt * 2.6);
+      if (c.smoke > 0) c.smoke = max(0, c.smoke - dt / 3.4);
     }
     if (rope case final r?) {
       for (final p in [0, 1]) {
@@ -401,6 +430,14 @@ class Stage extends ChangeNotifier {
     }
   }
 
+  /// Sparks of the fire of the house.
+  void coldSparks(Offset at, double angle, int n, {double spread = 1.2, double speed = 500}) {
+    for (var i = 0; i < n; i++) {
+      final a = angle + (rng.nextDouble() - .5) * spread;
+      particles.add(ColdSpark(at, dir(a) * speed * (.25 + rng.nextDouble()), .2 + rng.nextDouble() * .5, 1.4 + rng.nextDouble() * 2, z: 30, vz: rng.nextDouble() * 200));
+    }
+  }
+
   void splinters(Offset at, int n) {
     for (var i = 0; i < n; i++) {
       final a = rng.nextDouble() * 2 * pi;
@@ -419,8 +456,27 @@ class Stage extends ChangeNotifier {
     }
   }
 
+  /// Bits of hard wax.
+  void crumbs(Offset at, int n) {
+    for (var i = 0; i < n; i++) {
+      final a = rng.nextDouble() * 2 * pi;
+      particles.add(
+        Particle(
+          Speck.wax,
+          at + dir(a) * rng.nextDouble() * 50,
+          dir(a) * (60 + rng.nextDouble() * 420),
+          .9 + rng.nextDouble() * 1.8,
+          2.5 + rng.nextDouble() * 7,
+          vz: 120 + rng.nextDouble() * 260,
+          spin: rng.nextDouble() * 30 - 15,
+          angle: a,
+        ),
+      );
+    }
+  }
+
   /// Buckshot tears into the wood on [target]'s side.
-  void impact(int target, {required bool heavy}) {
+  void impact(int target, {required bool heavy, bool blood = true}) {
     final at = seat(target, Offset(500 + rng.nextDouble() * 260 - 130, 2060));
     for (var i = 0; i < (heavy ? 13 : 9); i++) {
       final r = 40 + rng.nextDouble() * (heavy ? 300 : 230), a = rng.nextDouble() * 2 * pi;
@@ -429,7 +485,7 @@ class Stage extends ChangeNotifier {
       splinters(p, 5);
     }
     decals.add(Decal('decal_crack_${1 + rng.nextInt(2)}', at, rng.nextDouble() * 6.28, heavy ? 980 : 780));
-    decals.add(Decal('decal_blood_${1 + rng.nextInt(3)}', at + seat(target, const Offset(500, 1040)) - tableCenter, rng.nextDouble() * 6.28, 620, alpha: .85));
+    if (blood) decals.add(Decal('decal_blood_${1 + rng.nextInt(3)}', at + seat(target, const Offset(500, 1040)) - tableCenter, rng.nextDouble() * 6.28, 620, alpha: .85));
     // Keep the table readable (and cheap) in long matches.
     final holes = decals.where((d) => d.sprite.startsWith('decal_hole')).toList();
     for (final d in holes.take(max(0, holes.length - 40))) {
@@ -458,8 +514,14 @@ class Stage extends ChangeNotifier {
       l.clear();
     }
     held = barrel = null;
+    props.clear();
+    cups.clear();
+    seal = null;
+    saints[0] = saints[1] = null;
     sticks.clear();
     rope = null;
+    watch = null;
+    cower = 0;
     cuffs[0] = cuffs[1] = 0;
     cloth[0] = cloth[1] = 0;
     offered = null;

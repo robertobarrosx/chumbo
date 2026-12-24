@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 
 import '../audio/audio.dart';
 import '../audio/haptics.dart';
+import '../game/ledger.dart' show Owed;
+import '../game/letters.dart';
 import '../game/rules.dart';
 import '../ui/core_space.dart';
 import '../ui/hud/pause.dart' show PauseTool;
@@ -68,6 +70,24 @@ class GameScreen extends StatefulWidget {
   /// For rehearsals: what both people have in front of them on the first turn,
   /// with no ritual before it.
   final List<Item> tray;
+
+  /// What the letters opened so far bring to a match, and the one that waits in
+  /// the drawer when people sit down or ask for a rematch.
+  final Set<Gift> Function()? gifts;
+  final Gift? Function()? letter;
+
+  /// Both have read a letter: it will not come again.
+  final void Function(Gift gift)? onLetter;
+
+  /// A law with every load of the plain tables.
+  final bool lawful;
+
+  /// What people may play for when they sit down, or right after the letter that
+  /// brings it. Null when nothing is at stake tonight.
+  final StakeView? Function({bool letter})? stakes;
+
+  /// What the last match left owing, after [onOver].
+  final Owed? Function()? owed;
   const GameScreen({
     super.key,
     required this.assets,
@@ -92,6 +112,12 @@ class GameScreen extends StatefulWidget {
     this.skip = 0,
     this.tray = const [],
     this.lite = false,
+    this.gifts,
+    this.letter,
+    this.onLetter,
+    this.lawful = false,
+    this.stakes,
+    this.owed,
   });
 
   @override
@@ -105,6 +131,12 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   late Director director;
   Bot? bot;
   late final _tally = widget.tally ?? [0, 0];
+
+  /// The table people sit at. One of the letters takes them to another.
+  late GameMode _mode = widget.mode;
+
+  /// What they agreed to play for, until they get up.
+  String? _worth;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   int _frames = 0;
@@ -144,17 +176,25 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   }
 
   void _open({int? before, bool flipped = false}) {
+    final sealed = widget.letter?.call(), chosen = _mode;
+    if (sealed == Gift.house) _mode = GameMode.house;
     stage
       ..shakeGain = widget.shake ? 1 : 0
       ..calmFlashes = !widget.flashes
       ..lite = widget.lite
-      ..mood = Mood.of(widget.mode);
+      ..mood = Mood.of(chosen);
     director = Director(
       stage: stage,
       show: show,
       audio: widget.audio,
       hap: widget.haptics,
-      match: Match(widget.mode, rng: _rng, lesson: widget.lesson && before == null),
+      match: Match(
+        _mode,
+        rng: _rng,
+        lesson: widget.lesson && before == null,
+        gifts: widget.gifts?.call() ?? const {},
+        lawful: widget.lawful,
+      ),
       names: widget.names,
       setup: widget.setup,
       rng: _rng,
@@ -164,21 +204,27 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     )
       ..onHint = widget.onHint
       ..onOver = (() => widget.onOver?.call(director))
+      ..onLetter = widget.onLetter
+      ..worth = _worth
+      ..owed = widget.owed
+      ..next = widget.letter
       ..streak = widget.streak
       ..resting = _resting;
     if (widget.demo) bot = Bot(director, rng: _rng);
-    _run(director, before);
+    _run(director, before, sealed, chosen);
   }
 
   /// The "back" of the system: whoever is reading the bill gets up, and
   /// everybody else gets the cloth.
   void back() => director.phase == Phase.over ? director.end(After.leave) : director.askPause();
 
-  Future<void> _run(Director d, int? before) async {
-    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty ? null : 0);
+  Future<void> _run(Director d, int? before, Gift? sealed, GameMode chosen) async {
+    final fresh = sealed == Gift.tab, stakes = before == null || fresh ? widget.stakes?.call(letter: fresh) : null;
+    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty ? null : 0, sealed: sealed, guise: chosen, stakes: stakes);
     if (widget.tray.isNotEmpty) _rehearse(d);
     final after = await d.after;
     if (!mounted) return;
+    _worth = d.worth;
     if (after != After.rematch) return widget.onExit?.call(after, d);
     await show.resetTable();
     if (!mounted) return;

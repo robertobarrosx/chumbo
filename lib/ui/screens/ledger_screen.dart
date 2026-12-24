@@ -4,9 +4,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart' hide Page;
 
+import '../../content/cartas.dart';
+import '../../content/fim.dart';
 import '../../content/modos.dart';
 import '../../content/rotulos.dart';
 import '../../game/ledger.dart';
+import '../../game/letters.dart';
+import '../../game/rules.dart' show GameMode;
 import '../bakery.dart';
 import '../buttons.dart';
 import '../core_space.dart';
@@ -15,6 +19,8 @@ import '../grit.dart';
 import '../hold.dart';
 import '../hud/thumb_mark.dart';
 import '../lettering.dart';
+import '../letters/debt_slips.dart';
+import '../letters/drawer.dart';
 import '../mode_emblems.dart';
 import '../motion.dart';
 import '../ornaments.dart';
@@ -27,7 +33,10 @@ import 'shared.dart';
 
 /// The ledger of the house, on a waiter's pad: one sheet for every pair, newest
 /// first, scored like a card game on a paper bag. Holding a thumb on a sheet
-/// tears it out; that is the only thing this screen ever writes.
+/// tears it out, and on a debt strikes it out; that is all this screen writes.
+///
+/// Under the table there is the drawer with the letters. Pulling it out slides
+/// the table away, and there they are to be read again.
 class LedgerScreen extends StatefulWidget {
   final Ledger ledger;
   final VoidCallback onBack, onChanged;
@@ -38,14 +47,98 @@ class LedgerScreen extends StatefulWidget {
   /// Sprite of the spent shell on the table (lying, brass to the left, 9:4), so
   /// the trophy is the same thing here and there. Painted when null.
   final ui.Image? capsule;
-  const LedgerScreen({super.key, required this.ledger, required this.onBack, required this.onChanged, this.onRematch, this.capsule});
+
+  /// Sprite of what a letter brought, square, for the card that shows it.
+  /// Painted where there is none.
+  final ui.Image? Function(Gift gift)? picture;
+
+  /// A tap strikes out a debt, instead of holding (`Option.tapToShoot`).
+  final bool tapToPay;
+  const LedgerScreen({super.key, required this.ledger, required this.onBack, required this.onChanged, this.onRematch, this.capsule, this.picture, this.tapToPay = false});
 
   @override
-  State<LedgerScreen> createState() => _LedgerScreenState();
+  State<LedgerScreen> createState() => LedgerScreenState();
 }
 
-class _LedgerScreenState extends State<LedgerScreen> {
+class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixin {
   int _at = 0;
+
+  /// How far the drawer is out, the jolt of one that does not give, and the
+  /// letter on its way to somebody's hand.
+  late final _pull = AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
+  late final _jolt = AnimationController(vsync: this, duration: const Duration(milliseconds: 460));
+  late final _lift = AnimationController(vsync: this, duration: const Duration(milliseconds: 520), reverseDuration: const Duration(milliseconds: 380));
+
+  /// Out, or on its way out. What is in it gets ready as soon as a finger is on
+  /// the front, so that nothing stutters when it comes.
+  bool _open = false, _ready = false;
+  (Gift, LetterSpot)? _held;
+
+  /// It gives way after a tenth of a second and stops half a second later, which
+  /// is when it is heard.
+  static double _way(double t) => Curves.easeInOutCubic.transform(((t * 620 - 70) / 460).clamp(0, 1));
+
+  /// Puts back whatever is out: the letter in the hand first, then the drawer.
+  /// False when there was nothing, and only then is it time to leave.
+  bool back() {
+    if (_held != null) {
+      if (_lift.status == AnimationStatus.reverse) return true;
+      UiSounds.sound('paper_turn', or: UiCue.cardSlide, strength: .6);
+      _lift.reverse().then((_) {
+        if (mounted) setState(() => _held = null);
+      });
+      return true;
+    }
+    if (!_open) return false;
+    setState(() => _open = false);
+    UiSounds.sound('drawer_shut', or: UiCue.boltOn);
+    _pull.reverse().then((_) {
+      if (mounted) setState(() => _ready = false);
+    });
+    return true;
+  }
+
+  /// Nobody has ever played here: there is nothing in it, and it does not open.
+  bool get _stuck => widget.ledger.opened == 0 && widget.ledger.due == null;
+
+  String get _foot => switch (widget.ledger.matchesToNext) {
+    null => Rotulo.gavetaCompleta,
+    0 => Rotulo.abreNaProxima,
+    final n => _stuck ? Rotulo.gavetaVazia : Rotulo.faltamPartidas(n),
+  };
+
+  void _refuse() {
+    UiSounds.play(UiCue.blocked);
+    _jolt.forward(from: 0);
+  }
+
+  void _drawer() {
+    if (_open) {
+      back();
+      return;
+    }
+    if (_stuck) return _refuse();
+    setState(() => _open = _ready = true);
+    UiSounds.sound('drawer_open', or: UiCue.boltOff);
+    _pull.forward().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _take(Gift gift, LetterSpot from) {
+    if (_held != null || !_pull.isCompleted) return;
+    UiSounds.sound('paper_open', or: UiCue.cardSlide, strength: .8);
+    setState(() => _held = (gift, from));
+    _lift.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pull.dispose();
+    _jolt.dispose();
+    _lift.dispose();
+    super.dispose();
+  }
 
   /// The page in the middle; tearing out the last one steps back.
   int get _here => math.max(0, math.min(_at, widget.ledger.recent.length - 1));
@@ -58,15 +151,26 @@ class _LedgerScreenState extends State<LedgerScreen> {
     widget.onChanged();
   }
 
+  void _pay(Page page, Debt debt) {
+    widget.ledger.settle(page, debt);
+    widget.onChanged();
+  }
+
   @override
   Widget build(BuildContext context) => CoreFit(
     builder: (context, core) {
-      final pages = widget.ledger.recent, i = _here;
-      final top = core.safe.top + 30, under = top + ScreenHead.height + 34, belt = core.height - core.safe.bottom - 40 - 50 * core.tall - Belt.height;
-      final h = math.min(_Plan.tallest, belt - 40 - under), at = under + (belt - 40 - under - h) * .5;
-      return Stack(
+      final ledger = widget.ledger, pages = ledger.recent, i = _here, tab = ledger.gifts.contains(Gift.tab);
+      final top = core.safe.top + 30, under = top + ScreenHead.height + 28;
+      // The table ends where the front of the drawer begins; once it is out, just
+      // under the head.
+      final front = 166 + 24 * core.tall + core.safe.bottom, floor = core.height - front, lip = top + ScreenHead.height + 16 + TableEdge.height;
+      final belt = floor - TableEdge.height - 8 - 14 * core.tall - Belt.height;
+      final h = math.min(_Plan.tallest, belt - 26 - under), at = under + (belt - 26 - under - h) * .5;
+      double edge() => ui.lerpDouble(floor, lip, _way(_pull.value))!;
+
+      final table = Stack(
+        clipBehavior: Clip.none,
         children: [
-          Positioned(left: core.left, width: 1000, top: top, child: ScreenHead(title: Rotulo.caderneta, onBack: widget.onBack)),
           // Under the deck: a torn sheet falls in front of it.
           if (pages.length > 1)
             Positioned(
@@ -91,40 +195,236 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 pitch: 850,
                 onIndex: _go,
                 builder: (context, k) => pages.isEmpty
-                    ? const _Blank()
-                    : _Sheet(key: ObjectKey(pages[k]), page: pages[k], capsule: widget.capsule, current: k == i, onRematch: widget.onRematch, onErase: () => _erase(pages[k])),
+                    ? _Blank(tab)
+                    : _Sheet(
+                        key: ObjectKey(pages[k]),
+                        page: pages[k],
+                        capsule: widget.capsule,
+                        current: k == i,
+                        tab: tab,
+                        tapToPay: widget.tapToPay,
+                        onRematch: widget.onRematch,
+                        onPaid: (debt) => _pay(pages[k], debt),
+                        onErase: () => _erase(pages[k]),
+                      ),
               ),
+            ),
+          ),
+        ],
+      );
+
+      final held = _held;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _pull,
+              // Out of reach and out of sight, but not forgotten.
+              child: IgnorePointer(ignoring: _open, child: ExcludeSemantics(excluding: _open, child: table)),
+              builder: (context, child) => Offstage(offstage: _pull.isCompleted, child: Transform.translate(offset: Offset(0, edge() - floor), child: child)),
+            ),
+          ),
+          if (_ready)
+            AnimatedBuilder(
+              animation: _pull,
+              child: DrawerInside(
+                size: Size(core.width, floor - lip),
+                opened: ledger.opened,
+                waiting: ledger.due != null,
+                night: _night,
+                shown: _pull.isCompleted,
+                held: held?.$1,
+                onRead: _take,
+                onSealed: _refuse,
+              ),
+              // The drawer stays where it is: it is the table that uncovers it.
+              builder: (context, child) => Positioned(
+                left: 0,
+                right: 0,
+                top: edge(),
+                height: floor - edge(),
+                child: ClipRect(
+                  child: OverflowBox(alignment: Alignment.bottomCenter, minHeight: floor - lip, maxHeight: floor - lip, child: child),
+                ),
+              ),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: front,
+            child: AnimatedBuilder(
+              animation: _jolt,
+              child: DrawerFront(line: _foot, under: core.safe.bottom, onTap: _drawer, onTouch: () => _ready || _stuck ? null : setState(() => _ready = true)),
+              builder: (context, child) {
+                final t = _jolt.value, k = t == 0 ? 0.0 : (1 - t) * math.sin(t * math.pi * 7);
+                return Transform.translate(offset: Offset(7 * k, 5 * k.abs()), child: child);
+              },
+            ),
+          ),
+          AnimatedBuilder(
+            animation: _pull,
+            child: const TableEdge(),
+            builder: (context, child) => Positioned(left: 0, right: 0, top: edge() - TableEdge.height, height: TableEdge.height, child: child!),
+          ),
+          // The sheets go up behind the title.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: lip - TableEdge.height,
+            child: AnimatedBuilder(
+              animation: _pull,
+              child: const Dusk(),
+              builder: (context, child) => Opacity(opacity: _way(_pull.value), child: child),
+            ),
+          ),
+          if (held != null)
+            Positioned.fill(
+              child: LetterReader(
+                t: _lift,
+                gift: held.$1,
+                night: _night,
+                picture: widget.picture?.call(held.$1),
+                from: LetterSpot(held.$2.at.translate(0, lip), held.$2.scale, held.$2.turn),
+                room: Rect.fromLTRB(0, lip, core.width, core.height - core.safe.bottom),
+                onClose: back,
+              ),
+            ),
+          Positioned(
+            left: core.left,
+            width: 1000,
+            top: top,
+            child: ScreenHead(
+              title: _open ? Rotulo.gaveta : Rotulo.caderneta,
+              onBack: () {
+                if (!back()) widget.onBack();
+              },
             ),
           ),
         ],
       );
     },
   );
+
+  String get _night => switch (widget.ledger.night) {
+    final at? => dataDaCarta(at),
+    null => '',
+  };
 }
 
-/// Where things go on a sheet, from top to bottom. What a tall phone has to
-/// spare goes mostly to the score.
+/// Where things go on a sheet, from top to bottom. What people came for always
+/// has a place: the score, the claim and one debt. The rest comes in by order as
+/// long as there is room, and most of what is left goes to the score.
 class _Plan {
-  static const width = 800.0, tallest = 1540.0, strip = 74.0, columns = [215.0, 585.0], column = 334.0;
-  final double height;
-  final bool claim, extra;
-  late final double names, bar, trophy, trophyEnd, modes, rows, button, foot;
+  static const width = 800.0, tallest = 1650.0, strip = 74.0, columns = [215.0, 585.0], column = 334.0;
 
-  /// [claim] keeps room for the rematch; [lines] are the rows of the small
-  /// table (the second one only when there is room for it).
-  _Plan(this.height, {required this.claim}) : extra = height >= 1290 {
-    final spare = math.max(0.0, height - (extra ? 1186 : 1124) + (claim ? 0 : 156));
-    names = strip + 70 + spare * .03;
-    bar = names + 62 + spare * .03;
-    trophy = bar + 262 + spare * .5;
-    trophyEnd = trophy + 172 + spare * .1;
-    modes = trophyEnd + 74 + spare * .06;
-    rows = modes + 100 + spare * .07;
-    foot = height - 78 - spare * .02;
-    button = foot - 146 - spare * .06;
+  /// The least that each part takes.
+  static const _head = 202.0, _score = 236.0, _won = 168.0, _emblems = 166.0, _row = 60.0, _button = 150.0, _foot = 112.0, _calm = 74.0;
+  final double height;
+
+  /// Debts in sight at a time, and lines of the small table.
+  int slips = 0, lines = 0;
+
+  /// The five modes; "nobody owes a thing"; what the house won and lost, which
+  /// takes the whole page when these two never played against each other.
+  bool emblems = false, calm = false;
+  final _House? house;
+  final bool alone;
+  late final double names, bar, trophy, trophyEnd, debts, against, modes, rows, button, foot;
+
+  /// [claim] keeps room for the rematch, [won] for the capsule of whoever won
+  /// the last one; [due] are the debts there are, null before there was such a
+  /// thing.
+  _Plan(this.height, {required bool claim, bool won = true, int? due, this.house}) : alone = !won && house != null {
+    final score = alone ? 560.0 : _score;
+    var room = height - _head - score - _foot - (won ? _won : 0) - (claim ? _button : 0);
+    bool take(double h) {
+      if (h > room) return false;
+      room -= h;
+      return true;
+    }
+
+    final owed = due ?? 0;
+    bool another() => slips < math.min(owed, 3) && take(DebtSlips.step);
+    if (owed > 0 && take(DebtSlips.heightOf(1) + 12)) slips = 1;
+    final bill = house, there = !alone && take(bill?.height ?? double.infinity);
+    emblems = !alone && take(_emblems);
+    if (!alone && take(_row)) lines = 1;
+    if (another()) slips = 2;
+    if (lines == 1 && take(_row)) lines = 2;
+    if (another()) slips = 3;
+    calm = due == 0 && take(_calm);
+
+    // From top to bottom, each with its share of what is left.
+    final parts = [(_head, .07), (score, .5), (won ? _won : 0.0, won ? .1 : 0.0), (slips > 0 ? DebtSlips.heightOf(slips) + 12 : 0.0, slips > 0 ? .04 : 0.0), (calm ? _calm : 0.0, calm ? .02 : 0.0), (there ? bill!.height : 0.0, there ? .05 : 0.0), (emblems ? _emblems : 0.0, emblems ? .09 : 0.0), (_row * lines, lines > 0 ? .07 : 0.0), (claim ? _button : 0.0, .06), (_foot, .03)];
+    final all = parts.fold(0.0, (a, p) => a + p.$2), tops = <double>[0];
+    for (final (least, share) in parts) {
+      tops.add(tops.last + least + room * share / all);
+    }
+    double middle(int i) => (tops[i] + tops[i + 1]) / 2;
+    names = strip + (tops[1] - strip) * .5;
+    bar = tops[1];
+    trophy = tops[2];
+    trophyEnd = tops[3];
+    debts = slips > 0 ? tops[3] + (tops[4] - tops[3] - DebtSlips.heightOf(slips)) * .6 : middle(4);
+    against = there ? tops[5] + (tops[6] - tops[5] - bill!.height) / 2 : -1;
+    modes = middle(6) - 20;
+    rows = middle(7) - _row * (lines - 1) / 2;
+    button = middle(8);
+    foot = tops[9] + (tops[10] - tops[9]) * .42;
   }
 
   Rect score(int side) => Rect.fromCenter(center: Offset(columns[side], (bar + trophy) / 2 + 6), width: column, height: trophy - bar - 56);
+}
+
+/// What two people did against the house, side by side.
+class _House {
+  final int won, lost;
+  final Label say;
+  _House._(this.won, this.lost, this.say);
+
+  static _House? of(Page p) => p.houseWon + p.houseLost == 0
+      ? null
+      : _House._(p.houseWon, p.houseLost, Label(fraseDaSintonia(p.inTune, p.asked), Face.body(37, weight: 640, italic: true, height: 1.12), maxWidth: 600, maxLines: 2));
+
+  String get score => '$won a $lost';
+  double get height => 84 + say.height;
+
+  static void _emblem(Canvas c, Offset at, double r) {
+    final art = modeArt(GameMode.house), k = (Matrix4.translationValues(at.dx, at.dy, 0)..scaleByDouble(r / 100, r / 100, 1, 1)).storage, area = Rect.fromCircle(center: at, radius: r * 1.2);
+    work(c, area, (cv, p) => cv.drawPath(art.accent.transform(k), p), Craft.letterpress, color: modeColor(GameMode.house), size: math.max(34, r * .6));
+    work(c, area, (cv, p) => cv.drawPath(art.ink.transform(k), p), Craft.letterpress, color: Tone.ink, size: math.max(34, r * .6));
+  }
+
+  /// All there is between these two, in the middle of [zone].
+  void paintAlone(Canvas c, Rect zone) {
+    final k = (zone.height / 640).clamp(.8, 1.35), x = zone.center.dx;
+    final name = Label(Rotulo.contraACasa, Face.title(74 * k), maxWidth: 640), n = Label(score, Face.title(150 * k), maxWidth: 560), phrase = Label(say.text, Face.body(41 * math.min(k, 1.1), weight: 640, italic: true, height: 1.16), maxWidth: 620, maxLines: 2, align: TextAlign.center);
+    var y = zone.center.dy - (222 + 84 + 154 + 30) * k / 2 - phrase.height / 2;
+    _emblem(c, Offset(x, y + 104 * k), 104 * k);
+    y += 232 * k;
+    name.paint(c, name.centredOn(Offset(x, y + 34 * k)), Craft.letterpress);
+    y += 92 * k;
+    n.paint(c, n.centredOn(Offset(x, y + 70 * k)), Craft.pencil);
+    y += 172 * k;
+    phrase.paint(c, Offset(x - phrase.width / 2, y), Craft.letterpress, color: Tone.inkSoft);
+  }
+
+  void paint(Canvas c, double top) {
+    const left = 172.0, right = 744.0;
+    final mid = top + 34;
+    _emblem(c, Offset(100, top + height / 2 - 4), 56);
+    final name = Label(Rotulo.contraACasa, Face.title(50), maxWidth: 380), n = Label(score, Face.title(66), maxWidth: 240);
+    name.paint(c, Offset(left, mid - name.capMiddle), Craft.letterpress);
+    n.paint(c, Offset(right - n.width, mid - n.capMiddle), Craft.pencil);
+    final dots = Path();
+    for (var x = left + name.width + 18; x < right - n.width - 16; x += 13) {
+      dots.addOval(Rect.fromCircle(center: Offset(x, mid + 14), radius: 1.9));
+    }
+    work(c, Rect.fromLTRB(left, mid, right, mid + 30), (cv, p) => cv.drawPath(dots, p), Craft.letterpress, color: Tone.inkSoft, size: 30);
+    say.paint(c, Offset(left, top + 70), Craft.letterpress, color: Tone.inkSoft);
+  }
 }
 
 class _Sheet extends StatefulWidget {
@@ -132,9 +432,14 @@ class _Sheet extends StatefulWidget {
   final Page page;
   final ui.Image? capsule;
   final bool current;
+
+  /// There is such a thing as a debt by now.
+  final bool tab;
+  final bool tapToPay;
   final void Function(String a, String b)? onRematch;
+  final void Function(Debt debt) onPaid;
   final VoidCallback onErase;
-  const _Sheet({super.key, required this.page, required this.capsule, required this.current, required this.onRematch, required this.onErase});
+  const _Sheet({super.key, required this.page, required this.capsule, required this.current, required this.tab, required this.tapToPay, required this.onRematch, required this.onPaid, required this.onErase});
 
   @override
   State<_Sheet> createState() => _SheetState();
@@ -144,6 +449,13 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
   late final _rip = AnimationController(vsync: this, duration: _Sheet.hold, reverseDuration: Pace.exit)..addListener(_sound);
   late final _fall = AnimationController(vsync: this, duration: const Duration(milliseconds: 430));
   int _heard = 0;
+
+  /// Debts when the page came up: striking one out leaves its place empty
+  /// instead of moving everything else about.
+  late final int _due = widget.page.debts.length;
+
+  /// Everything else on the page is in its own save, so that is its name.
+  late final String _name = jsonEncode({...widget.page.toJson()}..remove('debts'));
 
   /// The paper gives way in three goes.
   void _sound() {
@@ -183,14 +495,13 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     final [a, b] = page.people;
     return LayoutBuilder(
       builder: (context, box) {
-        final plan = _Plan(box.maxHeight, claim: owed);
+        final plan = _Plan(box.maxHeight, claim: owed, won: page.streak > 0, due: widget.tab || _due > 0 ? _due : null, house: _House.of(page));
         final paper = Semantics(
           container: true,
           explicitChildNodes: true,
           label: _spoken(page),
           child: Baked(
-            // Everything on the page is in its own save, so that is its name.
-            bakeKey: ('ledger', jsonEncode(page.toJson()), owed, widget.capsule != null),
+            bakeKey: ('ledger', _name, _due, widget.tab, owed, widget.capsule != null),
             bleed: const EdgeInsets.fromLTRB(56, 0, 56, 84),
             paint: (c, s) => _paint(c, s, plan, page, widget.capsule),
             child: Stack(
@@ -226,6 +537,13 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
+                // Last: a slip that has been paid falls over everything else.
+                if (plan.slips > 0)
+                  Positioned(
+                    left: 28,
+                    top: plan.debts,
+                    child: DebtSlips(page: page, slots: plan.slips, tap: widget.tapToPay, current: widget.current, onPaid: widget.onPaid),
+                  ),
               ],
             ),
           ),
@@ -253,7 +571,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
                   right: -14,
                   top: -_Strip.over - 130 * f,
                   height: _Plan.strip + _Strip.over,
-                  child: IgnorePointer(child: Opacity(opacity: 1 - f, child: const _Strip())),
+                  child: IgnorePointer(child: Opacity(opacity: 1 - f, child: _Strip(widget.tab))),
                 ),
               ],
             );
@@ -266,7 +584,8 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
 
 /// What is left of a pad with every sheet torn out, or not started yet.
 class _Blank extends StatelessWidget {
-  const _Blank();
+  final bool tab;
+  const _Blank(this.tab);
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -298,21 +617,23 @@ class _Blank extends StatelessWidget {
             },
           ),
         ),
-        const Positioned(left: -14, right: -14, top: -_Strip.over, height: _Plan.strip + _Strip.over, child: _Strip()),
+        Positioned(left: -14, right: -14, top: -_Strip.over, height: _Plan.strip + _Strip.over, child: _Strip(tab)),
       ],
     ),
   );
 }
 
 /// Book cloth sewn over the top of the pad, with a tack at each end and the
-/// one sign no bar in Brazil goes without.
+/// one sign no bar in Brazil goes without: "tomorrow we give credit". After the
+/// second letter, tomorrow is here.
 class _Strip extends StatelessWidget {
-  static const over = 20.0, motto = Rotulo.fiado;
-  const _Strip();
+  static const over = 20.0;
+  final bool tab;
+  const _Strip(this.tab);
 
   @override
   Widget build(BuildContext context) => Baked(
-    bakeKey: 'ledger strip',
+    bakeKey: ('ledger strip', tab),
     bleed: const EdgeInsets.fromLTRB(26, 14, 26, 40),
     paint: (c, s) {
       final r = Offset.zero & s, shape = Path()..addRRect(RRect.fromRectAndRadius(r, const Radius.circular(9)));
@@ -331,7 +652,7 @@ class _Strip extends StatelessWidget {
         seam.addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, s.height - 21, 16, 5), const Radius.circular(2.5)));
       }
       work(c, Rect.fromLTWH(50, s.height - 27, s.width - 100, 18), (cv, p) => cv.drawPath(seam, p), Craft.stitched, size: 30);
-      final say = Label(motto, Face.title(50, spacing: 3));
+      final say = Label(tab ? Rotulo.fiadoHoje : Rotulo.fiado, Face.title(50, spacing: 3), maxWidth: s.width - 140);
       say.paint(c, say.centredOn(Offset(s.width / 2, s.height / 2 - 8)), Craft.stitched);
       for (final x in [34.0, s.width - 34]) {
         paintScrew(c, Offset(x, s.height / 2 + 1), 13, turn: x);
@@ -368,11 +689,12 @@ void _rules(Canvas c, Size s, _Plan plan, double end) {
 void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule) {
   final seed = page.people.fold(7, (a, p) => p.name.codeUnits.fold(a, (a, b) => (a * 31 + b) & 0xffff));
   _paper(c, s, seed % 97, ring: seed % 3 == 0 ? Offset(170 + seed % 5 * 110, s.height - 220) : null);
-  _rules(c, s, plan, plan.trophyEnd - 26);
-  final holder = page[page.holder];
+  _rules(c, s, plan, plan.alone ? plan.bar : plan.trophyEnd - 20);
+  final holder = page.streak > 0 ? page[page.holder] : null;
   for (final (i, who) in page.people.indexed) {
     final x = _Plan.columns[i], name = Label(who.name, Face.title(98), maxWidth: _Plan.column - 6);
     name.paint(c, name.centredOn(Offset(x, plan.names)), Craft.letterpress);
+    if (plan.alone) continue;
     _score(c, plan.score(i), who.wins, seed + i * 13);
 
     final at = Offset(x, (plan.trophy + plan.trophyEnd) / 2 - 14);
@@ -384,7 +706,17 @@ void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule) {
       _claim(c, at.translate(0, 4), Rotulo.revanchePendente(who.name), i == 0 ? -.035 : .03, seed);
     }
   }
-  _modes(c, plan, page);
+  if (plan.calm) {
+    final say = Label(Rotulo.nadaEmAberto, Face.body(38, weight: 640, italic: true), maxWidth: 640), beads = Path();
+    say.paint(c, Offset(400 - say.width / 2, plan.debts - say.height / 2), Craft.letterpress, color: Tone.inkSoft);
+    for (final side in const [-1.0, 1.0]) {
+      beads.addPath(lozenge(Offset(400 + side * (say.width / 2 + 36), plan.debts + 1), 9, 16), Offset.zero);
+    }
+    work(c, Rect.fromLTRB(40, plan.debts - 20, 760, plan.debts + 20), (cv, p) => cv.drawPath(beads, p), Craft.letterpress, color: Tone.redInk, size: 30);
+  }
+  if (plan.alone) plan.house!.paintAlone(c, Rect.fromLTRB(60, plan.bar + 24, s.width - 60, plan.trophyEnd - 16));
+  if (plan.against > 0) plan.house!.paint(c, plan.against);
+  if (plan.emblems) _modes(c, plan, page);
   _table(c, plan, page);
 
   // When it was last settled, with the date stamp of the house.
@@ -513,11 +845,15 @@ void _claim(Canvas c, Offset at, String text, double turn, int seed) {
   c.restore();
 }
 
+/// The ways to play against each other. What goes against the house has a place
+/// of its own.
+final _duels = [for (final m in modeOrder) if (m != GameMode.house) m];
+
 /// Five small emblems with the score of each mode; the ones this pair has not
 /// played yet are barely inked.
 void _modes(Canvas c, _Plan plan, Page page) {
   const r = 46.0, step = 144.0;
-  for (final (i, m) in modeOrder.indexed) {
+  for (final (i, m) in _duels.indexed) {
     final [a, b] = [for (final p in page.people) page.wins(p.name, m)];
     final played = a + b > 0, at = Offset(400 + (i - 2) * step, plan.modes - 22);
     final art = modeArt(m), k = (Matrix4.translationValues(at.dx, at.dy, 0)..scaleByDouble(r / 100, r / 100, 1, 1)).storage, area = Rect.fromCircle(center: at, radius: r * 1.2);
@@ -537,11 +873,12 @@ void _table(Canvas c, _Plan plan, Page page) {
   String run(int n) => n == 0 ? '–' : '$n';
   final rows = [
     if (drawn) (Rotulo.saqueMaisRapido, time(a.fastestDraw), time(b.fastestDraw)),
-    if (plan.extra || !drawn) (Rotulo.melhorSequencia, run(a.bestStreak), run(b.bestStreak)),
-  ];
+    (Rotulo.melhorSequencia, run(a.bestStreak), run(b.bestStreak)),
+  ].take(plan.lines).toList();
+  if (rows.isEmpty) return;
   final dots = Path();
   for (final (i, (label, mine, theirs)) in rows.indexed) {
-    final y = plan.rows + i * 62, l = Label(label, Face.body(35, weight: 640), maxWidth: 336);
+    final y = plan.rows + i * _Plan._row, l = Label(label, Face.body(35, weight: 640), maxWidth: 336);
     l.paint(c, Offset(400 - l.width / 2, y - l.height / 2), Craft.letterpress, color: Tone.inkSoft);
     for (final (side, value) in [(-1, mine), (1, theirs)]) {
       final v = Label(value, Face.body(39, weight: 780), maxWidth: 170), x = side < 0 ? 56.0 : 744 - v.width;
@@ -602,8 +939,10 @@ void _pencil(Canvas c, Offset at, double turn, double long) {
 String _spoken(Page page) {
   final [a, b] = page.people;
   String time(Account p) => p.fastestDraw == null ? '' : ' ${Rotulo.saqueMaisRapido}, ${p.name}: ${p.fastestDraw} ms.';
-  return '${a.name} ${a.wins}, ${b.name} ${b.wins}. ${page.holder}: ${Rotulo.seguidas(page.streak)}.'
+  final house = _House.of(page);
+  return '${a.name} ${a.wins}, ${b.name} ${b.wins}.${page.streak == 0 ? '' : ' ${page.holder}: ${Rotulo.seguidas(page.streak)}.'}'
       '${page.pending == null ? '' : ' ${Rotulo.revanchePendente(page.pending!)}.'}'
-      '${[for (final m in modeOrder) if (page.wins(a.name, m) + page.wins(b.name, m) > 0) ' ${m.texto.nome}: ${page.wins(a.name, m)} a ${page.wins(b.name, m)}.'].join()}'
+      '${house == null ? '' : ' ${Rotulo.contraACasa}: ${house.score}. ${house.say.text}'}'
+      '${[for (final m in _duels) if (page.wins(a.name, m) + page.wins(b.name, m) > 0) ' ${m.texto.nome}: ${page.wins(a.name, m)} a ${page.wins(b.name, m)}.'].join()}'
       '${time(a)}${time(b)}';
 }

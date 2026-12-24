@@ -14,7 +14,7 @@ class LoadInfo {
   /// Dealt (slot, item) per person, extras last.
   final List<List<Dealt>> dealt;
 
-  /// House rule of this load, in [GameMode.chaos].
+  /// House rule of this load, when `Match.lawful`.
   final Law? law;
 
   /// Only the total may be shown (`apagao`).
@@ -26,7 +26,7 @@ class LoadInfo {
   /// Candles relit per person (`fartura`).
   final List<int> relit;
 
-  /// Candles, items and cuffs have just changed owners (`vira`).
+  /// Candles, items, cuffs and saints have just changed owners (`vira`).
   final bool turned;
 
   /// A cut barrel whose shot never came was mended.
@@ -45,6 +45,9 @@ class LoadInfo {
   /// A quick draw must decide who plays: call `takeTurn` (`saque`).
   final bool draw;
 
+  /// The item of a letter just opened, first in [dealt] for both people.
+  final Item? gift;
+
   const LoadInfo(
     this.shown,
     this.dealt, {
@@ -58,6 +61,7 @@ class LoadInfo {
     this.consoled,
     this.freed = const [],
     this.draw = false,
+    this.gift,
   });
   int get live => shown.where((s) => s == Shell.live).length;
   int get blank => shown.length - live;
@@ -65,7 +69,12 @@ class LoadInfo {
 
 class ShotResult {
   final Shell shell;
-  final int shooter, target, damage;
+
+  /// People, or [Match.house] when it was the house's flames.
+  final int shooter, target;
+
+  /// Candles lost by [target]. None when a [saint] held the shell.
+  final int damage;
 
   /// A live shell was worth two candles, whatever the reason.
   final bool wasSawed;
@@ -87,6 +96,13 @@ class ShotResult {
   /// Blanks spat out before this shot (`wager`, payback).
   final int skipped;
 
+  /// The saint [target] had up, if any, is gone, and this is how.
+  final Saint? saint;
+
+  /// `troco`: the gun turned at once and gave [shooter] the next shell. What
+  /// [turnPassed] and [cuffsBroke] tell happened after it.
+  final ShotResult? back;
+
   const ShotResult({
     required this.shell,
     required this.shooter,
@@ -101,11 +117,13 @@ class ShotResult {
     this.dealt = const [],
     this.draw = false,
     this.skipped = 0,
+    this.saint,
+    this.back,
   });
 }
 
-/// An item was spent. Sticks and rope only begin here: `Match.phase` says what
-/// the table waits for.
+/// An item was spent. Sticks, rope and watch only begin here: `Match.phase` says
+/// what the table waits for.
 class ItemResult {
   final Item item;
 
@@ -135,6 +153,21 @@ class SticksResult {
 /// An item that changed trays: from a slot of the rival's to one of its new
 /// owner's.
 typedef Taken = ({Item item, int from, int to});
+
+/// How the watch came out.
+class WatchResult {
+  /// When each person let go, in milliseconds from the signal. Null: they were
+  /// still holding at [watchLimit].
+  final List<int?> times;
+
+  /// Who misses the next turn, just like in cuffs. Null for a tie.
+  final int? loser;
+  const WatchResult(this.times, this.loser);
+}
+
+/// `silencio`: somebody was told on. [turnPassed] is false when who told wore
+/// cuffs: they broke free of them, and that was all.
+typedef Accusation = ({int by, bool turnPassed, bool cuffsBroke});
 
 /// How an exchange opens in [GameMode.bluff].
 class BluffStart {
@@ -190,6 +223,100 @@ class BluffResult {
   bool get stuck => lied == true && loser == 1 - loader;
 }
 
+/// How a question of the house came out, in [GameMode.house].
+class HouseResult {
+  /// Who stepped in front, and the shell meant for each person.
+  final List<bool> stepped;
+  final List<Shell> shells;
+
+  /// Candles each person lost, and what became of their saints.
+  final List<int> damage;
+  final List<Saint?> saints;
+
+  /// Flames put out by the shell sent back, and flames the house lit again
+  /// because it was not exactly one person.
+  final int flames, lit;
+
+  /// Exactly one person stepped in, and it was the right one: with a blank, or
+  /// either of them when both shells were the same.
+  final bool inTune;
+
+  /// The first row of flames is over, and the second one burns.
+  final bool relit;
+  final bool killed;
+  const HouseResult({
+    required this.stepped,
+    required this.shells,
+    this.damage = const [0, 0],
+    this.saints = const [null, null],
+    this.flames = 0,
+    this.lit = 0,
+    this.inTune = false,
+    this.relit = false,
+    this.killed = false,
+  });
+
+  /// Who stepped in by themselves, if exactly one person did.
+  int? get alone => stepped[0] == stepped[1] ? null : (stepped[0] ? 0 : 1);
+
+  /// The shell that went back at the flames, if there was one. Whoever stepped
+  /// in has to be standing for the other person to fire it, and a match may end
+  /// with either of the two shots.
+  Shell? get back => alone == null || killed && flames == 0 ? null : shells[1 - alone!];
+}
+
+/// What the questions of a match say about two people. The number alone cannot
+/// tell those who looked from those who agreed on something beforehand: this can.
+enum Tune {
+  /// The right person, alone, nearly every time.
+  breath,
+
+  /// It was almost always the same person who stepped in.
+  shield,
+
+  /// They took turns, whatever the shells were.
+  turns,
+
+  /// Both jumped in, again and again.
+  heroes,
+
+  /// After you. No, after you.
+  polite,
+
+  /// Clearly better than two strangers.
+  tuned,
+
+  /// No better than two strangers.
+  strangers,
+}
+
+/// The one bill of [GameMode.house].
+typedef HouseBill = ({
+  bool won,
+
+  /// The row of flames it ended at, 0 or 1, and how many of that row were left.
+  int row,
+  int flames,
+
+  /// Times the house asked, times the right person stepped in front, alone, and
+  /// what two people tossing coins would have made of the same shells.
+  int asked,
+  int inTune,
+  int strangers,
+
+  /// Times each person stepped in, both did at once, and nobody did.
+  List<int> stepped,
+  int crashes,
+  int blanks,
+
+  /// How they did it.
+  Tune tune,
+
+  /// Who should have stepped in, when it was the last question that ended the
+  /// match and somebody had a blank.
+  int? missed,
+});
+
 /// What a match leaves for the results screen and the ledger.
 class MatchSummary {
   final GameMode mode;
@@ -197,6 +324,10 @@ class MatchSummary {
   final List<int> wins;
   final FinalBlow blow;
   final MatchStats stats;
+
+  /// How it went for the pair, in [GameMode.house] and only there. [winner] is
+  /// then 0 for both people and 1 for the house.
+  final HouseBill? house;
   const MatchSummary({
     required this.mode,
     required this.winner,
@@ -204,6 +335,7 @@ class MatchSummary {
     required this.wins,
     required this.blow,
     required this.stats,
+    this.house,
   });
 
   /// Lies told and lies the rival paid for, per person (`bluff`).

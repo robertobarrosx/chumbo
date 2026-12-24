@@ -108,7 +108,7 @@ class _MarkPainter extends CustomPainter {
   _MarkPainter(this.radius, this.state, this.progress, this.label, this.held, this.breath, this.ratio, this.light);
 
   /// Wide enough for the word on it, however small the mark.
-  double get band => math.max(radius * .34, 40.5);
+  double get band => label == null ? radius * .34 : math.max(radius * .34, 40.5);
 
   void _print(Canvas c, Paint p) {
     c.save();

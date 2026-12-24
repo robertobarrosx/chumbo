@@ -1,6 +1,6 @@
 """Measures the DECODED .ogg files.  python check.py [name | table ...]   exit code 1 if any rule fails.
 
-A table (classic, quick, chaos, wager, bluff) stands for its three parts, alone and together."""
+A table (classic, quick, chaos, wager, bluff, house) stands for its three parts, alone and together."""
 import re
 import struct
 import sys
@@ -19,28 +19,35 @@ lure chips counter cloth capsule""".split()
 UI = "ui_tap ui_back ui_press ui_tick ui_bolt ui_card ui_burn ui_chain ui_blocked ui_shutter".split()
 ITEMS = """use_sticks sticks_wait sticks_show sticks_win use_rope rope_creak rope_go rope_tug_1 rope_tug_2 rope_tug_3 rope_snap rope_break
 use_blindfold blind_hush blind_open knock_1 knock_2 knock_3""".split()
+LETTERS = """drawer_knock drawer_open drawer_shut wax_tick wax_break paper_open paper_unfold paper_turn pen_write pen_sign gift
+saint_up saint_burn saint_fall""".split()
+HOUSE = """house_breath house_beat_1 house_beat_2 house_beat_3 house_open blue_out blue_lit blue_row cup_break pair_win house_win
+use_watch watch_go watch_tick watch_run watch_stop""".split()
 # one music for each table: seconds in one bar (the engine changes parts at a barline) and bars in one lap
-TABLES = dict(classic=(157500, 18), quick=(66150, 40), chaos=(253000, 12), wager=(112000, 28), bluff=(211680, 12))
+TABLES = dict(classic=(157500, 18), quick=(66150, 40), chaos=(253000, 12), wager=(112000, 28), bluff=(211680, 12), house=(132300, 24))
 MODE_MUSIC = [f"music_{m}_{p}" for m in TABLES for p in "abt"]
-OLD = [n for n in ("music_table", "music_tension") if os.path.exists(os.path.join(OUT, n + ".ogg"))]      # the first music, until nobody plays it
-MUSIC = ["music_menu", "amb_room"] + MODE_MUSIC + OLD
+MUSIC = ["music_menu", "amb_room"] + MODE_MUSIC
 FADER = dict(a=.46, b=.46, t=.60)                                                    # as lib/audio/audio.dart has them, the last one at full tension
 CALM = .35                                                                           # and how much of a and b full tension takes away
-LEAD = 1200                                                                          # samples before the first downbeat
+LEAD = dict(house=0)                                                                 # samples before the first downbeat, 1200 for the others
 # other takes, and the first one each of them must match in length, peak, loudness and moments
-TAKES = {f"{of}_{k}": of for of, n in dict(shot=3, shot_sawed=2, click_empty=3, rack_back=3, rack_fwd=3, shell_insert=3, heartbeat=2, candle_out=3).items()
+TAKES = {f"{of}_{k}": of for of, n in dict(shot=3, shot_sawed=2, click_empty=3, rack_back=3, rack_fwd=3, shell_insert=3, heartbeat=2, candle_out=3, watch_tick=3).items()
          for k in range(2, n + 1)}
-SFX = GUNS + DUEL + MODES + UI + ITEMS + list(TAKES)
-LOOPS = set(MUSIC) | {"ritual_hold", "fuse_loop", "sticks_wait", "rope_creak", "blind_hush"}
-SAMPLES = dict(music_menu=2116800, music_table=2835000, music_tension=2835000, amb_room=882000, **{f"music_{m}_{p}": b * n for m, (b, n) in TABLES.items() for p in "abt"}, bottle_spin=88200, fuse_loop=88200,
+SFX = GUNS + DUEL + MODES + UI + ITEMS + LETTERS + HOUSE + list(TAKES)
+LOOPS = set(MUSIC) | {"ritual_hold", "fuse_loop", "sticks_wait", "rope_creak", "blind_hush", "pen_write"}
+SAMPLES = dict(music_menu=2116800, amb_room=882000, pen_write=529200, **{f"music_{m}_{p}": b * n for m, (b, n) in TABLES.items() for p in "abt"}, bottle_spin=88200, fuse_loop=88200,
                ritual_hold=88200, sticks_wait=88200, rope_creak=88200, blind_hush=88200,
                use_sticks=35280, sticks_show=77175, sticks_win=35280, use_rope=52920, rope_tug_1=5292, rope_tug_2=5292, rope_tug_3=5292,
-               rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435)
+               rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435,
+               house_breath=132300)
 LOUD = {f"music_{m}_{p}": (-16.5, -4.0) if p == "t" else (-18.5, -4.5) for m in TABLES for p in "abt"}      # LUFS, and the peak nobody goes over
 # moments the animations wait for, seconds: something has to start there, within 6 ms
 CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert=[.118, .158], heartbeat=[.292],
             use_sticks=[.430, .560, .605, .650, .695], sticks_show=[.600, 1.200], use_rope=[.850], rope_snap=[.050, .250], rope_break=[.050, .250],
-            use_blindfold=[.860], blind_open=[.230])
+            use_blindfold=[.860], blind_open=[.230],
+            drawer_open=[.100, .520], drawer_shut=[.500], wax_break=[.440, .500], paper_open=[.150], paper_unfold=[.200, .420], paper_turn=[.430],
+            gift=[.690], saint_up=[.150], saint_fall=[.109, .218],
+            house_open=[.100], blue_lit=[.100], use_watch=[.250, .660])
 CUES |= {k: CUES[of] for k, of in TAKES.items() if of in CUES}
 SLACK = dict(rack_back=.014, rack_fwd=.014)                                          # their first steel touches 13 ms before the big one
 
@@ -198,7 +205,7 @@ def table(m):
             fail.append(f"{p}+t clips")
         if narrow < -4:
             fail.append(f"{p}+t cancels in mono")
-    k = {p: _kfilt(np.roll(v, -LEAD, -1)) for p, v in x.items()}
+    k = {p: _kfilt(np.roll(v, -LEAD.get(m, 1200), -1)) for p, v in x.items()}
     for p, q in ("ab", "ba"):
         lo, hi = turning(k[p], k[q], bar)
         said.append(f"{p}->{q} {lo:+.1f}..{hi:+.1f} dB")
@@ -252,7 +259,7 @@ def main(names):
     if full:
         tier = lambda ks: sorted((d["fast"], k) for k, d in R.items() if k in ks)
         guns = tier(GUNS + [k for k, of in TAKES.items() if of in GUNS])
-        rest, ui = tier(DUEL + MODES + ITEMS + [k for k, of in TAKES.items() if of not in GUNS]), tier(UI)
+        rest, ui = tier(DUEL + MODES + ITEMS + LETTERS + HOUSE + [k for k, of in TAKES.items() if of not in GUNS]), tier(UI)
         print(f"quietest gunshot {guns[0][1]} {guns[0][0]:.1f} | loudest other {rest[-1][1]} {rest[-1][0]:.1f} | "
               f"loudest interface {ui[-1][1]} {ui[-1][0]:.1f}, quietest {ui[0][1]} {ui[0][0]:.1f}")
         bad += guns[0][0] < rest[-1][0] + 3
@@ -260,11 +267,9 @@ def main(names):
         tot = sum(d["kb"] for d in R.values())
         extra = sorted({p[:-4] for p in os.listdir(OUT) if p.endswith('.ogg')} - set(SFX + MUSIC))
         five = sum(R[n]["kb"] for n in MODE_MUSIC if n in R)
-        old = sum(R[n]["kb"] for n in OLD if n in R)
-        print(f"total {tot / 1024:.2f} MB in {len(R)}/{len(SFX + MUSIC)} files, music of the five tables {five / 1024:.2f} MB"
-              + (f", {' and '.join(OLD)} {old / 1024:.2f} MB" if OLD else "") + (f"  unexpected: {extra}" if extra else ""))
-        bad += five > 14 * 1024
-        bad += tot - old > 17 * 1024
+        print(f"total {tot / 1024:.2f} MB in {len(R)}/{len(SFX + MUSIC)} files, music of the tables {five / 1024:.2f} MB" + (f"  unexpected: {extra}" if extra else ""))
+        bad += five > 17 * 1024
+        bad += tot > 20.5 * 1024
     print("ALL RULES PASS" if not bad else f"{bad} PROBLEM(S)")
     return bad
 

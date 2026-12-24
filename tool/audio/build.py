@@ -17,11 +17,15 @@ import sfx
 import sfx_modes  # noqa: F401  (these register their sounds)
 import sfx_takes  # noqa: F401
 import sfx_items  # noqa: F401
+import sfx_letters  # noqa: F401
+import sfx_house  # noqa: F401
 from dsp import *
 
 SFX = sfx.SFX
 TRACKS = music.TRACKS | music_modes.TRACKS
-QUALITY = {}                                                     # Vorbis quality of a track, 5 unless it says otherwise
+# Vorbis quality, 5 unless it says otherwise. The tables would take 23 MB at 5: this spreads the same damage over all of them,
+# below the ear's threshold up to 2 kHz and only another hiss for the hiss above 6 kHz
+QUALITY = {f"music_{m}_{p}": q for m, q in dict(classic=4, chaos=4, wager=4, quick=3, bluff=3, house=3).items() for p in "abt"}
 
 
 def export_like(name, x, o):

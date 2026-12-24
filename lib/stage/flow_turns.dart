@@ -6,6 +6,11 @@ mixin Turns on Core, Duo {
   double _waited = 0;
   bool _spoken = false;
 
+  /// `silencio`: seconds of quiet before the table asks something again. It does
+  /// what it can to make somebody answer.
+  double _bait = 0;
+  static const _baitSeconds = 4.5;
+
   /// `firme`: when each thumb left the mark, on the stage clock.
   List<double?>? _letGo;
 
@@ -142,6 +147,8 @@ mixin Turns on Core, Duo {
     final me = _me, side = sideOf(me);
     show.shade(side);
     _mood();
+    // What the watch has left open: that turn is over now, and the next is lost.
+    if (match.cuffed[_rival]) show.irons(sideOf(_rival));
     if ((turnDelta(stage.gun.angle, restAngle(side))).abs() > .05) {
       audio.play('turn_change', vol: .8);
       hap.tap();
@@ -150,6 +157,7 @@ mixin Turns on Core, Duo {
     }
     _waited = 0;
     _spoken = false;
+    _bait = _baitSeconds * (.3 + rng.nextDouble() * .5);
     _recount();
     switch (await ask(Phase.turn, me, fuse: match.fuseSeconds.toDouble())) {
       case Fire(:final target):
@@ -163,9 +171,24 @@ mixin Turns on Core, Duo {
         await _fire(t);
       case UseItem(:final owner, :final slot):
         await _useItem(owner, slot);
+      case Accuse():
+        await _toldOn();
       case _:
         await _burst();
     }
+  }
+
+  /// `silencio`: nobody checks. Whoever complains is talking.
+  Future<void> _toldOn() async {
+    final by = _rival;
+    if (stage.gun.aim > 0) show.releaseAim();
+    final r = match.accuse(by);
+    audio.play('stamp');
+    hap.alarm();
+    stage.trauma = max(stage.trauma, .4);
+    cutIn(voice.acusou(r), hold: 1.7);
+    if (r.cuffsBroke) await show.breakCuffs(sideOf(by));
+    await stage.wait(1.2);
   }
 
   /// The fuse ran out: the gun turns by itself.
@@ -179,25 +202,23 @@ mixin Turns on Core, Duo {
   Future<void> _fire(int target, {bool forced = false}) async {
     final shooter = _me, last = match.chamber.length == 1;
     if (match.law == Law.firme && !forced) await _steadyHands();
-    final r = forced ? match.timeout() : match.shoot(target);
-    final side = sideOf(target);
-    if (r.shell == Shell.live) {
-      await show.fireLive(side, heavy: r.wasSawed, damage: r.damage, killed: r.killed, keepCut: _staysCut);
-    } else {
-      await show.fireBlank(side, keepCut: _staysCut);
-    }
-    if (_letGo != null) await _judgeHands(r.killed);
+    final r = forced ? match.timeout() : match.shoot(target), back = r.back;
+    // With a shell to return, the round goes on for one more shot at least.
+    final killed = r.killed && back == null;
+    await _bang(r, killed: killed);
+    if (_letGo != null) await _judgeHands(killed);
     final line = voice.tiro(match, r);
-    if (r.killed) return;
+    if (killed) return;
     // One shell left is worth more than a word about the one that is gone.
     final alone = !last && match.chamber.length == 1 && match.law != Law.apagao && (line?.fala.peso ?? 0) < 3;
-    speak(alone ? voice.dizer(Fala.ultimoCartucho) : line, hold: 1.9);
+    if (back == null) speak(alone ? voice.dizer(Fala.ultimoCartucho) : line, hold: 1.9);
     if (r.shell == Shell.live) {
       hint(Dica.cheio);
     } else if (!forced) {
       hint(target == shooter ? Dica.vazioEmSi : Dica.vazioNoRival);
     }
     await show.eject(r.shell);
+    if (back != null && await _returned(back, line)) return;
     set(_recount);
     if (r.dealt.isNotEmpty) await show.dealItems([for (final s in [0, 1]) personAt(s) == target ? r.dealt : const []]);
     if (r.cuffsBroke) {
@@ -205,6 +226,18 @@ mixin Turns on Core, Duo {
       say(Fala.algemaQuebrada, by: 1 - shooter, hold: 1.5);
     }
     if (r.draw) await _shortDraw();
+  }
+
+  /// `troco`: the gun turns by itself and hands the next shell back, and only
+  /// then the table says its [line]. Returns whether that ended the round.
+  Future<bool> _returned(ShotResult back, Dito? line) async {
+    _hush();
+    await show.whip(sideOf(back.target));
+    await _bang(back);
+    if (back.killed) return true;
+    speak(line, hold: 1.9);
+    await show.eject(back.shell);
+    return false;
   }
 
   // ------------------------------------------------------------- steady hands
@@ -278,6 +311,11 @@ mixin Turns on Core, Duo {
         await _playRope(it);
       case Item.blindfold:
         await _playBlind(it, r);
+      case Item.saint:
+        await show.useSaint(it, side);
+        hint(Dica.santinho);
+      case Item.watch:
+        await _playWatch(it);
     }
     if (!what.duo) speak(line, hold: 1.6);
   }
@@ -299,6 +337,9 @@ mixin Turns on Core, Duo {
   }
 
   @override
+  bool get canAccuse => phase == Phase.turn && open && match.canAccuse(1 - asked);
+
+  @override
   bool get canClaim => phase == Phase.turn && open && match.mode.fuse.isEmpty && !match.lesson && !claiming && _waited > claimAfterSeconds;
 
   @override
@@ -310,7 +351,11 @@ mixin Turns on Core, Duo {
     if (canClaim != could) notifyListeners();
     // Two people know by now how it is played: there is more to do than wait.
     if (_waited > 4 && match.loads > 1 && seats[1 - asked].card == null) hint(Dica.batida, 1 - asked);
-    if (!_spoken && _waited > 14) {
+    if (match.law == Law.silencio && caption == null && (_bait -= dt) <= 0) {
+      _bait = _baitSeconds * (1 + rng.nextDouble());
+      speak(voice.conversa(), hold: 2.4);
+    }
+    if (!_spoken && _waited > 14 && match.law != Law.silencio) {
       _spoken = true;
       say(Fala.hesitacao, by: asked, hold: 2.2);
     }

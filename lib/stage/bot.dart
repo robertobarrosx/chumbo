@@ -2,9 +2,11 @@ import 'dart:math';
 import 'dart:ui' show Offset;
 
 import '../game/rules.dart';
+import 'clock_duel.dart';
 import 'director.dart';
 import 'layout.dart';
 import 'rope_tug.dart';
+import 'step_in.dart';
 import 'sticks_duel.dart';
 
 /// Plays both seats through the same entry points as real fingers. Used by the
@@ -28,6 +30,7 @@ class Bot {
     if (d.contest) return _duo(dt);
     _lift(0);
     _lift(1);
+    if (d.staking case final v?) return _stake(v);
     if (_marks()) return;
     if (_wait > 0 || !d.open) return;
     _wait = (.35 + rng.nextDouble() * .7) * pace;
@@ -43,15 +46,19 @@ class Bot {
       case Phase.turn:
         if (d.hasEye(me) && !d.seats[me].looked && !d.seats[me].eyeHeld) return d.eyeDown(me);
         if (d.seats[me].eyeHeld) return d.eyeUp(me);
-        final owner = d.trayOwner;
+        final together = m.mode == GameMode.house;
         final usable = [
-          for (var i = 0; i < Match.slots; i++)
-            if (m.items[owner][i] case final it? when m.blocked(it, stolen: owner != me) == null) i,
+          for (final owner in together ? const [0, 1] : [d.trayOwner])
+            for (var i = 0; i < Match.slots; i++)
+              if (m.items[owner][i] case final it? when m.blocked(it, stolen: owner != me) == null) (owner, i),
         ];
-        final card = d.seats[me].card;
-        if (card != null) return d.whyNot(me, card) == null ? d.useCard() : d.closeCard(me);
+        final reads = together && d.seats[me].card == null ? 1 - me : me;
+        if (d.seats[reads].card case final card?) return d.whyNot(me, card) == null ? d.useCard() : d.closeCard(reads);
         if (_chance(.12)) return _idle(1 - me);
-        if (usable.isNotEmpty && _chance(.5)) return d.tapItem(d.sideOf(owner), usable[rng.nextInt(usable.length)]);
+        if (usable.isNotEmpty && _chance(.5)) {
+          final (owner, slot) = usable[rng.nextInt(usable.length)];
+          return d.tapItem(d.sideOf(owner), slot);
+        }
         d.padDown(me, m.odds < .42 && _chance(.8) ? 1 : 0);
       case Phase.take:
         if (d.seats[me].card != null) return d.useCard();
@@ -84,10 +91,39 @@ class Bot {
   final _due = [.5, .7];
   final _down = [<int>[], <int>[]];
   int _finger = 1000;
+  bool _counting = false;
   Object? _at;
 
+  /// Whether each of them means to step in, and when they let go if not.
+  final _in = [false, false], _goes = [0.0, 0.0];
+
+  /// Reads the other person well five times out of six. Now and then somebody
+  /// lets go too soon.
+  void _step(StepIn f, double dt) {
+    for (final p in const [0, 1]) {
+      if (f.state == StepState.invite) {
+        if (f.held(p) || (_due[p] -= dt) > 0) continue;
+        d.eyeDown(p);
+        _due[p] = .6 + rng.nextDouble() * 1.2 * pace;
+        _in[p] = (d.knownBy(1 - p).single.$2 == Shell.blank) != _chance(.16);
+        _goes[p] = f.call + (_chance(folly) ? -1.2 : rng.nextDouble() * .4 - .15);
+      } else if (f.state == StepState.asking && !_in[p] && f.held(p) && f.elapsed >= _goes[p]) {
+        d.setup.tapToArm ? d.eyeDown(p) : d.eyeUp(p);
+      }
+    }
+  }
+
   void _duo(double dt) {
-    final Object at = (d.sticks ?? d.tug ?? d.blind)!, stage = (d.sticks?.state, d.tug?.state, d.blind?.state);
+    if (d.front case final f?) return _step(f, dt);
+    final Object at = (d.sticks ?? d.tug ?? d.blind ?? d.clock)!, stage = (d.sticks?.state, d.tug?.state, d.blind?.state);
+    final counting = d.clock?.state == ClockState.counting;
+    if (counting != _counting) {
+      _counting = counting;
+      // Seven, more or less. Some fall asleep over it, and some thumbs slip.
+      for (final p in const [0, 1]) {
+        _due[p] = !counting ? .4 + rng.nextDouble() : _chance(folly) ? (_chance(.5) ? 20 : .6) : 5.4 + rng.nextDouble() * 3.2;
+      }
+    }
     if (_at != at) {
       _at = at;
       _down[0].clear();
@@ -99,7 +135,13 @@ class Bot {
     }
     for (final p in const [0, 1]) {
       if ((_due[p] -= dt) > 0) continue;
-      if (d.tug case final r? when r.state == RopeState.pull) {
+      if (d.clock case final c?) {
+        if (counting || c.state == ClockState.done) {
+          _lift(p);
+        } else if (_down[p].isEmpty) {
+          _put(p, 1);
+        }
+      } else if (d.tug case final r? when r.state == RopeState.pull) {
         _lift(p);
         _put(p, 1);
         _due[p] = (.75 + rng.nextDouble() * .5) / 5.2;
@@ -140,6 +182,15 @@ class Bot {
     final mine = [for (var i = 0; i < Match.slots; i++) if (d.match.items[p][i] != null) i];
     if (mine.isNotEmpty && _chance(.6)) return d.tapItem(d.sideOf(p), mine[rng.nextInt(mine.length)]);
     d.knock(p, seat(d.sideOf(p), Offset(360 + rng.nextDouble() * 280, 1330)));
+  }
+
+  /// Each one has a favourite, until somebody gives in. They always play for
+  /// something: the last line is nothing at all.
+  void _stake(StakeView v) {
+    if (_wait > 0 || v.common != null) return;
+    _wait = (.4 + rng.nextDouble() * .6) * pace;
+    final p = rng.nextInt(2), theirs = v.picks[1 - p];
+    d.pickStake(p, theirs != null && _chance(.5) ? theirs : rng.nextInt(v.options.length - 1));
   }
 
   /// Rests both thumbs on whatever marks are out; at a flash, lets go.

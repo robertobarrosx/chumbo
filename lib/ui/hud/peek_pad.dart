@@ -39,7 +39,16 @@ class PeekPad extends StatelessWidget {
 
   /// Finger down / up on the disc.
   final ValueChanged<bool> onHold;
+
+  /// On the shutter. A single word is an order, and takes all of it.
   final String hint;
+
+  /// The box is there before any finger lands: what is on its shutter is a
+  /// question.
+  final bool boxed;
+
+  /// Whose shell it is, over the word, where it is not your own business.
+  final String? whose;
   const PeekPad({
     super.key,
     required this.known,
@@ -49,6 +58,8 @@ class PeekPad extends StatelessWidget {
     this.canSwap = false,
     required this.onHold,
     this.hint = Rotulo.espiarCobrir,
+    this.boxed = false,
+    this.whose,
   });
 
   @override
@@ -66,7 +77,7 @@ class PeekPad extends StatelessWidget {
               onStart: (_) => onHold(true),
               onCancel: () => onHold(false),
               builder: (context, held) {
-                final up = held != null || open;
+                final up = boxed || held != null || open;
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -83,7 +94,7 @@ class PeekPad extends StatelessWidget {
                                   opacity: v,
                                   child: Transform.scale(scale: .9 + .1 * v, child: child),
                                 ),
-                          child: PeepBox(open: open, known: known, hint: hint),
+                          child: PeepBox(open: open, known: known, hint: hint, whose: whose),
                         ),
                       ),
                     ),
@@ -183,7 +194,8 @@ class PeepBox extends StatefulWidget {
   final bool open;
   final List<(int, Shell)> known;
   final String hint;
-  const PeepBox({super.key, required this.open, required this.known, required this.hint});
+  final String? whose;
+  const PeepBox({super.key, required this.open, required this.known, required this.hint, this.whose});
 
   /// About 40% brightness: enough under a hand, not across a table.
   static const glow = Color(0xFF6B583B);
@@ -239,7 +251,7 @@ class _PeepBoxState extends State<PeepBox> with SingleTickerProviderStateMixin {
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (t > 0) _Secret(widget.known),
+                  if (t > 0) _Secret(widget.known, widget.whose),
                   if (t < 1)
                     Transform.translate(
                       offset: Offset(-306 * t, 0),
@@ -248,7 +260,8 @@ class _PeepBoxState extends State<PeepBox> with SingleTickerProviderStateMixin {
                         bleed: const EdgeInsets.all(4),
                         paint: (c, s) {
                           paintMetal(c, PlateShape(Offset.zero & s, corner: 7, cut: Cut.round), metal: Metal.lead, depth: 0, bevel: 4, seed: 52, groove: false);
-                          final l = Label(widget.hint, Face.body(41, weight: 780, height: 1.08), maxWidth: s.width - 36, maxHeight: s.height - 20, maxLines: 2, align: TextAlign.center);
+                          final order = !widget.hint.contains(' ');
+                          final l = Label(widget.hint, order ? Face.title(84, spacing: 2) : Face.body(41, weight: 780, height: 1.08), maxWidth: s.width - 36, maxHeight: s.height - 20, maxLines: order ? 1 : 2, align: TextAlign.center);
                           l.paint(c, Offset((s.width - l.width) / 2, (s.height - l.height) / 2 - 1), Craft.stamped);
                         },
                       ),
@@ -280,7 +293,8 @@ class _Reveal extends CustomPainter {
 /// whole table.
 class _Secret extends StatelessWidget {
   final List<(int, Shell)> known;
-  const _Secret(this.known);
+  final String? whose;
+  const _Secret(this.known, this.whose);
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -291,7 +305,10 @@ class _Secret extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 4,
-              children: [for (final s in peekLines(known)) Text(s, maxLines: 1, style: Face.title(known.length == 1 ? 60 : 52, color: PeepBox.glow))],
+              children: [
+                if (whose case final name?) Text(name, maxLines: 1, style: Face.body(36, weight: 760, height: 1.1, color: PeepBox.glow)),
+                for (final s in peekLines(known)) Text(s, maxLines: 1, style: Face.title(known.length == 1 ? 60 : 52, color: PeepBox.glow)),
+              ],
             ),
           ),
   );

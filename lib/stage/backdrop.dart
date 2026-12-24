@@ -154,7 +154,7 @@ class _BackdropPainter extends CustomPainter {
           ..scale(unit);
         final sh = a.fx('flame');
         var i = 0;
-        for (final v in [fs.width, fs.height, t, seed, power * (.93 + .12 * noise1(t * 5 + n * 9, 33)), -b._tilt.dx * .3, .3 + .7 * m.dim]) {
+        for (final v in [fs.width, fs.height, t, seed, power * (.93 + .12 * noise1(t * 5 + n * 9, 33)), -b._tilt.dx * .3, .3 + .7 * m.dim, 0.0]) {
           sh.setFloat(i++, v);
         }
         canvas

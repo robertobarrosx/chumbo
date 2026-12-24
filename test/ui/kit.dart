@@ -26,6 +26,7 @@ Future<void> prepare(WidgetTester tester, {Size physical = phone, double dpr = 3
       _fonts = true;
       Future<ByteData> file(String name) async => ByteData.sublistView(await File('assets/fonts/$name').readAsBytes());
       await (FontLoader('NewRocker')..addFont(file('NewRocker-Regular.ttf'))).load();
+      await (FontLoader('HomemadeApple')..addFont(file('HomemadeApple-Regular.ttf'))).load();
       await (FontLoader('Bitter')
             ..addFont(file('Bitter-Variable.ttf'))
             ..addFont(file('Bitter-Italic-Variable.ttf')))
@@ -353,3 +354,13 @@ class _RoomPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RoomPainter old) => old.lamp != lamp;
 }
+
+/// A picture of the game, when it is already there.
+Future<ui.Image?> picture(WidgetTester tester, String name) => tester.runAsync<ui.Image?>(() async {
+  for (final path in ['assets/img/$name.webp', '${Platform.environment['CHUMBO_ART'] ?? 'build/keep/v7/img'}/$name.webp']) {
+    if (!File(path).existsSync()) continue;
+    final codec = await ui.instantiateImageCodec(await File(path).readAsBytes());
+    return (await codec.getNextFrame()).image;
+  }
+  return null;
+});

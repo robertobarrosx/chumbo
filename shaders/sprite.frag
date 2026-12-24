@@ -8,7 +8,7 @@ uniform vec3 uDir1;      // sprite space: x right, y up, z towards the viewer
 uniform vec3 uCol1;
 uniform vec3 uDir2;
 uniform vec3 uCol2;
-uniform vec4 uHeat;      // glowing cut: x position (0..1), width, intensity, unused
+uniform vec4 uHeat;      // glowing cut: x position (0..1), width, intensity; how much of the paper is burnt
 uniform float uAlpha;
 uniform float uLift;     // selection glow
 uniform sampler2D tColor;
@@ -35,5 +35,13 @@ void main() {
   float cut = (q.x - uHeat.x) / uHeat.y;
   x += uHeat.z * exp(-cut * cut) * vec3(6.0, 1.35, 0.12) * (0.35 + base * 2.0);
   x += uLift * base * vec3(1.0, 0.72, 0.38);
-  fragColor = vec4(develop(x) * c.a, c.a) * uAlpha;
+  float a = c.a * uAlpha;
+  if (uHeat.w > 0.0) {
+    // From the near edge up, unevenly: soot, a hot rim, and then no paper.
+    float gone = uHeat.w * 1.30 - mix(fbm3(q * vec2(6.0, 8.0) + 3.1) * 1.15, 1.0 - q.y, 0.55) - 0.04;
+    x = mix(x, base * 0.015, smoothstep(-0.30, -0.03, gone));
+    x += exp(-gone * gone * 900.0) * vec3(7.0, 1.7, 0.22) * (0.55 + 0.9 * vnoise(q * 34.0));
+    a *= 1.0 - smoothstep(0.012, 0.034, gone);
+  }
+  fragColor = vec4(develop(x) * a, a);
 }

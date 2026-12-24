@@ -39,8 +39,11 @@ Offset hullRest(int n, Random r) {
   return s + Offset(r.nextDouble() * 18 - 9, r.nextDouble() * 14 - 7);
 }
 
-/// The capsule stands at the end of the candle rail of whoever holds it.
+/// The capsule stands at the end of the candle rail of whoever holds it, and a
+/// saint at the other end, beside the candles it minds.
 Offset capsulePos(int side) => seat(side, const Offset(930, 2000));
+Offset saintPos(int side) => seat(side, const Offset(82, 1972));
+const saintSize = Size(150, 190);
 
 // Interface geometry, seat-local.
 const bigMark = Offset(500, 1745), midMark = Offset(500, 1345), handMark = Offset(92, 1466);

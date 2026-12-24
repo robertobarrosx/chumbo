@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-RAW, OUT = os.path.join(ROOT, 'build', 'raw'), os.environ.get('PROPS_OUT') or os.path.join(ROOT, 'assets', 'img')     # PROPS_OUT: look at drafts without touching the game
+RAW, OUT = os.environ.get('PROPS_RAW') or os.path.join(ROOT, 'build', 'raw'), os.environ.get('PROPS_OUT') or os.path.join(ROOT, 'assets', 'img')     # PROPS_OUT: look at drafts without touching the game
 META = os.path.join(RAW, 'props_meta')
 TMP = os.path.abspath(os.environ.get('PROPS_TMP') or os.path.join(ROOT, 'build', 'props_tmp'))
 assert not (TMP + os.sep).startswith(os.path.join(ROOT, 'assets') + os.sep), 'PROPS_TMP must be outside assets/'
@@ -31,6 +31,10 @@ BACKDROP = np.array([.012, .036, .036], np.float32)
 TEX = os.path.join(ROOT, 'build', 'props_tex')
 FLAT = ('decal_crack_1', 'decal_crack_2', 'decal_blood_1', 'decal_blood_2', 'decal_blood_3')     # drawn by props_art.py, no 3D
 SHEETS = dict(shell_live_tumble=16, shell_blank_tumble=16, shell_live_spent_tumble=16, shell_blank_spent_tumble=16, coin_spin=16, coin_spin_back=16, cuffs_snap=6)
+
+GRIDS = dict(env_open=(8, 4, 2))      # lit sheets: frames, columns, rows. They get _n (half size) and _sh sheets too
+MASKS = ('seal_cracks',)          # plain numbers, not a picture: opaque, lossless, one meaning per channel
+SOFT = ('letter_paper', 'letter_fold')      # wide, almost flat paper: half the normals are enough
 
 def srgb(x):
     x = np.clip(x, 0, 1); return np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
@@ -110,6 +114,13 @@ def pack(name):
         for i, f in enumerate(fr):
             rgb, al = beauty(f, k); y, x = i // nc * h, i % nc * w; sh[y:y + h, x:x + w] = np.dstack([rgb, al])
         put(name, rgba(sh[..., :3], sh[..., 3]), quality=90, alpha_quality=95, exact=True); return
+    if name in GRIDS:
+        N, nc, nr = GRIDS[name]; tile = lambda f: np.vstack([np.hstack([f(r * nc + c) for c in range(nc)]) for r in range(nr)]); q = ['%s_%02d' % (name, i) for i in range(N)]
+        put(name, rgba(*[tile(lambda i: beauty(load(q[i] + '_b'), k)[j]) for j in (0, 1)]), quality=90, alpha_quality=100, exact=True)
+        if has(q[0] + '_n'): put(name + '_n', Image.fromarray(u8(tile(lambda i: half(relief(q[i])))), 'RGB'), lossless=True, quality=100)
+        if has(q[0] + '_s'): s = tile(lambda i: shadow(q[i])); put(name + '_sh', rgba(np.zeros((*s.shape, 3)), s), quality=80, alpha_quality=100)
+        return
+    if name in MASKS: put(name, Image.fromarray(u8(np.load(os.path.join(RAW, name + '.npy'))), 'RGB'), lossless=True, quality=100); return
     if name in FLAT:
         im = Image.open(os.path.join(TEX, name + '.png')); json.dump(dict(size=list(im.size), blend='normal'), open(os.path.join(META, name + '.json'), 'w'))
         put(name, im, quality=90, alpha_quality=100, exact=True); return
@@ -125,16 +136,20 @@ def pack(name):
             if name in GRAIN:       # the same whole step in the three channels; lossless, because lossy WebP leaves green and pink blotches this close to black
                 a, b = GRAIN[name]; put(name, rgba((u8(rgb) + np.round(grain(*al.shape) * (a * rgb.mean(-1) * 255 + b))[..., None]) / 255, al), lossless=True, quality=100)
             else: put(name, rgba(rgb, al), quality=92, alpha_quality=100, exact=True)
-    if has(name + '_n') and has(name + '_r'):
-        n, r = load(name + '_n'), load(name + '_r'); al = np.clip(n[..., 3], 0, 1); m = np.maximum(al, 1e-4)[..., None]
-        v = n[..., :3] / m * 2 - 1; v /= np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-4)
-        o = np.dstack([v[..., 0] * .5 + .5, v[..., 1] * .5 + .5, np.clip(r[..., 0] / np.maximum(r[..., 3], 1e-4), 0, 1)])
-        put(name + '_n', Image.fromarray(u8(dilate(o, al)), 'RGB'), lossless=True, quality=100)
+    if has(name + '_n') and has(name + '_r'): n = relief(name); put(name + '_n', Image.fromarray(u8(half(n) if name in SOFT else n), 'RGB'), lossless=True, quality=100)
     if has(name + '_s'):
         s = shadow(name)
         if name in JOINS:
             t = shadow(JOINS[name])[:, 0]; q = (s.shape[0] - len(t)) // 2; w = np.clip(np.arange(s.shape[1]) / 11, 0, 1); w = w * w * (3 - 2 * w); s = np.pad(t, (q, s.shape[0] - len(t) - q))[:, None] * (1 - w) + s * w
         put(name + '_sh', rgba(np.zeros((*s.shape, 3)), s), quality=80, alpha_quality=100)
+
+def relief(name):
+    """Normal x, normal y, roughness, spread past the silhouette."""
+    n, r = load(name + '_n'), load(name + '_r'); al = np.clip(n[..., 3], 0, 1); m = np.maximum(al, 1e-4)[..., None]
+    v = n[..., :3] / m * 2 - 1; v /= np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-4)
+    return dilate(np.dstack([v[..., 0] * .5 + .5, v[..., 1] * .5 + .5, np.clip(r[..., 0] / np.maximum(r[..., 3], 1e-4), 0, 1)]), al)
+
+def half(a): return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 
 def shadow(name):
     """Alpha of the contact shadow: how much darker the table gets, faded to nothing at the frame border."""
@@ -149,7 +164,8 @@ def names():
     for p in glob.glob(os.path.join(RAW, '*_b.npy')):
         n = os.path.basename(p)[:-6]
         if n[-3:-2] == '_' and n[-2:].isdigit(): n = n[:-3]
-        if n.split('_')[0] in ('item', 'shell', 'coin', 'card', 'candle', 'decal', 'cuffs', 'stick', 'rope', 'blind'): r.add(n)
+        if n.split('_')[0] in ('item', 'shell', 'coin', 'card', 'candle', 'decal', 'cuffs', 'stick', 'rope', 'blind', 'env', 'seal', 'letter', 'saint', 'watch', 'cup'): r.add(n)
+    r |= {n for n in MASKS if has(n)}
     return sorted(r) + [n for n in FLAT if os.path.exists(os.path.join(TEX, n + '.png'))]
 
 def manifest():

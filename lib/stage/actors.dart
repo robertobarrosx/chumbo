@@ -1,3 +1,4 @@
+import 'dart:math' show pi;
 import 'dart:ui';
 
 import '../game/rules.dart';
@@ -39,6 +40,63 @@ class ItemActor extends Actor {
   /// Half turns of the coin around the vertical axis.
   double flip = 0;
   ItemActor(this.item, super.pos, {super.angle, super.scale, super.alpha, super.lift});
+}
+
+/// Anything else that lies on the table for a while: a letter, a saint by the
+/// candles, a cup of the house.
+class PropActor extends Actor {
+  final String sprite;
+
+  /// Of the whole picture, in table px.
+  final Size size;
+  double glow = 0;
+
+  /// How much of the paper is gone, from its near edge up.
+  double burn = 0;
+
+  /// When the picture is a sheet of [cols] by [rows]: which one, from 0.
+  final int cols, rows;
+  int frame = 0;
+
+  /// Over the gun and whatever is in the air.
+  bool above;
+  PropActor(this.sprite, this.size, super.pos, {super.angle, super.scale, super.alpha, super.lift, this.cols = 1, this.rows = 1, this.above = false});
+}
+
+/// The wax on a letter: each thumb warms its side, and both together crack it.
+class SealActor extends Actor {
+  static const frame = Size(200, 200);
+  final warm = [0.0, 0.0];
+  double crack = 0;
+  SealActor(super.pos, {super.angle, super.scale, super.alpha, super.lift});
+}
+
+/// The open watch of a contest for two: its dial, and a hand for each side that
+/// only shows up when nobody counts any more.
+class WatchActor extends Actor {
+  static const size = Size(640, 640), hand = Size(320, 52), hub = Offset(.225, .5);
+
+  /// Seconds each hand has run, by side of the table. It leaves from the rival
+  /// and gets to its owner at seven sharp: once round is the [watchLimit].
+  final run = [0.0, 0.0];
+
+  /// How much there is of each hand, and of what it is off by on the rim.
+  final shown = [0.0, 0.0], miss = [0.0, 0.0];
+
+  /// Whose hands it will close on, once that is known.
+  int? loser;
+
+  /// The only light there is while people count, and where on the brass it falls:
+  /// every tick makes it jump.
+  double light = 0, shine = 0, glow = 0;
+  WatchActor(super.pos, {super.scale, super.alpha, super.lift});
+
+  double angleOf(int side) => aimAngle(1 - side) + run[side] * _turn;
+
+  /// Seven seconds, for the hand of [side].
+  double goalOf(int side) => aimAngle(side);
+  double missOf(int side) => (run[side] - watchGoal / 1000) * _turn;
+  static const _turn = 2 * pi * 1000 / watchLimit;
 }
 
 /// `wager`: a card with a shell on its other side.

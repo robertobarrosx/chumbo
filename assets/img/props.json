@@ -95,6 +95,97 @@
    "face": "skull",
    "k": 1.0
   },
+  "cup": {
+   "size": [
+    336,
+    336
+   ],
+   "units": [
+    1.4,
+    1.4
+   ],
+   "pxPerUnit": 240,
+   "tilt": 0.0,
+   "wax": [
+    168.0,
+    168.0
+   ],
+   "wick": [
+    182.9,
+    179.0
+   ],
+   "waxRadius": 81.6,
+   "k": 1.0
+  },
+  "cup_broken": {
+   "size": [
+    336,
+    336
+   ],
+   "units": [
+    1.4,
+    1.4
+   ],
+   "pxPerUnit": 240,
+   "tilt": 0.0,
+   "center": [
+    168.0,
+    168.0
+   ],
+   "k": 1.0
+  },
+  "cup_glow": {
+   "size": [
+    336,
+    336
+   ],
+   "units": [
+    1.4,
+    1.4
+   ],
+   "pxPerUnit": 240,
+   "tilt": 0.0,
+   "blend": "additive over cup",
+   "light": "already blue: multiply by white",
+   "k": 1.0
+  },
+  "env": {
+   "size": [
+    864,
+    1080
+   ],
+   "units": [
+    5.76,
+    7.2
+   ],
+   "pxPerUnit": 150,
+   "tilt": 0.0,
+   "seal": [
+    432.0,
+    540.0
+   ],
+   "address": [
+    [
+     124.5,
+     672.0,
+     739.5,
+     768.0
+    ],
+    [
+     124.5,
+     312.0,
+     739.5,
+     408.0
+    ]
+   ],
+   "closed": [
+    42.0,
+    285.0,
+    822.0,
+    795.0
+   ],
+   "k": 1.0
+  },
   "item_blindfold": {
    "size": [
     512,
@@ -230,6 +321,19 @@
    "fit": 1.02,
    "k": 1.0
   },
+  "item_saint": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.5219298245614032,
+    2.5219298245614032
+   ],
+   "pxPerUnit": 203.02,
+   "tilt": 28.0,
+   "k": 1.0
+  },
   "item_saw": {
    "size": [
     512,
@@ -273,6 +377,61 @@
    "tilt": 28.0,
    "anchor": "frame centre",
    "fit": 1.036,
+   "k": 1.0
+  },
+  "item_watch": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "k": 1.0
+  },
+  "letter_fold": {
+   "size": [
+    1196,
+    248
+   ],
+   "units": [
+    9.2,
+    1.9076923076923078
+   ],
+   "pxPerUnit": 130,
+   "tilt": 0.0,
+   "sheet": [
+    13.0,
+    15.7,
+    1183.0,
+    232.3
+   ],
+   "k": 1.0
+  },
+  "letter_paper": {
+   "size": [
+    1188,
+    660
+   ],
+   "units": [
+    9.0,
+    5.0
+   ],
+   "pxPerUnit": 132,
+   "tilt": 0.0,
+   "sheet": [
+    0.0,
+    0.0,
+    1188.0,
+    660.0
+   ],
+   "folds": [
+    220.0,
+    440.0
+   ],
    "k": 1.0
   },
   "rope_end_a": {
@@ -337,6 +496,100 @@
    "repeat": "x",
    "ropeWidth": 0.2,
    "axis": "y centre",
+   "k": 1.0
+  },
+  "saint_up": {
+   "size": [
+    360,
+    456
+   ],
+   "units": [
+    1.5,
+    1.9
+   ],
+   "pxPerUnit": 240,
+   "tilt": 38.0,
+   "base": [
+    180.0,
+    417.2
+   ],
+   "flame": [
+    180.0,
+    110.7
+   ],
+   "k": 1.0
+  },
+  "seal": {
+   "size": [
+    800,
+    800
+   ],
+   "units": [
+    2.0,
+    2.0
+   ],
+   "pxPerUnit": 400,
+   "tilt": 0.0,
+   "center": [
+    400.0,
+    400.0
+   ],
+   "k": 1.0
+  },
+  "seal_cracks": {
+   "size": [
+    800,
+    800
+   ],
+   "units": [
+    2.0,
+    2.0
+   ],
+   "pxPerUnit": 400,
+   "tilt": 0.0,
+   "red": "when the crack opens, 0 first, 1 never",
+   "green": "depth of the crack",
+   "blue": "1 on the far half",
+   "jumps": [
+    0.05,
+    0.3,
+    0.6,
+    0.88
+   ],
+   "k": 1.0
+  },
+  "seal_l": {
+   "size": [
+    800,
+    800
+   ],
+   "units": [
+    2.0,
+    2.0
+   ],
+   "pxPerUnit": 400,
+   "tilt": 0.0,
+   "center": [
+    400.0,
+    400.0
+   ],
+   "k": 1.0
+  },
+  "seal_r": {
+   "size": [
+    800,
+    800
+   ],
+   "units": [
+    2.0,
+    2.0
+   ],
+   "pxPerUnit": 400,
+   "tilt": 0.0,
+   "center": [
+    400.0,
+    400.0
+   ],
    "k": 1.0
   },
   "shell_blank": {
@@ -430,6 +683,62 @@
    "length": 1.94,
    "anchor": "frame centre",
    "k": 1.0
+  },
+  "watch_dial": {
+   "size": [
+    960,
+    960
+   ],
+   "units": [
+    6.4,
+    6.4
+   ],
+   "pxPerUnit": 150,
+   "tilt": 0.0,
+   "center": [
+    480.0,
+    480.0
+   ],
+   "marks": 60,
+   "tickRadius": [
+    348.2,
+    372.6
+   ],
+   "batonRadius": 275.1,
+   "sevens": [
+    [
+     480.0,
+     675.0
+    ],
+    [
+     480.0,
+     285.0
+    ]
+   ],
+   "sevenHeight": 81.0,
+   "k": 1.0
+  },
+  "watch_hand": {
+   "size": [
+    640,
+    104
+   ],
+   "units": [
+    3.2,
+    0.52
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0.0,
+   "pivot": [
+    144.0,
+    52.0
+   ],
+   "tip": [
+    616.0,
+    52.0
+   ],
+   "points": "right",
+   "k": 1.0
   }
  },
  "sheets": {
@@ -494,6 +803,46 @@
     3
    ],
    "order": "0 open, 4 shut, 5 rebound; hold frame 4 or cuffs_shut",
+   "k": 1.0
+  },
+  "env_open": {
+   "size": [
+    864,
+    1080
+   ],
+   "units": [
+    5.76,
+    7.2
+   ],
+   "pxPerUnit": 150,
+   "tilt": 0.0,
+   "seal": [
+    432.0,
+    540.0
+   ],
+   "address": [
+    [
+     124.5,
+     672.0,
+     739.5,
+     768.0
+    ],
+    [
+     124.5,
+     312.0,
+     739.5,
+     408.0
+    ]
+   ],
+   "closed": [
+    42.0,
+    285.0,
+    822.0,
+    795.0
+   ],
+   "frames": 8,
+   "cols": 4,
+   "rows": 2,
    "k": 1.0
   },
   "shell_blank_spent_tumble": {

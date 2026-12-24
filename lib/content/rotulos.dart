@@ -54,6 +54,71 @@ abstract final class Rotulo {
   static const empate = 'NO MESMO SEGUNDO';
   static const saqueComeca = 'Você começa';
 
+  // Cartas da gaveta
+  static const chegouCarta = 'Chegou carta';
+
+  /// Nos anéis de polegar, um passo de cada vez. A sétima se assina em vez de se guardar.
+  static const quebrem = 'QUEBREM', virem = 'VIREM', guardem = 'GUARDEM', assinem = 'ASSINEM';
+
+  /// Nas placas. É um polegar de cada pessoa: os dois de uma só não abrem nada.
+  static const cartaDoisPolegares = 'Um polegar de cada lado';
+  static const cartaFaltaVoce = 'Só falta o seu polegar';
+  static const cartaFaltaRival = 'Só falta o outro lado';
+  static const cartaVirar = 'Leram? Segurem para virar';
+  static const cartaGuardar = 'Segurem para guardar';
+  static const cartaAssinar = 'Assinem com o polegar';
+
+  /// No título, com a carta em cima da mesa.
+  static const cartaNaMesa = 'Carta lacrada. Só abre a dois';
+
+  /// A gaveta, dentro da Caderneta. No pé dela, uma destas: antes da primeira carta, com
+  /// uma à espera (e também na conta final, embaixo de [chegouCarta]), contando para a
+  /// próxima, e depois da sétima, quando a Mesa enfim pede.
+  static const gaveta = 'A gaveta';
+  static const gavetaVazia = 'Emperrada. Joguem uma partida.';
+  static const abreNaProxima = 'Abre na próxima partida';
+  static String faltamPartidas(int n) => n == 1 ? 'Falta 1 partida' : 'Faltam $n partidas';
+  static const gavetaCompleta = 'Acabou o pretexto. Voltem mesmo assim.';
+
+  // Fiado: o que a partida vale
+  /// No alto da lista, e cada opção termina a frase: "Quem perder deve passar o café",
+  /// "Quem perder deve nada desta vez". As da casa estão em [apostas].
+  static const quemPerderDeve = 'Quem perder deve';
+  static const fiadoNada = 'Nada desta vez';
+  static const fiadoSortear = 'Sortear';
+
+  /// Nas placas, enquanto as duas pessoas não marcam a mesma linha.
+  static const fiadoCombinar = 'Toquem na mesma linha';
+  static const fiadoFaltaVoce = 'O outro lado já marcou';
+  static const fiadoSemAcordo = 'Ainda não combinaram';
+
+  /// Na linha em branco, e a regra dela.
+  static const fiadoEscrever = 'Escrevam outra coisa';
+  static const fiadoEscreverDetalhe = 'Nada de dinheiro, bebida ou castigo';
+
+  /// Quando o que está em jogo já é devido por alguém da mesa.
+  static const dobroOuNada = 'Dobro ou nada';
+
+  /// "Deve: passar o café". Da segunda vez em diante, "Deve 2 vezes: passar o café".
+  static String deve(String aposta, [int vezes = 1]) => vezes > 1 ? 'Deve $vezes vezes: $aposta' : 'Deve: $aposta';
+
+  /// Na conta de quem tem a receber: "Brasa deve: passar o café".
+  static String quemDeve(String nome, String aposta, [int vezes = 1]) => '$nome ${deve(aposta, vezes).replaceFirst('D', 'd')}';
+
+  static const emAberto = 'Em aberto';
+  static const nadaEmAberto = 'Ninguém deve nada. Estranho.';
+
+  /// Do lado de quem tem a receber.
+  static const pagou = 'PAGOU';
+  static const pagouDetalhe = 'Segure para riscar';
+
+  /// Com [tocarParaAtirar] ligado.
+  static const pagouToque = 'Toque para riscar';
+
+  // O bar é de vocês
+  /// No latão parafusado sobre a frase do anel.
+  static String casaDe(String a, String b) => 'Casa de $a e $b';
+
   // Mesa
   static const suaVez = 'Sua vez';
   static String vezDe(String nome) => 'Vez de $nome';
@@ -158,12 +223,94 @@ abstract final class Rotulo {
   static const segureEcubra = 'Segure o olho e cubra';
   static const tirouDedo = 'Rival soltou. Espere voltar';
 
+  // Relógio
+  static const segureConte = ('SEGURE', 'E CONTE');
+  static const solteNosSete = 'Solte aos sete segundos, em segredo.';
+
+  /// No campo de quem ainda segurava quando a corda do relógio acabou.
+  static const segurouDemais = ('SEGUROU', 'DEMAIS');
+
+  /// O que o ponteiro de cada pessoa marcou: "6,41". [ms] vem de `WatchResult.times`.
+  static String segundos(int ms) => (ms / 1000).toStringAsFixed(2).replaceAll('.', ',');
+
+  /// Embaixo dele: "Errou por 0,59", ou [naMosca].
+  static String errouPor(int ms) => ms == watchGoal ? naMosca : 'Errou por ${segundos((ms - watchGoal).abs())}';
+  static const naMosca = 'NA MOSCA';
+
+  /// O que deu, em cada lado.
+  static const vocePerdeAProxima = 'Você perde a próxima vez';
+  static const rivalPerdeAProxima = 'Rival perde a próxima vez';
+  static const ninguemPerdeAVez = 'Ninguém perde a vez';
+
   // Quem espera cobra quem demora
   static const cobrar = 'COBRAR';
   static const cobrarDetalhe = 'Segure: pavio de $claimFuseSeconds segundos';
 
   /// Com [tocarParaAtirar] ligado.
   static const cobrarToque = 'Toque: pavio de $claimFuseSeconds segundos';
+
+  // Lei Silêncio: quem espera acusa, uma vez por carga
+  static const falou = 'FALOU';
+  static const falouDetalhe = 'Segure e tome a vez';
+
+  /// Com [tocarParaAtirar] ligado.
+  static const falouToque = 'Toque e tome a vez';
+
+  // A Casa Joga. Aqui ninguém é rival: vale o nome, e o par é "a dupla".
+  /// No lugar de "NO RIVAL".
+  static const naCasa = 'NA CASA';
+  static const naCasaDetalhe = 'Cheio apaga uma chama';
+  static const vezDaCasa = 'Vez da casa';
+
+  /// Sobre o cartucho que só você vê.
+  static String esteEhDe(String nome) => 'Este é o de $nome';
+  static const quemEntra = 'Quem entra na frente?';
+
+  /// As duas pessoas seguram o olho. Na terceira batida, quem ainda segura entrou. Quando
+  /// decidir, quem diz é [fazEntrar].
+  static const entrarOuFicar = 'Segure para entrar na frente. Solte para ficar de fora.';
+
+  /// Sobre a janela fechada, e só do lado de quem soltou antes da hora e ainda pode voltar.
+  static const volte = 'VOLTE';
+
+  /// Nos dois lados: alguém soltou antes da hora e não voltou. No plural, porque não se
+  /// diz quem: com "soltou", cada pessoa leria que foi ela.
+  static const soltaramCedo = ('SOLTARAM', 'CEDO');
+
+  /// Embaixo, na primeira vez da partida.
+  static const casaDaOutros = 'A casa dá outros dois';
+
+  /// O que cada pessoa fez, só depois da terceira batida.
+  static const entrou = 'ENTROU', ficou = 'FICOU';
+
+  /// Sobre o cartucho que ninguém quis, a caminho da casa.
+  static const voltaNaCasa = 'Volta na casa';
+
+  /// "1 chama", "6 chamas"
+  static String chamas(int n) => _conta(n, 'chama', 'chamas');
+  static const aDuplaVenceu = 'A DUPLA VENCEU';
+  static const aCasaVenceu = 'A CASA VENCEU';
+
+  /// Na conta única e na Caderneta: "Sintonia", "7 de 9", e o que duas moedas fariam no
+  /// lugar da dupla, `HouseBill.strangers`.
+  static const sintonia = 'Sintonia';
+  static const sintoniaDetalhe = 'Vezes em que só a pessoa certa entrou';
+  static String deTantas(int certas, int total) => '$certas de $total';
+  static String naMoeda(int n) => switch (n) {
+    0 => 'Na moeda, nenhuma',
+    1 => 'Na moeda, seria 1',
+    _ => 'Na moeda, seriam $n',
+  };
+  static const estatEntrou = 'Entrou na frente';
+  static const estatTrombadas = 'Entraram as duas';
+  static const estatNinguem = 'Não entrou ninguém';
+
+  /// Na folha da dupla: "Contra a casa", "3 a 5".
+  static const contraACasa = 'Contra a casa';
+
+  // Com leis: a chave da carta 6, na escolha da mesa
+  static const comLeis = 'Com leis';
+  static const comLeisDetalhe = 'Cada carga traz uma lei';
 
   // Olho no Olho
   static const ehCheio = 'É CHEIO';
@@ -233,6 +380,17 @@ abstract final class Rotulo {
   static const fazGuardar = 'Toque fora para guardar';
   static const fazEsperar = 'Olhe para a pessoa, não para a tela';
 
+  /// Para quem espera, enquanto pode usar [falou].
+  static const fazAcusar = 'Ouviu uma palavra? Acuse';
+
+  /// A Casa Joga, quando a pessoa já segura o olho e a outra não.
+  static String falta(String nome) => 'Falta $nome';
+
+  /// A Casa Joga: antes é [fazEspiar]; depois, com o cartucho da outra pessoa à vista,
+  /// isto. A escolha é na hora da batida, nem antes nem depois. Igual dos dois lados e do
+  /// começo ao fim, para não contar quem já soltou.
+  static const fazEntrar = 'Na terceira batida, entre ou solte';
+
   /// Para quem espera, quando [cobrar] aparece.
   static const fazCobrar = 'Demora? Segure COBRAR';
   static const fazCobrarToque = 'Demora? Toque em COBRAR';
@@ -277,6 +435,10 @@ abstract final class Rotulo {
   /// uma vez; na segunda, sai por sorteio.
   static const toqueCortado = 'O celular cortou o toque. De novo';
   static const toqueCortadoSorte = 'O toque caiu outra vez. Vai na sorte';
+
+  /// Nos dois lados, no Relógio: um polegar saiu logo depois do sinal. Só a primeira
+  /// vez é perdoada, e ninguém diz de quem foi.
+  static const dedoEscapou = 'Um dedo escapou. Segurem de novo';
   static const voltarAoJogo = 'Voltar ao jogo';
   static const retomar = 'Dois polegares para voltar';
   static const recomecar = 'Recomeçar a partida';
@@ -306,6 +468,11 @@ abstract final class Rotulo {
   static const tocarParaAtirarDetalhe = 'O primeiro toque mira, o segundo atira';
   static const maoEsquerda = 'Espiar com a mão esquerda';
   static const contagemSempre = 'Contagem sempre à vista';
+  static const abrirGaveta = 'Abrir a gaveta';
+  static const abrirGavetaDetalhe = 'Libera os presentes. As cartas esperam';
+
+  /// Aviso, depois de ligar [abrirGaveta].
+  static const gavetaAberta = 'Os presentes já estão na mesa';
   static const reverDicas = 'Mostrar as dicas de novo';
   static const dicasDeVolta = 'As dicas voltam na próxima partida';
   static const ligado = 'Ligado';
@@ -338,8 +505,13 @@ abstract final class Rotulo {
   /// Na faixa de pano da caderneta, como em todo boteco.
   static const fiado = 'Fiado só amanhã';
 
-  /// No alto da folha de itens de "Como jogar".
+  /// A mesma faixa, depois da carta 2.
+  static const fiadoHoje = 'Fiado: amanhã chegou';
+
+  /// No alto da folha de itens de "Como jogar". Com o Santinho são dez; com o Relógio,
+  /// onze: [osItens].
   static const osNoveItens = 'Os nove itens';
+  static String osItens(int n) => 'Os ${const {9: 'nove', 10: 'dez', 11: 'onze'}[n] ?? n} itens';
   static String seguidas(int n) => n == 1 ? '1 vitória' : '$n seguidas';
   static const melhorSequencia = 'Melhor sequência';
   static const saqueMaisRapido = 'Saque mais rápido';
@@ -380,6 +552,12 @@ const comoJogar = <Cartao>[
   ),
 ];
 
+/// Mais um, depois da carta 5.
+const comoJogarNaCasa = Cartao(
+  'Na vez da casa',
+  'Você só vê o cartucho da outra pessoa. Na terceira batida, segure para entrar na frente ou solte. Só uma deve entrar.',
+);
+
 /// Regras da primeira partida, com até oito palavras. Cada uma sai impressa no
 /// papel da Mesa uma única vez, no momento do seu comentário, e a piada espera.
 /// Guarde as já vistas por [Enum.name].
@@ -417,11 +595,59 @@ enum Dica {
 
   /// No lado de rival, depois que o pano sai: antes disso ele cobre a placa, e as
   /// ordens já estão nele. Quem fechou os olhos fica sabendo o que perdeu.
-  venda('Rival viu o que vem no cano.');
+  venda('Rival viu o que vem no cano.'),
+
+  /// Nos dois lados, no primeiro santinho em pé: quem não usou precisa saber que um
+  /// vazio basta.
+  santinho('O santo leva o tiro. Até vazio derruba.'),
+
+  /// Nos dois lados, quando o primeiro Relógio começa.
+  relogio('Sete segundos. Pior conta perde a vez.'),
+
+  /// Nos dois lados, na primeira vez da casa. A hora de decidir está em [Rotulo.fazEntrar].
+  casa('Segurou, entrou. Só um lado deve entrar.'),
+
+  /// Nos dois lados, na primeira vez em que há item na bandeja da outra pessoa.
+  casaItens('Na sua vez, valem as duas bandejas.');
 
   const Dica(this.texto);
   final String texto;
 }
+
+/// O que a casa sugere para quem perder ficar devendo. Vêm depois de "Quem perder deve"
+/// e de "Deve:", então começam por verbo e não têm ponto.
+///
+/// Tudo da vida real, leve e possível no mesmo dia. Nunca dinheiro, bebida, castigo ou
+/// coisa íntima, e nada que dê vergonha de ler em voz alta diante da família.
+const apostas = <String>[
+  // A casa agradece
+  'lavar a louça',
+  'passar o café',
+  'buscar o pão',
+  'fazer a pipoca',
+  'levar o lixo',
+  'pôr a mesa',
+  'dobrar a roupa',
+  'regar as plantas',
+  'encher as garrafas de água',
+  'levantar e apagar a luz',
+  // O outro lado agradece
+  'dar o último pedaço',
+  'ceder o controle remoto',
+  'ceder o lado bom do sofá',
+  'ver o filme de quem venceu',
+  'ouvir música sem reclamar',
+  'dar razão por uma hora',
+  // Ninguém esquece
+  'largar o celular uma hora',
+  'contar como foi o dia',
+  'fazer um elogio sem rir',
+  'rir da próxima piada ruim',
+  'cantar um refrão inteiro',
+  'deixar um bilhete bonito',
+  'dar um oi a quem sumiu',
+  'acompanhar até o portão',
+];
 
 /// Nomes para quem não quer digitar, sempre em par. O primeiro é o padrão.
 const duplas = <(String, String)>[

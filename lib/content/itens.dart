@@ -9,7 +9,7 @@ class TextoItem {
   final String efeito;
 
   /// O que o cartão diz no lugar de [efeito] quando as disputas estão na sorte
-  /// (`Rotulo.naSorte`). Só muda na Corda e na Venda.
+  /// (`Rotulo.naSorte`). Só muda na Corda, na Venda e no Relógio.
   final String efeitoNaSorte;
 
   /// Uma linha da Mesa, só pelo gosto.
@@ -69,18 +69,36 @@ const textosItem = <Item, TextoItem>{
     'Era pano de prato. Já viu de tudo.',
     naSorte: 'Rival olha para o lado e você vê os próximos $blindfoldShells cartuchos.',
   ),
+  Item.saint: TextoItem(
+    'Santinho',
+    'O próximo tiro em você não apaga vela. Vazio também gasta.',
+    'São Nunca atende. Uma vez.',
+  ),
+  Item.watch: TextoItem(
+    'Relógio',
+    'Sete segundos de cabeça. Quem erra mais perde a próxima vez.',
+    'Sem ponteiros, ninguém chega tarde.',
+    naSorte: 'A casa sorteia quem perde a próxima vez.',
+  ),
 };
 
 /// Por que [item] não pode ser usado agora, ou null quando pode. [roubado]:
-/// está na bandeja do outro lado.
+/// está na bandeja do outro lado. [nome]: de quem está na vez, quando quem lê é
+/// a outra pessoa, porque na Casa Joga valem as duas bandejas.
 ///
 /// Quem manda é [Match.blocked], e quase todo motivo já sai de lá com a voz da
 /// casa. Aqui ficam os que a casa diz de outro jeito.
-String? impedimento(Match m, Item item, {bool roubado = false}) {
+String? impedimento(Match m, Item item, {bool roubado = false, String? nome}) {
   final motivo = m.blocked(item, stolen: roubado);
-  return vozDoMotivo[motivo] ?? motivo;
+  return (nome == null ? null : motivoDeOutro[motivo]?.replaceFirst('{nome}', nome)) ?? vozDoMotivo[motivo] ?? motivo;
 }
 
 const vozDoMotivo = <String, String>{
   'Suas velas já estão acesas': 'Suas velas já estão todas acesas',
+};
+
+/// Os mesmos motivos, lidos do outro lado da mesa.
+const motivoDeOutro = <String, String>{
+  'Suas velas já estão acesas': 'As velas de {nome} já estão acesas',
+  'Você já tem um santinho em pé': '{nome} já tem um santinho em pé',
 };

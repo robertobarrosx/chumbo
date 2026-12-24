@@ -21,6 +21,11 @@ class GameAudio {
     'fuse_lit', 'fuse_snap', 'whip', 'bottle_spin', 'shell_swap', 'word_slam', 'stamp', 'fear_blow', 'law_card',
     'wax_seal', 'table_creak', 'lure', 'chips', 'counter', 'cloth', 'capsule', 'ui_press', 'ui_tick', 'ui_bolt',
     'ui_card', 'ui_burn', 'ui_chain', 'ui_blocked', 'ui_shutter',
+    'drawer_knock', 'drawer_open', 'drawer_shut', 'wax_tick', 'wax_break', 'paper_open', 'paper_unfold', 'paper_turn',
+    'pen_write', 'pen_sign', 'gift', 'saint_up', 'saint_burn', 'saint_fall',
+    'use_watch', 'watch_go', 'watch_tick', 'watch_run', 'watch_stop',
+    'house_breath', 'house_beat_1', 'house_beat_2', 'house_beat_3', 'house_open', 'blue_row', 'blue_lit', 'blue_out', 'cup_break',
+    'pair_win', 'house_win',
   ];
 
   /// Several recordings of the same thing, so nobody hears the same bang twice
@@ -36,6 +41,7 @@ class GameAudio {
     'shell_insert': ['shell_insert', 'shell_insert_2', 'shell_insert_3'],
     'knock': ['knock_1', 'knock_2', 'knock_3'],
     'rope_tug': ['rope_tug_1', 'rope_tug_2', 'rope_tug_3'],
+    'watch_tick': ['watch_tick', 'watch_tick_2', 'watch_tick_3'],
   };
 
   /// Brings the takes of one thing to the same loudness, measured by the
@@ -54,7 +60,7 @@ class GameAudio {
   /// These are the seconds in one bar, for they change places at a barline.
   /// The waltz counts its phrase of eleven beats as one, and every file begins
   /// 27 ms before its first downbeat.
-  static const bars = {'classic': 157500 / 44100, 'quick': 66150 / 44100, 'bluff': 211680 / 44100, 'chaos': 253000 / 44100, 'wager': 112000 / 44100};
+  static const bars = {'classic': 157500 / 44100, 'quick': 66150 / 44100, 'bluff': 211680 / 44100, 'chaos': 253000 / 44100, 'wager': 112000 / 44100, 'house': 3.0};
 
   final _so = SoLoud.instance;
   final _rng = Random();
@@ -228,6 +234,7 @@ class GameAudio {
   /// How loud each loop should be right now, the [beds] apart. One that is not
   /// here has no business playing.
   Map<String, double> get _levels {
+    if (_still && _scene == _Scene.table) return {for (final n in _parts) n: 0, 'amb_room': .3};
     final base = _hushed ? .10 : .46 * (1 - _tension * .35);
     return switch (_scene) {
       _Scene.silence => const {},
@@ -285,7 +292,7 @@ class GameAudio {
   void tableMusic(String mode) {
     _scene = _Scene.table;
     _tension = 0;
-    _hushed = false;
+    _hushed = _still = false;
     prepare(mode);
     _guard(() => _mix(1.5));
   }
@@ -328,6 +335,14 @@ class GameAudio {
     _mix(bar * .9);
   }
 
+  /// Seconds until the next beat of the table, one every [beat]. What has to
+  /// fall on the music waits this long; without music it waits for nothing.
+  double beatIn(double beat) {
+    final first = _ready && _music ? _loop[_parts.firstOrNull] : null;
+    if (first == null || !_so.getIsValidVoiceHandle(first) || _so.getPause(first)) return 0;
+    return beat - _so.getPosition(first).inMicroseconds / 1e6 % beat;
+  }
+
   /// 0 calm table .. 1 last candle.
   void tension(double v) {
     if ((v - _tension).abs() < .02) return;
@@ -360,6 +375,16 @@ class GameAudio {
     _hushed = on;
     _guard(() => _mix(on ? .35 : 1.2));
   }
+
+  /// Not even the music, in so many seconds: nothing but the room itself, or
+  /// everything again.
+  void still(bool on, {double? within}) {
+    if (on == _still) return;
+    _still = on;
+    _guard(() => _mix(within ?? (on ? 2.4 : 3.5)));
+  }
+
+  bool _still = false;
 
   /// Blast deafness: everything but the gun goes under water, then clears.
   void deafen() => _guard(() {
