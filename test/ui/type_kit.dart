@@ -23,8 +23,8 @@ const onTable = 34.0, toAct = 38.0, least = 30.0;
 /// Everything the name plate can be asked to say under the name.
 final orders = <String>[
   Rotulo.fazMarca, Rotulo.fazEsperarMarca, Rotulo.fazSoltar, Rotulo.fazSoltarJa, Rotulo.fazAtirar, Rotulo.fazSoAtirar, Rotulo.fazAtirarToque, Rotulo.fazSoAtirarToque, Rotulo.fazGirar, Rotulo.fazSoGirar, Rotulo.fazGirarToque, Rotulo.fazSoGirarToque, Rotulo.fazConfirmar, Rotulo.fazGuardar, //
-  Rotulo.fazEsperar, Rotulo.fazCarregar, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar, Rotulo.fazAguardar, Rotulo.fazLance, Rotulo.fazPuxar, Rotulo.fazContar, Rotulo.fazLevar, Rotulo.fazPerder, //
-  Rotulo.naoEhSuaVez, Rotulo.agoraNao, Rotulo.bandejaVazia, Rotulo.bandejaCheia, Rotulo.esperePouco, Rotulo.pausaDepoisDoTiro, Rotulo.pausaDepoisDaDisputa, Rotulo.valeDuas, Rotulo.valendo, //
+  Rotulo.fazEsperar, Rotulo.fazVer, Rotulo.fazTrocar, Rotulo.fazDizer, Rotulo.fazSegurar, Rotulo.fazCobrar, Rotulo.fazCobrarToque, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar, Rotulo.fazAguardar, Rotulo.fazLance, Rotulo.fazPuxar, Rotulo.fazContar, Rotulo.fazLevar, Rotulo.fazPerder, //
+  Rotulo.naoEhSuaVez, Rotulo.agoraNao, Rotulo.bandejaVazia, Rotulo.bandejaCheia, Rotulo.esperePouco, Rotulo.pausaDepoisDoTiro, Rotulo.pausaDepoisDaDisputa, Rotulo.toqueCortado, Rotulo.toqueCortadoSorte, Rotulo.valeDuas, Rotulo.valendo, //
   for (final d in Dica.values) d.texto,
 ];
 

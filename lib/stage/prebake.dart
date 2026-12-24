@@ -61,7 +61,9 @@ class _PrebakeState extends State<Prebake> {
           (const Offset(60, 2080), SeatPlate.size, SeatPlate(name: n, mood: mood, state: state)),
       for (final (left, right) in Choices.of(m)) (MoonPads.origin, MoonPads.size, MoonPads(left: left, right: right, onStart: none, onCancel: none)),
       (PauseNail.origin, PauseNail.size, PauseNail(onStart: none, onCancel: none)),
-      (bigMark - const Offset(bigMarkRadius, bigMarkRadius), const Size.square(bigMarkRadius * 2), ThumbMark(radius: bigMarkRadius, label: Rotulo.segure)),
+      // The word on the ring changes on the very frame of the flash.
+      for (final (at, r) in [(bigMark, bigMarkRadius), if (items) (midMark, midMarkRadius)])
+        for (final w in const [Rotulo.segure, Rotulo.solte]) (at - Offset(r, r), Size.square(r * 2), ThumbMark(radius: r, label: w)),
       (PeekPad.origin, PeekPad.size, PeekPad(known: const [], open: false, canSwap: m == GameMode.bluff, onHold: none)),
       if (items) ...[
         (const Offset(170, 1238), ShellCount.size, const ShellCount(live: 2, blank: 3)),

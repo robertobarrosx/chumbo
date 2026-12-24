@@ -143,7 +143,9 @@ class SeatView {
   bool eyeHeld = false, eyeOpen = false;
   double eyeTime = 0;
   bool looked = false;
-  String? hint;
+
+  /// They let go of a pad too soon for it to answer: the plate says so.
+  int nudges = 0;
 
   /// Reading the small print of the law.
   bool note = false;
@@ -242,10 +244,14 @@ abstract class Core extends ChangeNotifier {
 
   // ------------------------------------------------------------- public signs
 
-  /// Line being spoken and who it is turned to (null: both).
-  ({String text, int? to, int id})? caption;
+  /// Line being spoken and who it is turned to (null: both). A [rule] is not
+  /// spoken but printed: it has to be learnt.
+  ({String text, int? to, int id, bool rule})? caption;
   int _captionId = 0, _captionWeight = 0;
   double _captionAge = 0, _captionNeeds = 0;
+
+  /// Seconds since the first word of [caption].
+  double get captionAge => _captionAge;
   ({int? live, int total})? count;
   int? roundBanner;
 
@@ -309,73 +315,101 @@ abstract class Core extends ChangeNotifier {
 
   // ------------------------------------------------------------- voice
 
-  /// The table speaks, for [hold] seconds or as long as reading it takes. Only a
-  /// heavier line cuts one in progress; the last of the others waits for its end.
-  void speak(Dito? d, {double hold = 2}) {
-    if (d == null || !setup.voiceOn) return;
+  /// The table speaks, for [hold] seconds or as long as reading it takes. Small
+  /// talk ([Fala.peso] under 3) needs a silence to fall into, and is let go if
+  /// there is none. A line that matters cuts it short, and waits for the end of
+  /// another one like itself. [now] asks nobody.
+  void speak(Dito? d, {double hold = 2, bool now = false}) {
+    // With the gun looking for somebody there is nothing left to say.
+    if (d == null || !setup.voiceOn || aimedAt != null) return;
     final w = d.fala.peso;
-    if (caption != null && w <= _captionWeight && _captionAge < _captionNeeds) {
-      _nextLine = d;
-      _nextAt = stage.time;
-      return;
+    if (!now) {
+      if (w < 3 && (caption != null || stage.time - _spoke < _breath * (3 - w))) return;
+      if (caption != null && w <= _captionWeight && _captionAge < _captionNeeds) {
+        _nextLine = d;
+        _nextAt = stage.time;
+        return;
+      }
     }
-    _nextLine = null;
-    hold = max(hold, d.tempo);
+    _put(d.texto, d.para, weight: now ? _heard : w, needs: d.tempo, hold: max(hold, d.tempo + linger));
+  }
+
+  /// Heavier than any line: rules, and what is said come what may. Nothing takes
+  /// their place before they could be read.
+  static const _heard = 4;
+
+  /// Eyes come from the other person to the paper: with nothing to cut them
+  /// short, words stay this much longer than it takes to read them.
+  static const linger = .5;
+
+  void _put(String text, int? to, {required int weight, required double needs, required double hold, bool rule = false}) {
     final id = ++_captionId;
-    _captionWeight = w;
-    _captionNeeds = d.tempo;
+    _captionWeight = weight;
+    _captionNeeds = needs;
     _captionAge = 0;
-    set(() => caption = (text: d.texto, to: d.para, id: id));
+    _nextLine = null;
+    set(() => caption = (text: text, to: to, id: id, rule: rule));
     stage.wait(hold).then((_) {
       if (id != _captionId) return;
       // Words that waited too long would be about something else by now.
       final next = caption == null || stage.time - _nextAt > 2.5 ? null : _nextLine;
       set(() => caption = null);
-      speak(next);
+      _rules.isEmpty ? speak(next, now: true) : _print();
     });
   }
 
   Dito? _nextLine;
   double _nextAt = 0;
 
+  /// When the last word left the table, and how long it keeps quiet after that:
+  /// much longer with one candle on each side.
+  double _spoke = -99;
+  double get _breath => match.lives.every((n) => n == 1) && match.maxLives > 1 ? 4.5 : 2;
+
+  /// Nobody talks over a gun that is looking for somebody. What has to be
+  /// learnt stays.
+  void _hush() {
+    _nextLine = null;
+    if (caption?.rule ?? true) return;
+    _captionId++;
+    set(() => caption = null);
+  }
+
   /// How long to wait for what the table is saying to be read, between [least]
   /// and [most].
   double reading(double least, double most) => caption == null ? least : (_captionNeeds - _captionAge).clamp(least, most);
 
   /// Speaks at once: whatever was being said is about something else by now.
-  void cutIn(Dito? d, {double hold = 2}) {
-    if (d == null || !setup.voiceOn) return;
-    caption = _nextLine = null;
-    speak(d, hold: hold);
-  }
+  void cutIn(Dito? d, {double hold = 2}) => speak(d, hold: hold, now: true);
 
   void say(Fala f, {int? by, int? at, Map<String, String> vars = const {}, double hold = 2}) =>
       speak(voice.dizer(f, vez: by, alvo: at, vars: vars), hold: hold);
 
-  /// First-match advice, each shown once ever, to whom it serves.
+  /// What has to be learnt, each thing once ever, by whom it serves. It takes
+  /// the paper the table speaks on, whatever was being said there.
   void hint(Dica d, [int? person]) {
     if (!hints.add(d.name)) return;
     onHint?.call();
-    for (final p in [0, 1]) {
-      if (person != null && person != p) continue;
-      set(() => seats[p].hint = d.texto);
-      _dropHint(p, 5.5);
-    }
+    _rules.add((d.texto, person));
+    _print();
   }
 
-  /// Takes away, [after] some seconds, the advice [p] is reading now.
-  void _dropHint(int p, double after) {
-    final now = seats[p].hint;
-    if (now == null) return;
-    stage.wait(after).then((_) => set(() {
-      if (seats[p].hint == now) seats[p].hint = null;
-    }));
+  final _rules = <(String, int?)>[];
+
+  /// The next rule goes on paper, as soon as the last one could be read.
+  void _print() {
+    if (_rules.isEmpty || caption != null && _captionWeight == _heard && _captionAge < _captionNeeds) return;
+    final (text, to) = _rules.removeAt(0);
+    final needs = 1 + text.length / 18;
+    _put(text, to, weight: _heard, needs: needs, hold: needs + .8, rule: true);
   }
 
-  void _dropHints() {
-    for (final p in const [0, 1]) {
-      _dropHint(p, 0);
-    }
+  /// What was to be learnt from something leaves with it.
+  void _dropRules() {
+    _rules.clear();
+    if (caption?.rule != true) return;
+    _captionId++;
+    set(() => caption = null);
   }
 
   // ------------------------------------------------------------- decisions
@@ -405,8 +439,6 @@ abstract class Core extends ChangeNotifier {
       asked = who;
       open = false;
     });
-    // Advice about what has just happened gives way to what has to be done.
-    _dropHint(who, 2.6);
     _knocks = 0;
     stage
       ..ringTint = const Color(0xFFFFA04A)
@@ -435,7 +467,7 @@ abstract class Core extends ChangeNotifier {
       claiming = false;
       for (final s in seats) {
         s.card = null;
-        s.hint = null;
+        s.nudges = 0;
       }
     });
     return m;
@@ -545,6 +577,7 @@ abstract class Core extends ChangeNotifier {
     set(() => holds[p] = h);
     progress[p].value = 0;
     if (h.aimAt case final t?) {
+      _hush();
       closeCard(1 - p, quiet: true);
       stage.ringIdle = 0;
       show.holdAim(sideOf(t), h.seconds);
@@ -568,6 +601,7 @@ abstract class Core extends ChangeNotifier {
     }
     _armedFor = 0;
     if (h.aimAt case final t?) {
+      _hush();
       closeCard(1 - p, quiet: true);
       stage.ringIdle = 0;
       show.holdAim(sideOf(t), armSeconds);
@@ -604,11 +638,21 @@ abstract class Core extends ChangeNotifier {
       _finish(const TimeUp());
       return;
     }
+    if (h.t < touch) _nudge(p);
     if (h.aimAt != null) {
       show.releaseAim();
       stage.ringIdle = _burning ? 0 : 1;
       if (h.t > .4 && h.aimAt != p && rng.nextDouble() < .5) say(Fala.desistiu, by: p, hold: 1.6);
     }
+  }
+
+  /// A thumb that stays for less than this only touched.
+  static const touch = .3;
+
+  /// Says on the plate of [p] that a touch is not enough, however many times.
+  void _nudge(int p) {
+    set(() => seats[p].nudges++);
+    stage.wait(1.8).then((_) => set(() => seats[p].nudges = max(0, seats[p].nudges - 1)));
   }
 
   void _holding(double dt) {
@@ -798,7 +842,7 @@ abstract class Core extends ChangeNotifier {
       phase = Phase.busy;
       marks = null;
       for (final s in seats) {
-        s.notice = s.hint = null;
+        s.notice = null;
       }
     });
     return w;
@@ -977,10 +1021,19 @@ abstract class Core extends ChangeNotifier {
   /// The barrel stands over the leather: nothing lies there now.
   bool gunUp = false;
 
+  /// The edge of the table where the gun was laid aside, -1 on the left as the
+  /// person below sees it and 1 on the right; 0 when it is in its place.
+  int gunAside = 0;
+
   /// Called every frame with the seconds elapsed.
   void tick(double dt) {
-    final up = stage.gun.aim >= .3;
-    if (up != gunUp) set(() => gunUp = up);
+    final up = stage.gun.aim >= .3, x = stage.gun.pos.dx - 500, aside = x.abs() < 200 ? 0 : x.sign.toInt();
+    if (up != gunUp || aside != gunAside) {
+      set(() {
+        gunUp = up;
+        gunAside = aside;
+      });
+    }
     _getUp(dt);
     if (paused) {
       final m = pauseMarks;
@@ -990,6 +1043,8 @@ abstract class Core extends ChangeNotifier {
       return;
     }
     _captionAge += dt;
+    if (caption != null) _spoke = stage.time;
+    if (_rules.isNotEmpty) _print();
     _nailing(dt);
     if (paused) return;
     _looking(dt);
@@ -1102,7 +1157,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager {
   /// Plays the whole match. [first] skips the ritual, for tests and demos.
   /// After a rematch, [before] is who won the last one.
   Future<After> play({int? first, bool rematch = false, int? before}) async {
-    audio.tableMusic();
+    audio.tableMusic(match.mode.name);
     stage
       ..lampBase = 1
       ..lamp = .02
@@ -1214,7 +1269,9 @@ class Director extends Core with Duo, Turns, Bluff, Wager {
   }
 
   Future<void> _roundOpens(int opener) async {
-    audio.tension(0);
+    audio
+      ..tension(0)
+      ..turnPage();
     set(() => roundBanner = match.round + 1);
     audio.play('round_start', vol: .8, jitter: 0);
     stage.trauma = .3;

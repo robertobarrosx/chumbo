@@ -78,7 +78,7 @@ void main() {
     for (final q in perguntas) {
       await type.table(tester, QuestionCard.size, QuestionCard(q), 50);
     }
-    expect(type.under(44).where((t) => !t.endsWith('LEIA EM VOZ ALTA')), isEmpty);
+    expect(type.under(44).where((t) => !const ['LEIA', 'EM VOZ', 'ALTA'].any(t.endsWith)), isEmpty);
     // The same card tells whoever used the blindfold what to wait for.
     for (final a in [Rotulo.espereFechar, Rotulo.segureEcubra, Rotulo.tirouDedo]) {
       await type.table(tester, QuestionCard.size, QuestionCard(a, heading: Item.blindfold.texto.nome.toUpperCase()), 50);

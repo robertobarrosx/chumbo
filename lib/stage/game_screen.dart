@@ -170,8 +170,9 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     _run(director, before);
   }
 
-  /// The system "back" gesture belongs to nobody in particular: it pauses.
-  void pause() => director.askPause();
+  /// The "back" of the system: whoever is reading the bill gets up, and
+  /// everybody else gets the cloth.
+  void back() => director.phase == Phase.over ? director.end(After.leave) : director.askPause();
 
   Future<void> _run(Director d, int? before) async {
     d.play(rematch: before != null, before: before, first: widget.tray.isEmpty ? null : 0);

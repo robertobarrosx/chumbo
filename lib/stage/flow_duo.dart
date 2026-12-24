@@ -94,7 +94,7 @@ mixin Duo on Core {
       slot = his.single;
     } else {
       show.offer(sideOf(_rival));
-      _dropHints();
+      _dropRules();
       final m = await ask(Phase.take, me, fuse: match.fuseSeconds.toDouble());
       show.withdraw(sideOf(me));
       if (m is Take) slot = m.slot;

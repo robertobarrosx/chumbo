@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -74,23 +75,29 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    SystemNavigator.setFrameworkHandlesBack(true).ignore();
     wireCues(audio, haptics);
     keeper.power.addListener(() => mounted ? setState(() {}) : null);
     _load();
   }
 
+  /// How long the opening waits for what the game can do without. A phone whose
+  /// sound never answers opens all the same, and the sound comes in when it can.
+  static const _patience = Duration(seconds: 3);
+
   Future<void> _load() async {
-    final sound = audio.init();
+    final extras = Future.wait([audio.init(), haptics.init(), keeper.open()]).timeout(_patience, onTimeout: () {
+      debugPrint('CHUMBO opens without waiting for the sound');
+      return const [];
+    });
     final got = await Future.wait([
       GameAssets.load(onProgress: (v) {
         if (mounted) setState(() => _loaded = v);
       }),
       Ledger.open(PrefsStore()),
-      haptics.init(),
       Grit.load(),
-      keeper.open(),
     ]);
-    await sound;
+    await extras;
     if (!mounted) return;
     setState(() {
       _assets = got[0] as GameAssets;
@@ -180,6 +187,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() => _baking = null);
     }
+    _edges(to == Place.table);
     if (to == Place.table) {
       WakelockPlus.enable().ignore();
     } else {
@@ -195,13 +203,29 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _curtain.currentState?.open(slow: table);
   }
 
-  /// The "back" of the system.
+  /// Fingers rest and pull all over the glass at the table: there, a swipe that
+  /// starts at the border is a move, and not the "back" of the system.
+  void _edges(bool ours) {
+    if (!kIsWeb) _screen.invokeMethod<void>('edges', ours).ignore();
+  }
+
+  static const _screen = MethodChannel('chumbo/screen');
+
+  /// The "back" of the system. No Navigator is here to catch it, and without an
+  /// answer Android would close the game, in the middle of a match too.
+  @override
+  Future<bool> didPopRoute() async {
+    if (!_warm) return false;
+    if (!_walking) _back();
+    return true;
+  }
+
   void _back() {
     switch (_place) {
       case Place.title:
         SystemNavigator.pop();
       case Place.table:
-        _table.currentState?.pause();
+        _table.currentState?.back();
       case Place.seats:
         _go(Place.modes);
       case Place.modes || Place.howTo || Place.options || Place.ledger:
@@ -232,6 +256,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// A mode was picked: the pair that has just played goes straight back.
   void _picked(GameMode m) {
     _mode = m;
+    audio.prepare(m.name);
     _chooser != null ? _sit() : _go(Place.seats);
   }
 
@@ -276,7 +301,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _ => BackdropMood.reading,
   };
 
-  Widget _screen(GameAssets a) => switch (_place) {
+  Widget _page(GameAssets a) => switch (_place) {
     Place.title => TitleScreen(
       logo: a.has('logo') ? a.image('logo') : null,
       pending: _opening,
@@ -374,28 +399,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final a = _assets;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped && !_walking && _warm) _back();
-      },
-      child: Curtain(
-        key: _curtain,
-        progress: _warm ? null : _loaded,
-        child: a == null
-            ? const SizedBox.expand()
-            : Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (!_warm) Warmup(assets: a, onDone: _ready),
-                  if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
-                  if (_baking case final b?)
-                    Prebake(mode: _mode, names: _names, count: _options.alwaysCount || _asked('count'), leftHanded: _options.leftHanded, onDone: b.complete)
-                  else if (_warm)
-                    KeyedSubtree(key: ValueKey(_place), child: _screen(a)),
-                ],
-              ),
-      ),
+    return Curtain(
+      key: _curtain,
+      progress: _warm ? null : _loaded,
+      child: a == null
+          ? const SizedBox.expand()
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                if (!_warm) Warmup(assets: a, onDone: _ready),
+                if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
+                if (_baking case final b?)
+                  Prebake(mode: _mode, names: _names, count: _options.alwaysCount || _asked('count'), leftHanded: _options.leftHanded, onDone: b.complete)
+                else if (_warm)
+                  KeyedSubtree(key: ValueKey(_place), child: _page(a)),
+              ],
+            ),
     );
   }
 }

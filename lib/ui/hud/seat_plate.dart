@@ -16,7 +16,9 @@ import '../worked.dart';
 /// Where a seat stands right now. Shown by lamp, polish and words together.
 enum SeatMood { waiting, active, cuffed, out, winner }
 
-/// The brass name plate in front of each person: 880 x 135.
+/// The name plate in front of each person: 880 x 135. Polished brass with dark
+/// letters while they have something to do; smoked bronze with pale ones, just
+/// as easy to read, while they wait.
 class SeatPlate extends StatelessWidget {
   static const size = Size(880, 135);
 
@@ -56,9 +58,12 @@ class SeatPlate extends StatelessWidget {
               tween: Tween(end: on ? 1 : 0),
               duration: Pace.enter,
               curve: Pace.glide,
-              builder: (context, t, child) => CustomPaint(
-                painter: _PlatePainter(t, sweep, CoreSpace.ratioOf(context), CoreSpace.lightOf(context)),
-                child: child,
+              builder: (context, t, child) => _Polish(
+                t,
+                child: CustomPaint(
+                  painter: _PlatePainter(t, sweep, CoreSpace.ratioOf(context), CoreSpace.lightOf(context)),
+                  child: child,
+                ),
               ),
               child: Stack(
                 children: [
@@ -67,7 +72,7 @@ class SeatPlate extends StatelessWidget {
                     top: 30,
                     width: 74,
                     height: 74,
-                    child: sign == null ? _Lamp(mood) : GlyphIcon(sign!, size: 74, color: const Color(0xFF241205), craft: Craft.engraved),
+                    child: sign == null ? _Lamp(mood) : _Inlay((color, craft) => GlyphIcon(sign!, size: 74, color: color, craft: craft)),
                   ),
                   Positioned(
                     left: 146,
@@ -76,7 +81,7 @@ class SeatPlate extends StatelessWidget {
                     width: 264,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: WorkedText(name, style: Face.title(66), maxWidth: 262, capBox: true),
+                      child: _Inlay((color, craft) => WorkedText(name, style: Face.title(66), maxWidth: 262, capBox: true, color: color, craft: craft)),
                     ),
                   ),
                   Positioned(
@@ -94,9 +99,9 @@ class SeatPlate extends StatelessWidget {
                         key: ValueKey((state, p)),
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          if (!wide) WorkedText(state, style: Face.title(p == null ? 58 : 46), maxWidth: _room - 8, capBox: true),
+                          if (!wide) _Inlay((color, craft) => WorkedText(state, style: Face.title(p == null ? 58 : 46), maxWidth: _room - 8, capBox: true, color: color, craft: craft)),
                           if (p != null && !wide) const SizedBox(height: 12),
-                          if (p != null) WorkedText(p, style: order, maxWidth: _room, maxHeight: 96, maxLines: wide ? 2 : 1, align: TextAlign.center),
+                          if (p != null) _Inlay((color, craft) => WorkedText(p, style: order, maxWidth: _room, maxHeight: 96, maxLines: wide ? 2 : 1, align: TextAlign.center, color: color, craft: craft)),
                         ],
                       ),
                     ),
@@ -107,6 +112,38 @@ class SeatPlate extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// How much of the plate is polished: 0 waiting, 1 their turn.
+class _Polish extends InheritedWidget {
+  final double t;
+  const _Polish(this.t, {required super.child});
+
+  @override
+  bool updateShouldNotify(_Polish old) => old.t != t;
+}
+
+/// Something set into the plate: dark in the polished one, pale in the other,
+/// and for a moment both, as one turns into the other.
+class _Inlay extends StatelessWidget {
+  final Widget Function(Color color, Craft craft) make;
+  const _Inlay(this.make);
+
+  static const dark = Color(0xFF241205), pale = Color(0xFFF7E3B4);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.dependOnInheritedWidgetOfExactType<_Polish>()!.t;
+    if (t >= 1) return make(dark, Craft.engraved);
+    if (t <= 0) return make(pale, Craft.night);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: 1 - t, child: make(pale, Craft.night)),
+        Opacity(opacity: t, child: make(dark, Craft.engraved)),
+      ],
     );
   }
 }
@@ -126,8 +163,9 @@ class _PlatePainter extends CustomPainter {
       for (final (x, turn) in [(32.0, .7), (size.width - 32, 2.0)]) {
         paintScrew(c, Offset(x, size.height / 2), 12, turn: turn, metal: m);
       }
-      // Engraved divider: a spindle with a lozenge.
+      // Divider: a spindle with a lozenge.
       const x = SeatPlate._divider;
+      final shiny = m == Metal.brass;
       work(c, const Rect.fromLTWH(x - 8, 26, 16, 84), (c, p) {
         c.drawPath(
           Path()
@@ -136,9 +174,9 @@ class _PlatePainter extends CustomPainter {
             ..addPolygon(const [Offset(x, 57), Offset(x + 7, 67.5), Offset(x, 78), Offset(x - 7, 67.5)], true),
           p,
         );
-      }, Craft.engraved, size: 30);
+      }, shiny ? Craft.engraved : Craft.night, color: shiny ? _Inlay.dark : _Inlay.pale, size: 30);
     });
-    if (t < 1) Bakery.draw(canvas, plate(Metal.oldBrass, .7), box, light: light);
+    if (t < 1) Bakery.draw(canvas, plate(Metal.smoked, .6), box, light: light);
     if (t > 0) Bakery.draw(canvas, plate(Metal.brass, 1.15), box, light: light, opacity: t);
     if (sweep.value >= 0) paintSweep(canvas, shape.at(8), Offset.zero & size, sweep.value, light);
   }
@@ -159,9 +197,9 @@ class _Lamp extends StatelessWidget {
       period: const Duration(milliseconds: 1900),
       builder: (context, v, _) => CustomPaint(painter: FlamePainter(v), size: Size.infinite),
     ),
-    SeatMood.waiting => const GlyphIcon(Glyph.candleOut, size: 74, color: Color(0xFF241205), craft: Craft.engraved),
-    SeatMood.cuffed => const GlyphIcon(Glyph.chain, size: 74, color: Color(0xFF241205), craft: Craft.engraved),
-    SeatMood.out => const GlyphIcon(Glyph.skull, size: 74, color: Color(0xFF241205), craft: Craft.engraved),
+    SeatMood.waiting => _Inlay((color, craft) => GlyphIcon(Glyph.candleOut, size: 74, color: color, craft: craft)),
+    SeatMood.cuffed => _Inlay((color, craft) => GlyphIcon(Glyph.chain, size: 74, color: color, craft: craft)),
+    SeatMood.out => _Inlay((color, craft) => GlyphIcon(Glyph.skull, size: 74, color: color, craft: craft)),
   };
 }
 

@@ -35,6 +35,7 @@ import 'quick_draw.dart';
 import 'rope_tug.dart';
 import 'stage.dart';
 import 'stage_painter.dart';
+import 'sticks_duel.dart';
 
 /// Everything drawn over the table that people read or press: one identical
 /// panel per person, turned to each of them, plus what lies in the middle.
@@ -51,7 +52,7 @@ class Hud extends StatelessWidget {
     builder: (context, _) => Stack(
       clipBehavior: Clip.none,
       children: [
-        for (final side in const [1, 0]) _turned(side, _Plate(d, side)),
+        for (final side in const [1, 0]) _turned(side, _Plate(d, side), floor: .88),
         // What lies on the table moves with the camera; the plates frame it.
         _Camera(
           stage: d.stage,
@@ -90,10 +91,10 @@ class Hud extends StatelessWidget {
     ),
   );
 
-  Widget _turned(int side, Widget child) => Positioned.fill(
+  Widget _turned(int side, Widget child, {double floor = 0}) => Positioned.fill(
     child: Transform.rotate(
       angle: seatAngle(side),
-      child: _Lit(d, side, child: child),
+      child: _Lit(d, side, floor: floor, child: child),
     ),
   );
 }
@@ -143,6 +144,7 @@ class _Contest extends StatelessWidget {
 /// Everything the pads can say. Left goes against the rival, right comes to you.
 abstract final class Choices {
   static const claim = Choice(Rotulo.cobrar, Rotulo.cobrarDetalhe, PadTone.brass);
+  static const claimTap = Choice(Rotulo.cobrar, Rotulo.cobrarToque, PadTone.brass);
   static const spin = Choice(Rotulo.girar, Rotulo.girarDetalhe, PadTone.brass, arrow: MoonArrow.spin);
   static const rival = Choice('NO RIVAL', 'A vez passa', PadTone.wax, arrow: MoonArrow.up);
   static const self = Choice('EM VOCÊ', 'Vazio: jogue de novo', PadTone.lead, arrow: MoonArrow.down);
@@ -333,6 +335,62 @@ abstract class _Side extends StatelessWidget {
   bool get asked => d.asked == p;
   Match get m => d.match;
 
+  /// The two halves of whatever this person can decide right now.
+  (Choice?, Choice?) get choices {
+    if (!asked) return (d.canClaim ? (d.setup.tapToArm ? Choices.claimTap : Choices.claim) : null, null);
+    return switch (d.phase) {
+      Phase.turn when m.law == Law.garrafa => (Choices.spin, null),
+      Phase.turn => (Choices.rival, Choices.self),
+      Phase.word => (Choices.full, Choices.empty),
+      Phase.answer => (Choices.giveBack, Choices.face),
+      Phase.bid => (m.bid > 0 ? Choices.doubt : null, d.pick <= m.maxBid && d.pick >= m.minBid ? Choices.bid(d.pick) : null),
+      Phase.pull => (null, Choices.pull(m.pullsLeft)),
+      _ => (null, null),
+    };
+  }
+
+  /// They are reading the small print of the law.
+  bool get noting => d.seats[p].note && d.lawSeal != null;
+
+  /// Something of their own lies open on the leather, over the pads.
+  bool get reading => d.seats[p].card != null || d.seats[p].eyeHeld || noting;
+
+  /// Where the paper with the words may lie on this side right now, from the
+  /// middle of the table, the best place first. Often there is none: no word is
+  /// worth hiding what somebody reads, holds, aims with or chooses from.
+  List<double> get room {
+    if (d.ending != null || d.question?.to == p || d.contest && (d.blind == null || !asked)) return const [];
+    final (left, right) = choices;
+    final at = d.marks?.at;
+    final leather =
+        left == null &&
+        right == null &&
+        !reading &&
+        !d.gunUp &&
+        m.spun == null &&
+        d.aimedAt == null &&
+        d.count == null &&
+        d.lawCard == null &&
+        d.verdict == null &&
+        d.roundBanner == null &&
+        at != midMark &&
+        !(d.wordAside && d.word != null && !asked) &&
+        !(d.phase == Phase.bid && d.bidPlaque != null && !asked);
+    // The other place is the far row of the tray, where it is empty. A law is
+    // the one thing read over whatever lies there: its card has the middle, and
+    // nobody is choosing.
+    final far = [for (var i = Match.slots ~/ 2; i < Match.slots; i++) m.items[p][i] ?? d.stage.items[side][i]];
+    final bare = m.mode == GameMode.wager ? d.stage.slips[side].length <= 4 : far.nonNulls.isEmpty;
+    return [
+      // A bid that has just been slammed in the middle leaves it less room.
+      if (leather) d.bidPlaque != null && d.pullsLeft == null ? 264 : 214,
+      if (at != bigMark && !d.contest && (bare || d.lawCard != null)) tray,
+    ];
+  }
+
+  /// From the middle to the far row of the tray, and to the tips of the flames.
+  static const tray = 724.0, flames = 759.0;
+
   /// [id] keeps a piece itself when others come and go around it: without one,
   /// a tag on the tray would make the caption forget what it was saying.
   Widget _at(String id, Offset at, Size size, Widget child) => Positioned(key: ValueKey(id), left: at.dx, top: at.dy, width: size.width, height: size.height, child: child);
@@ -351,57 +409,17 @@ class _Seat extends _Side {
     ),
   );
 
-  /// The two halves of whatever this person can decide right now.
-  (Choice?, Choice?) get _choices {
-    if (!asked) return (d.canClaim ? Choices.claim : null, null);
-    return switch (d.phase) {
-      Phase.turn when m.law == Law.garrafa => (Choices.spin, null),
-      Phase.turn => (Choices.rival, Choices.self),
-      Phase.word => (Choices.full, Choices.empty),
-      Phase.answer => (Choices.giveBack, Choices.face),
-      Phase.bid => (m.bid > 0 ? Choices.doubt : null, d.pick <= m.maxBid && d.pick >= m.minBid ? Choices.bid(d.pick) : null),
-      Phase.pull => (null, Choices.pull(m.pullsLeft)),
-      _ => (null, null),
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final v = d.seats[p], card = v.card;
-    final (left, right) = _choices;
-    final law = d.lawSeal, note = v.note && law != null;
-    final pads = (left != null || right != null) && card == null && !v.eyeHeld && !note;
+    final (left, right) = choices;
+    final law = d.lawSeal, pads = (left != null || right != null) && !reading;
     final hold = d.holds[p], marks = d.marks, blind = d.blind, lefty = d.setup.leftHanded[p];
     // In a contest only who used the blindfold has something to look at.
     final eye = d.hasEye(p) && (!d.contest || blind != null && asked);
     final question = d.question?.to == p ? d.question!.text : null;
-    // The table talks on the leather in front of each person, unless something
-    // else lies there, or the gun spins on it or points across it: then the
-    // paper goes down to the second row of the tray.
-    final leather =
-        !pads &&
-        card == null &&
-        d.sticks == null &&
-        d.tug == null &&
-        !v.eyeHeld &&
-        !note &&
-        !d.gunUp &&
-        m.spun == null &&
-        d.aimedAt == null &&
-        d.lawCard == null &&
-        d.verdict == null &&
-        d.roundBanner == null &&
-        marks?.at != midMark &&
-        !(d.wordAside && d.word != null && !asked) &&
-        !(d.phase == Phase.bid && d.bidPlaque != null && !asked);
-    final line = d.caption, mine = line != null && (line.to == null || line.to == p);
+    final line = d.caption, places = room, speaks = line != null && (line.to ?? p) == p && places.isNotEmpty;
     final slips = m.mode == GameMode.wager ? d.stage.slips[side].length : 0, count = d.count;
-    // The other place for the paper is the far row of the tray, clear of the
-    // flames; not while there are squares of a bid to count there. A bid that
-    // has just been slammed in the middle leaves it less room on the leather.
-    final onLeather = leather && count == null, onTray = (slips <= 4 || d.pullsLeft != null) && marks?.at != bigMark && !d.contest;
-    final near = d.bidPlaque != null && d.pullsLeft == null ? 264.0 : 214.0;
-    final speaks = mine && question == null && (onLeather || onTray) && d.ending == null && (blind == null || asked);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -442,7 +460,16 @@ class _Seat extends _Side {
             d,
             side,
             floor: .74,
-            child: NarratorCaption(seat: 0, text: speaks ? line.text : null, line: line?.id, distance: onLeather ? near : 680, also: onTray ? 680 : null),
+            child: NarratorCaption(
+              seat: 0,
+              text: speaks ? line.text : null,
+              line: line?.id,
+              distance: places.firstOrNull ?? _Side.tray,
+              also: places.length > 1 ? places.last : null,
+              limit: _Side.flames,
+              rule: line?.rule ?? false,
+              late: line != null && !line.rule && d.captionAge > .6,
+            ),
           ),
         ),
         if (d.pullsLeft case final left? when !asked) _scaled('pulls', const Offset(500, 1325), PullCounter.size, 1, PullCounter(left: left)),
@@ -518,7 +545,7 @@ class _Seat extends _Side {
           LawNote.size,
           IgnorePointer(
             child: HudSlot(
-              child: !note ? null : LawNote(key: ValueKey(law), emblem: law.index, nome: law.texto.nome.toUpperCase(), frase: law.texto.frase, regra: law.texto.detalhe),
+              child: !noting || law == null ? null : LawNote(key: ValueKey(law), emblem: law.index, nome: law.texto.nome.toUpperCase(), frase: law.texto.frase, regra: law.texto.detalhe),
             ),
           ),
         ),
@@ -527,7 +554,12 @@ class _Seat extends _Side {
             'nail',
             PauseNail.origin,
             PauseNail.size,
-            PauseNail(progress: ((d.nails[p] ?? 0) / Core.nailSeconds).clamp(0, 1), pending: d.pausePending, onStart: () => d.nailDown(p), onCancel: () => d.nailUp(p)),
+            // Not while the gun lies on it, laid aside for the shells or the matches.
+            HudSlot(
+              child: d.gunAside == (side == 0 ? 1 : -1)
+                  ? null
+                  : PauseNail(progress: ((d.nails[p] ?? 0) / Core.nailSeconds).clamp(0, 1), pending: d.pausePending, onStart: () => d.nailDown(p), onCancel: () => d.nailUp(p)),
+            ),
           ),
         if (marks != null && d.ending == null)
           Positioned.fromRect(
@@ -536,7 +568,7 @@ class _Seat extends _Side {
             child: IgnorePointer(
               child: ThumbMark(
                 radius: marks.radius,
-                label: v.notice ?? marks.label,
+                label: v.notice ?? (d.draw?.state == DrawState.signal && !d.setup.byLuck ? Rotulo.solte : marks.label),
                 progress: marks.progress,
                 state: v.notice != null ? ThumbState.warning : (marks.held(p) ? ThumbState.held : ThumbState.idle),
               ),
@@ -719,15 +751,24 @@ class _Plate extends _Side {
   @override
   Widget build(BuildContext context) => Stack(
     clipBehavior: Clip.none,
-    children: [_at('plate', const Offset(60, 2080), SeatPlate.size, SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: _news ?? d.seats[p].hint ?? _task))],
+    children: [_at('plate', const Offset(60, 2080), SeatPlate.size, SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: _news ?? _rule ?? _task))],
   );
+
+  /// What has to be learnt, when the paper it is printed on finds no room.
+  String? get _rule {
+    final c = d.caption;
+    return c != null && c.rule && (c.to ?? p) == p && room.isEmpty ? c.text : null;
+  }
 
   /// Orders that come before any advice, for everybody and not only for those
   /// who are learning.
   String? get _news {
     if (d.pausePending) return d.contest ? Rotulo.pausaDepoisDaDisputa : Rotulo.pausaDepoisDoTiro;
+    if (d.sticks?.cut ?? d.tug?.cut ?? false) return d.sticks?.state == SticksState.luck || d.tug?.state == RopeState.luck ? Rotulo.toqueCortadoSorte : Rotulo.toqueCortado;
     if (d.draw case final it?) return _drawing(it);
     if (asked && d.armedPad != null) return Rotulo.fazConfirmar;
+    if (d.seats[p].nudges > 0) return Rotulo.fazSegurar;
+    if (!asked && d.canClaim) return d.setup.tapToArm ? Rotulo.fazCobrarToque : Rotulo.fazCobrar;
     if (d.guided && d.seats[p].card != null && d.phase != Phase.take) return Rotulo.fazGuardar;
     return null;
   }
@@ -773,7 +814,7 @@ class _Plate extends _Side {
         (true, false, true) => Rotulo.fazSoGirarToque,
       },
       Phase.turn => Rotulo.fazEsperar,
-      Phase.word => asked ? Rotulo.fazCarregar : Rotulo.fazVigiar,
+      Phase.word => asked ? const [Rotulo.fazVer, Rotulo.fazTrocar, Rotulo.fazDizer][d.loaderStep] : Rotulo.fazVigiar,
       Phase.answer => asked ? (d.question == null ? Rotulo.fazDecidir : Rotulo.fazPerguntar) : Rotulo.fazResponder,
       Phase.bid => asked ? Rotulo.fazLance : Rotulo.fazEsperar,
       Phase.pull => asked ? Rotulo.fazPuxar : Rotulo.fazContar,

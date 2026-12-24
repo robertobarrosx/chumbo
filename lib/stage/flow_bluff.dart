@@ -12,8 +12,16 @@ mixin Bluff on Turns {
   /// The loader's thumb is on the small mark.
   bool handOn = false;
 
-  /// Seconds the receiver has been thinking.
-  double _pondering = 0;
+  /// Seconds the receiver has been thinking, the loader has been loading, and
+  /// since the loader first saw the shell.
+  double _pondering = 0, _loading = 0, _known = 0;
+
+  /// For the ear of whoever waits, once the loader is busy.
+  Dito? _whisper;
+
+  /// What the loader has not tried yet: 0 to look, 1 to swap, 2 to give their
+  /// word.
+  int get loaderStep => !seats[asked].looked ? 0 : (swaps == 0 && _known < 3.5 ? 1 : 2);
 
   /// Cells of a tray where past shells lie; the first one belongs to the saw.
   static const cells = [1, 2, 3];
@@ -32,6 +40,8 @@ mixin Bluff on Turns {
     final start = match.bluffBegin(), loader = start.loader, receiver = 1 - loader;
     seats[loader].looked = false;
     blindWord = false;
+    _loading = _known = 0;
+    swaps = 0;
     _mood2();
     if (start.sawedByHouse) {
       say(Fala.calmaria, hold: 1.8);
@@ -39,7 +49,8 @@ mixin Bluff on Turns {
     }
     show.shade(sideOf(loader));
     await show.spinTo(sideOf(loader));
-    speak(voice.carregar(match), hold: 1.8);
+    final line = voice.carregar(match);
+    line.fala.peso > 2 ? speak(line, hold: 1.8) : _whisper = line;
 
     // The loader: shell, saw, word.
     final word = await _decideWithSaw(Phase.word, loader, match.fuseSeconds.toDouble());
@@ -149,7 +160,7 @@ mixin Bluff on Turns {
     set(() => swaps++);
   }
 
-  /// Grows with every swap, for the disc to turn once.
+  /// Swaps of this exchange.
   int swaps = 0;
 
   @override
@@ -165,6 +176,15 @@ mixin Bluff on Turns {
   @override
   void waited(double dt) {
     super.waited(dt);
+    if (phase == Phase.word) {
+      final step = loaderStep;
+      _loading += dt;
+      if (seats[asked].looked) _known += dt;
+      if (loaderStep != step) notifyListeners();
+      if (_loading < 2.2 || _whisper == null || caption != null || stage.time - _spoke < _breath) return;
+      speak(_whisper, hold: 1.8);
+      _whisper = null;
+    }
     if (phase != Phase.answer) return;
     // The question is long gone: the table works on the nerves of the loader.
     if (_pondering < 8 && _pondering + dt >= 8) speak(voice.palavra(match), hold: 2.2);

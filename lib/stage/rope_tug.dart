@@ -96,6 +96,7 @@ class RopeTug {
         _pulls.clear();
         _tokens.fillRange(0, 2, reserve);
         contested = true;
+        cut = false;
       case RopeState.luck:
         // Drawn on entering, so the gun can slow down on the right person.
         winner = _rng.nextDouble() < luckEdge ? user : 1 - user;
@@ -115,10 +116,15 @@ class RopeTug {
 
   void up(int id) => _hands.remove(id);
 
+  /// The system took fingers away since the last pull: see `SticksDuel.cut`.
+  bool cut = false;
+
   /// The system took a finger away: nobody is punished, and it starts over. The
   /// second time, the table decides.
   void cancel(int id) {
-    if (_hands.remove(id) != null) _again();
+    if (_hands.remove(id) == null) return;
+    cut = true;
+    _again();
   }
 
   void interrupted() {

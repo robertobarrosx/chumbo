@@ -191,7 +191,11 @@ class Metal {
 
   static const brass = Metal(Tone.brassSpec, Tone.brassLight, Tone.brass, Tone.brassDeep, Tone.brassDark, Color(0xFF2E1B08), wash: Color(0x9ED08A24));
 
-  /// The same brass nobody polishes: plates waiting for their turn.
+  /// Bronze gone dark with candle smoke: plates waiting for their turn, with
+  /// their letters painted pale.
+  static const smoked = Metal(Color(0xFFC9A66A), Color(0xFF6B4F2C), Color(0xFF402C17), Color(0xFF26180B), Color(0xFF120A04), Color(0xFF0E0703), wash: Color(0x66482A10));
+
+  /// The same brass nobody polishes.
   static const oldBrass = Metal(Color(0xFFE8CE98), Color(0xFFC4A167), Color(0xFFA17F4A), Color(0xFF6E522B), Color(0xFF35240F), Color(0xFF2A1B0C), wash: Color(0x8FB0752B));
   static const lead = Metal(Tone.leadSpec, Tone.leadLight, Tone.lead, Tone.leadDeep, Tone.leadDark, Color(0xFF15181A), rolled: false);
 

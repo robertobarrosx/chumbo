@@ -71,7 +71,7 @@ mixin Turns on Core, Duo {
       await stage.wait(max(.4, stay - (stage.time - born)));
       // The order to count leaves with what there was to count.
       set(() => count = null);
-      _dropHints();
+      _dropRules();
       await show.loadInTheDark(side);
     }
     set(() {
@@ -99,8 +99,8 @@ mixin Turns on Core, Duo {
     show.knock(.53, .25);
     // The words burn beside the card, and are over before the law begins. What
     // the table was still saying is heard out: there is a card to read meanwhile.
-    final lands = reading(.35, 1.2);
-    final line = voice.lei(law), words = setup.voiceOn ? max(1.6, line.tempo) : 0.0;
+    final lands = reading(.35, caption?.rule ?? false ? 3.4 : 1.2);
+    final line = voice.lei(law), words = setup.voiceOn ? max(1.6, line.tempo + Core.linger) : 0.0;
     await stage.wait(lands);
     cutIn(line, hold: words);
     if (law == Law.vira && !setup.sideBySide) {
@@ -151,11 +151,11 @@ mixin Turns on Core, Duo {
     _waited = 0;
     _spoken = false;
     _recount();
-    if (match.lesson && match.round == 0 && !setup.tapToArm) hint(Dica.segurar, me);
     switch (await ask(Phase.turn, me, fuse: match.fuseSeconds.toDouble())) {
       case Fire(:final target):
         await _fire(target);
       case Spin():
+        _hush();
         late final int t;
         set(() => t = match.spin());
         await show.bottle(sideOf(t), 1.2 + rng.nextDouble() * .8);
@@ -170,6 +170,7 @@ mixin Turns on Core, Duo {
 
   /// The fuse ran out: the gun turns by itself.
   Future<void> _burst() async {
+    _hush();
     set(() => claiming = false);
     await show.whip(sideOf(_me));
     await _fire(_me, forced: true);
@@ -188,11 +189,13 @@ mixin Turns on Core, Duo {
     if (_letGo != null) await _judgeHands(r.killed);
     final line = voice.tiro(match, r);
     if (r.killed) return;
-    speak(line, hold: 1.9);
+    // One shell left is worth more than a word about the one that is gone.
+    final alone = !last && match.chamber.length == 1 && match.law != Law.apagao && (line?.fala.peso ?? 0) < 3;
+    speak(alone ? voice.dizer(Fala.ultimoCartucho) : line, hold: 1.9);
     if (r.shell == Shell.live) {
-      hint(Dica.cheio, target);
+      hint(Dica.cheio);
     } else if (!forced) {
-      hint(target == shooter ? Dica.vazioEmSi : Dica.vazioNoRival, shooter);
+      hint(target == shooter ? Dica.vazioEmSi : Dica.vazioNoRival);
     }
     await show.eject(r.shell);
     set(_recount);
@@ -202,7 +205,6 @@ mixin Turns on Core, Duo {
       say(Fala.algemaQuebrada, by: 1 - shooter, hold: 1.5);
     }
     if (r.draw) await _shortDraw();
-    if (!last && match.chamber.length == 1 && match.law != Law.apagao) say(Fala.ultimoCartucho, hold: 1.7);
   }
 
   // ------------------------------------------------------------- steady hands
@@ -317,7 +319,7 @@ mixin Turns on Core, Duo {
   @override
   void padUp(int p) {
     final h = holds[p];
-    if (h != null && h.aimAt != null && h.t < h.seconds) hint(Dica.soltou, p);
+    if (h != null && h.aimAt != null && h.t >= Core.touch && h.t < h.seconds) hint(Dica.soltou, p);
     super.padUp(p);
   }
 

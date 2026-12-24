@@ -11,6 +11,7 @@ import '../sounds.dart';
 import '../surfaces.dart';
 import '../theme.dart';
 import '../worked.dart';
+import 'rule_strip.dart';
 
 /// The Table speaks: a strip of paper on which the words burn themselves in.
 ///
@@ -35,13 +36,36 @@ class NarratorCaption extends StatelessWidget {
   /// already there stays: paper only moves when something needs its place.
   final double? also;
 
+  /// How far from the middle of the table the far edge of a strip may get: the
+  /// flames begin there. Taller ones lie a little closer.
+  final double limit;
+
+  /// Said a while ago: whoever had no room for it then is not told now, out of
+  /// its time. A strip that is already lying here stays.
+  final bool late;
+
+  /// To be learnt, not enjoyed: see [RuleStrip].
+  final bool rule;
+
   /// False when people sit side by side: nothing is turned around, and one
   /// strip is enough.
   final bool faceToFace;
 
   /// Skips the burning (reduced motion).
   final bool instant;
-  const NarratorCaption({super.key, required this.text, this.line, this.seat, this.distance = 214, this.also, this.faceToFace = true, this.instant = false});
+  const NarratorCaption({
+    super.key,
+    required this.text,
+    this.line,
+    this.seat,
+    this.distance = 214,
+    this.also,
+    this.limit = double.infinity,
+    this.late = false,
+    this.rule = false,
+    this.faceToFace = true,
+    this.instant = false,
+  });
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -91,7 +115,7 @@ class _VoiceState extends State<_Voice> {
 
   @override
   Widget build(BuildContext context) {
-    final w = widget.says, text = w.text, line = w.line;
+    final w = widget.says, line = w.line, text = w.late && line != _lying ? null : w.text;
     if (text == null) {
       _lying = null;
     } else {
@@ -111,8 +135,10 @@ class _VoiceState extends State<_Voice> {
           ? null
           : _Slip(
               key: ValueKey((line, text)),
-              away: _far * widget.sign,
-              child: CaptionStrip(text: text, instant: w.instant || line != null && line == _written, talks: widget.talks, onBegin: () => _written = line),
+              away: math.min(_far, w.limit - (w.rule ? RuleStrip.sizeFor(text) : CaptionStrip.sizeFor(text)).height / 2) * widget.sign,
+              child: w.rule
+                  ? RuleStrip(text, quiet: !widget.talks || line != null && line == _written, onBegin: () => _written = line)
+                  : CaptionStrip(text: text, instant: w.instant || line != null && line == _written, talks: widget.talks, onBegin: () => _written = line),
             ),
     );
   }
@@ -144,6 +170,9 @@ class CaptionStrip extends StatefulWidget {
   /// How long the burn-in takes, for whoever schedules what comes next.
   static Duration timeFor(String text) => Pace.burnLetter * text.length + const Duration(milliseconds: 460);
 
+  static Label _set(String text) => Label(text, Face.body(46, weight: 720, height: 1.16), maxWidth: maxText, maxLines: 2, align: TextAlign.center);
+  static Size sizeFor(String text) => switch (_set(text)) { final l => Size(l.width + 60, l.height + 40) };
+
   @override
   State<CaptionStrip> createState() => _CaptionStripState();
 }
@@ -159,7 +188,7 @@ class _CaptionStripState extends State<CaptionStrip> with SingleTickerProviderSt
     super.initState();
     // Always in the lower segment of the disc: as big as two lines allow.
     final t = widget.text;
-    _label = Label(t, Face.body(46, weight: 720, height: 1.16), maxWidth: CaptionStrip.maxText, maxLines: 2, align: TextAlign.center);
+    _label = CaptionStrip._set(t);
     _boxes = _label.boxes();
     _c.addListener(() {
       final n = (_c.value * _c.duration!.inMilliseconds / Pace.burnLetter.inMilliseconds).floor();

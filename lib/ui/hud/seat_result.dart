@@ -270,9 +270,13 @@ class _Stats extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 _number(l.mine, l.mine > l.theirs),
-                InkText(':', style: Face.body(35, weight: 700, color: Tone.inkSoft)),
+                // Clear of the pencil on either side.
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: InkText(':', style: Face.body(35, weight: 700, color: Tone.inkSoft)),
+                ),
                 _number(l.theirs, l.theirs > l.mine),
               ],
             ),
@@ -282,7 +286,7 @@ class _Stats extends StatelessWidget {
   );
 
   Widget _number(int n, bool best) => SizedBox(
-    width: 56,
+    width: 52,
     height: 50,
     child: CustomPaint(
       painter: best ? _Ringed() : null,
@@ -307,7 +311,7 @@ class _Dots extends CustomPainter {
 class _Ringed extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
-    final r = (Offset.zero & s).deflate(1);
+    final r = (Offset.zero & s).deflate(1.5);
     canvas.drawPath(
       Path()
         ..moveTo(r.left + 6, r.center.dy + 6)

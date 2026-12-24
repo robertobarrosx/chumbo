@@ -70,6 +70,9 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
   int? _who;
   bool _writing = false;
 
+  /// The keyboard has come up since the plate was picked.
+  bool _keys = false;
+
   void _pick(int person) {
     if (_who != null) return;
     UiSounds.play(UiCue.cardSlide);
@@ -77,6 +80,7 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
     setState(() {
       _who = person;
       _writing = true;
+      _keys = false;
     });
     _lift.forward();
   }
@@ -207,6 +211,10 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
   /// The plate picked up from the table, over everything else.
   Widget _hand(CoreMetrics core, double near, double other) {
     final who = _who!, sight = core.height - core.keyboard.bottom, up = math.max(core.safe.top + 250, sight * .5 - 60);
+    // On Android the "back" that hides the keyboard leaves the focus where it was.
+    final keys = core.keyboard.bottom > 0;
+    if (_keys && !keys && _writing) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _put() : null);
+    _keys = keys;
     return AnimatedBuilder(
       animation: _lift,
       builder: (context, plate) {
@@ -217,7 +225,7 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _put,
-                child: ColoredBox(color: Color.fromRGBO(5, 2, 1, .8 * t)),
+                child: ColoredBox(color: Color.fromRGBO(5, 2, 1, .93 * t)),
               ),
             ),
             Positioned(

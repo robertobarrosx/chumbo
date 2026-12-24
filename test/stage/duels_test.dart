@@ -192,14 +192,15 @@ void main() {
       s.until(SticksState.knocking);
       s.d.cancel(1);
       s.d.cancel(2);
-      expect((s.d.state, s.d.restarts), (SticksState.waiting, 1));
+      expect((s.d.state, s.d.restarts, s.d.cut), (SticksState.waiting, 1, true));
       s
         ..put(0, 1)
         ..put(1, 2);
       s.until(SticksState.knocking);
       s.run(.7);
       s.d.interrupted();
-      expect(s.d.state, SticksState.luck);
+      // Whoever paused knows what happened.
+      expect((s.d.state, s.d.cut), (SticksState.luck, false));
       s.until(SticksState.done);
       expect(s.d.shown, everyElement(isIn([1, 2])));
     });
@@ -298,10 +299,11 @@ void main() {
       final t = Tug(2)..go();
       t.r.down(0, 50, _spot, t.now);
       t.r.cancel(50);
-      expect(t.r.state, RopeState.grip);
+      expect((t.r.state, t.r.cut), (RopeState.grip, true));
       t.go();
+      expect(t.r.cut, isFalse);
       t.r.interrupted();
-      expect(t.r.state, RopeState.luck);
+      expect((t.r.state, t.r.cut), (RopeState.luck, false));
       t.until(RopeState.done);
       expect(t.r.winner, isNotNull);
       expect(t.r.broke, isFalse);

@@ -1,5 +1,6 @@
 package com.robertobarros.chumbo
 
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -16,13 +17,20 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chumbo/screen").setMethodCallHandler { call, result ->
-            if (call.method == "steady") {
-                refreshRate(60.5f)
-                result.success(null)
-            } else {
-                result.notImplemented()
+            when (call.method) {
+                "steady" -> refreshRate(60.5f)
+                "edges" -> keepEdges(call.arguments == true)
+                else -> return@setMethodCallHandler result.notImplemented()
             }
+            result.success(null)
         }
+    }
+
+    /** Whether swipes that start at the sides belong to the game or to the "back" gesture. */
+    private fun keepEdges(ours: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val all = window.decorView
+        all.systemGestureExclusionRects = if (ours) listOf(Rect(0, 0, all.width, all.height)) else emptyList()
     }
 
     /** Asks for the fastest mode of the current resolution up to [limit] Hz. */

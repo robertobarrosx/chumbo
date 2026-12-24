@@ -34,6 +34,8 @@ Entre um tiro e outro há nove itens. Três deles só existem porque há duas pe
 
 Quem não quiser ou não puder disputar no toque troca tudo por sorteio em Opções, em **Disputas**. Ali também dá para tocar em vez de segurar e para deixar a contagem de cartuchos sempre à vista.
 
+Alguns celulares, como os da Xiaomi, capturam a tela com três dedos, e esse gesto pode cortar o toque no meio de uma disputa. Se as placas avisarem que o celular cortou o toque, desligue o gesto nas configurações do aparelho.
+
 Enquanto espera, bata no couro com o dedo. Não muda nada nas regras, mas quem está decidindo sente.
 
 ## Rodar pelo código

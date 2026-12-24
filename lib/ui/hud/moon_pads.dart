@@ -115,7 +115,8 @@ class MoonPads extends StatefulWidget {
   final bool bare;
 
   /// The side in [holding] had its first tap and waits for the second: it glows,
-  /// and stays in sight whatever else happens.
+  /// and stays in sight whatever else happens. When [bare] it makes way for the
+  /// barrel, smaller and off to its own side.
   final bool armed;
 
   /// 0 = left, 1 = right.
@@ -189,6 +190,11 @@ class _MoonPadsState extends State<MoonPads> {
                 curve: w.shown ? Pace.settle : Pace.leave,
                 builder: (context, v, _) {
                   double seen(bool here) => v * (here && _look.armed ? 1 : 1 - bare);
+                  Widget away(int side, Widget pad) => Transform.scale(
+                    scale: _look.armed && (held == side || one != null && (left == null || right == null)) ? 1 - .3 * bare : 1,
+                    alignment: side == 0 ? const Alignment(-.86, -1) : const Alignment(.86, -1),
+                    child: pad,
+                  );
                   return Transform.scale(
                     scale: .93 + .07 * v,
                     alignment: Alignment.topCenter,
@@ -198,10 +204,12 @@ class _MoonPadsState extends State<MoonPads> {
                         // Sunk for good, they are gone, and with them all they knew.
                         if (w.shown || v > 0)
                           if (left != null && right != null) ...[
-                            _pad(0, left, held == 0, held == 1, seen(held == 0)),
-                            _pad(1, right, held == 1, held == 0, seen(held == 1)),
-                          ] else if (one != null)
-                            _pad(null, one, held != null, false, seen(held != null)),
+                            away(0, _pad(0, left, held == 0, held == 1, seen(held == 0))),
+                            away(1, _pad(1, right, held == 1, held == 0, seen(held == 1))),
+                          ] else if (one != null) ...[
+                            _pad(null, one, held != null, false, v * (1 - bare)),
+                            if (_look.armed && bare > 0) away(1, _pad(1, one, true, false, v * bare)),
+                          ],
                       ],
                     ),
                   );

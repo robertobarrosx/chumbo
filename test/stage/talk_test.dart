@@ -52,6 +52,34 @@ void main() {
     expect(read, containsAll([Law.decor, Law.vira, Law.apagao]));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  for (final mode in GameMode.values) {
+    test('nobody talks over an aimed gun, and small talk needs a silence, in ${mode.name}', () async {
+      var aims = 0, lines = 0, talked = 0.0, all = 0.0;
+      for (var seed = 0; seed < 3; seed++) {
+        final s = Sim(mode, seed), d = s.d..play(first: 0);
+        var was = false, id = 0, ended = -9.0;
+        while (d.ending == null && s.t < 3600) {
+          await s.step();
+          final c = d.caption, aimed = d.aimedAt != null;
+          all += dt;
+          if (c != null && !c.rule) talked += dt;
+          if (aimed && !was) aims++;
+          was = aimed;
+          if (aimed) expect(c == null || c.rule, isTrue, reason: '"${c?.text}" at ${s.t.toStringAsFixed(1)}s, seed $seed');
+          if (c != null && c.id != id) {
+            id = c.id;
+            if (!c.rule) lines++;
+          }
+          if (c != null) ended = s.t;
+        }
+        expect(ended, greaterThan(0));
+      }
+      expect((aims > 10, lines > 10), (true, true), reason: '$aims aims, $lines lines');
+      // These hands decide within a second; people at a bid take ten.
+      expect(talked / all, lessThan(mode == GameMode.wager ? .52 : .45), reason: 'the table never shuts up: $lines lines');
+    }, timeout: const Timeout(Duration(minutes: 2)));
+  }
+
   test('in the wager nobody has to decide on top of words still burning', () async {
     var lines = 0;
     for (var seed = 0; seed < 6; seed++) {

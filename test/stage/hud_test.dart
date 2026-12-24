@@ -9,12 +9,16 @@ import 'package:chumbo/stage/choreography.dart';
 import 'package:chumbo/stage/director.dart';
 import 'package:chumbo/stage/hud.dart';
 import 'package:chumbo/stage/layout.dart';
+import 'package:chumbo/stage/actors.dart';
 import 'package:chumbo/stage/quick_draw.dart';
+import 'package:chumbo/stage/rope_tug.dart';
+import 'package:chumbo/stage/sticks_duel.dart';
 import 'package:chumbo/stage/stage.dart';
 import 'package:chumbo/ui/hud/bluff.dart';
 import 'package:chumbo/ui/hud/caption.dart';
 import 'package:chumbo/ui/hud/moon_pads.dart';
 import 'package:chumbo/ui/hud/question_card.dart';
+import 'package:chumbo/ui/hud/rule_strip.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
 import 'package:chumbo/ui/hud/wager.dart';
 import 'package:flutter/widgets.dart';
@@ -36,7 +40,7 @@ void main() {
 
   testWidgets('a tag on the tray does not make the caption start over', (tester) async {
     final d = await sit(tester, GameMode.bluff);
-    d.set(() => d.caption = (text: 'Honestidade custa vela nesta casa.', to: 0, id: 1));
+    d.set(() => d.caption = (text: 'Honestidade custa vela nesta casa.', to: 0, id: 1, rule: false));
     await tester.pump(const Duration(milliseconds: 400));
     final strip = tester.state(find.byType(CaptionStrip));
     d.set(() {
@@ -80,7 +84,7 @@ void main() {
     final d = await sit(tester, GameMode.wager);
     d.set(() {
       d.bidPlaque = (n: 2, by: 0);
-      d.caption = (text: 'Quem promete tanto ou sabe muito ou bebeu.', to: null, id: 1);
+      d.caption = (text: 'Quem promete tanto ou sabe muito ou bebeu.', to: null, id: 1, rule: false);
     });
     await tester.pump(const Duration(seconds: 2));
     final plaque = tester.getRect(find.byType(BidPlaque)), strips = find.byType(CaptionStrip);
@@ -94,7 +98,7 @@ void main() {
     final d = await sit(tester, GameMode.classic);
     d.set(() {
       d.count = (live: 1, total: 3);
-      d.caption = (text: 'Contem à vontade. A ordem eu não conto.', to: 0, id: 1);
+      d.caption = (text: 'Contem à vontade. A ordem eu não conto.', to: 0, id: 1, rule: false);
     });
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -107,7 +111,7 @@ void main() {
     expect(tester.getCenter(find.byType(CaptionStrip)), lies);
 
     // Something else to say comes up where it belongs.
-    d.set(() => d.caption = (text: 'Alguém tosse.', to: 0, id: 2));
+    d.set(() => d.caption = (text: 'Alguém tosse.', to: 0, id: 2, rule: false));
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -120,6 +124,48 @@ void main() {
     final s = Sim(mode, seed, setup: setup)..hands = false;
     await show(tester, SizedBox.fromSize(size: coreSize, child: Hud(s.d)));
     return s;
+  }
+
+  /// What the plate of each person tells them to do.
+  List<String?> orders(WidgetTester tester, Director d) => [
+    for (final p in const [0, 1]) tester.widgetList<SeatPlate>(find.byType(SeatPlate)).firstWhere((w) => w.name == d.names[p]).prompt,
+  ];
+
+  for (final it in const [Item.sticks, Item.rope]) {
+    testWidgets('when the phone takes the fingers away in ${it.name}, both sides read why', (tester) async {
+      final s = await table(tester, GameMode.classic), d = s.d..play(first: 0);
+      bool resting() => d.sticks?.state == SticksState.waiting || d.tug?.state == RopeState.grip;
+      bool going() => d.sticks?.state == SticksState.knocking || d.tug?.state == RopeState.pull;
+      Future<void> cut() async {
+        for (final p in const [0, 1]) {
+          d.fieldDown(p, 10 + p, bigMark, s.now);
+        }
+        await s.until(going);
+        await tester.pump();
+        expect(orders(tester, d), everyElement(isNot(contains('toque'))));
+        for (final p in const [0, 1]) {
+          d.fieldUp(10 + p, s.now, cancelled: true);
+        }
+        await tester.pump();
+      }
+
+      await s.until(() => d.open && d.phase == Phase.turn);
+      // The sticks need something to win on the other side.
+      for (final (p, one) in [(0, it), (1, Item.coin)]) {
+        d.match.items[p][0] = one;
+        s.stage.items[p][0] = ItemActor(one, slotPos(p, 0));
+      }
+      d
+        ..tapItem(0, 0)
+        ..useCard();
+      await s.until(resting);
+      await cut();
+      expect(orders(tester, d), [Rotulo.toqueCortado, Rotulo.toqueCortado]);
+      await cut();
+      expect(orders(tester, d), [Rotulo.toqueCortadoSorte, Rotulo.toqueCortadoSorte]);
+      await s.until(() => !d.contest);
+      await tester.pump(const Duration(seconds: 1));
+    });
   }
 
   testWidgets('no paper lies on the gun while it spins or points at somebody', (tester) async {
@@ -141,34 +187,122 @@ void main() {
         if (up < .1 || up > .1 + dt) continue;
         await tester.pump();
         for (final w in tester.widgetList<NarratorCaption>(find.byType(NarratorCaption))) {
-          if (w.text != null) expect(w.distance, 680, reason: '"${w.text}" at ${s.t.toStringAsFixed(1)}s, seed $seed');
+          if (w.text != null) expect(w.distance, greaterThan(600), reason: '"${w.text}" at ${s.t.toStringAsFixed(1)}s, seed $seed');
         }
       }
     }
     expect((spins > 3, shots > 20), (true, true), reason: '$spins spins, $shots shots');
   });
 
+  testWidgets('no paper lies on what somebody has on the tray, unless a law is being read', (tester) async {
+    var said = 0, tight = 0;
+    for (final (mode, seed) in const [(GameMode.classic, 4), (GameMode.chaos, 3), (GameMode.chaos, 9), (GameMode.wager, 2)]) {
+      final s = await table(tester, mode, seed: seed), d = s.d..play(first: 0);
+      s.hands = true;
+      while (d.ending == null && s.t < 300) {
+        for (var i = 0; i < 6; i++) {
+          await s.step();
+        }
+        if (d.caption == null || d.lawCard != null) continue;
+        await tester.pump(const Duration(milliseconds: 200));
+        final papers = tester.widgetList<NarratorCaption>(find.byType(NarratorCaption)).toList();
+        for (final (i, side) in const [1, 0].indexed) {
+          final w = papers[i], full = mode == GameMode.wager ? s.stage.slips[side].length > 4 : s.m.items[d.personAt(side)].skip(4).any((it) => it != null);
+          if (full) tight++;
+          if (w.text == null) continue;
+          said++;
+          if (w.distance > 600 || (w.also ?? 0) > 600) expect(full, isFalse, reason: '"${w.text}" on side $side at ${s.t.toStringAsFixed(1)}s of ${mode.name}');
+        }
+      }
+    }
+    expect((said > 60, tight > 10), (true, true), reason: '$said papers, $tight full trays');
+  });
+
+  testWidgets('a rule comes on paper, and what the table had to say about it waits', (tester) async {
+    final s = await table(tester, GameMode.classic), d = s.d..play(first: 0);
+    await s.until(() => d.phase == Phase.turn && d.open);
+    await s.run(6);
+    d.set(() => d.caption = null);
+    await s.step();
+    d
+      ..speak(Dito(Fala.ultimaVela, 'Com uma vela só, o rosto fica mais honesto.', null))
+      ..hint(Dica.cheio);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(CaptionStrip), findsNothing);
+    expect([for (final w in tester.widgetList<RuleStrip>(find.byType(RuleStrip))) w.text], [Dica.cheio.texto, Dica.cheio.texto]);
+    // Another one comes only when this one could be read, small talk not at all.
+    d
+      ..hint(Dica.serra, 0)
+      ..say(Fala.moeda);
+    await s.run(1.5);
+    expect(d.caption?.text, Dica.cheio.texto);
+    await s.run(1.7);
+    expect((d.caption?.text, d.caption?.to), (Dica.serra.texto, 0));
+    await s.run(6);
+    expect(d.caption, isNull);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('where the paper finds no room, the plate prints the rule', (tester) async {
+    final s = await table(tester, GameMode.classic), d = s.d..play(first: 0);
+    await s.until(() => d.phase == Phase.turn && d.open);
+    await s.run(6);
+    final me = d.asked;
+    d.set(() => d.match.items[me].fillRange(4, 8, Item.coin));
+    d.hint(Dica.serra);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(orders(tester, d)[me], Dica.serra.texto);
+    expect(orders(tester, d)[1 - me], isNot(Dica.serra.texto));
+    expect(find.byType(RuleStrip), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a touch on something to hold is told that it takes more', (tester) async {
+    final s = await table(tester, GameMode.classic), d = s.d..play(first: 0);
+    await s.until(() => d.phase == Phase.turn && d.open);
+    await s.run(6);
+    final me = d.asked;
+    for (var i = 0; i < 3; i++) {
+      d.padDown(me, 0);
+      await s.run(.1);
+      d.padUp(me);
+      await tester.pump();
+      expect(orders(tester, d)[me], Rotulo.fazSegurar, reason: 'time $i');
+      await s.run(2.2);
+      await tester.pump();
+      expect(orders(tester, d)[me], isNot(Rotulo.fazSegurar));
+    }
+    // Whoever waits is pointed to the button that hurries the other.
+    await s.run(26);
+    await tester.pump();
+    expect(orders(tester, d)[1 - me], Rotulo.fazCobrar);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('no card is long enough to reach the flames', () {
+    expect(QuestionCard.origin.dy + QuestionCard.size.height, lessThanOrEqualTo(tableCenter.dy + 759));
+  });
+
   testWidgets('through the draw each plate says what its person has to do', (tester) async {
     final s = await table(tester, GameMode.classic), d = s.d..play();
-    List<String?> orders() => [
-      for (final p in const [0, 1]) tester.widgetList<SeatPlate>(find.byType(SeatPlate)).firstWhere((w) => w.name == d.names[p]).prompt,
-    ];
     await s.until(() => d.draw != null);
     await tester.pump();
-    expect(orders(), [Rotulo.fazMarca, Rotulo.fazMarca]);
+    expect(orders(tester, d), [Rotulo.fazMarca, Rotulo.fazMarca]);
     d.thumbDown(0, s.now);
     await tester.pump();
-    expect(orders(), [Rotulo.fazEsperarMarca, Rotulo.fazMarca]);
+    expect(orders(tester, d), [Rotulo.fazEsperarMarca, Rotulo.fazMarca]);
     d.thumbDown(1, s.now);
     await s.until(() => d.draw!.state == DrawState.steady);
     await tester.pump();
-    expect(orders(), [Rotulo.fazSoltar, Rotulo.fazSoltar]);
+    expect(orders(tester, d), [Rotulo.fazSoltar, Rotulo.fazSoltar]);
     await s.until(() => d.draw!.state == DrawState.signal);
     // However long it takes them, the order stands.
     for (var i = 0; i < 4; i++) {
       await s.run(2);
       await tester.pump();
-      expect(orders(), [Rotulo.fazSoltarJa, Rotulo.fazSoltarJa]);
+      expect(orders(tester, d), [Rotulo.fazSoltarJa, Rotulo.fazSoltarJa]);
     }
     d.thumbUp(1, s.now);
     d.thumbUp(0, s.now + const Duration(milliseconds: 90));
@@ -202,10 +336,7 @@ void main() {
     final s = await table(tester, GameMode.chaos), d = s.d..play(first: 0);
     await s.until(() => d.phase == Phase.turn && d.open);
     String? order() => tester.widgetList<SeatPlate>(find.byType(SeatPlate)).firstWhere((w) => w.name == d.names[d.asked]).prompt;
-    d.set(() {
-      s.m.law = null;
-      d.seats[d.asked].hint = null;
-    });
+    d.set(() => s.m.law = null);
     await tester.pump();
     expect(order(), isIn([Rotulo.fazAtirar, Rotulo.fazSoAtirar]));
     d.set(() => s.m.law = Law.garrafa);

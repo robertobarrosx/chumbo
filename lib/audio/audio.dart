@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_soloud/flutter_soloud.dart';
 
+/// Where people are, as far as the music is concerned.
+enum _Scene { silence, menu, table }
+
 /// Every sound of the game. Never throws: without a working audio device the
-/// game simply stays silent.
+/// game simply stays silent, and a sound that is late comes in when it arrives.
 class GameAudio {
   static const effects = [
     'shot', 'shot_sawed', 'click_empty', 'rack_back', 'rack_fwd', 'shell_insert', 'shell_drop', 'shells_reveal', //
@@ -40,7 +44,15 @@ class GameAudio {
 
   /// Loops that lie under one scene.
   static const beds = ['fuse_loop', 'sticks_wait', 'rope_creak', 'blind_hush'];
-  static const loops = ['music_menu', 'music_table', 'music_tension', 'amb_room', ...beds];
+
+  /// Loops that are always at hand. The music of a table comes when somebody
+  /// chooses it: see [prepare].
+  static const loops = ['music_menu', 'amb_room', ...beds];
+
+  /// Every table has its own music, in three parts as long as each other and
+  /// always in step: `a` and `b` take turns, and `t` is the tension over them.
+  /// These are the seconds in one bar, for they change places at a barline.
+  static const bars = {'classic': 157500 / 44100, 'quick': 157500 / 44100, 'bluff': 157500 / 44100, 'chaos': 157500 / 44100, 'wager': 157500 / 44100};
 
   final _so = SoLoud.instance;
   final _rng = Random();
@@ -49,31 +61,52 @@ class GameAudio {
   final _level = <String, double>{};
   final _last = <String, int>{};
   bool _ready = false, _sound = true, _music = true;
-  double _tension = 0;
   Timer? _clearEars;
 
+  /// What should be heard now, whether or not it can be already.
+  _Scene _scene = _Scene.silence;
+  String? _mode;
+  double _tension = 0;
+  bool _hushed = false;
+
+  /// Sounds on their way here.
+  final _coming = <String>{};
+
+  /// Completes when everything there is to load has come or failed. Nobody has
+  /// to wait for it: whatever is ready already sounds.
   Future<void> init() async {
     try {
       await _so.init(bufferSize: kIsWeb ? 2048 : 1024);
       _so.setMaxActiveVoiceCount(32);
-      await Future.wait([
-        for (final n in {...effects, for (final t in takes.values) ...t, ...loops}) _load(n),
-      ]);
-      _ready = true;
     } catch (e) {
-      debugPrint('CHUMBO audio off: $e');
+      return debugPrint('CHUMBO audio off: $e');
     }
+    _ready = true;
+    await Future.wait([
+      for (final n in {...effects, for (final t in takes.values) ...t, ...loops, ..._parts}) _load(n),
+    ]);
   }
 
   Future<void> _load(String n) async {
+    if (_src.containsKey(n) || !_coming.add(n)) return;
+    final loop = n.startsWith('music') || loops.contains(n);
     try {
-      final s = await _so.loadAsset('assets/audio/$n.ogg');
-      // Music gets a low-pass that the blast closes: ringing ears.
-      if (!kIsWeb && loops.contains(n)) s.filters.biquadResonantFilter.activate();
+      final AudioSource s;
+      if (loop) {
+        // The long ones are kept as they are and decoded while they play.
+        final data = await rootBundle.load('assets/audio/$n.ogg');
+        s = await _so.loadMem('$n.ogg', data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), mode: LoadMode.disk);
+        // The blast closes a low-pass over them: ringing ears.
+        if (!kIsWeb) s.filters.biquadResonantFilter.activate();
+      } else {
+        s = await _so.loadAsset('assets/audio/$n.ogg');
+      }
       _src[n] = s;
     } catch (e) {
       debugPrint('CHUMBO sound $n: $e');
     }
+    _coming.remove(n);
+    if (loop) _guard(() => _mix(1.5));
   }
 
   void configure({required bool sound, required bool music}) {
@@ -130,13 +163,17 @@ class GameAudio {
 
   bool _alive(String n) => _loop[n] != null && _so.getIsValidVoiceHandle(_loop[n]!);
 
+  /// Puts a loop at its beginning, silent and still.
   void _start(String n) {
     final s = _src[n];
     if (s == null || _alive(n)) return;
     final h = _so.play(s, volume: 0, looping: true, paused: true);
     // With every voice taken there may be none for it: the next call tries again.
     if (!_so.getIsValidVoiceHandle(h)) return;
-    _so.setProtectVoice(h, true);
+    _so
+      ..setProtectVoice(h, true)
+      // One that nobody hears goes on all the same, in step with the others.
+      ..setInaudibleBehavior(h, true, false);
     _loop[n] = h;
     _level[n] = 0;
     if (!kIsWeb) {
@@ -144,6 +181,20 @@ class GameAudio {
         ..wet(soundHandle: h).value = 0
         ..resonance(soundHandle: h).value = .8;
     }
+  }
+
+  /// Stops or lets go several loops on the same sample.
+  void _hold(Iterable<String> names, bool still) {
+    final voices = [
+      for (final n in names)
+        if (_alive(n)) _loop[n]!,
+    ];
+    if (voices.isEmpty) return;
+    final all = _so.createVoiceGroup();
+    _so
+      ..addVoicesToGroup(all, voices)
+      ..setPause(all, still)
+      ..destroyVoiceGroup(all);
   }
 
   void _fade(String n, double to, double seconds) {
@@ -165,45 +216,122 @@ class GameAudio {
     }
   }
 
-  void menuMusic() => _guard(() {
-    for (final n in ['music_menu', 'amb_room']) {
-      _start(n);
-      if (_loop[n] case final h?) _so.setPause(h, false);
-    }
-    _fade('music_menu', .55, 2);
-    _fade('amb_room', .5, 2);
-    _fade('music_table', 0, 1.2);
-    _fade('music_tension', 0, 1.2);
-  });
+  // ------------------------------------------------------------- music
 
-  void tableMusic() => _guard(() {
-    // Both layers start together and stay in sync; tension is only a fader.
-    const layers = ['music_table', 'music_tension'];
-    if (!layers.every(_alive)) {
-      for (final n in layers) {
+  /// The three parts of the music of the table, once somebody has chosen it.
+  List<String> get _parts => [
+    if (_mode case final m?) ...['music_${m}_a', 'music_${m}_b', 'music_${m}_t'],
+  ];
+
+  /// How loud each loop should be right now, the [beds] apart. One that is not
+  /// here has no business playing.
+  Map<String, double> get _levels {
+    final base = _hushed ? .10 : .46 * (1 - _tension * .35);
+    return switch (_scene) {
+      _Scene.silence => const {},
+      _Scene.menu => const {'music_menu': .55, 'amb_room': .5},
+      _Scene.table => {
+        'music_${_mode}_a': _second ? 0 : base,
+        'music_${_mode}_b': _second ? base : 0,
+        'music_${_mode}_t': (_hushed ? .10 : .60) * _tension,
+        'amb_room': _hushed ? .35 : .7,
+      },
+    };
+  }
+
+  /// Brings every loop to where it should be, in so many [seconds], starting
+  /// whichever is missing and stopping whichever is over.
+  void _mix(double seconds) {
+    final want = _levels, parts = _parts;
+    for (final n in const ['music_menu', 'amb_room']) {
+      if (want.containsKey(n)) _wake([n]);
+    }
+    // The three parts start together or not at all.
+    if (_scene == _Scene.table && parts.every(_src.containsKey) && !parts.every(_alive)) {
+      for (final n in parts) {
         if (_alive(n)) _so.stop(_loop[n]!).ignore();
         _loop.remove(n);
       }
+      _wake(parts);
+      _at = 0;
+      _sinceTurn = 0;
+      _conductor ??= Timer.periodic(const Duration(milliseconds: _beatMs), (_) => _guard(_conduct));
     }
-    for (final n in [...layers, 'amb_room']) {
-      _start(n);
+    for (final n in _loop.keys.toList()) {
+      if (beds.contains(n)) continue;
+      if (want[n] case final to?) {
+        if (_level[n] != to) _fade(n, to, seconds);
+      } else if (_loop.remove(n) case final h?) {
+        _so.fadeVolume(h, 0, _d(seconds), thenStop: true);
+      }
     }
-    for (final n in [...layers, 'amb_room']) {
-      if (_loop[n] case final h?) _so.setPause(h, false);
-    }
-    _fade('music_menu', 0, 1.5);
-    _fade('amb_room', .7, 1);
-    _tension = -1;
-    tension(0);
-  });
+  }
+
+  void _wake(List<String> names) {
+    names.forEach(_start);
+    _hold(names, false);
+  }
+
+  void menuMusic() {
+    _scene = _Scene.menu;
+    _conductor?.cancel();
+    _conductor = null;
+    _guard(() => _mix(2));
+  }
+
+  /// The music of [mode], from its beginning unless it is on already.
+  void tableMusic(String mode) {
+    _scene = _Scene.table;
+    _tension = 0;
+    _hushed = false;
+    prepare(mode);
+    _guard(() => _mix(1.5));
+  }
+
+  /// Brings the music of [mode] to hand, and lets go of any other. A table that
+  /// is known beforehand does not start in silence.
+  void prepare(String mode) {
+    _mode = mode;
+    _guard(() {
+      final parts = _parts;
+      for (final n in _src.keys.where((n) => n.startsWith('music') && !loops.contains(n) && !parts.contains(n)).toList()) {
+        _loop.remove(n);
+        _so.disposeSource(_src.remove(n)!, fadeOut: const Duration(milliseconds: 600)).ignore();
+      }
+      parts.forEach(_load);
+    });
+  }
+
+  // Which of the two parts is on, and what makes them change places.
+  static const _beatMs = 200;
+  Timer? _conductor;
+  bool _second = false, _turnPage = false;
+  double _at = 0, _sinceTurn = 0;
+
+  /// A new round: the other part takes over at the next barline.
+  void turnPage() => _turnPage = true;
+
+  /// Keeps time for the two parts. No part is heard three times over.
+  void _conduct() {
+    final first = _loop[_parts.first];
+    if (first == null || !_so.getIsValidVoiceHandle(first) || _so.getPause(first)) return;
+    final bar = bars[_mode] ?? 3.5, at = _so.getPosition(first).inMicroseconds / 1e6;
+    final again = at < _at - bar, barline = again || (at / bar).floor() != (_at / bar).floor();
+    _sinceTurn += _beatMs / 1000;
+    _at = at;
+    if (!(again && _sinceTurn > bar * 6 || barline && _turnPage)) return;
+    _turnPage = false;
+    _second = !_second;
+    _sinceTurn = 0;
+    _mix(bar * .9);
+  }
 
   /// 0 calm table .. 1 last candle.
-  void tension(double v) => _guard(() {
+  void tension(double v) {
     if ((v - _tension).abs() < .02) return;
     _tension = v;
-    _fade('music_table', .46 * (1 - v * .35), 1.6);
-    _fade('music_tension', .60 * v, 1.6);
-  });
+    _guard(() => _mix(1.6));
+  }
 
   /// The hiss of a burning fuse.
   void fuse(bool on) => bed('fuse_loop', on ? .5 : 0, t: on ? .12 : .18);
@@ -225,12 +353,11 @@ class GameAudio {
   }
 
   /// Pulls the music down for a held breath, or back up.
-  void hush(bool on) => _guard(() {
-    final t = max(_tension, 0.0);
-    _fade('music_table', on ? .10 : .46 * (1 - t * .35), on ? .35 : 1.2);
-    _fade('music_tension', on ? .10 * t : .60 * t, on ? .35 : 1.2);
-    _fade('amb_room', on ? .35 : .7, .35);
-  });
+  void hush(bool on) {
+    if (on == _hushed) return;
+    _hushed = on;
+    _guard(() => _mix(on ? .35 : 1.2));
+  }
 
   /// Blast deafness: everything but the gun goes under water, then clears.
   void deafen() => _guard(() {
@@ -255,8 +382,6 @@ class GameAudio {
   /// App in background.
   void suspend(bool on) => _guard(() {
     _so.fadeGlobalVolume(on ? 0 : 1, _d(on ? .1 : .5));
-    for (final n in _loop.keys.where(_alive)) {
-      _so.setPause(_loop[n]!, on);
-    }
+    _hold(_loop.keys, on);
   });
 }

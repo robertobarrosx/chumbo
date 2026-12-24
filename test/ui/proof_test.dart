@@ -6,16 +6,19 @@ import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/hud.dart' show Choices;
 import 'package:chumbo/stage/layout.dart' show handMarkRadius, midMarkRadius;
 import 'package:chumbo/ui/hud/bluff.dart';
+import 'package:chumbo/ui/hud/caption.dart';
 import 'package:chumbo/ui/hud/item_card.dart';
 import 'package:chumbo/ui/hud/law_card.dart';
 import 'package:chumbo/ui/hud/moon_pads.dart';
 import 'package:chumbo/ui/hud/peek_pad.dart';
 import 'package:chumbo/ui/hud/question_card.dart';
+import 'package:chumbo/ui/hud/rule_strip.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
 import 'package:chumbo/ui/hud/seat_result.dart';
 import 'package:chumbo/ui/hud/shell_count.dart';
 import 'package:chumbo/ui/hud/thumb_mark.dart';
 import 'package:chumbo/ui/hud/wager.dart';
+import 'package:chumbo/ui/icons.dart';
 import 'package:chumbo/ui/screens/seats_screen.dart' show RulesMat;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -117,12 +120,19 @@ void main() {
     return proof(tester, 'proof_questions', 1880, 1700, [for (var i = 0; i < 16; i++) (QuestionCard.size, QuestionCard(all[(i * (all.length - 1) / 15).round()]))]);
   });
 
-  testWidgets('small pieces', (tester) => proof(tester, 'proof_small', 1920, 2640, [
+  testWidgets('rules', (tester) => proof(tester, 'proof_rules', 1500, 1750, [
+    for (final d in Dica.values) (RuleStrip.sizeFor(d.texto), RuleStrip(d.texto)),
+    (CaptionStrip.sizeFor(Dica.cheio.texto), CaptionStrip(text: Dica.cheio.texto, instant: true)),
+    (const Size(100, 100), const GlyphIcon(Glyph.point, size: 100, color: Color(0xFFF6E7C6))),
+    (const Size(300, 300), const GlyphIcon(Glyph.point, size: 300, color: Color(0xFFF6E7C6))),
+  ]));
+
+  testWidgets('small pieces', (tester) => proof(tester, 'proof_small', 1920, 3560, [
     for (final (hint, state) in [
-      (null, Rotulo.vezDe(longB)), (Rotulo.fazAtirar, Rotulo.suaVez), (Rotulo.fazEsperar, Rotulo.vezDe(longB)), (Rotulo.fazPuxar, Rotulo.faltam(3)), (Rotulo.fazEspiar, 'Espie'), (Rotulo.naoEhSuaVez, Rotulo.vezDe(longB)), (Rotulo.fazCarregar, 'Você carrega'), (Rotulo.fazContar, Rotulo.vezDe(longB)), //
+      (null, Rotulo.vezDe(longB)), (Rotulo.fazAtirar, Rotulo.suaVez), (Rotulo.fazEsperar, Rotulo.vezDe(longB)), (Rotulo.fazPuxar, Rotulo.faltam(3)), (Rotulo.fazEspiar, 'Espie'), (Rotulo.naoEhSuaVez, Rotulo.vezDe(longB)), (Rotulo.fazTrocar, 'Você carrega'), (Rotulo.fazContar, Rotulo.vezDe(longB)), //
       (Dica.carga.texto, Rotulo.suaVez), (Dica.moeda.texto, Rotulo.suaVez), (Dica.soltou.texto, Rotulo.suaVez), (Rotulo.fazResponder, Rotulo.suaVez), //
     ])
-      (SeatPlate.size, SeatPlate(name: longA, mood: SeatMood.active, state: state, prompt: hint)),
+      for (final mood in [SeatMood.active, SeatMood.waiting]) (SeatPlate.size, SeatPlate(name: longA, mood: mood, state: state, prompt: hint)),
     for (var n = 1; n <= 8; n++) (PeekPad.box.size, PeepBox(open: true, known: [for (var i = 1; i <= n; i++) (i, i % 3 == 2 ? Shell.live : Shell.blank)], hint: '')),
     (PeekPad.box.size, const PeepBox(open: false, known: [], hint: 'Cubra com a mão')),
     for (final lied in [true, false]) (VerdictTag.size, VerdictTag(lied: lied)),

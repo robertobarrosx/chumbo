@@ -1,4 +1,5 @@
 import 'package:chumbo/content/rotulos.dart';
+import 'package:chumbo/ui/core_space.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
 import 'package:chumbo/ui/worked.dart';
 import 'package:flutter/widgets.dart';
@@ -67,6 +68,33 @@ void main() {
     await settle(tester, 400);
     expect(said(tester).$1, {Rotulo.suaVez});
     expect(said(tester).$2, 1);
+  });
+
+  testWidgets('whoever waits reads the plate as well as whoever plays, in the worst light', (tester) async {
+    await prepare(tester, physical: SeatPlate.size, dpr: 1);
+    for (final mood in SeatMood.values) {
+      final on = mood == SeatMood.active || mood == SeatMood.winner;
+      for (final k in const [1.0, .88]) {
+        await tester.pumpWidget(const SizedBox());
+        await show(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: CoreSpace(
+              pixelRatio: 1,
+              light: Color.from(alpha: 1, red: k, green: k * .96, blue: k * .9),
+              child: SizedBox.fromSize(size: SeatPlate.size, child: SeatPlate(name: name, mood: mood, state: Rotulo.suaVez, prompt: Rotulo.fazEsperar)),
+            ),
+          ),
+        );
+        await settle(tester, 600);
+        final shot = await pixels(tester);
+        for (final text in [name, Rotulo.fazEsperar]) {
+          final box = onScreen(find.byWidgetPredicate((w) => w is WorkedText && w.text == text).evaluate().single.renderObject! as RenderBox);
+          expect(shot.contrast(box, pale: !on), greaterThan(4.5), reason: '"$text", ${mood.name} at $k');
+        }
+      }
+    }
   });
 
   testWidgets('no order touches the divider or the screw', (tester) async {

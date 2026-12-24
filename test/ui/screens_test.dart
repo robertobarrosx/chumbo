@@ -65,6 +65,24 @@ void main() {
     expect(names, hasLength(1));
   });
 
+  testWidgets('hiding the keyboard keeps the name and puts the plate back', (tester) async {
+    await prepare(tester, sharp: false);
+    final names = <(int, String)>[];
+    final seats = SeatsScreen(names: const ['Brasa', 'Cinza'], mode: GameMode.classic, onName: (p, n) => names.add((p, n)), onShuffle: nop, onStart: nop, onBack: nop);
+    await show(tester, seats);
+    await run(tester, 1500);
+    await tester.tapAt(const Offset(200, 880));
+    await run(tester, 700);
+    await show(tester, seats, keyboard: const EdgeInsets.only(bottom: 320));
+    await run(tester, 300);
+    await tester.enterText(find.byType(EditableText), 'Bia');
+    expect(names, isEmpty);
+    await show(tester, seats);
+    await run(tester, 700);
+    expect(names, [(0, 'Bia')]);
+    expect(find.byType(EditableText), findsNothing);
+  });
+
   testWidgets('every option changes its own field', (tester) async {
     await prepare(tester, sharp: false);
     var v = const OptionsData();

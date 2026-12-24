@@ -67,7 +67,10 @@ class SticksDuel {
   void _go(SticksState s) {
     state = s;
     t = _both = 0;
-    if (s == SticksState.knocking) knocks = 0;
+    if (s == SticksState.knocking) {
+      knocks = 0;
+      cut = false;
+    }
     if (s == SticksState.luck) {
       for (final p in [0, 1]) {
         shown[p] = 1 + rng.nextInt(2);
@@ -83,9 +86,15 @@ class SticksDuel {
     if (_down.remove(id) case final f?) _gone.add(f..up = when);
   }
 
+  /// The system took fingers away since the last knock: some phones do it when
+  /// three of them rest on the glass, and whoever loses them should know why.
+  bool cut = false;
+
   /// The system took a finger away: nobody is punished, and it starts over.
   void cancel(int id) {
-    if (_down.remove(id) != null) _again();
+    if (_down.remove(id) == null) return;
+    cut = true;
+    _again();
   }
 
   /// The app went away in the middle of it.

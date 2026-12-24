@@ -44,6 +44,7 @@ enum Glyph {
   book,
   gear,
   tally,
+  point,
 }
 
 /// [Path.combine] whose holes stay holes: the web engine forgets that the
@@ -505,6 +506,31 @@ Path _draw(Glyph g) {
         all = union(all, polygon([x - lean, 8, x + 6, 46, x + lean, 94, x - 6, 50]));
       }
       p.addPath(union(all, polygon([0, 76, 44, 44, 98, 22, 52, 58])), Offset.zero);
+    case Glyph.point:
+      // The pointing hand of old notices, cuff and all.
+      final hand = Path()
+        ..moveTo(25, 35)
+        ..cubicTo(33, 32, 35, 22, 44, 21)
+        ..cubicTo(51, 20, 56, 25, 61, 29)
+        ..lineTo(91, 29)
+        ..cubicTo(100, 29, 100, 43, 91, 43)
+        ..lineTo(68, 43)
+        ..cubicTo(77, 43, 77, 55, 68, 55)
+        ..cubicTo(75, 55, 75, 66, 65, 66)
+        ..cubicTo(71, 66, 70, 77, 60, 77)
+        ..lineTo(47, 77)
+        ..cubicTo(37, 77, 32, 70, 25, 68)
+        ..close();
+      final folds = Path()
+        ..addPolygon(const [Offset(41, 41), Offset(52, 40.4), Offset(68, 41.4), Offset(68, 44.4), Offset(52, 44)], true)
+        ..addPolygon(const [Offset(49, 55), Offset(60, 53.4), Offset(70, 53.6), Offset(70, 56.6), Offset(60, 56.8)], true)
+        ..addPolygon(const [Offset(49, 66), Offset(59, 64.4), Offset(67, 64.6), Offset(67, 67.6), Offset(59, 67.8)], true)
+        ..addPolygon(const [Offset(40, 33), Offset(50, 29.4), Offset(61, 27.6), Offset(63, 30.6), Offset(51, 32.6)], true);
+      p.addPath(pathOp(PathOperation.difference, hand, folds), Offset.zero);
+      p.addRRect(RRect.fromLTRBR(2, 27, 20, 76, const Radius.circular(4)));
+      for (final y in const [40.0, 51.5, 63.0]) {
+        circle(11, y, 2.8);
+      }
   }
   return p;
 }

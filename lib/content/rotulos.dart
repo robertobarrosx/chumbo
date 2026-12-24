@@ -45,6 +45,9 @@ abstract final class Rotulo {
 
   // Saque
   static const segure = 'SEGURE';
+
+  /// No anel, no lugar de [segure], assim que o clarão vem.
+  static const solte = 'SOLTE';
   static const soltemNoClarao = 'SOLTEM NO CLARÃO';
   static const umDedoSo = 'UM DEDO SÓ';
   static const queimou = 'QUEIMOU';
@@ -157,7 +160,10 @@ abstract final class Rotulo {
 
   // Quem espera cobra quem demora
   static const cobrar = 'COBRAR';
-  static const cobrarDetalhe = 'Acende um pavio de $claimFuseSeconds segundos';
+  static const cobrarDetalhe = 'Segure: pavio de $claimFuseSeconds segundos';
+
+  /// Com [tocarParaAtirar] ligado.
+  static const cobrarToque = 'Toque: pavio de $claimFuseSeconds segundos';
 
   // Olho no Olho
   static const ehCheio = 'É CHEIO';
@@ -220,10 +226,21 @@ abstract final class Rotulo {
   /// Depois do primeiro toque, seja tiro, palavra ou lance.
   static const fazConfirmar = 'Toque de novo para confirmar';
 
+  /// Quem tocou de leve num botão de segurar.
+  static const fazSegurar = 'Segure até o fim';
+
   /// Com o cartão de um item aberto diante de quem decide.
   static const fazGuardar = 'Toque fora para guardar';
   static const fazEsperar = 'Olhe para a pessoa, não para a tela';
-  static const fazCarregar = 'Toque no olho troca, segurar mostra';
+
+  /// Para quem espera, quando [cobrar] aparece.
+  static const fazCobrar = 'Demora? Segure COBRAR';
+  static const fazCobrarToque = 'Demora? Toque em COBRAR';
+
+  /// Quem carrega, um passo de cada vez: ver, trocar, dar a palavra.
+  static const fazVer = 'Segure o olho para ver';
+  static const fazTrocar = 'Toque no olho troca o cartucho';
+  static const fazDizer = 'Diga cheio ou vazio';
   static const fazVigiar = 'Vigie a mão de quem carrega';
   static const fazPerguntar = 'Leia a pergunta em voz alta';
   static const fazDecidir = 'Olhe bem. Encare ou devolva';
@@ -254,6 +271,12 @@ abstract final class Rotulo {
 
   /// O mesmo, no meio de Palitinho, Corda ou Venda.
   static const pausaDepoisDaDisputa = 'A pausa vem depois da disputa';
+
+  /// Nos dois lados, no meio de Palitinho ou Corda: o sistema do celular tirou os
+  /// dedos da tela, como faz quem captura a tela com três deles. A disputa recomeça
+  /// uma vez; na segunda, sai por sorteio.
+  static const toqueCortado = 'O celular cortou o toque. De novo';
+  static const toqueCortadoSorte = 'O toque caiu outra vez. Vai na sorte';
   static const voltarAoJogo = 'Voltar ao jogo';
   static const retomar = 'Dois polegares para voltar';
   static const recomecar = 'Recomeçar a partida';
@@ -357,14 +380,12 @@ const comoJogar = <Cartao>[
   ),
 ];
 
-/// Dicas da primeira partida, com até oito palavras. Cada uma aparece uma única
-/// vez, no momento do seu comentário. Guarde as já vistas por [Enum.name].
+/// Regras da primeira partida, com até oito palavras. Cada uma sai impressa no
+/// papel da Mesa uma única vez, no momento do seu comentário, e a piada espera.
+/// Guarde as já vistas por [Enum.name].
 enum Dica {
   /// Primeira carga à mostra: um cheio e dois vazios.
   carga('Contem agora. A arma embaralha.'),
-
-  /// Primeira jogada.
-  segurar('Segure em quem vai levar o tiro.'),
 
   /// Para quem espera a decisão de rival pela primeira vez: tocar no couro da
   /// roleta bate na mesa, treme as chamas e não muda nada nas regras.
@@ -372,10 +393,10 @@ enum Dica {
 
   /// Primeira vez que alguém soltou antes do disparo.
   soltou('Soltou, cancelou.'),
-  vazioEmSi('Vazio em você: jogue de novo.'),
-  vazioNoRival('Vazio do outro lado: a vez passa.'),
 
-  /// Primeira vela apagada, no lado de quem levou.
+  /// Estas três valem para as duas pessoas, e saem nos dois lados.
+  vazioEmSi('Vazio em si: a vez continua.'),
+  vazioNoRival('Vazio em rival: a vez passa.'),
   cheio('Cheio apaga vela. Sem velas, acabou.'),
 
   /// Primeiros itens na bandeja.

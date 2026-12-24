@@ -59,7 +59,10 @@ mixin Wager on Bluff {
     var at = 0;
     while (match.phase == MatchPhase.pull) {
       final m = await ask(Phase.pull, brave, fuse: match.fuseSeconds.toDouble());
-      if (m is TimeUp) await show.whip(side);
+      if (m is TimeUp) {
+        _hush();
+        await show.whip(side);
+      }
       r = match.pull();
       show.rest = aimAngle(side);
       if (r.shell == Shell.live) {
@@ -99,7 +102,7 @@ mixin Wager on Bluff {
   /// Each person learns one position, both at the same time, or one after the
   /// other when they sit side by side.
   Future<void> _bothLook() async {
-    say(Fala.espiaDupla, hold: 2.4);
+    if (_auctions++ == 0 || rng.nextBool()) say(Fala.espiaDupla, hold: 2.4);
     for (final s in seats) {
       s.looked = false;
       _seen[seats.indexOf(s)] = 0;
@@ -112,6 +115,9 @@ mixin Wager on Bluff {
     lookingAlone = null;
   }
 
+  /// How many times both have looked at the slips of this match.
+  int _auctions = 0;
+
   /// Side by side, only this person may look now.
   int? lookingAlone;
   final _seen = [0.0, 0.0];
@@ -122,7 +128,7 @@ mixin Wager on Bluff {
   Future<void> _raise(int who, int n, {bool late = false}) async {
     // Not every bid is worth a word, but the ones that are get read: there is
     // no room for the paper once the other person has something to decide.
-    final worth = late || match.bid == 0 || n == match.maxBid || rng.nextBool();
+    final worth = late || n == match.maxBid || rng.nextDouble() < (match.bid == 0 ? .6 : .4);
     match.raise(n);
     set(() => bidPlaque = (n: n, by: who));
     audio.play('chips', vol: .7 + n * .05, rate: 1 + n * .02);
