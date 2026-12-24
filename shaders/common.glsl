@@ -1,0 +1,36 @@
+#include <flutter/runtime_effect.glsl>
+precision highp float;
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm3(vec2 p) {
+  float v = 0.5 * vnoise(p); p = p * 2.03 + 17.1;
+  v += 0.25 * vnoise(p); p = p * 2.01 + 9.2;
+  return v + 0.125 * vnoise(p);
+}
+vec3 toLinear(vec3 c) { return c * (c * (c * 0.305306 + 0.682171) + 0.012523); }
+
+// Scene-linear to display. Every lit surface goes through this exact curve, so
+// separately drawn sprites stay in the same photographic world as the table.
+vec3 develop(vec3 x) {
+  x = max(x, 0.0);
+  // Bleed very bright channels into the others, as film does: fire goes white.
+  float peak = max(x.r, max(x.g, x.b));
+  x += max(peak - 1.6, 0.0) * vec3(0.10, 0.075, 0.05);
+  vec3 y = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  y = pow(y, vec3(1.0 / 2.2));
+  float l = dot(y, vec3(0.299, 0.587, 0.114));
+  // Teal in the shadows, amber in the highlights.
+  y += (1.0 - smoothstep(0.0, 0.42, l)) * vec3(-0.006, 0.004, 0.012);
+  y = mix(vec3(l), y, 1.08);
+  return clamp(y, 0.0, 1.0);
+}

@@ -1,0 +1,222 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import '../../content/modos.dart';
+import '../../content/rotulos.dart';
+import '../../game/rules.dart';
+import '../bakery.dart';
+import '../buttons.dart';
+import '../core_space.dart';
+import '../deck.dart';
+import '../icons.dart';
+import '../lettering.dart';
+import '../mode_emblems.dart';
+import '../motion.dart';
+import '../ornaments.dart';
+import '../surfaces.dart';
+import '../theme.dart';
+import 'shared.dart';
+
+/// Order of the posters: the duel first, then from the quickest to learn.
+const modeOrder = [GameMode.classic, GameMode.quick, GameMode.bluff, GameMode.chaos, GameMode.wager];
+
+/// Five posters, one for each way to play. Transparent over the room; works
+/// upside down too (see [Flipped]) for whoever lost and chooses the next one.
+class ModeScreen extends StatelessWidget {
+  final GameMode selected;
+  final ValueChanged<GameMode> onSelect;
+  final void Function(GameMode mode) onConfirm;
+  final VoidCallback onBack;
+
+  /// Takes the place of the title: "Cinza escolhe".
+  final String? chooser;
+  const ModeScreen({super.key, required this.selected, required this.onSelect, required this.onConfirm, required this.onBack, this.chooser});
+
+  @override
+  Widget build(BuildContext context) => CoreFit(
+    builder: (context, core) {
+      final top = core.safe.top + 30, floor = core.height - core.safe.bottom - 44 - 76 * core.tall;
+      final confirm = floor - 186, belt = confirm - 34 - Belt.height, under = top + ScreenHead.height + 26;
+      final h = math.min(1330.0, belt - 40 - under), at = under + (belt - 40 - under - h) * .5, i = modeOrder.indexOf(selected);
+      return Stack(
+        children: [
+          Positioned(left: core.left, width: 1000, top: top, child: ScreenHead(title: chooser ?? Rotulo.modos, onBack: onBack)),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: at,
+            height: h,
+            child: Entrance(
+              distance: 260,
+              child: Deck(
+                count: modeOrder.length,
+                index: i,
+                card: Size(760, h),
+                onIndex: (i) => onSelect(modeOrder[i]),
+                builder: (context, i) => ModePoster(modeOrder[i]),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: belt,
+            child: Entrance(order: 3, child: Center(child: Belt(count: modeOrder.length, index: i, onIndex: (i) => onSelect(modeOrder[i])))),
+          ),
+          Positioned(
+            left: core.left + 200,
+            width: 600,
+            top: confirm,
+            child: Entrance(
+              order: 4,
+              child: PlateButton(label: Rotulo.confirmar.toUpperCase(), onTap: () => onConfirm(selected), height: 172, sweep: true, grand: true),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// Where things go on a bill. The words come first: the longest of the five has
+/// to end above the wax, and all the bills share the same lines so nothing jumps
+/// from one to the next. The picture takes what is left.
+class BillPlan {
+  /// Radius of the seal; the blob never spills further than [_spill] times it.
+  static const wax = 84.0, _spill = 1.1;
+  final Size size;
+  late final Offset seal;
+  late final Rect art, words;
+  late final double name, nameMiddle, rule;
+
+  BillPlan(this.size) {
+    final roomy = ((size.height - 1000) / 330).clamp(0.0, 1.0), tallest = GameMode.values.map((m) => _say(m).height).reduce(math.max);
+    seal = Offset(size.width - 128, size.height - 88);
+    name = 150 + 14 * roomy;
+    // From the wax upwards: words, rule, name, picture.
+    const band = 142.0, least = 210.0;
+    final half = name * .37, over = half * 2 + 46 + 10 * roomy + 26 + 8 * roomy + 20, floor = seal.dy - wax * _spill - 10;
+    final top = math.max(floor - tallest - 10 * roomy, band + least + over);
+    words = Rect.fromLTRB((size.width - 628) / 2, top, (size.width + 628) / 2, floor);
+    rule = top - 26 - 8 * roomy;
+    nameMiddle = rule - 46 - 10 * roomy - half;
+    art = Rect.fromLTRB(38, band, size.width - 38, nameMiddle - half - 20);
+  }
+
+  static Label _say(GameMode m, [double height = double.infinity]) => Label(m.texto.descricao, Face.body(39, weight: 620, height: 1.22), maxWidth: 628, maxHeight: height, maxLines: 5, align: TextAlign.center);
+
+  /// The description and where its top-left corner goes.
+  (Label, Offset) say(GameMode m) {
+    final l = _say(m, words.height);
+    return (l, Offset(words.center.dx - l.width / 2, words.top + (words.height - l.height) * .42));
+  }
+}
+
+/// A bill printed in two inks and sealed with the wax of the mode. Fills the
+/// box it is given: 760 wide, 940 to 1330 tall.
+class ModePoster extends StatelessWidget {
+  final GameMode mode;
+  const ModePoster(this.mode, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = mode.texto;
+    return Semantics(
+      label: '${t.nome}. ${t.gancho} ${t.descricao} ${t.duracao}.${t.seloFrente ? ' ${Rotulo.melhorFrente}.' : ''}',
+      child: Baked(bakeKey: ('poster', mode), bleed: const EdgeInsets.fromLTRB(56, 28, 56, 84), paint: _paint),
+    );
+  }
+
+  void _paint(Canvas c, Size s) {
+    final t = mode.texto, color = modeColor(mode), r = Offset.zero & s, plan = BillPlan(s);
+    final sheet = sheetPath(r, 300 + mode.index, wear: 2.2);
+    paintShadow(c, sheet, lift: 24);
+    paintPaper(c, r, seed: 210 + mode.index, age: .82, thickness: 4, outline: sheet, shadow: false, foldsY: const [.5]);
+
+    // Everything printed stays inside the frame.
+    final frame = RRect.fromRectAndRadius(r.deflate(26), const Radius.circular(12)), field = frame.deflate(12);
+    const band = 104.0;
+    final art = plan.art, at = Offset(s.width / 2, art.center.dy - 2);
+    final big = math.min(art.height * .455, 262.0);
+
+    // Broad pale rays behind the emblem, in the second ink.
+    c.save();
+    c.clipRect(art);
+    final rays = Path();
+    const n = 18;
+    for (var i = 0; i < n; i++) {
+      final a = (i + .25) * 2 * math.pi / n, b = (i + .75) * 2 * math.pi / n;
+      rays.addPolygon([at + Offset(math.cos(a), math.sin(a)) * big * .7, at + Offset(math.cos(a), math.sin(a)) * 900, at + Offset(math.cos(b), math.sin(b)) * 900, at + Offset(math.cos(b), math.sin(b)) * big * .7], true);
+    }
+    work(c, art, (cv, p) => cv.drawPath(rays, p), Craft.rubber, color: Color.lerp(color, Tone.paper, .62), size: 80);
+    c.restore();
+
+    void print(Rect area, Stamp stamp, {Color? ink, double size = 40}) => work(c, area, stamp, Craft.letterpress, color: ink, size: size);
+    print(r, (cv, p) {
+      for (final (rr, w) in [(frame, 7.0), (field, 2.0)]) {
+        cv.drawRRect(
+          rr,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w
+            ..color = p.color
+            ..maskFilter = p.maskFilter
+            ..blendMode = p.blendMode,
+        );
+      }
+    }, ink: color);
+
+    // The hook, reversed out of a solid band.
+    final strip = Rect.fromLTRB(field.left + 9, field.top + 9, field.right - 9, field.top + band);
+    print(strip, (cv, p) => cv.drawRect(strip, p), ink: color, size: 60);
+    final hook = Label(t.gancho, Face.body(43, weight: 760, italic: true), maxWidth: strip.width - 44);
+    hook.stampAt(Offset(strip.center.dx - hook.width / 2, strip.center.dy - hook.height / 2))(c, Paint()..color = const Color(0xFFF8EBCB));
+
+    final emblem = modeArt(mode), place = (Matrix4.translationValues(at.dx, at.dy, 0)..scaleByDouble(big / 100, big / 100, 1, 1)).storage, area = Rect.fromCircle(center: at, radius: big * 1.2);
+    final ink = emblem.ink.transform(place), accent = emblem.accent.transform(place);
+    print(area, (cv, p) => cv.drawPath(accent, p), ink: color, size: 60);
+    print(area, (cv, p) => cv.drawPath(ink, p), size: 60);
+
+    // Wood type in two colours, a little out of register.
+    final name = Label(t.nome, Face.title(plan.name), maxWidth: 640);
+    final nameAt = Offset((s.width - name.width) / 2, plan.nameMiddle - name.capMiddle);
+    print(nameAt & name.size, (cv, p) => name.stampAt(nameAt.translate(5, 6))(cv, p), ink: Color.lerp(color, Tone.paper, .12), size: name.cap);
+    name.paint(c, nameAt, Craft.letterpress);
+    final rule = rulePath(Offset(s.width / 2, plan.rule), 520);
+    print(Rect.fromLTWH(100, plan.rule - 12, 560, 24), (cv, p) => cv.drawPath(rule, p), ink: color, size: 30);
+    final (say, sayAt) = plan.say(mode);
+    say.paint(c, sayAt, Craft.letterpress);
+
+    // The foot: how long it takes, and the seal.
+    final seal = plan.seal, time = Label(t.duracao, Face.body(39, weight: 780), maxWidth: 300);
+    paintGlyph(c, Glyph.clock, Rect.fromCenter(center: Offset(field.left + 58, seal.dy), width: 60, height: 60), Craft.letterpress, color: color);
+    time.paint(c, Offset(field.left + 104, seal.dy - time.height / 2), Craft.letterpress);
+    if (t.seloFrente) _stamp(c, Offset(field.right - 128, art.bottom - 52));
+    paintWax(c, seal, BillPlan.wax, seed: 30 + mode.index, wax: color);
+    const k = BillPlan.wax * .6 / 100;
+    final die = emblem.whole.transform((Matrix4.translationValues(seal.dx, seal.dy, 0)..scaleByDouble(k, k, 1, 1)).storage);
+    work(c, Rect.fromCircle(center: seal, radius: 60), (cv, p) => cv.drawPath(die, p), Craft.embossed, color: Color.lerp(color, const Color(0xFFFFFFFF), .14), size: 40);
+  }
+
+  void _stamp(Canvas c, Offset at) {
+    final l = Label(Rotulo.melhorFrente, Face.body(35, weight: 820, height: 1.06), maxWidth: 236, maxHeight: 84, maxLines: 2, align: TextAlign.center), box = Rect.fromCenter(center: Offset.zero, width: l.width + 40, height: l.height + 26);
+    c.save();
+    c.translate(at.dx, at.dy);
+    c.rotate(-.1);
+    c.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(8)), Paint()..color = const Color(0xD9E9D3A2));
+    work(c, box, (cv, p) {
+      l.stampAt(Offset(-l.width / 2, -l.height / 2))(cv, p);
+      cv.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(8)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..color = p.color
+          ..maskFilter = p.maskFilter
+          ..blendMode = p.blendMode,
+      );
+    }, Craft.rubber, color: Tone.redInk, size: 34);
+    c.restore();
+  }
+}

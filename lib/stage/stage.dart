@@ -1,0 +1,462 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/animation.dart';
+import 'package:flutter/foundation.dart';
+
+import '../game/rules.dart';
+import 'actors.dart';
+import 'assets.dart';
+import 'layout.dart';
+import 'mood.dart';
+
+class _Tween {
+  final double seconds, delay;
+  final void Function(double) apply;
+  final Curve curve;
+  final Object? tag;
+  final done = Completer<void>();
+  double t = 0;
+  _Tween(this.seconds, this.delay, this.apply, this.curve, this.tag);
+}
+
+/// Visual state of the table and everything that moves on it. Knows nothing
+/// about turns or rules: the director tells it what to show.
+class Stage extends ChangeNotifier {
+  final GameAssets assets;
+  final Random rng;
+  Stage(this.assets, {Random? rng}) : rng = rng ?? Random() {
+    for (var i = 0; i < 34; i++) {
+      particles.add(_mote(anywhere: true));
+    }
+  }
+
+  double time = 0;
+
+  /// Slow motion factor for tweens, particles and effects.
+  double timeScale = 1;
+  bool paused = false;
+  bool calmFlashes = false;
+
+  /// Colour of the lamp and of the night around it.
+  Mood mood = Mood.classic;
+
+  /// On a phone that cannot keep up: no film grain, no lens effects.
+  bool lite = false;
+
+  /// Camera shake wanted by the players, 0 or 1.
+  double shakeGain = 1;
+
+  final gun = GunActor(tableCenter);
+  final items = [List<ItemActor?>.filled(Match.slots, null), List<ItemActor?>.filled(Match.slots, null)];
+  final candles = [<CandleActor>[], <CandleActor>[]];
+  final shells = <ShellActor>[];
+
+  /// The spent shell kept by whoever won the last match of this pair, and the
+  /// notches of their streak. Null while nobody has one.
+  ShellActor? capsule;
+  int notches = 0;
+
+  /// `bluff`: shells of past exchanges on the tray of whoever loaded them.
+  final files = [<ShellActor>[], <ShellActor>[]];
+
+  /// `wager`: one slip per shell of the load, face down until its turn comes.
+  final slips = [<SlipActor>[], <SlipActor>[]];
+  ItemActor? held;
+
+  /// The contests of the items for two: matches being counted, the rope of a
+  /// tug, and how far the black cloth has fallen over each side.
+  final sticks = <StickActor>[];
+  RopeActor? rope;
+  final cloth = [0.0, 0.0];
+
+  /// The sawn-off end of the barrel, falling away.
+  Actor? barrel;
+
+  /// How far the manacles have closed over each tray.
+  final cuffs = [0.0, 0.0];
+  final decals = <Decal>[];
+  final puffs = <Puff>[];
+  final blasts = <Blast>[];
+  final particles = <Particle>[];
+
+  // Lights, 1 = normal.
+  double lamp = 1, fill = 1, muzzle = 0, red = 0;
+
+  /// What the lamp comes back to: lower in the small hours, out in a blackout.
+  double lampBase = 1;
+  double _buzz = 1;
+  Offset lampSwing = Offset.zero, _lampVel = Offset.zero;
+  final dark = [0.0, 0.0];
+  Offset spot = tableCenter;
+  double spotPower = 0;
+  Color spotColor = const Color(0xFFFFB060);
+
+  /// The side whose things are up for grabs: they stir under a light of their own.
+  int? offered;
+
+  // Ring: the hot edge of a hold, and the cord that times a decision.
+  double fuse = 0, fuseAngle = 0, ringIdle = 0;
+  double cord = 0, cordOn = 0, cordAngle = 0, alarm = 0;
+
+  /// How much a hand makes the candles of each side shiver, 0..1.
+  final shiver = [0.0, 0.0];
+  Color ringTint = const Color(0xFFFFA04A);
+
+  // Lens.
+  final blood = [0.0, 0.0];
+  double white = 0, black = 0, focus = 0, shock = 0, sway = 0, grey = 0;
+  Offset shockCenter = const Offset(.5, .5);
+
+  // Camera.
+  double trauma = 0, zoom = 1, zoomTo = 1;
+  Offset pan = Offset.zero, panTo = Offset.zero;
+
+  double get lampNow => lamp * _buzz;
+
+  /// How well lit the edge of the table is on [side], 0..1: the brass and the
+  /// paper of the interface follow it.
+  double edgeLight(int side) {
+    final candles = min(1.0, litCount(side) / 3.2);
+    final l = .30 + .34 * min(1, lamp) + .36 * candles * (1 - focus * .35) + muzzle * .5 + red * .2;
+    return (l * (1 - dark[side] * .62) * (1 - black)).clamp(.16, 1.0);
+  }
+  int litCount(int p) => candles[p].where((c) => c.power > .5).length;
+
+  // ------------------------------------------------------------- time
+
+  final _tweens = <_Tween>[];
+
+  /// Animates [apply] from 0 to 1. Completes on the stage clock, so everything
+  /// waiting on it freezes with the pause menu and dies with the stage.
+  Future<void> run(double seconds, void Function(double v) apply, {Curve curve = Curves.linear, double delay = 0, Object? tag}) {
+    final tw = _Tween(max(seconds, .0001), delay, apply, curve, tag);
+    _tweens.add(tw);
+    if (delay == 0) apply(curve.transform(0));
+    return tw.done.future;
+  }
+
+  Future<void> wait(double seconds) => run(seconds, (_) {});
+
+  /// Drops running tweens with [tag] without completing them.
+  void stop(Object tag) => _tweens.removeWhere((t) => t.tag == tag);
+
+  /// Advances the simulation by [real] seconds.
+  void tick(double real) {
+    if (paused) return;
+    final dt = min(real, .05) * timeScale;
+    time += dt;
+    for (final t in _tweens.toList()) {
+      if (!_tweens.contains(t)) continue;
+      t.t += dt;
+      if (t.t < t.delay) continue;
+      final v = min(1.0, (t.t - t.delay) / t.seconds);
+      t.apply(t.curve.transform(v));
+      if (v >= 1) {
+        _tweens.remove(t);
+        t.done.complete();
+      }
+    }
+    _lights(dt);
+    _camera(min(real, .05));
+    _motion(dt);
+    notifyListeners();
+  }
+
+  void _lights(double dt) {
+    // An old bulb: mostly steady, with rare electrical hiccups.
+    final hiccup = noise1(time * .55, 3) > .87 ? noise1(time * 23, 4) * .45 : 0.0;
+    _buzz = 1 - hiccup - noise1(time * 9, 5) * .035;
+    muzzle = max(0, muzzle - dt * (3.2 + muzzle * 6));
+    gun.flash = max(0, gun.flash - dt * 7);
+    spotPower = max(0, spotPower - dt * 4.5 * max(.3, spotPower));
+    if (offered case final side?) {
+      spot = seat(side, const Offset(500, 1745));
+      spotColor = const Color(0xFFFFC27A);
+      spotPower = .95 + .12 * sin(time * 3.4);
+      for (final (i, it) in items[side].indexed) {
+        it?.glow = .9 + .7 * sin(time * 5.2 - (i % 4) * .8);
+      }
+    }
+    white = max(0, white - dt * 9);
+    // The lamp hangs from a wire: a damped pendulum with a slow idle sway.
+    final idle = Offset(sin(time * .43) * 34, cos(time * .31) * 26);
+    final pull = (idle - lampSwing) * 5.2;
+    _lampVel += (pull - _lampVel * .42) * dt;
+    lampSwing += _lampVel * dt;
+  }
+
+  void kickLamp(Offset impulse) => _lampVel += impulse;
+
+  void _camera(double dt) {
+    trauma = max(0, trauma - dt * 1.25);
+    final k = 1 - exp(-dt * 7);
+    zoom += (zoomTo - zoom) * k;
+    pan += (panTo - pan) * k;
+    shock = max(0, shock - dt * 1.5);
+  }
+
+  ({Offset offset, double angle}) get shake {
+    final s = trauma * trauma * shakeGain, t = time * 31;
+    return (
+      offset: Offset(noise1(t, 11) - .5, noise1(t, 12) - .5) * 74 * s,
+      angle: (noise1(t * .8, 13) - .5) * .055 * s,
+    );
+  }
+
+  void _motion(double dt) {
+    for (final side in candles) {
+      for (final c in side) {
+        c.wind += -c.wind * min(1, dt * 2.6);
+        if (shiver[c.player] > 0) c.wind += (noise1(time * 13 + c.index * 7, 51) - .5) * shiver[c.player] * dt * 26;
+        if (c.smoke > 0) c.smoke = max(0, c.smoke - dt / 3.4);
+      }
+    }
+    if (rope case final r?) {
+      for (final p in [0, 1]) {
+        r.jerk[p] = max(0, r.jerk[p] - dt * 6);
+      }
+      for (final m in r.marks) {
+        m.age += dt / .45;
+      }
+      r.marks.removeWhere((m) => m.age >= 1);
+    }
+    gun.recoil += -gun.recoil * min(1, dt * 9);
+    gun.heat = max(0, gun.heat - dt * .10);
+    for (final p in puffs) {
+      p.age += dt / p.life;
+    }
+    puffs.removeWhere((p) => p.age >= 1);
+    for (final b in blasts) {
+      b.age += dt / b.life;
+    }
+    blasts.removeWhere((b) => b.age >= 1);
+    for (final p in particles) {
+      p.life -= dt;
+      if (p.kind == Speck.mote) {
+        p.pos += Offset(
+          p.vel.dx + (noise1(time * .3 + p.spin, 21) - .5) * 26,
+          p.vel.dy + (noise1(time * .3 + p.spin, 22) - .5) * 26,
+        ) * dt;
+        continue;
+      }
+      final drag = p.kind == Speck.ember ? .9 : (p.kind == Speck.spark ? 2.6 : 3.2);
+      p.vel -= p.vel * min(1, dt * drag);
+      if (p.kind == Speck.ember) p.vel += Offset((noise1(time * 2 + p.spin, 23) - .5) * 160 * dt, 0);
+      p.pos += p.vel * dt;
+      p.z += p.vz * dt;
+      p.vz -= 900 * dt;
+      if (p.z < 0) {
+        p.z = 0;
+        p.vz = -p.vz * .38;
+        p.vel *= .55;
+        p.spin *= .5;
+      }
+      p.angle += p.spin * dt;
+    }
+    for (var i = 0; i < particles.length; i++) {
+      if (particles[i].kind == Speck.mote && particles[i].life <= 0) particles[i] = _mote();
+    }
+    particles.removeWhere((p) => p.life <= 0);
+  }
+
+  Particle _mote({bool anywhere = false}) {
+    final life = 5 + rng.nextDouble() * 9;
+    return Particle(
+      Speck.mote,
+      Offset(rng.nextDouble() * 1000, 250 + rng.nextDouble() * 1722),
+      Offset(rng.nextDouble() * 12 - 6, rng.nextDouble() * 12 - 6),
+      life,
+      1.4 + rng.nextDouble() * 2.6,
+      spin: rng.nextDouble() * 100,
+    )..life = anywhere ? rng.nextDouble() * life : life;
+  }
+
+  // ------------------------------------------------------------- candles
+
+  void setCandles(int count) {
+    for (var p = 0; p < 2; p++) {
+      candles[p]
+        ..clear()
+        ..addAll([for (var i = 0; i < count; i++) CandleActor(p, i, (i * 2 + p) % 3, candlePos(p, i, count))]);
+    }
+  }
+
+  Future<void> light(CandleActor c) async {
+    c.smoke = 0;
+    await run(.5, (v) => c.power = v < .35 ? v / .35 * 1.7 : 1.7 - .7 * (v - .35) / .65);
+  }
+
+  Future<void> snuff(CandleActor c) async {
+    c.wind = (rng.nextBool() ? 1 : -1) * .9;
+    await run(.22, (v) => c.power = (1 - v) * .8);
+    c.power = 0;
+    c.smoke = 1;
+  }
+
+  /// The candle that dies next, or the one to relight.
+  CandleActor? lastLit(int p) => candles[p].where((c) => c.power > .5).lastOrNull;
+  CandleActor? firstOut(int p) => candles[p].where((c) => c.power <= .5).firstOrNull;
+
+  /// Flames lean away from [from]; positive [force] blows, negative pulls.
+  void gust(Offset from, double force) {
+    for (final side in candles) {
+      for (final c in side) {
+        final d = c.base - from;
+        final local = c.player == 0 ? d.dx : -d.dx;
+        c.wind += (local / 420).clamp(-1, 1) * force * 520 / (d.distance + 260) + (rng.nextDouble() - .5) * .3 * force.abs();
+        c.wind = c.wind.clamp(-1.6, 1.6);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------- effects
+
+  Offset dir(double a) => Offset(cos(a), sin(a));
+
+  /// Muzzle position for the current gun pose: raised, the barrel runs through
+  /// the middle; lying down, its mouth is off to the side of the rib.
+  Offset get muzzlePos {
+    final up = gun.aim > .5, far = up ? assets.muzzleReach[gun.sawed ? 'gun_sawed' : 'gun']! : (gun.sawed ? 295.0 : 390.0);
+    return gun.pos + (dir(gun.angle) * far + dir(gun.angle + pi / 2) * (up ? 0 : sawCut.dy)) * gun.scale;
+  }
+
+  void fire({required double angle, required bool heavy}) {
+    final m = muzzlePos, d = dir(angle);
+    final soft = calmFlashes ? .35 : 1.0;
+    blasts.add(Blast(m, angle, heavy ? 1500 : 1180, heavy ? .24 : .20, rng.nextDouble()));
+    muzzle = (heavy ? 1.5 : 1.15) * soft;
+    gun.flash = 1 * soft;
+    white = (heavy ? .95 : .8) * (calmFlashes ? 0 : 1);
+    spot = m + d * 160;
+    spotColor = const Color(0xFFFFB46A);
+    spotPower = 3.2 * soft;
+    gun.recoil = heavy ? 1.5 : 1;
+    trauma = heavy ? 1 : .88;
+    shock = calmFlashes ? .2 : 1;
+    shockCenter = Offset(.5, angle > 0 ? .8 : .2);
+    kickLamp(d * (heavy ? 1500 : 1100) + Offset(rng.nextDouble() * 500 - 250, 0));
+    gust(m, heavy ? 2.6 : 2);
+    for (var i = 0; i < (heavy ? 5 : 4); i++) {
+      puffs.add(
+        Puff(
+          m + d * (40.0 + i * 95) + Offset(rng.nextDouble() * 120 - 60, rng.nextDouble() * 60 - 30),
+          520 + rng.nextDouble() * 320,
+          2.6 + rng.nextDouble() * 2.4,
+          rng.nextDouble(),
+          drift: d,
+          density: .95,
+        ),
+      );
+    }
+    for (var i = 0; i < (heavy ? 90 : 64); i++) {
+      final a = angle + (rng.nextDouble() - .5) * .75, v = 500 + rng.nextDouble() * 2600;
+      particles.add(Particle(Speck.spark, m, dir(a) * v, .18 + rng.nextDouble() * .75, 1.6 + rng.nextDouble() * 2.8, z: 60, vz: rng.nextDouble() * 260));
+    }
+    embers(m + d * 220, 22, 170);
+  }
+
+  void embers(Offset at, int n, double spread) {
+    for (var i = 0; i < n; i++) {
+      final a = rng.nextDouble() * 2 * pi;
+      particles.add(
+        Particle(
+          Speck.ember,
+          at + dir(a) * rng.nextDouble() * spread,
+          dir(a) * (30 + rng.nextDouble() * 130),
+          .9 + rng.nextDouble() * 2.4,
+          1.4 + rng.nextDouble() * 2.2,
+          z: 1,
+          vz: 60,
+          spin: rng.nextDouble() * 90,
+        ),
+      );
+    }
+  }
+
+  void sparks(Offset at, double angle, int n, {double spread = 1.2, double speed = 900}) {
+    for (var i = 0; i < n; i++) {
+      final a = angle + (rng.nextDouble() - .5) * spread;
+      particles.add(
+        Particle(Speck.spark, at, dir(a) * speed * (.25 + rng.nextDouble()), .12 + rng.nextDouble() * .45, 1.2 + rng.nextDouble() * 2, z: 30, vz: rng.nextDouble() * 200),
+      );
+    }
+  }
+
+  void splinters(Offset at, int n) {
+    for (var i = 0; i < n; i++) {
+      final a = rng.nextDouble() * 2 * pi;
+      particles.add(
+        Particle(
+          Speck.splinter,
+          at,
+          dir(a) * (120 + rng.nextDouble() * 620),
+          1 + rng.nextDouble() * 1.6,
+          5 + rng.nextDouble() * 15,
+          vz: 180 + rng.nextDouble() * 320,
+          spin: rng.nextDouble() * 24 - 12,
+          angle: a,
+        ),
+      );
+    }
+  }
+
+  /// Buckshot tears into the wood on [target]'s side.
+  void impact(int target, {required bool heavy}) {
+    final at = seat(target, Offset(500 + rng.nextDouble() * 260 - 130, 2060));
+    for (var i = 0; i < (heavy ? 13 : 9); i++) {
+      final r = 40 + rng.nextDouble() * (heavy ? 300 : 230), a = rng.nextDouble() * 2 * pi;
+      final p = at + Offset(cos(a) * r * 1.35, sin(a) * r * .55);
+      decals.add(Decal('decal_hole_${1 + rng.nextInt(4)}', p, rng.nextDouble() * 6.28, 62 + rng.nextDouble() * 44));
+      splinters(p, 5);
+    }
+    decals.add(Decal('decal_crack_${1 + rng.nextInt(2)}', at, rng.nextDouble() * 6.28, heavy ? 980 : 780));
+    decals.add(Decal('decal_blood_${1 + rng.nextInt(3)}', at + seat(target, const Offset(500, 1040)) - tableCenter, rng.nextDouble() * 6.28, 620, alpha: .85));
+    // Keep the table readable (and cheap) in long matches.
+    final holes = decals.where((d) => d.sprite.startsWith('decal_hole')).toList();
+    for (final d in holes.take(max(0, holes.length - 40))) {
+      decals.remove(d);
+    }
+    final cracks = decals.where((d) => d.sprite.startsWith('decal_crack')).toList();
+    for (final d in cracks.take(max(0, cracks.length - 3))) {
+      decals.remove(d);
+    }
+    final stains = decals.where((d) => d.sprite.startsWith('decal_blood')).toList();
+    for (final d in stains.take(max(0, stains.length - 4))) {
+      decals.remove(d);
+    }
+  }
+
+  void puff(Offset at, {double size = 260, double life = 1.6, double density = .5, Offset drift = Offset.zero}) =>
+      puffs.add(Puff(at, size, life, rng.nextDouble(), drift: drift, density: density));
+
+  /// Clears the table for a new round.
+  void clearTable() {
+    for (final side in items) {
+      side.fillRange(0, side.length, null);
+    }
+    shells.clear();
+    for (final l in [...files, ...slips]) {
+      l.clear();
+    }
+    held = barrel = null;
+    sticks.clear();
+    rope = null;
+    cuffs[0] = cuffs[1] = 0;
+    cloth[0] = cloth[1] = 0;
+    offered = null;
+    shiver[0] = shiver[1] = 0;
+    cordOn = alarm = 0;
+    lampBase = 1;
+    gun
+      ..aim = 0
+      ..pump = 0
+      ..sawed = false
+      ..heat = 0
+      ..lift = 0
+      ..scale = 1
+      ..alpha = 1
+      ..pos = tableCenter;
+    fuse = ringIdle = focus = 0;
+  }
+}

@@ -1,0 +1,85 @@
+# CHUMBO, duelo de mesa
+
+Um duelo de azar e blefe para duas pessoas no mesmo celular. O aparelho fica deitado entre elas e vira a mesa: cada pessoa senta numa ponta, a escopeta gira no centro e aponta para quem está ali de verdade. As vidas são velas, e são elas que iluminam a mesa. Quem narra é a própria Mesa.
+
+![Abertura, mira, Palitinho, Corda e a conta no fim da partida](docs/img/mesa.jpg)
+
+## Instalar no Android
+
+1. No celular, abra as [Releases](https://github.com/robertobarrosx/chumbo/releases/latest) e baixe o arquivo `.apk`.
+2. Abra o arquivo. O Android vai pedir para liberar a instalação por fora da loja: aceite para o navegador que você usou.
+3. Deitem o celular entre vocês.
+
+Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, não tem anúncio e só pede permissão para vibrar. Tem armas de fogo e sangue desenhados.
+
+## Modos
+
+| Modo | Em uma linha | Duração |
+|---|---|---|
+| Duelo | A sorte carrega. Você aponta. | 5 a 10 min |
+| Pavio Curto | Demorou, a arma vira para você. | 3 a 6 min |
+| Olho no Olho | Rival carrega. Você acredita? | 3 a 5 min |
+| Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
+| Duvido | Quantos cliques você aguenta? | 2 a 4 min |
+
+Entre um tiro e outro há nove itens. Três deles só existem porque há duas pessoas ali:
+
+- **Palitinho.** Cada lado esconde um ou dois dedos na tela. Deu par, quem usou leva um item do outro lado.
+- **Corda.** Cabo de guerra no toque. A arma atira em quem perder.
+- **Venda.** Rival fecha os olhos enquanto você vê os próximos dois cartuchos.
+
+Quem não quiser ou não puder disputar no toque troca tudo por sorteio em Opções, em **Disputas**.
+
+## Rodar pelo código
+
+```sh
+flutter run -d chrome          # no navegador (A e L fazem o papel dos dois polegares)
+flutter run --release          # no celular
+flutter build apk --release --target-platform android-arm64
+```
+
+Atalhos de teste, na barra de endereço do navegador (`/#demo-chaos~40`) ou com `--dart-define=ENTRY=demo-chaos~40` no celular:
+
+- `demo-<modo>`: robôs jogam os dois lados. `~40` pula 40 segundos e `~end` vai direto ao resultado.
+- `play-<modo>`: senta direto à mesa. Os modos são `classic`, `quick`, `bluff`, `chaos` e `wager`.
+- `play-classic+rope,sticks,blindfold~10`: os dois lados já começam com esses itens. `+luck` decide as disputas por sorteio.
+- `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela.
+- `lab-aim`, `lab-sawed`, `lab-cuffs`, `lab-last`: poses fixas da mesa, para conferir a arte.
+
+`--dart-define=PROBE=true` escreve no log os tempos de quadro a cada dois segundos.
+
+## Testar
+
+```sh
+flutter test --no-test-assets
+```
+
+`test/stage` joga partidas inteiras com robôs em todos os modos e confere, a cada quadro, se a mesa desenhada bate com as regras.
+
+Para ver e filmar o jogo sem abrir o navegador, sirva um build web e use as ferramentas de `tool/qa`:
+
+```sh
+flutter build web --release --no-tree-shake-icons
+node tool/qa/serve.mjs build/web 8091
+PORT=8091 node tool/qa/shot.mjs saida 375x834@2 "titulo=" "duelo=demo-classic~30"
+PORT=8091 node tool/qa/play.mjs saida 375x834@2 "" "w 2500; t 500 1625; w 2000; s modos"
+```
+
+## Onde fica cada coisa
+
+- `lib/game`: regras puras, sem Flutter, e a caderneta que guarda placares.
+- `lib/stage`: a mesa. `director.dart` conduz a partida, `choreography.dart` anima, `stage_painter.dart` desenha, `hud.dart` monta o painel de cada pessoa.
+- `lib/ui`: materiais (latão, papel, cera), peças e telas.
+- `lib/content`: todos os textos e as falas da Mesa.
+- `lib/audio`: sons e vibração.
+- `shaders`: a luz da mesa, calculada ao vivo sobre camadas renderizadas no Blender.
+- `tool/blender`, `tool/audio`: scripts que geram a arte e os sons.
+- `tool/sim`: simulador usado para equilibrar os modos.
+
+Documentos: `docs/MODOS.md` (regras de cada modo), `docs/ITENS_DUO.md` (Palitinho, Corda e Venda), `docs/BALANCO.md` (números e medições), `docs/ROTEIRO.md` (voz e textos) e `docs/CONTRATO.md` (coordenadas, luz e imagens).
+
+## Créditos
+
+As regras partem da ideia de Buckshot Roulette: cartuchos cheios e vazios, itens, atirar no rival ou em si. O resto é do jogo: arte, textos, sons, três itens e quatro modos. É um projeto independente, sem ligação com Buckshot Roulette nem com quem o criou.
+
+Fontes: New Rocker e Bitter, sob a licença SIL Open Font License, com os textos em `assets/fonts`.

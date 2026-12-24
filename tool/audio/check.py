@@ -1,0 +1,207 @@
+"""Measures the DECODED .ogg files.  python check.py [name ...]   exit code 1 if any rule fails."""
+import re
+import struct
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+from dsp import *
+
+GUNS = "shot shot_sawed".split()
+DUEL = """click_empty rack_back rack_fwd shell_insert shell_drop shells_reveal gun_lift gun_down aim_swing
+heartbeat tension_riser ear_ring candle_out candle_lit item_pick item_deal use_magnifier use_drink use_pliers use_saw
+use_cuffs use_coin use_card use_syringe use_pill good bad turn_change round_start round_win match_win
+peek_open ritual_hold draw_signal spin_ring""".split()
+MODES = """fuse_lit fuse_loop fuse_snap whip bottle_spin shell_swap word_slam stamp fear_blow law_card wax_seal table_creak
+lure chips counter cloth capsule""".split()
+UI = "ui_tap ui_back ui_press ui_tick ui_bolt ui_card ui_burn ui_chain ui_blocked ui_shutter".split()
+ITEMS = """use_sticks sticks_wait sticks_show sticks_win use_rope rope_creak rope_go rope_tug_1 rope_tug_2 rope_tug_3 rope_snap rope_break
+use_blindfold blind_hush blind_open knock_1 knock_2 knock_3""".split()
+MUSIC = "music_menu music_table music_tension amb_room".split()
+# other takes, and the first one each of them must match in length, peak, loudness and moments
+TAKES = {f"{of}_{k}": of for of, n in dict(shot=3, shot_sawed=2, click_empty=3, rack_back=3, rack_fwd=3, shell_insert=3, heartbeat=2, candle_out=3).items()
+         for k in range(2, n + 1)}
+SFX = GUNS + DUEL + MODES + UI + ITEMS + list(TAKES)
+LOOPS = set(MUSIC) | {"ritual_hold", "fuse_loop", "sticks_wait", "rope_creak", "blind_hush"}
+SAMPLES = dict(music_menu=2116800, music_table=2835000, music_tension=2835000, amb_room=882000, bottle_spin=88200, fuse_loop=88200,
+               ritual_hold=88200, sticks_wait=88200, rope_creak=88200, blind_hush=88200,
+               use_sticks=35280, sticks_show=77175, sticks_win=35280, use_rope=52920, rope_tug_1=5292, rope_tug_2=5292, rope_tug_3=5292,
+               rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435)
+# moments the animations wait for, seconds: something has to start there, within 6 ms
+CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert=[.118, .158], heartbeat=[.292],
+            use_sticks=[.430, .560, .605, .650, .695], sticks_show=[.600, 1.200], use_rope=[.850], rope_snap=[.050, .250], rope_break=[.050, .250],
+            use_blindfold=[.860], blind_open=[.230])
+CUES |= {k: CUES[of] for k, of in TAKES.items() if of in CUES}
+SLACK = dict(rack_back=.014, rack_fwd=.014)                                          # their first steel touches 13 ms before the big one
+
+
+def samples(path):
+    """Length as the game's decoder sees it: the position written on the last Ogg page. (ffmpeg drops 128 samples from very short files.)"""
+    b = open(path, "rb").read()
+    return struct.unpack("<q", b[b.rfind(b"OggS") + 6:][:8])[0]
+
+
+def moment(x, at, reach=.014):
+    """Where, near `at`, the sound rises the most: (seconds, rise in dB)."""
+    k = 44
+    y = (hp(np.atleast_2d(x), 250, 2) ** 2).sum(0)
+    e = np.add.reduceat(y, np.arange(0, len(y), k))[: len(y) // k] + 1e-12           # 1 ms steps
+    best = (0.0, -99.0)
+    for i in range(max(8, int((at - reach) * 1000)), min(len(e) - 5, int((at + reach) * 1000) + 1)):
+        rise = 10 * np.log10(e[i:i + 5].mean() / e[i - 8:i].mean())
+        if rise > best[1]:
+            best = (i * k / SR, float(rise))
+    return best
+
+
+def probe(path):
+    s = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    m = re.search(r"Audio: (\w+).*?(\d+) Hz, (\w+)", s)
+    tail = s[s.rfind("Summary:"):]
+    I = float(re.search(r"I:\s+(-?[\d.]+|nan|-inf)", tail).group(1))
+    M = max([float(v) for v in re.findall(r"M:\s*(-?[\d.]+)", s)] or [-99])
+    tp = re.search(r"Peak:\s+(-?[\d.]+)", tail)
+    return m.group(1), int(m.group(2)), 2 if m.group(3) == "stereo" else 1, I, M, float(tp.group(1)) if tp else -99
+
+
+def codec_error(name, x):
+    """Decoded minus source around the loop point (5 ms each side), against the same error everywhere else.
+    A codec that treats the file edges badly shows up here even when the music hides it."""
+    wav = os.path.join(TMP, name + ".wav")
+    if not os.path.exists(wav):
+        return None
+    src = wavfile.read(wav)[1].T.astype(float)
+    src = np.atleast_2d(src)
+    if src.shape != x.shape:
+        return None
+    e = ((x - src) ** 2).sum(0)
+    k = ns(.005)
+    edge = max(e[:k].mean(), e[-k:].mean())
+    rest = e[k:-k][: (len(e) - 2 * k) // k * k].reshape(-1, k).mean(1)
+    return 10 * np.log10(edge / (np.percentile(rest, 99) + 1e-15))
+
+
+def seam(x):
+    """Click detector at the loop point: high-passed energy in 3 ms at the seam vs every other 3 ms window."""
+    w = np.concatenate([x[:, -SR:], x[:, :SR]], -1)
+    k = ns(.003)
+    hw = (hp(w, 3000, 4) ** 2).sum(0)
+    here = hw[SR - k // 2:SR + k // 2].mean()
+    near = np.concatenate([hw[SR // 2:SR - k], hw[SR + k:SR * 3 // 2]])
+    m = len(near) // k
+    loc = near[:m * k].reshape(m, k).mean(1)
+    jump = np.abs(x[:, 0] - x[:, -1]).max()
+    step = np.abs(np.diff(w, axis=-1))
+    return dict(jump=todb(jump), pct=float((loc < here).mean() * 100), hf=10 * np.log10(here / (np.median(loc) + 1e-15)),
+                step=todb(np.percentile(step, 99.5)))
+
+
+def check(name):
+    path = os.path.join(OUT, name + ".ogg")
+    if not os.path.exists(path):
+        return dict(name=name, fail=["MISSING"])
+    codec, sr, ch, I, M, tp = probe(path)
+    x = ffdecode(path, ch)
+    N = x.shape[-1]
+    n = samples(path)
+    pk = np.abs(x).max()
+    m = mono(x)
+    P = np.abs(sfft.rfft(m)) ** 2
+    f = sfft.rfftfreq(N, 1 / SR)
+    env = np.abs(x).max(0)
+    lead = np.argmax(env > pk * db(-40)) / SR * 1000
+    head = np.argmax(env > pk * db(-14)) / SR * 1000
+    ph = hp(x, 380, 3)                                       # what a small phone speaker keeps
+    L = lfast(x)
+    d = dict(name=name, dur=n / SR, n=n, ch=ch, peak=float(todb(pk)), tp=tp, rms=float(todb(np.sqrt((x ** 2).mean()))),
+             I=I, M=M, fast=float(L), phone=float(lfast(ph) - L), cent=float((f * P).sum() / P.sum()),
+             lead=lead, head=head, dc=float(todb(np.abs(x.mean(-1)).max())), first=float(todb(np.abs(x[:, 0]).max())),
+             last=float(todb(np.abs(x[:, -8:]).max())), mono=float(lfast(m) - L) if ch == 2 else 0.0, kb=os.path.getsize(path) / 1024)
+    fail = []
+    if codec != "vorbis" or sr != SR:
+        fail.append(f"format {codec} {sr}")
+    if d["peak"] > -1.0:
+        fail.append("peak")
+    if d["dc"] > -55:
+        fail.append("dc")
+    if d["mono"] < -4:
+        fail.append("mono-cancel")
+    if name in LOOPS:
+        s = seam(x)
+        s["codec"] = codec_error(name, x)
+        d["seam"] = s
+        if s["jump"] > max(s["step"], -60) + 3 or (s["pct"] > 99.5 and s["hf"] > 9):
+            fail.append("seam")
+    else:
+        if lead > 5:
+            fail.append("leading silence")
+        if d["last"] > -50:
+            fail.append("end click")
+    if n != SAMPLES.get(name, n):
+        fail.append(f"{n} samples, wanted {SAMPLES[name]}")
+    d["cues"] = [(at,) + moment(x, at) for at in CUES.get(name, ())]
+    for at, got, rise in d["cues"]:
+        if abs(got - at) > SLACK.get(TAKES.get(name, name), .006) or rise < 3:
+            fail.append(f"nothing starts at {at}")
+    d["fail"] = fail
+    return d
+
+
+def main(names):
+    full = not names
+    names = names or SFX + MUSIC
+    with ProcessPoolExecutor(4) as ex:
+        rows = list(ex.map(check, names))
+    print(f"{'file':14s} ch   dur    peak   tpk    rms   LUFS-I  M-max  fast  phone  mono  centr  lead  atk   DC     KB")
+    bad = 0
+    for d in rows:
+        if "dur" in d:
+            print(f"{d['name']:14s} {d['ch']} {d['dur']:7.3f} {d['peak']:6.1f} {d['tp']:6.1f} {d['rms']:6.1f} {d['I']:7.1f} {d['M']:6.1f} "
+                  f"{d['fast']:6.1f} {d['phone']:5.1f} {d['mono']:5.1f} {d['cent']:6.0f} {d['lead']:5.1f} {d['head']:5.1f} {d['dc']:6.0f} {d['kb']:6.1f}"
+                  + ("   FAIL " + ", ".join(d["fail"]) if d["fail"] else ""))
+        else:
+            print(f"{d['name']:14s} {d['fail']}")
+        bad += bool(d["fail"])
+    for d in rows:
+        if "seam" in d:
+            s = d["seam"]
+            print(f"seam {d['name']:14s} jump {s['jump']:6.1f} dB (normal step p99.5 {s['step']:6.1f})  HF at seam {s['hf']:+5.1f} dB vs median, "
+                  f"percentile {s['pct']:.0f}   samples {d['n']}"
+                  + (f"   codec error at the edge {s['codec']:+.1f} dB vs p99 inside" if s["codec"] is not None else ""))
+    for d in rows:
+        if d.get("cues"):
+            print(f"moments {d['name']:14s} " + "  ".join(f"{at:.4g} -> {got:.3f} (+{rise:.0f} dB)" for at, got, rise in d["cues"]))
+    R = {d["name"]: d for d in rows if "dur" in d}
+    for k, of in TAKES.items():
+        if k in R and of in R:
+            a, b = R[k], R[of]
+            ok = a["n"] == b["n"] and abs(a["peak"] - b["peak"]) < .5 and abs(a["fast"] - b["fast"]) < .5
+            whole = a["I"] - b["I"]                              # as loud at its loudest, and dying away as fast
+            ok &= abs(whole) < 1.5
+            print(f"take {k:15s} length {'same' if a['n'] == b['n'] else 'DIFFERENT'}  peak {a['peak'] - b['peak']:+.1f} dB  loudness {a['fast'] - b['fast']:+.1f} dB  whole {whole:+.1f} dB" + ("" if ok else "   FAIL"))
+            bad += not ok
+    if "music_table" in R and "music_tension" in R:
+        a, b = R["music_table"]["n"], R["music_tension"]["n"]
+        print(f"table/tension samples: {a} / {b} {'EQUAL' if a == b else 'DIFFERENT'}")
+        bad += a != b
+        if a == b:
+            s = ffdecode(os.path.join(OUT, "music_table.ogg"), 2) + ffdecode(os.path.join(OUT, "music_tension.ogg"), 2)
+            print(f"both layers at full volume: peak {float(todb(np.abs(s).max())):.1f} dBFS, {lufs(s):.1f} LUFS")
+    if full:
+        tier = lambda ks: sorted((d["fast"], k) for k, d in R.items() if k in ks)
+        guns = tier(GUNS + [k for k, of in TAKES.items() if of in GUNS])
+        rest, ui = tier(DUEL + MODES + ITEMS + [k for k, of in TAKES.items() if of not in GUNS]), tier(UI)
+        print(f"quietest gunshot {guns[0][1]} {guns[0][0]:.1f} | loudest other {rest[-1][1]} {rest[-1][0]:.1f} | "
+              f"loudest interface {ui[-1][1]} {ui[-1][0]:.1f}, quietest {ui[0][1]} {ui[0][0]:.1f}")
+        bad += guns[0][0] < rest[-1][0] + 3
+        bad += ui[-1][0] > np.median([v for v, _ in rest]) - 3
+        tot = sum(d["kb"] for d in R.values())
+        extra = sorted({p[:-4] for p in os.listdir(OUT) if p.endswith('.ogg')} - set(SFX + MUSIC))
+        print(f"total {tot / 1024:.2f} MB in {len(R)}/{len(SFX + MUSIC)} files" + (f"  unexpected: {extra}" if extra else ""))
+        bad += tot > 6 * 1024
+    print("ALL RULES PASS" if not bad else f"{bad} PROBLEM(S)")
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(1 if main(sys.argv[1:]) else 0)

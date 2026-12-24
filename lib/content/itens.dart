@@ -1,0 +1,86 @@
+import '../game/rules.dart';
+
+class TextoItem {
+  const TextoItem(this.nome, this.efeito, this.sabor, {String? naSorte}) : efeitoNaSorte = naSorte ?? efeito;
+
+  final String nome;
+
+  /// O que faz, sem poesia. Tem de bater com `Match.use`.
+  final String efeito;
+
+  /// O que o cartão diz no lugar de [efeito] quando as disputas estão na sorte
+  /// (`Rotulo.naSorte`). Só muda na Corda e na Venda.
+  final String efeitoNaSorte;
+
+  /// Uma linha da Mesa, só pelo gosto.
+  final String sabor;
+}
+
+/// `Item.saw.texto.nome`
+extension TextoDoItem on Item {
+  TextoItem get texto => textosItem[this]!;
+}
+
+const textosItem = <Item, TextoItem>{
+  Item.magnifier: TextoItem(
+    'Lupa',
+    'Mostra só a você o cartucho que está no cano.',
+    'De perto, todo mundo é culpado.',
+  ),
+  Item.drink: TextoItem(
+    'Cachaça',
+    'Reacende uma das suas velas.',
+    'O primeiro gole é do santo. O segundo também.',
+  ),
+  Item.pliers: TextoItem(
+    'Alicate',
+    'Joga fora o cartucho do cano. Todo mundo vê qual era.',
+    'Já arrancou prego, dente e confissão.',
+  ),
+  Item.saw: TextoItem(
+    'Serra',
+    'O próximo tiro, se for cheio, apaga duas velas.',
+    'Menos cano, menos conversa.',
+  ),
+  Item.cuffs: TextoItem(
+    'Algemas',
+    'Rival perde a próxima vez.',
+    'A chave se perdeu em 1962. Ninguém procurou.',
+  ),
+  Item.coin: TextoItem(
+    'Moeda',
+    'Inverte o cartucho do cano: cheio vira vazio e vice-versa.',
+    'Pagou a passagem de alguém que não chegou.',
+  ),
+  Item.sticks: TextoItem(
+    'Palitinho',
+    'Par ou ímpar. Deu par, leve um item do outro lado.',
+    'Na caixa diz quarenta. Até a caixa mente.',
+  ),
+  Item.rope: TextoItem(
+    'Corda',
+    'Cabo de guerra no toque. A arma atira em quem perde.',
+    'Arrebenta do lado mais fraco. Descubram qual.',
+    naSorte: 'A arma gira e dispara. Pende um pouco para rival.',
+  ),
+  Item.blindfold: TextoItem(
+    'Venda',
+    'Rival fecha os olhos e você vê os próximos $blindfoldShells cartuchos.',
+    'Era pano de prato. Já viu de tudo.',
+    naSorte: 'Rival olha para o lado e você vê os próximos $blindfoldShells cartuchos.',
+  ),
+};
+
+/// Por que [item] não pode ser usado agora, ou null quando pode. [roubado]:
+/// está na bandeja do outro lado.
+///
+/// Quem manda é [Match.blocked], e quase todo motivo já sai de lá com a voz da
+/// casa. Aqui ficam os que a casa diz de outro jeito.
+String? impedimento(Match m, Item item, {bool roubado = false}) {
+  final motivo = m.blocked(item, stolen: roubado);
+  return vozDoMotivo[motivo] ?? motivo;
+}
+
+const vozDoMotivo = <String, String>{
+  'Suas velas já estão acesas': 'Suas velas já estão todas acesas',
+};

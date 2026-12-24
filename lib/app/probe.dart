@@ -1,0 +1,32 @@
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+/// Frame times in the log every two seconds, for builds made with
+/// `--dart-define=PROBE=true`: median, 95th and worst of each thread, and how
+/// many frames missed the refresh of the screen.
+const probing = bool.fromEnvironment('PROBE');
+
+void startProbe() {
+  if (!probing) return;
+  final frames = <FrameTiming>[];
+  var since = DateTime.now();
+  SchedulerBinding.instance.addTimingsCallback((batch) {
+    frames.addAll(batch);
+    final now = DateTime.now();
+    if (now.difference(since).inMilliseconds < 2000 || frames.isEmpty) return;
+    final hz = WidgetsBinding.instance.platformDispatcher.views.first.display.refreshRate, budget = 1e6 / (hz > 1 ? hz : 60);
+    String line(Duration Function(FrameTiming f) of) {
+      final v = [for (final f in frames) of(f).inMicroseconds]..sort();
+      String ms(int i) => (v[i] / 1000).toStringAsFixed(1);
+      return '${ms(v.length ~/ 2)}/${ms((v.length - 1) * 95 ~/ 100)}/${ms(v.length - 1)}';
+    }
+
+    final late = frames.where((f) => f.buildDuration.inMicroseconds > budget || f.rasterDuration.inMicroseconds > budget).length;
+    debugPrint(
+      'CHUMBO PROBE ${hz.toStringAsFixed(0)}Hz fps ${(frames.length * 1000 / now.difference(since).inMilliseconds).toStringAsFixed(0)} '
+      'ui ${line((f) => f.buildDuration)} gpu ${line((f) => f.rasterDuration)} late $late/${frames.length}',
+    );
+    frames.clear();
+    since = now;
+  });
+}

@@ -1,0 +1,33 @@
+import 'package:chumbo/game/rules.dart';
+
+/// Seconds of a match, for the length estimates.
+///
+/// The scenes were timed on the real stage, playing whole matches on a fast
+/// clock. How long people take to decide, talk and move their fingers is a
+/// guess: with the scene on top it makes about 7 s per move, and half of the
+/// fuse where every move has one.
+abstract final class Pace {
+  static double think(GameMode m) => m.fuse.isEmpty ? 4.8 : 2.5;
+  static const item = 1.7, blank = 2.0, live = 3.7, load = 4.9, law = 3.0, draw = 4.0;
+
+  /// Items for two, as planned in `docs/ITENS_DUO.md`: nobody has timed them on
+  /// the stage yet. Choosing among the spoils comes on top of the sticks, and
+  /// the shot on top of the rope: 9 s in all.
+  static const sticks = 5.5, spoils = 2.5, rope = 6.2, blindfold = 6.0;
+  static double use(Item it) => switch (it) {
+    Item.sticks => sticks,
+    Item.rope => rope,
+    Item.blindfold => blindfold,
+    _ => item,
+  };
+
+  /// Between two rounds, and around the match: the opening ritual and the end.
+  static const round = 3.9, match = 8.0;
+
+  /// `bluff`, a whole exchange: scenes, the secret and the word, the question
+  /// read aloud and answered, the decision.
+  static const exchange = 7.8 + 8 + 6 + 4;
+
+  /// `wager`: a load with its peeks, each bid or doubt, each promised trigger.
+  static const auction = 15.5 + 5, bid = 5.0, pull = 2.5;
+}

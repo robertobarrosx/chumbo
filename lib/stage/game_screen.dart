@@ -1,0 +1,430 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../audio/audio.dart';
+import '../audio/haptics.dart';
+import '../game/rules.dart';
+import '../ui/core_space.dart';
+import '../ui/hud/pause.dart' show PauseTool;
+import 'actors.dart';
+import 'assets.dart';
+import 'bot.dart';
+import 'choreography.dart';
+import 'director.dart';
+import 'hud.dart';
+import 'layout.dart';
+import 'lens.dart';
+import 'mood.dart';
+import 'stage.dart';
+import 'stage_painter.dart';
+
+/// One sitting: a match and its rematches at the same table.
+class GameScreen extends StatefulWidget {
+  final GameAssets assets;
+  final GameAudio audio;
+  final Haptics haptics;
+  final GameMode mode;
+  final List<String> names;
+  final TableSetup setup;
+  final Set<String>? hints;
+  final VoidCallback? onHint;
+
+  /// First match ever on this device.
+  final bool lesson;
+
+  /// Matches won at this table so far, by person. Updated here.
+  final List<int>? tally;
+
+  /// A match has just ended: the moment to save it.
+  final void Function(Director d)? onOver;
+
+  /// Who holds the capsule when people sit down, and wins in a row since.
+  final (int, int)? capsule;
+
+  /// Wins in a row of whoever has just won, after [onOver].
+  final ({int run, int broken})? Function()? streak;
+
+  /// People get up: to choose another mode, or for good. In the middle of a
+  /// match `d.ending` is null.
+  final void Function(After after, Director d)? onExit;
+
+  final List<PauseTool> tools;
+  final bool shake, flashes;
+
+  /// Plainer picture for a phone that cannot keep up.
+  final bool lite;
+
+  /// Lets the bot play both seats.
+  final bool demo;
+  final int? seed;
+
+  /// Seconds of the demo already gone by when it shows up.
+  final double skip;
+
+  /// For rehearsals: what both people have in front of them on the first turn,
+  /// with no ritual before it.
+  final List<Item> tray;
+  const GameScreen({
+    super.key,
+    required this.assets,
+    required this.audio,
+    required this.haptics,
+    required this.mode,
+    required this.names,
+    this.setup = const TableSetup(),
+    this.hints,
+    this.onHint,
+    this.lesson = false,
+    this.tally,
+    this.onOver,
+    this.onExit,
+    this.capsule,
+    this.streak,
+    this.tools = const [],
+    this.shake = true,
+    this.flashes = true,
+    this.demo = false,
+    this.seed,
+    this.skip = 0,
+    this.tray = const [],
+    this.lite = false,
+  });
+
+  @override
+  State<GameScreen> createState() => GameScreenState();
+}
+
+class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final _rng = Random(widget.seed);
+  late final stage = Stage(widget.assets, rng: Random(widget.seed));
+  late final show = Choreography(stage, widget.audio, widget.haptics);
+  late Director director;
+  Bot? bot;
+  late final _tally = widget.tally ?? [0, 0];
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+  int _frames = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.capsule case (final who, final n)?) show.setCapsule(who, n - 1);
+    WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_key);
+    _open();
+    _ticker = createTicker(_tick);
+    widget.skip > 0 ? _hurry().then((_) => _ticker.start()) : _ticker.start();
+  }
+
+  /// Plays the first [GameScreen.skip] seconds of a demo in a blink. Forever
+  /// means until the bill comes, and then the bots leave it to people.
+  Future<void> _hurry() async {
+    const step = 1 / 30;
+    var t = 0.0;
+    final clock = director.now;
+    for (; t < widget.skip && mounted; t += step) {
+      if (widget.skip.isInfinite && director.phase == Phase.over) {
+        bot = null;
+        debugPrint('CHUMBO OVER ${t.toStringAsFixed(1)}');
+        break;
+      }
+      director.now = () => Duration(microseconds: (t * 1e6).round());
+      stage.tick(step);
+      director.tick(step);
+      if (!stage.paused) bot?.tick(step);
+      for (var i = 0; i < 24; i++) {
+        await null;
+      }
+    }
+    director.now = clock;
+  }
+
+  void _open({int? before, bool flipped = false}) {
+    stage
+      ..shakeGain = widget.shake ? 1 : 0
+      ..calmFlashes = !widget.flashes
+      ..lite = widget.lite
+      ..mood = Mood.of(widget.mode);
+    director = Director(
+      stage: stage,
+      show: show,
+      audio: widget.audio,
+      hap: widget.haptics,
+      match: Match(widget.mode, rng: _rng, lesson: widget.lesson && before == null),
+      names: widget.names,
+      setup: widget.setup,
+      rng: _rng,
+      flipped: flipped,
+      hints: widget.hints,
+      tally: _tally,
+    )
+      ..onHint = widget.onHint
+      ..onOver = (() => widget.onOver?.call(director))
+      ..streak = widget.streak
+      ..resting = _resting;
+    if (widget.demo) bot = Bot(director, rng: _rng);
+    _run(director, before);
+  }
+
+  /// The system "back" gesture belongs to nobody in particular: it pauses.
+  void pause() => director.askPause();
+
+  Future<void> _run(Director d, int? before) async {
+    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty ? null : 0);
+    if (widget.tray.isNotEmpty) _rehearse(d);
+    final after = await d.after;
+    if (!mounted) return;
+    if (after != After.rematch) return widget.onExit?.call(after, d);
+    await show.resetTable();
+    if (!mounted) return;
+    setState(() => _open(before: d.match.matchWinner, flipped: d.flipped));
+    d.dispose();
+  }
+
+  Future<void> _rehearse(Director d) async {
+    while (mounted && d.phase != Phase.turn) {
+      await stage.wait(.05);
+    }
+    for (final p in const [0, 1]) {
+      final side = d.sideOf(p);
+      for (var i = 0; i < Match.slots; i++) {
+        final it = widget.tray.elementAtOrNull(i);
+        d.match.items[p][i] = it;
+        stage.items[side][i] = it == null ? null : ItemActor(it, slotPos(side, i), angle: seatAngle(side));
+      }
+    }
+  }
+
+  void _tick(Duration t) {
+    final dt = min((t - _last).inMicroseconds / 1e6, .1);
+    _last = t;
+    // A ticker that throws never ticks again: one bad frame must not take the
+    // match with it.
+    try {
+      stage.tick(dt);
+      director.tick(dt);
+      if (!stage.paused) bot?.tick(dt);
+    } catch (e, trace) {
+      FlutterError.reportError(FlutterErrorDetails(exception: e, stack: trace, library: 'the table'));
+    }
+    if (++_frames == 30) debugPrint('CHUMBO READY');
+  }
+
+  @override
+  void didUpdateWidget(GameScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    stage.lite = widget.lite;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.audio.suspend(false);
+    } else {
+      widget.audio.suspend(true);
+      director.interrupted();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_key);
+    _ticker.dispose();
+    director.dispose();
+    stage.dispose();
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------- touch
+
+  /// Where a finger is on the table, wherever the camera is. The cloth of the
+  /// pause does not move with it.
+  Offset _core(Offset p, Size size) {
+    final k = min(size.width / coreSize.width, size.height / coreSize.height), o = (p - size.center(Offset.zero)) / k;
+    return director.paused ? o + tableCenter : o / stage.zoom + tableCenter + stage.pan;
+  }
+
+  /// Fingers resting on marks: side and place. The loader's hand is apart, and
+  /// so are the fingers of a contest, each of the side where it landed.
+  final _thumbs = <int, (int, Offset)>{};
+  final _fielders = <int, int>{};
+  int? _hand;
+  final _trail = <(Duration, Offset)>[];
+
+  void _down(PointerDownEvent e, Size size) {
+    final d = director, c = _core(e.localPosition, size), marks = d.paused ? d.pauseMarks : d.marks;
+    if (marks != null) {
+      for (final s in [0, 1]) {
+        if ((seat(s, c) - marks.at).distance > marks.radius + 26) continue;
+        _thumbs[e.pointer] = (s, marks.at);
+        d.paused ? d.pauseThumb(d.personAt(s), true) : d.thumbDown(d.personAt(s), e.timeStamp);
+        return;
+      }
+    }
+    if (d.paused) return;
+    if (d.contest) {
+      for (final s in [0, 1]) {
+        if (!contestField.contains(seat(s, c))) continue;
+        _fielders[e.pointer] = s;
+        d.fieldDown(d.personAt(s), e.pointer, seat(s, c), e.timeStamp);
+      }
+      return;
+    }
+    if (d.phase == Phase.answer && _hand == null) {
+      final s = d.sideOf(1 - d.asked);
+      if ((seat(s, c) - handMark).distance < handMarkRadius + 24) {
+        _hand = e.pointer;
+        _trail.clear();
+        d.handDown();
+        return;
+      }
+    }
+    for (var s = 0; s < 2; s++) {
+      for (var i = 0; i < Match.slots; i++) {
+        final o = c - slotPos(s, i);
+        if (o.dx.abs() > 116 || o.dy.abs() > 89) continue;
+        if (d.phase == Phase.bid) {
+          d.choose(d.personAt(s), i);
+        } else {
+          d.tapItem(s, i);
+        }
+        return;
+      }
+    }
+    final s = c.dy > tableCenter.dy ? 0 : 1, p = d.personAt(s);
+    if (d.seats[p].card != null) {
+      // A touch anywhere but on the card puts it away.
+      if (!const Rect.fromLTWH(30, 1230, 940, 325).contains(seat(s, c))) d.closeCard(p);
+    } else if ((c - tableCenter).distance < ringRadius) {
+      d.knock(p, c);
+    }
+  }
+
+  /// Thumbs left on a mark that has given way to another in the same place.
+  List<int> _resting(Marks m) => [
+    for (final (side, at) in _thumbs.values)
+      if (at == m.at) director.personAt(side),
+  ];
+
+  void _move(PointerMoveEvent e, Size size) {
+    if (_fielders[e.pointer] case final s?) director.fieldMove(e.pointer, seat(s, _core(e.localPosition, size)));
+    if (e.pointer != _hand) return;
+    // How far the thumb wandered in the last 300 ms, full at 6 px.
+    _trail.add((e.timeStamp, e.localPosition));
+    _trail.removeWhere((s) => e.timeStamp - s.$1 > const Duration(milliseconds: 300));
+    var path = 0.0;
+    for (var i = 1; i < _trail.length; i++) {
+      path += (_trail[i].$2 - _trail[i - 1].$2).distance;
+    }
+    director.tremor = min(1, path / 6);
+  }
+
+  void _up(PointerEvent e, {bool cancelled = false}) {
+    if (e.pointer == _hand) {
+      _hand = null;
+      director.handLeft();
+    }
+    if (_fielders.remove(e.pointer) != null) director.fieldUp(e.pointer, e.timeStamp, cancelled: cancelled);
+    final s = _thumbs.remove(e.pointer);
+    if (s == null) return;
+    final p = director.personAt(s.$1);
+    director.paused ? director.pauseThumb(p, false) : director.thumbUp(p, e.timeStamp, cancelled: cancelled);
+  }
+
+  /// Without multitouch (desktop): A and L are the two thumbs, S and K two
+  /// fingers at once.
+  bool _key(KeyEvent e) {
+    final hand = switch (e.logicalKey) {
+      LogicalKeyboardKey.keyA => (0, 1),
+      LogicalKeyboardKey.keyS => (0, 2),
+      LogicalKeyboardKey.keyL => (1, 1),
+      LogicalKeyboardKey.keyK => (1, 2),
+      _ => null,
+    };
+    if (hand == null || !kIsWeb && !kDebugMode || e is KeyRepeatEvent) return false;
+    final now = SchedulerBinding.instance.currentSystemFrameTimeStamp, down = e is KeyDownEvent, d = director;
+    final (p, fingers) = hand;
+    if (d.contest && !d.paused || !down && fingers == 2) {
+      for (var i = 0; i < fingers; i++) {
+        final id = -1 - p * 4 - fingers - i;
+        down ? d.fieldDown(p, id, bigMark + Offset((i * 2 - fingers + 1) * 70, 0), now) : d.fieldUp(id, now);
+      }
+      return true;
+    }
+    if (fingers == 2) return false;
+    if (d.paused) {
+      d.pauseThumb(p, down);
+    } else {
+      down ? d.thumbDown(p, now) : d.thumbUp(p, now);
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final size = box.biggest, k = min(size.width / coreSize.width, size.height / coreSize.height);
+      return Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) => _down(e, size),
+        onPointerMove: (e) => _move(e, size),
+        onPointerUp: _up,
+        onPointerCancel: (e) => _up(e, cancelled: true),
+        child: Lens(
+          stage: stage,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(child: CustomPaint(painter: StagePainter(stage), size: Size.infinite)),
+              AnimatedBuilder(
+                animation: stage,
+                builder: (context, child) {
+                  final s = stage.shake;
+                  return Transform.translate(offset: s.offset * k, child: Transform.rotate(angle: s.angle, child: child));
+                },
+                child: RepaintBoundary(
+                  child: FittedBox(
+                    child: SizedBox.fromSize(
+                      size: coreSize,
+                      child: CoreSpace(
+                        pixelRatio: MediaQuery.devicePixelRatioOf(context) * k,
+                        child: Hud(director, tools: widget.tools),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // The blast also lights what lies on top of the table.
+              IgnorePointer(child: CustomPaint(painter: _Glare(stage), size: Size.infinite)),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _Glare extends CustomPainter {
+  final Stage s;
+  _Glare(this.s) : super(repaint: s);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = min(1.0, s.white * .55);
+    if (v < .01) return;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..color = const Color(0xFFFFE9C4).withValues(alpha: v),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Glare old) => old.s != s;
+}

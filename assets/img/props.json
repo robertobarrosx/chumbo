@@ -1,0 +1,863 @@
+{
+ "version": 1,
+ "k": 1.0,
+ "shoulder": 0.8,
+ "kOverrides": {},
+ "note": "px = top-left origin. pxPerUnit relates the sprite to table units (100 logical px each).",
+ "sprites": {
+  "blind_cloth": {
+   "size": [
+    1000,
+    1111
+   ],
+   "units": [
+    10.0,
+    11.11
+   ],
+   "pxPerUnit": 100,
+   "tilt": 0.0,
+   "anchor": "frame centre",
+   "alpha": "lower edge only; the other three borders bleed",
+   "k": 1.0
+  },
+  "card_back": {
+   "size": [
+    400,
+    640
+   ],
+   "units": [
+    1.04,
+    1.664
+   ],
+   "pxPerUnit": 384.62,
+   "tilt": 0,
+   "corner": "alpha",
+   "art": "props_art.py",
+   "k": 1.0
+  },
+  "card_blank": {
+   "size": [
+    400,
+    640
+   ],
+   "units": [
+    1.04,
+    1.664
+   ],
+   "pxPerUnit": 384.62,
+   "tilt": 0,
+   "corner": "alpha",
+   "art": "props_art.py",
+   "k": 1.0
+  },
+  "card_live": {
+   "size": [
+    400,
+    640
+   ],
+   "units": [
+    1.04,
+    1.664
+   ],
+   "pxPerUnit": 384.62,
+   "tilt": 0,
+   "corner": "alpha",
+   "art": "props_art.py",
+   "k": 1.0
+  },
+  "coin_lead": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    1.84,
+    1.84
+   ],
+   "pxPerUnit": 278.26,
+   "tilt": 0,
+   "diameter": 1.6,
+   "face": "bullet",
+   "k": 1.0
+  },
+  "coin_skull": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    1.84,
+    1.84
+   ],
+   "pxPerUnit": 278.26,
+   "tilt": 0,
+   "diameter": 1.6,
+   "face": "skull",
+   "k": 1.0
+  },
+  "item_blindfold": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.484,
+    2.484
+   ],
+   "pxPerUnit": 206.12,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.08,
+   "k": 1.0
+  },
+  "item_card": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.0,
+   "k": 1.0
+  },
+  "item_coin": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.0,
+   "k": 1.0
+  },
+  "item_cuffs": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.075,
+   "k": 1.0
+  },
+  "item_drink": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.0,
+   "k": 1.0
+  },
+  "item_magnifier": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.092,
+   "k": 1.0
+  },
+  "item_pill": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.034,
+   "k": 1.0
+  },
+  "item_pliers": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.065,
+   "k": 1.0
+  },
+  "item_rope": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3459999999999996,
+    2.3459999999999996
+   ],
+   "pxPerUnit": 218.24,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.02,
+   "k": 1.0
+  },
+  "item_saw": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.06,
+   "k": 1.0
+  },
+  "item_sticks": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.0,
+   "k": 1.0
+  },
+  "item_syringe": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.036,
+   "k": 1.0
+  },
+  "rope_end_a": {
+   "size": [
+    160,
+    96
+   ],
+   "units": [
+    0.8,
+    0.48
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0.0,
+   "ropeWidth": 0.2,
+   "axis": "rope enters on the left at the vertical centre",
+   "joins": "left edge continues the right edge of rope_strand; turn it for the other half, never mirror it",
+   "k": 1.0
+  },
+  "rope_end_b": {
+   "size": [
+    160,
+    96
+   ],
+   "units": [
+    0.8,
+    0.48
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0.0,
+   "ropeWidth": 0.2,
+   "axis": "rope enters on the left at the vertical centre",
+   "joins": "left edge continues the right edge of rope_strand; turn it for the other half, never mirror it",
+   "k": 1.0
+  },
+  "rope_knot": {
+   "size": [
+    200,
+    200
+   ],
+   "units": [
+    1.0,
+    1.0
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0.0,
+   "ropeWidth": 0.2,
+   "anchor": "knot centre = frame centre",
+   "axis": "rope runs left to right",
+   "k": 1.0
+  },
+  "rope_strand": {
+   "size": [
+    512,
+    64
+   ],
+   "units": [
+    2.56,
+    0.32
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0.0,
+   "repeat": "x",
+   "ropeWidth": 0.2,
+   "axis": "y centre",
+   "k": 1.0
+  },
+  "shell_blank": {
+   "size": [
+    360,
+    160
+   ],
+   "units": [
+    1.8,
+    0.8
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0,
+   "axis": "brass left",
+   "length": 1.54,
+   "k": 1.0
+  },
+  "shell_blank_spent": {
+   "size": [
+    360,
+    160
+   ],
+   "units": [
+    1.8,
+    0.8
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0,
+   "axis": "brass left",
+   "length": 1.54,
+   "k": 1.0
+  },
+  "shell_live": {
+   "size": [
+    360,
+    160
+   ],
+   "units": [
+    1.8,
+    0.8
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0,
+   "axis": "brass left",
+   "length": 1.54,
+   "k": 1.0
+  },
+  "shell_live_spent": {
+   "size": [
+    360,
+    160
+   ],
+   "units": [
+    1.8,
+    0.8
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0,
+   "axis": "brass left",
+   "length": 1.54,
+   "k": 1.0
+  },
+  "stick": {
+   "size": [
+    420,
+    64
+   ],
+   "units": [
+    2.1,
+    0.32
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0.0,
+   "axis": "head right",
+   "length": 1.94,
+   "anchor": "frame centre",
+   "k": 1.0
+  },
+  "stick_burnt": {
+   "size": [
+    420,
+    64
+   ],
+   "units": [
+    2.1,
+    0.32
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0.0,
+   "axis": "head right",
+   "length": 1.94,
+   "anchor": "frame centre",
+   "k": 1.0
+  }
+ },
+ "sheets": {
+  "coin_spin": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    1.84,
+    1.84
+   ],
+   "pxPerUnit": 139.13,
+   "tilt": 0,
+   "frames": 16,
+   "cols": 8,
+   "rows": 2,
+   "turn": "bullet to skull",
+   "step": 11.25,
+   "axis": "horizontal",
+   "k": 1.0
+  },
+  "coin_spin_back": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    1.84,
+    1.84
+   ],
+   "pxPerUnit": 139.13,
+   "tilt": 0,
+   "frames": 16,
+   "cols": 8,
+   "rows": 2,
+   "turn": "skull to bullet",
+   "step": 11.25,
+   "axis": "horizontal",
+   "k": 1.0
+  },
+  "cuffs_snap": {
+   "size": [
+    1024,
+    400
+   ],
+   "units": [
+    10.24,
+    4.0
+   ],
+   "pxPerUnit": 100,
+   "tilt": 0,
+   "frames": 6,
+   "cols": 1,
+   "rows": 6,
+   "openDegrees": [
+    46,
+    49,
+    36,
+    16,
+    0,
+    3
+   ],
+   "order": "0 open, 4 shut, 5 rebound; hold frame 4 or cuffs_shut",
+   "k": 1.0
+  },
+  "shell_blank_spent_tumble": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    2.0,
+    2.0
+   ],
+   "pxPerUnit": 128,
+   "tilt": 0,
+   "frames": 16,
+   "cols": 8,
+   "rows": 2,
+   "loop": "full turn, frame 0 = resting sprite",
+   "k": 1.0
+  },
+  "shell_blank_tumble": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    2.0,
+    2.0
+   ],
+   "pxPerUnit": 128,
+   "tilt": 0,
+   "frames": 16,
+   "cols": 8,
+   "rows": 2,
+   "loop": "full turn, frame 0 = resting sprite",
+   "k": 1.0
+  },
+  "shell_live_spent_tumble": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    2.0,
+    2.0
+   ],
+   "pxPerUnit": 128,
+   "tilt": 0,
+   "frames": 16,
+   "cols": 8,
+   "rows": 2,
+   "loop": "full turn, frame 0 = resting sprite",
+   "k": 1.0
+  },
+  "shell_live_tumble": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    2.0,
+    2.0
+   ],
+   "pxPerUnit": 128,
+   "tilt": 0,
+   "frames": 16,
+   "cols": 8,
+   "rows": 2,
+   "loop": "full turn, frame 0 = resting sprite",
+   "k": 1.0
+  }
+ },
+ "candles": {
+  "candle_a": {
+   "size": [
+    264,
+    440
+   ],
+   "units": [
+    1.2,
+    2.0
+   ],
+   "pxPerUnit": 220,
+   "tilt": 38.0,
+   "wick": [
+    151.1,
+    168.4
+   ],
+   "base": [
+    132.0,
+    346.0
+   ],
+   "pool": [
+    138.6,
+    188.7
+   ],
+   "height": 1.3,
+   "radius": 0.285,
+   "order": "a tall, b middle, c stub",
+   "k": 1.0,
+   "grade": [
+    1.26,
+    1.09,
+    0.92
+   ]
+  },
+  "candle_a_glow": {
+   "size": [
+    264,
+    440
+   ],
+   "units": [
+    1.2,
+    2.0
+   ],
+   "pxPerUnit": 220,
+   "tilt": 38.0,
+   "blend": "additive over candle_a",
+   "k": 1.0
+  },
+  "candle_b": {
+   "size": [
+    264,
+    440
+   ],
+   "units": [
+    1.2,
+    2.0
+   ],
+   "pxPerUnit": 220,
+   "tilt": 38.0,
+   "wick": [
+    112.0,
+    221.3
+   ],
+   "base": [
+    132.0,
+    346.0
+   ],
+   "pool": [
+    124.5,
+    241.6
+   ],
+   "height": 0.86,
+   "radius": 0.315,
+   "order": "a tall, b middle, c stub",
+   "k": 1.0,
+   "grade": [
+    1.26,
+    1.09,
+    0.92
+   ]
+  },
+  "candle_b_glow": {
+   "size": [
+    264,
+    440
+   ],
+   "units": [
+    1.2,
+    2.0
+   ],
+   "pxPerUnit": 220,
+   "tilt": 38.0,
+   "blend": "additive over candle_b",
+   "k": 1.0
+  },
+  "candle_c": {
+   "size": [
+    264,
+    440
+   ],
+   "units": [
+    1.2,
+    2.0
+   ],
+   "pxPerUnit": 220,
+   "tilt": 38.0,
+   "wick": [
+    148.5,
+    281.1
+   ],
+   "base": [
+    132.0,
+    346.0
+   ],
+   "pool": [
+    136.0,
+    301.3
+   ],
+   "height": 0.44,
+   "radius": 0.345,
+   "order": "a tall, b middle, c stub",
+   "k": 1.0,
+   "grade": [
+    1.26,
+    1.09,
+    0.92
+   ]
+  },
+  "candle_c_glow": {
+   "size": [
+    264,
+    440
+   ],
+   "units": [
+    1.2,
+    2.0
+   ],
+   "pxPerUnit": 220,
+   "tilt": 38.0,
+   "blend": "additive over candle_c",
+   "k": 1.0
+  }
+ },
+ "cuffs": {
+  "cuffs_open": {
+   "size": [
+    1024,
+    400
+   ],
+   "units": [
+    10.24,
+    4.0
+   ],
+   "pxPerUnit": 100,
+   "tilt": 0,
+   "state": "open",
+   "hinges": [
+    [
+     246.0,
+     75.0
+    ],
+    [
+     778.0,
+     75.0
+    ]
+   ],
+   "k": 1.0
+  },
+  "cuffs_shut": {
+   "size": [
+    1024,
+    400
+   ],
+   "units": [
+    10.24,
+    4.0
+   ],
+   "pxPerUnit": 100,
+   "tilt": 0,
+   "state": "shut",
+   "hinges": [
+    [
+     246.0,
+     75.0
+    ],
+    [
+     778.0,
+     75.0
+    ]
+   ],
+   "k": 1.0
+  }
+ },
+ "decals": {
+  "decal_blood_1": {
+   "size": [
+    512,
+    512
+   ],
+   "blend": "normal",
+   "k": 1.0
+  },
+  "decal_blood_2": {
+   "size": [
+    512,
+    512
+   ],
+   "blend": "normal",
+   "k": 1.0
+  },
+  "decal_blood_3": {
+   "size": [
+    512,
+    512
+   ],
+   "blend": "normal",
+   "k": 1.0
+  },
+  "decal_crack_1": {
+   "size": [
+    1024,
+    1024
+   ],
+   "blend": "normal",
+   "k": 1.0
+  },
+  "decal_crack_2": {
+   "size": [
+    1024,
+    1024
+   ],
+   "blend": "normal",
+   "k": 1.0
+  },
+  "decal_hole_1": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    1.0,
+    1.0
+   ],
+   "pxPerUnit": 256,
+   "tilt": 0,
+   "grain": "vertical",
+   "blend": "normal",
+   "k": 1.0
+  },
+  "decal_hole_2": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    1.0,
+    1.0
+   ],
+   "pxPerUnit": 256,
+   "tilt": 0,
+   "grain": "vertical",
+   "blend": "normal",
+   "k": 1.0
+  },
+  "decal_hole_3": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    1.0,
+    1.0
+   ],
+   "pxPerUnit": 256,
+   "tilt": 0,
+   "grain": "vertical",
+   "blend": "normal",
+   "k": 1.0
+  },
+  "decal_hole_4": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    1.0,
+    1.0
+   ],
+   "pxPerUnit": 256,
+   "tilt": 0,
+   "grain": "vertical",
+   "blend": "normal",
+   "k": 1.0
+  }
+ }
+}

@@ -1,0 +1,452 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../content/modos.dart';
+import '../../content/rotulos.dart';
+import '../../game/rules.dart';
+import '../bakery.dart';
+import '../buttons.dart';
+import '../core_space.dart';
+import '../hud/seat_plate.dart';
+import '../icons.dart';
+import '../lettering.dart';
+import '../mode_emblems.dart';
+import '../motion.dart';
+import '../ornaments.dart';
+import '../sounds.dart';
+import '../surfaces.dart';
+import '../theme.dart';
+import '../worked.dart';
+import 'shared.dart';
+
+/// The table before the match, seen from above: a name plate at each end, right
+/// where the game keeps them, and the rules of the mode printed on a round beer
+/// mat that covers the ring. Transparent over the room.
+class SeatsScreen extends StatefulWidget {
+  /// Longest name that can be cut into a plate.
+  static const nameLimit = 10;
+
+  /// Person 0 sits at the bottom.
+  final List<String> names;
+  final void Function(int person, String name) onName;
+
+  /// Draws a new pair of nicknames.
+  final VoidCallback onShuffle;
+  final VoidCallback onStart, onBack;
+  final GameMode mode;
+
+  /// Three lines; the ones of the first time in [mode] when empty.
+  final List<String> rules;
+
+  /// Both people on the same edge of the phone: nothing is upside down.
+  final bool sideBySide;
+  const SeatsScreen({
+    super.key,
+    required this.names,
+    required this.onName,
+    required this.onShuffle,
+    required this.onStart,
+    required this.onBack,
+    required this.mode,
+    this.rules = const [],
+    this.sideBySide = false,
+  });
+
+  @override
+  State<SeatsScreen> createState() => _SeatsScreenState();
+}
+
+class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStateMixin {
+  /// The plate in the hand of whoever holds the phone, on its way up or down.
+  late final _lift = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), reverseDuration: const Duration(milliseconds: 300));
+
+  /// Lifted gently; put back with a knock, so it is still moving when it lands.
+  late final _way = CurvedAnimation(parent: _lift, curve: Curves.easeInOutCubic, reverseCurve: const Cubic(.35, .4, .6, 1));
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  int? _who;
+  bool _writing = false;
+
+  void _pick(int person) {
+    if (_who != null) return;
+    UiSounds.play(UiCue.cardSlide);
+    _text.value = TextEditingValue(text: widget.names[person], selection: TextSelection(baseOffset: 0, extentOffset: widget.names[person].length));
+    setState(() {
+      _who = person;
+      _writing = true;
+    });
+    _lift.forward();
+  }
+
+  void _put() {
+    final who = _who;
+    if (who == null || !_writing) return;
+    _writing = false;
+    _focus.unfocus();
+    final name = _text.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isNotEmpty && name != widget.names[who]) {
+      UiSounds.play(UiCue.stamp, .6);
+      widget.onName(who, name);
+    }
+    setState(() {});
+    _lift.reverse().whenComplete(() {
+      if (!mounted) return;
+      UiSounds.play(UiCue.cardLand);
+      setState(() => _who = null);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Hiding the keyboard any other way also puts the plate back.
+    _focus.addListener(() {
+      if (!_focus.hasFocus && _writing && _lift.isCompleted) _put();
+    });
+  }
+
+  @override
+  void dispose() {
+    _way.dispose();
+    _lift.dispose();
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String _side(int person) => person == 0 ? Rotulo.desteLado : Rotulo.doOutroLado;
+
+  Widget _plate(int person) => _who == person
+      ? const SizedBox.shrink()
+      : GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => UiSounds.play(UiCue.press),
+          onTap: () => _pick(person),
+          child: Semantics(
+            button: true,
+            hint: Rotulo.seuNome,
+            child: SeatPlate(name: widget.names[person], mood: SeatMood.active, state: _side(person), sign: Glyph.pencil),
+          ),
+        );
+
+  @override
+  Widget build(BuildContext context) => CoreFit(
+    builder: (context, core) {
+      final h = core.height, mid = h / 2, far = widget.sideBySide ? 0.0 : math.pi;
+      // Where the game itself keeps the plates.
+      final near = math.min(mid + 969, h - core.safe.bottom - 142), other = math.max(h - near - 135, core.safe.top + 7);
+      final r = 345 + 73 * core.tall, low = mid + r, room = near - low - 118 - 186, gap = room / 3;
+      final rules = widget.rules.isEmpty ? widget.mode.texto.primeiraVez : widget.rules;
+      final lay = _Lay(key: const ValueKey('lay'), wide: 880);
+      return Stack(
+        children: [
+          Positioned(left: core.left + 500 - r - 170, width: (r + 170) * 2, top: mid - r - 170, height: (r + 170) * 2, child: const Pool(color: Color(0xB3050201), core: .5)),
+          Positioned(
+            left: core.left + 60,
+            top: other,
+            width: 880,
+            height: 135,
+            child: Entrance(order: 4, distance: -170, child: Transform.rotate(angle: far, child: _plate(1))),
+          ),
+          if (!widget.sideBySide)
+            Positioned(
+              left: core.left + 60,
+              width: 880,
+              top: mid - r - gap - 118,
+              height: 118,
+              child: Entrance(order: 7, distance: -30, child: Transform.rotate(angle: math.pi, child: lay)),
+            ),
+          Positioned(
+            left: core.left + 500 - r,
+            top: mid - r,
+            width: r * 2,
+            height: r * 2,
+            child: Entrance(
+              arrival: Arrival.drop,
+              lean: -1.1,
+              onLand: () => UiSounds.play(UiCue.cardLand),
+              child: RulesMat(mode: widget.mode, rules: rules),
+            ),
+          ),
+          Positioned(left: core.left + 60, width: 880, top: low + gap, height: 118, child: Entrance(order: 7, distance: 30, child: lay)),
+          Positioned(
+            left: core.left + 215,
+            width: 570,
+            top: low + gap * 2 + 118,
+            child: Entrance(
+              order: 8,
+              child: PlateButton(label: 'SENTAR', onTap: widget.onStart, height: 176, sweep: true, grand: true),
+            ),
+          ),
+          for (final (x, glyph, label, tap) in [(121.0, Glyph.back, Rotulo.voltar, widget.onBack), (879.0, Glyph.chance, Rotulo.sortearNomes, widget.onShuffle)])
+            Positioned(
+              left: core.left + x - 64,
+              top: low + gap * 2 + 118 + 24,
+              child: Entrance(
+                order: 10,
+                arrival: Arrival.drop,
+                child: StudButton(glyph: glyph, label: label, onTap: tap, diameter: 128),
+              ),
+            ),
+          Positioned(
+            left: core.left + 60,
+            top: near,
+            width: 880,
+            height: 135,
+            child: Entrance(order: 4, distance: 170, child: _plate(0)),
+          ),
+          if (_who != null) Positioned.fill(child: _hand(core, near, other)),
+        ],
+      );
+    },
+  );
+
+  /// The plate picked up from the table, over everything else.
+  Widget _hand(CoreMetrics core, double near, double other) {
+    final who = _who!, sight = core.height - core.keyboard.bottom, up = math.max(core.safe.top + 250, sight * .5 - 60);
+    return AnimatedBuilder(
+      animation: _lift,
+      builder: (context, plate) {
+        final t = _way.value, y = ui.lerpDouble(who == 0 ? near : other, up, t)!;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _put,
+                child: ColoredBox(color: Color.fromRGBO(5, 2, 1, .8 * t)),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: up - 150,
+              child: Opacity(opacity: Curves.easeIn.transform(_lift.value), child: Center(child: NightTitle('${Rotulo.seuNome}: ${_side(who).toLowerCase()}', size: 58, maxWidth: 800))),
+            ),
+            Positioned(
+              left: core.left + 60,
+              top: y,
+              width: 880,
+              height: 168,
+              child: Transform.rotate(
+                angle: who == 1 && !widget.sideBySide ? math.pi * (1 - t) : 0,
+                child: Transform.scale(scale: 1 + .035 * math.sin(math.pi * t) + .03 * t, child: plate),
+              ),
+            ),
+          ],
+        );
+      },
+      child: _Engraver(text: _text, focus: _focus, onDone: _put),
+    );
+  }
+}
+
+/// How the phone goes on the table, in one line and a half.
+class _Lay extends StatelessWidget {
+  final double wide;
+  const _Lay({super.key, required this.wide});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 28,
+      children: [
+        const GlyphIcon(Glyph.faceToFace, size: 104, color: Tone.brassLight, craft: Craft.night),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 20,
+          children: [
+            WorkedText(Rotulo.deitarCelular, style: Face.title(57), craft: Craft.night, maxWidth: wide - 140, capBox: true),
+            WorkedText(Rotulo.guardanapo, style: Face.body(36, weight: 620, italic: true, height: 1), craft: Craft.night, color: Tone.ivorySoft, maxWidth: wide - 140),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Brass under the graver: the name being cut, one hole filled per letter.
+class _Engraver extends StatelessWidget {
+  final TextEditingController text;
+  final FocusNode focus;
+  final VoidCallback onDone;
+  const _Engraver({required this.text, required this.focus, required this.onDone});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    // Touching the plate itself never puts it back.
+    onTap: focus.requestFocus,
+    child: MetalPlate(
+      seed: 12,
+      corner: 30,
+      lift: 26,
+      tarnish: .7,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 60,
+            right: 168,
+            top: 22,
+            height: 96,
+            child: Center(
+              child: EditableText(
+                controller: text,
+                focusNode: focus,
+                autofocus: true,
+                textAlign: TextAlign.center,
+                style: Face.title(84, color: const Color(0xFF241205)).copyWith(shadows: const [Shadow(color: Color(0xCCFFF0C4), offset: Offset(0, 2.2))]),
+                cursorColor: Tone.wax,
+                cursorWidth: 5,
+                cursorRadius: const Radius.circular(2),
+                backgroundCursorColor: Tone.brassDeep,
+                selectionColor: const Color(0x73FF9A3C),
+                textCapitalization: TextCapitalization.words,
+                keyboardType: TextInputType.name,
+                textInputAction: TextInputAction.done,
+                autocorrect: false,
+                enableSuggestions: false,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r"[\p{L}\p{M}\p{N} '.\-]", unicode: true)),
+                  LengthLimitingTextInputFormatter(SeatsScreen.nameLimit),
+                ],
+                textScaler: TextScaler.noScaling,
+                onSubmitted: (_) => onDone(),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 60,
+            right: 168,
+            bottom: 26,
+            height: 16,
+            child: ValueListenableBuilder(
+              valueListenable: text,
+              builder: (context, v, _) => CustomPaint(painter: _Holes(v.text.characters.length)),
+            ),
+          ),
+          Positioned(
+            right: 34,
+            top: 20,
+            child: StudButton(glyph: Glyph.check, label: Rotulo.confirmar, onTap: onDone, diameter: 118),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Holes extends CustomPainter {
+  final int used;
+  _Holes(this.used);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const n = SeatsScreen.nameLimit, step = 40.0;
+    for (var i = 0; i < n; i++) {
+      final at = Offset(size.width / 2 + (i - (n - 1) / 2) * step, size.height / 2), on = i < used;
+      canvas.drawPath(lozenge(at.translate(0, 1.6), 14, 14), Paint()..color = const Color(0xB3FFF0C4));
+      canvas.drawPath(lozenge(at, 14, 14), Paint()..color = on ? Tone.wax : const Color(0xFF4A2B0C));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Holes old) => old.used != used;
+}
+
+/// A round beer mat with the three rules of the mode, as big as the ring.
+class RulesMat extends StatelessWidget {
+  final GameMode mode;
+  final List<String> rules;
+  const RulesMat({super.key, required this.mode, required this.rules});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '${mode.texto.nome}. ${rules.join(' ')}',
+    child: Baked(bakeKey: ('mat', mode, rules.join('|')), bleed: const EdgeInsets.fromLTRB(50, 26, 50, 78), paint: _paint),
+  );
+
+  void _paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero), r = s.width / 2, k = r / 418, color = modeColor(mode), all = Offset.zero & s, edge = Path()..addOval(all);
+    paintShadow(c, edge, lift: 22);
+    paintPaper(c, all, seed: 140 + mode.index, age: .8, thickness: 7, outline: edge, shadow: false, ring: at + Offset(-118, 96) * k);
+    Path band(double a, double b) => Path()
+      ..fillType = PathFillType.evenOdd
+      ..addOval(Rect.fromCircle(center: at, radius: r - a * k))
+      ..addOval(Rect.fromCircle(center: at, radius: r - b * k));
+    void print(Rect area, Stamp stamp, {Color? ink, double size = 40}) => work(c, area, stamp, Craft.letterpress, color: ink, size: size);
+    print(all, (cv, p) {
+      cv.drawPath(band(14, 52), p);
+      cv.drawPath(band(60, 63.5), p);
+    }, ink: color, size: 60);
+    final beads = beadsAlong(Path()..addOval(Rect.fromCircle(center: at, radius: r - 33 * k)), gap: 38 * k, size: 19 * k);
+    c.drawPath(beads, Paint()..color = const Color(0xFFF3E3BC));
+
+    final emblem = modeArt(mode), big = 82 * k, top = at.translate(0, -258 * k);
+    final place = (Matrix4.translationValues(top.dx, top.dy, 0)..scaleByDouble(big / 100, big / 100, 1, 1)).storage, area = Rect.fromCircle(center: top, radius: big * 1.2);
+    final accent = emblem.accent.transform(place), ink = emblem.ink.transform(place);
+    print(area, (cv, p) => cv.drawPath(accent, p), ink: color);
+    print(area, (cv, p) => cv.drawPath(ink, p));
+
+    final name = Label(mode.texto.nome, Face.title(104 * k), maxWidth: 560 * k), nameAt = name.centredOn(at.translate(0, -128 * k));
+    print(nameAt & name.size, (cv, p) => name.stampAt(nameAt.translate(3.6, 4.4))(cv, p), ink: Color.lerp(color, Tone.paper, .12), size: name.cap);
+    name.paint(c, nameAt, Craft.letterpress);
+    final rule = rulePath(at.translate(0, -66 * k), 420 * k);
+    print(Rect.fromCenter(center: at.translate(0, -66 * k), width: 420 * k, height: 24), (cv, p) => cv.drawPath(rule, p), ink: color, size: 30);
+
+    // The rules, a lozenge between them.
+    final (says, step) = _set(rules, r, k);
+    for (final (i, (l, y)) in says.indexed) {
+      if (i > 0) {
+        final bead = lozenge(at.translate(0, y - step / 2 + 1), 17 * k, 14 * k);
+        print(bead.getBounds(), (cv, p) => cv.drawPath(bead, p), ink: color, size: 30);
+      }
+      l.paint(c, at.translate(-l.width / 2, y), Craft.letterpress);
+    }
+  }
+
+  /// Each rule with its top, from the middle of a mat of radius [r], and the gap
+  /// between them. A mat is round: no line is longer than there is room at its
+  /// own height, [_air] short of the inner ring.
+  static (List<(Label, double)>, double) _set(List<String> rules, double r, double k) {
+    final inside = r - 63.5 * k - _air, from = -40 * k, to = inside - 30 * k;
+    double room(double top, double foot) {
+      final far = math.max(top.abs(), foot.abs());
+      return far < inside ? 2 * math.sqrt(inside * inside - far * far) : 0;
+    }
+
+    List<(Label, double)>? lay(double size, double step, double y, {bool force = false}) {
+      final out = <(Label, double)>[], line = size * 1.12;
+      for (final t in rules) {
+        // From the top of the capitals to just under the feet.
+        double wide(int n) => room(y + line * n + size * .16, y + line * n + size * .95);
+        final l = Label(t, Face.body(size, weight: 700, height: 1.12), maxWidth: math.max(120, wide(0)), lastWidth: math.max(120, wide(1)), maxLines: 2, align: TextAlign.center);
+        if (l.scale < 1 && !force) return null;
+        out.add((l, y));
+        y += l.height + step;
+      }
+      return out;
+    }
+
+    // As large as it goes; then as airy; then as near the middle of what is left.
+    for (var size = math.max(34.5, 39 * k); size >= 34; size -= .5) {
+      for (final gap in const [46.0, 40.0, 34.0, 28.0]) {
+        final step = gap * k, top = lay(size, step, from);
+        if (top == null) continue;
+        final spare = to - top.last.$2 - top.last.$1.height;
+        for (final sink in const [.4, .25, .12]) {
+          if (spare <= 0) break;
+          if (lay(size, step, from + spare * sink) case final low?) return (low, step);
+        }
+        return (top, step);
+      }
+    }
+    return (lay(34, 28 * k, from, force: true)!, 28 * k);
+  }
+
+  static const _air = 24.0;
+}

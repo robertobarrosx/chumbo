@@ -1,0 +1,400 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../audio/audio.dart';
+import '../audio/haptics.dart';
+import '../content/roteiro.dart';
+import '../game/ledger.dart';
+import '../game/ledger_prefs.dart';
+import '../game/rules.dart';
+import '../stage/assets.dart';
+import '../stage/backdrop.dart';
+import '../stage/director.dart';
+import '../stage/game_screen.dart';
+import '../stage/prebake.dart';
+import '../stage/warmup.dart';
+import '../ui/core_space.dart' show Flipped;
+import '../ui/grit.dart';
+import '../ui/hud/pause.dart';
+import '../ui/icons.dart';
+import '../ui/screens/howto_screen.dart';
+import '../ui/screens/ledger_screen.dart';
+import '../ui/screens/mode_screen.dart';
+import '../ui/screens/options_screen.dart';
+import '../ui/screens/seats_screen.dart';
+import '../ui/screens/title_screen.dart';
+import 'cues.dart';
+import 'curtain.dart';
+import 'frame_keeper.dart';
+import 'options.dart';
+
+enum Place { title, modes, seats, howTo, options, ledger, table }
+
+/// The whole game: loads everything, then walks between the screens and the
+/// table with the lights going down and up in between.
+class Shell extends StatefulWidget {
+  /// Test entry, from the address bar: "demo-chaos~40" (seconds to skip),
+  /// "demo-quick~end" (straight to the bill), "play-bluff", "modes". With
+  /// "+rope,sticks" both sides start with those items and no ritual, and with
+  /// "+luck" the contests are drawn.
+  final String entry;
+  const Shell({super.key, this.entry = ''});
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
+  final audio = GameAudio(), haptics = Haptics(), keeper = FrameKeeper();
+  final _curtain = GlobalKey<CurtainState>(), _table = GlobalKey<GameScreenState>();
+  GameAssets? _assets;
+  Ledger _ledger = Ledger();
+  double _loaded = 0;
+  bool _warm = false;
+  Place _place = Place.title;
+
+  GameMode _mode = GameMode.classic;
+  List<String> _names = ['', ''];
+
+  /// Matches won at this sitting, or by the pair since ever.
+  List<int> _tally = [0, 0];
+
+  /// Who picks the next mode, after losing, and from which edge of the phone.
+  int? _chooser;
+  bool _chooserAbove = false;
+
+  bool get _testing => widget.entry.startsWith('demo') || widget.entry.startsWith('play');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    wireCues(audio, haptics);
+    keeper.power.addListener(() => mounted ? setState(() {}) : null);
+    _load();
+  }
+
+  Future<void> _load() async {
+    final sound = audio.init();
+    final got = await Future.wait([
+      GameAssets.load(onProgress: (v) {
+        if (mounted) setState(() => _loaded = v);
+      }),
+      Ledger.open(PrefsStore()),
+      haptics.init(),
+      Grit.load(),
+      keeper.open(),
+    ]);
+    await sound;
+    if (!mounted) return;
+    setState(() {
+      _assets = got[0] as GameAssets;
+      _ledger = got[1] as Ledger;
+      _opening = _greet();
+      _mode = _ledger.lastMode ?? GameMode.classic;
+      _names = _ledger.names.every((n) => n.isEmpty) ? [duplas.first.$1, duplas.first.$2] : _ledger.names.toList();
+      if (_testing) {
+        _place = Place.table;
+        _mode = GameMode.values.firstWhere((m) => widget.entry.contains(m.name), orElse: () => GameMode.classic);
+        _names = ['Brasa', 'Cinza'];
+      } else {
+        _place = Place.values.asNameMap()[widget.entry] ?? Place.title;
+      }
+    });
+    _applyOptions();
+  }
+
+  Future<void> _ready() async {
+    setState(() {
+      _warm = true;
+      if (_place == Place.table) _baking = Completer();
+    });
+    if (_baking case final b?) {
+      await b.future;
+      if (!mounted) return;
+      setState(() => _baking = null);
+    }
+    if (_place != Place.table) {
+      audio.menuMusic();
+      debugPrint('CHUMBO READY');
+    }
+    _curtain.currentState?.open();
+  }
+
+  // ------------------------------------------------------------- options
+
+  OptionsData get _options => OptionsData.of(_ledger);
+
+  void _applyOptions() {
+    final o = _options;
+    audio.configure(sound: o.sound, music: o.music);
+    haptics.enabled = o.haptics;
+  }
+
+  void _setOptions(OptionsData o) {
+    o.saveTo(_ledger);
+    _applyOptions();
+    setState(() {});
+  }
+
+  List<PauseTool> get _tools {
+    final o = _options;
+    return [
+      PauseTool(on: Glyph.sound, off: Glyph.soundOff, label: Rotulo.efeitos, active: o.sound, onTap: () => _setOptions(o.copyWith(sound: !o.sound))),
+      PauseTool(on: Glyph.music, off: Glyph.music, label: Rotulo.musica, active: o.music, onTap: () => _setOptions(o.copyWith(music: !o.music))),
+      PauseTool(on: Glyph.vibration, off: Glyph.vibration, label: Rotulo.vibracao, active: o.haptics, onTap: () => _setOptions(o.copyWith(haptics: !o.haptics))),
+    ];
+  }
+
+  // ------------------------------------------------------------- walking
+
+  /// What the table has to say at the door, drawn once per visit.
+  late String _opening = _greet();
+  String _greet() => abertura(devedor: _ledger.recent.firstOrNull?.pending);
+
+  bool _walking = false;
+
+  /// Set while the surfaces of the table are being painted in the dark.
+  Completer<void>? _baking;
+
+  /// Lights down, change of place, lights up.
+  Future<void> _go(Place to, {VoidCallback? then}) async {
+    if (_walking) return;
+    _walking = true;
+    final table = to == Place.table || _place == Place.table;
+    await _curtain.currentState?.close(slow: table);
+    if (!mounted) return;
+    setState(() {
+      then?.call();
+      if (to == Place.table) _baking = Completer();
+      if (to == Place.title) _opening = _greet();
+      _place = to;
+    });
+    if (_baking case final b?) {
+      await b.future;
+      if (!mounted) return;
+      setState(() => _baking = null);
+    }
+    if (to == Place.table) {
+      WakelockPlus.enable().ignore();
+    } else {
+      if (table) WakelockPlus.disable().ignore();
+      audio.menuMusic();
+    }
+    // The first frames of a place bake its surfaces: keep them in the dark.
+    for (var i = 0; i < 3; i++) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    _walking = false;
+    keeper.watching = to == Place.table;
+    _curtain.currentState?.open(slow: table);
+  }
+
+  /// The "back" of the system.
+  void _back() {
+    switch (_place) {
+      case Place.title:
+        SystemNavigator.pop();
+      case Place.table:
+        _table.currentState?.pause();
+      case Place.seats:
+        _go(Place.modes);
+      case Place.modes || Place.howTo || Place.options || Place.ledger:
+        _go(Place.title, then: () => _chooser = null);
+    }
+  }
+
+  void _sit() {
+    final guest = Ledger.guests(_names[0], _names[1]);
+    final page = _ledger.page(_names[0], _names[1]);
+    _tally = [for (final n in _names) page?.wins(n) ?? 0];
+    _ledger
+      ..names = guest ? const ['', ''] : _names.toList()
+      ..lastMode = _mode
+      ..save();
+    if (page?.pending != null) _ledger.clearPending(page!);
+    _go(Place.table, then: () => _chooser = null);
+  }
+
+  /// Person with the trophy of this pair, and how many wins in a row.
+  (int, int)? get _capsule {
+    final page = _ledger.page(_names[0], _names[1]);
+    if (page == null) return null;
+    final who = _names.indexWhere((n) => page[n].name == page.holder);
+    return who < 0 ? null : (who, page.streak);
+  }
+
+  /// A mode was picked: the pair that has just played goes straight back.
+  void _picked(GameMode m) {
+    _mode = m;
+    _chooser != null ? _sit() : _go(Place.seats);
+  }
+
+  void _matchOver(Director d) {
+    if (_testing) return;
+    _ledger.record(d.match, d.names, bestReaction: d.bestReaction);
+  }
+
+  void _leaveTable(After after, Director d) {
+    if (after == After.change) {
+      _go(Place.modes, then: () {
+        _chooser = 1 - d.match.matchWinner;
+        _chooserAbove = d.sideOf(_chooser!) == 1;
+      });
+    } else {
+      _go(Place.title, then: () => _chooser = null);
+    }
+  }
+
+  void _shuffleNames() {
+    final other = duplas.where((p) => p.$1 != _names[0]).toList();
+    final p = other[Random().nextInt(other.length)];
+    setState(() => _names = [p.$1, p.$2]);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_place != Place.table) audio.suspend(state != AppLifecycleState.resumed);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    keeper.watching = false;
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------- building
+
+  BackdropMood get _mood => switch (_place) {
+    Place.title => BackdropMood.menu,
+    _ => BackdropMood.reading,
+  };
+
+  Widget _screen(GameAssets a) => switch (_place) {
+    Place.title => TitleScreen(
+      logo: a.has('logo') ? a.image('logo') : null,
+      pending: _opening,
+      onPlay: () => _go(Place.modes),
+      onHowTo: () => _go(Place.howTo),
+      onOptions: () => _go(Place.options),
+      onLedger: () => _go(Place.ledger),
+    ),
+    Place.modes => Flipped(
+      on: _chooser != null && _chooserAbove,
+      child: ModeScreen(
+        selected: _mode,
+        onSelect: (m) => setState(() => _mode = m),
+        onConfirm: _picked,
+        onBack: _back,
+        chooser: _chooser == null ? null : Rotulo.escolhe(_names[_chooser!]),
+      ),
+    ),
+    Place.seats => SeatsScreen(
+      names: _names,
+      mode: _mode,
+      rules: _mode.texto.primeiraVez,
+      onName: (p, n) => setState(() => _names[p] = n),
+      onShuffle: _shuffleNames,
+      onStart: _sit,
+      onBack: _back,
+    ),
+    Place.howTo => HowToScreen(onBack: _back, sprite: (i) => a.image('item_${i.name}')),
+    Place.options => OptionsScreen(
+      value: _options,
+      onChanged: _setOptions,
+      onBack: _back,
+      onResetHints: () {
+        _ledger.hints.clear();
+        _ledger.save();
+      },
+    ),
+    Place.ledger => LedgerScreen(
+      ledger: _ledger,
+      onBack: _back,
+      onChanged: () => setState(() {}),
+      onRematch: (a, b) {
+        _names = [a, b];
+        _mode = _ledger.page(a, b)?.last?.mode ?? _mode;
+        _go(Place.seats);
+      },
+      capsule: a.has('shell_live_spent') ? a.image('shell_live_spent') : null,
+    ),
+    Place.table => _game(a),
+  };
+
+  Widget _game(GameAssets a) {
+    final o = _options, demo = widget.entry.startsWith('demo');
+    return GameScreen(
+      key: _table,
+      assets: a,
+      audio: audio,
+      haptics: haptics,
+      mode: _mode,
+      names: _names,
+      setup: TableSetup(
+        sideBySide: false,
+        alwaysCount: o.alwaysCount,
+        byLuck: o.byLuck || _testing && widget.entry.contains('+luck'),
+        tapToArm: o.tapToArm,
+        voiceOn: o.voice,
+        leftHanded: o.leftHanded,
+      ),
+      hints: _testing ? null : _ledger.hints,
+      onHint: _ledger.save,
+      lesson: !_testing && _ledger.matches == 0,
+      tally: _tally,
+      capsule: _capsule,
+      streak: () => switch (_ledger.page(_names[0], _names[1])) {
+        final p? => (run: p.streak, broken: p.broken),
+        null => null,
+      },
+      onOver: _matchOver,
+      onExit: _leaveTable,
+      tools: _tools,
+      shake: o.shake,
+      flashes: o.flashes,
+      lite: keeper.power.value == Power.light,
+      demo: demo,
+      seed: _testing ? 7 : null,
+      tray: [
+        if (_testing)
+          for (final name in widget.entry.split('~').first.split('+').skip(1).expand((s) => s.split(',')))
+            ?Item.values.asNameMap()[name],
+      ],
+      skip: widget.entry.endsWith('~end') ? double.infinity : double.tryParse(widget.entry.split('~').last) ?? 0,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _assets;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && !_walking && _warm) _back();
+      },
+      child: Curtain(
+        key: _curtain,
+        progress: _warm ? null : _loaded,
+        child: a == null
+            ? const SizedBox.expand()
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (!_warm) Warmup(assets: a, onDone: _ready),
+                  if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
+                  if (_baking case final b?)
+                    Prebake(mode: _mode, names: _names, onDone: b.complete)
+                  else if (_warm)
+                    KeyedSubtree(key: ValueKey(_place), child: _screen(a)),
+                ],
+              ),
+      ),
+    );
+  }
+}

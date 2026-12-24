@@ -1,0 +1,32 @@
+name: Publicar APK
+
+# O APK é gerado e assinado fora daqui, sempre com a mesma chave, para que uma
+# versão instale por cima da outra. Ele chega num ramo de passagem `apk/vN`, com
+# as notas em NOTAS.md. Este fluxo o guarda na Release da etiqueta `vN` e apaga
+# o ramo, para que ninguém baixe o APK junto com o código.
+on:
+  push:
+    branches: ['apk/**']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guardar o APK na Release
+        run: |
+          tag="${BRANCH#apk/}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" ./*.apk --clobber
+            gh release edit "$tag" --notes-file NOTAS.md
+          else
+            gh release create "$tag" ./*.apk --verify-tag --title "CHUMBO $tag" --notes-file NOTAS.md
+          fi
+      - name: Apagar o ramo de passagem
+        run: git push origin --delete "$BRANCH"

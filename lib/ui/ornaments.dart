@@ -1,0 +1,110 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import 'bakery.dart';
+import 'lettering.dart';
+import 'theme.dart';
+
+/// The house ornaments. All of them come from the table: its compass, the fans
+/// of its corners, the lozenges of its rails.
+
+/// Compass with [rays] split blades around a ring, as on the back of the cards.
+Path compassPath(Offset at, double r, {int rays = 8, bool ring = true}) {
+  final p = Path()..fillType = PathFillType.evenOdd;
+  void blade(double a, double len, double half, double base) {
+    final d = Offset(math.cos(a), math.sin(a)), e = Offset(-d.dy, d.dx);
+    p
+      ..addPolygon([at + d * len, at + d * base + e * half, at + d * (base * .92)], true)
+      ..addPolygon([at + d * len * .86, at + d * (base * 1.1) - e * half * .82, at + d * (base * 1.05) - e * half * .18], true);
+  }
+
+  for (var i = 0; i < rays; i++) {
+    final long = i.isEven;
+    blade(i * math.pi * 2 / rays - math.pi / 2, r * (long ? 1 : .66), r * (long ? .14 : .095), r * .415);
+  }
+  if (ring) {
+    p
+      ..addOval(Rect.fromCircle(center: at, radius: r * .393))
+      ..addOval(Rect.fromCircle(center: at, radius: r * .354));
+  }
+  return p;
+}
+
+/// Quarter fan opening towards +x +y from its corner at the origin.
+Path fanPath(double r, {int blades = 6}) {
+  final p = Path()..fillType = PathFillType.evenOdd, step = math.pi / 2 / blades, gap = step * .11;
+  for (var k = 0; k < blades; k++) {
+    final a0 = k * step + gap, a1 = (k + 1) * step - gap, m = (a0 + a1) / 2;
+    p
+      ..moveTo(math.cos(a0) * r * .26, math.sin(a0) * r * .26)
+      ..lineTo(math.cos(a0) * r * .79, math.sin(a0) * r * .79)
+      ..quadraticBezierTo(math.cos(m) * r, math.sin(m) * r, math.cos(a1) * r * .79, math.sin(a1) * r * .79)
+      ..lineTo(math.cos(a1) * r * .26, math.sin(a1) * r * .26)
+      ..close();
+  }
+  return p
+    ..moveTo(0, 0)
+    ..lineTo(r * .19, 0)
+    ..arcToPoint(Offset(0, r * .19), radius: Radius.circular(r * .19))
+    ..close();
+}
+
+/// [fanPath] in the four corners of [r].
+Path cornerFans(Rect r, double size) {
+  final out = Path()..fillType = PathFillType.evenOdd, fan = fanPath(size);
+  for (final (i, at) in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft].indexed) {
+    out.addPath(fan.transform((Matrix4.translationValues(at.dx, at.dy, 0)..rotateZ(i * math.pi / 2)).storage), Offset.zero);
+  }
+  return out;
+}
+
+Path lozenge(Offset at, double w, double h) => Path()..addPolygon([at.translate(0, -h / 2), at.translate(w / 2, 0), at.translate(0, h / 2), at.translate(-w / 2, 0)], true);
+
+/// Spindle rule: two tapered lines meeting at a lozenge, with a dot either side.
+Path rulePath(Offset middle, double width, {double weight = 5}) {
+  final p = Path(), half = width / 2, w = weight / 2, gap = weight * 4.2;
+  for (final s in const [-1.0, 1.0]) {
+    p
+      ..addPolygon([
+        middle.translate(s * half, 0),
+        middle.translate(s * (gap + weight * 3), -w),
+        middle.translate(s * (gap + weight * 1.6), 0),
+        middle.translate(s * (gap + weight * 3), w),
+      ], true)
+      ..addOval(Rect.fromCircle(center: middle.translate(s * gap * .92, 0), radius: w * .9));
+  }
+  return p..addPath(lozenge(middle, weight * 3.6, weight * 3.6), Offset.zero);
+}
+
+/// A row of lozenges along [path].
+Path beadsAlong(Path path, {double gap = 30, double size = 14}) {
+  final out = Path();
+  for (final m in path.computeMetrics()) {
+    final n = math.max(1, (m.length / gap).round()), step = m.length / n;
+    for (var i = 0; i < n; i++) {
+      final t = m.getTangentForOffset(i * step)!, d = Offset(math.cos(t.angle), -math.sin(t.angle)), e = Offset(-d.dy, d.dx);
+      out.addPolygon([t.position - d * (size / 2), t.position + e * size * .31, t.position + d * (size / 2), t.position - e * size * .31], true);
+    }
+  }
+  return out;
+}
+
+/// Divider worked into whatever is behind it.
+class Rule extends StatelessWidget {
+  final double width, weight;
+  final Craft craft;
+  final Color? color;
+  const Rule({super.key, this.width = 420, this.weight = 5, this.craft = Craft.letterpress, this.color});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: weight * 4,
+    child: Baked(
+      bakeKey: ('rule', weight, craft, color),
+      bleed: const EdgeInsets.all(12),
+      paint: (c, s) => work(c, Offset.zero & s, (cv, p) => cv.drawPath(rulePath(s.center(Offset.zero), s.width, weight: weight), p), craft, color: color ?? (craft == Craft.letterpress ? Tone.ink : null), size: 30),
+    ),
+  );
+}

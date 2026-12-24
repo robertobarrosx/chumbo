@@ -1,0 +1,737 @@
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import '../game/rules.dart';
+import 'actors.dart';
+import 'assets.dart';
+import 'layout.dart';
+import 'mood.dart';
+import 'stage.dart';
+
+Rgb _mul(Rgb c, double k) => (c.$1 * k, c.$2 * k, c.$3 * k);
+Rgb _add(Rgb a, Rgb b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
+
+/// Tints and gains of the rig, shared by the table and by every sprite on it.
+abstract final class Rig {
+  static const Rgb candle = (1.0, .47, .14);
+  static const Rgb red = (1.0, .045, .03), blast = (1.0, .70, .40);
+  static const lampGain = .50, fillGain = .34, candleGain = .62, redGain = 1.25, blastGain = .50;
+
+  /// Same light on sprites, whose bake is already normalised.
+  static const spriteLamp = .92, spriteFill = .30, spriteCandle = .85;
+}
+
+/// Flips between screen space and the scene.
+Matrix4 sceneMatrix(Size size, Stage s) {
+  final k = min(size.width / coreSize.width, size.height / coreSize.height);
+  final shake = s.shake;
+  final m = Matrix4.identity()
+    ..translateByDouble(size.width / 2 + shake.offset.dx * k, size.height / 2 + shake.offset.dy * k, 0, 1)
+    ..rotateZ(shake.angle)
+    ..scaleByDouble(k * s.zoom, k * s.zoom, 1, 1)
+    ..translateByDouble(-tableCenter.dx - s.pan.dx, -tableCenter.dy - s.pan.dy, 0, 1);
+  return m;
+}
+
+class StagePainter extends CustomPainter {
+  final Stage s;
+  StagePainter(this.s) : super(repaint: s);
+  GameAssets get a => s.assets;
+
+  final _paint = Paint();
+  late Canvas c;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    c = canvas;
+    c.save();
+    c.clipRect(Offset.zero & size);
+    c.transform(Float64List.fromList(sceneMatrix(size, s).storage));
+    _table();
+    _ring();
+    for (final d in s.decals) {
+      _decal(d);
+    }
+    for (final side in s.files) {
+      side.forEach(_shell);
+    }
+    for (final side in s.slips) {
+      side.forEach(_slip);
+    }
+    for (final sh in s.shells.where((e) => e.lift <= 0)) {
+      _shell(sh);
+    }
+    if (s.capsule case final k? when k.lift <= .02) _capsule(k);
+    for (var p = 0; p < 2; p++) {
+      for (final it in s.items[p]) {
+        if (it != null && it.lift <= .02) _item(it);
+      }
+    }
+    for (var p = 0; p < 2; p++) {
+      if (s.cuffs[p] > 0) _cuffs(p);
+    }
+    _candles();
+    _gun();
+    for (final sh in s.shells.where((e) => e.lift > 0)) {
+      _shell(sh);
+    }
+    if (s.capsule case final k? when k.lift > .02) _capsule(k);
+    for (var p = 0; p < 2; p++) {
+      for (final it in s.items[p]) {
+        if (it != null && it.lift > .02) _item(it);
+      }
+    }
+    if (s.barrel case final b?) _barrel(b);
+    if (s.held case final h?) _item(h);
+    _specks();
+    for (final p in s.puffs) {
+      _puff(p);
+    }
+    for (final b in s.blasts) {
+      _blast(b);
+    }
+    c.restore();
+    _overlay(size);
+  }
+
+  // ------------------------------------------------------------- lights
+
+  double _cone(Offset d) {
+    final q = 1 + d.distanceSquared / 1.21e6;
+    return 1 / (q * q);
+  }
+
+  double _dark(Offset p) {
+    final v = ((p.dy - 811) / 1300 + .27).clamp(0.0, 1.0);
+    return 1 - (s.dark[1] * (1 - v) + s.dark[0] * v);
+  }
+
+  double _flicker(CandleActor k) => k.power * (.84 + .22 * noise1(s.time * 7.5 + k.index * 13, 31 + k.player));
+
+  double _side(int p) => s.candles[p].fold(0.0, (v, k) => v + _flicker(k)) / 6;
+
+  Rgb _ambient(Offset p) {
+    final d = p - tableCenter;
+    var l = _mul(s.mood.lamp, s.lampNow * _cone(d - s.lampSwing) * Rig.spriteLamp);
+    l = _add(l, _mul(s.mood.fill, s.fill * Rig.spriteFill));
+    l = _add(l, _mul(Rig.red, s.red * .8));
+    l = _add(l, _mul(Rig.blast, s.muzzle * 1.1 / (1 + d.distanceSquared / 3.2e5)));
+    return _mul(l, _dark(p));
+  }
+
+  /// Strongest candle light at [p]: direction in screen space and colour.
+  (Offset, Rgb) _candleAt(Offset p) {
+    var dir = Offset.zero, w = 0.0;
+    for (final side in s.candles) {
+      for (final k in side) {
+        if (k.power <= 0) continue;
+        final d = k.base - p, f = _flicker(k) / (1 + d.distanceSquared / 5.2e4);
+        dir += d / (d.distance + 60) * f;
+        w += f;
+      }
+    }
+    return (dir, _mul(Rig.candle, w * Rig.spriteCandle * _dark(p)));
+  }
+
+  /// The one other moving light: blast, spot or alarm.
+  (Offset, Rgb) _hotAt(Offset p) {
+    final d = s.spot - p;
+    final k = s.spotPower / (1 + d.distanceSquared / 1.6e5);
+    final sc = s.spotColor;
+    final spot = _mul((sc.r * sc.r, sc.g * sc.g, sc.b * sc.b), k * 1.6);
+    if (s.red > .02 && k < .2) return (Offset(p.dx < 500 ? -400 : 400, 0), _mul(Rig.red, s.red * 1.4));
+    return (d, spot);
+  }
+
+  // ------------------------------------------------------------- drawing helpers
+
+  int _i = 0;
+  late ui.FragmentShader _sh;
+  void _begin(ui.FragmentShader sh, Size size) {
+    _sh = sh;
+    _i = 0;
+    _f(size.width);
+    _f(size.height);
+  }
+
+  void _f(double v) => _sh.setFloat(_i++, v);
+  void _rgb(Rgb v) {
+    _f(v.$1);
+    _f(v.$2);
+    _f(v.$3);
+  }
+
+  void _quad(Size size) => c.drawRect(Offset.zero & size, _paint..shader = _sh);
+
+  void _at(Offset pos, double angle, double scale, Size size, Offset pivot, void Function() draw, {double sx = 1, double sy = 1}) {
+    c.save();
+    c.translate(pos.dx, pos.dy);
+    if (angle != 0) c.rotate(angle);
+    c.scale(scale * sx, scale * sy);
+    c.translate(-size.width * pivot.dx, -size.height * pivot.dy);
+    draw();
+    c.restore();
+  }
+
+  void _shadow(String name, Offset pos, double angle, double scale, Size size, double lift, double alpha, {Offset pivot = const Offset(.5, .5)}) {
+    final img = a.image('${name}_sh');
+    // The lamp hangs over the centre: shadows fall outwards and grow with height.
+    final out = pos - tableCenter + const Offset(0, .001) - s.lampSwing * .4;
+    final off = out * (.012 + lift * .10) + out / out.distance * (4 + lift * 46);
+    _at(pos + off, angle, scale * (1 + lift * .10), size, pivot, () {
+      c.drawImageRect(
+        img,
+        Offset.zero & Size(img.width.toDouble(), img.height.toDouble()),
+        Offset.zero & size,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(0, 0, 0, (alpha * (.92 - lift * .42)).clamp(0, 1)),
+      );
+    });
+  }
+
+  void _lit(
+    String name,
+    Offset pos,
+    double angle,
+    double scale,
+    Size size, {
+    Offset pivot = const Offset(.5, .5),
+    double alpha = 1,
+    double glow = 0,
+    double sx = 1,
+    (double, double, double) heat = (0, 1, 0),
+    double boost = 1,
+    (double, double) crop = (0, 1),
+  }) {
+    final (cd, cc) = _candleAt(pos);
+    final (hd, hc) = _hotAt(pos);
+    void dir(Offset d, double z) {
+      // Into sprite space, with y up.
+      final x = d.dx * cos(-angle) - d.dy * sin(-angle), y = d.dx * sin(-angle) + d.dy * cos(-angle);
+      final n = sqrt(x * x + y * y) + 1e-6, k = 1 / sqrt(1 + z * z);
+      _f(x / n * k * sx.sign);
+      _f(-y / n * k);
+      _f(z * k);
+    }
+
+    _at(pos, angle, scale, size, pivot, sx: sx, () {
+      _begin(a.lit(name), size);
+      _f(crop.$1);
+      _f(0);
+      _f(crop.$2 - crop.$1);
+      _f(1);
+      _rgb(_mul(_ambient(pos), boost));
+      dir(cd, .75);
+      _rgb(cc);
+      dir(hd, .55);
+      _rgb(hc);
+      _f(heat.$1);
+      _f(heat.$2);
+      _f(heat.$3);
+      _f(0);
+      _f(alpha.clamp(0, 1));
+      _f(glow);
+      _quad(size);
+    });
+  }
+
+  void _plain(
+    String name,
+    Offset pos,
+    double angle,
+    double scale,
+    Size size, {
+    Offset pivot = const Offset(.5, .5),
+    double alpha = 1,
+    int cols = 1,
+    int rows = 1,
+    int frame = 0,
+    Rgb? light,
+    bool add = false,
+    double sx = 1,
+    double sy = 1,
+  }) {
+    if (alpha <= 0) return;
+    _at(pos, angle, scale, size, pivot, sx: sx, sy: sy, () {
+      _begin(a.plain(name), size);
+      _f(frame % cols / cols);
+      _f(frame ~/ cols / rows);
+      _f(1 / cols);
+      _f(1 / rows);
+      _rgb(light ?? _ambient(pos));
+      _f(alpha.clamp(0, 1));
+      _f(add ? 1 : 0);
+      _quad(size);
+    });
+  }
+
+  // ------------------------------------------------------------- layers
+
+  void _table() {
+    c.save();
+    c.translate(tableRect.left, tableRect.top);
+    _begin(a.fx('table'), tableRect.size);
+    _rgb(_mul(s.mood.lamp, s.lampNow * a.pass('lamp') * Rig.lampGain));
+    _rgb(_mul(s.mood.fill, s.fill * a.pass('fill') * Rig.fillGain));
+    _rgb(_mul(Rig.blast, s.muzzle * a.pass('muzzle') * Rig.blastGain));
+    _rgb(_mul(Rig.candle, _side(0) * a.pass('can1') * Rig.candleGain));
+    _rgb(_mul(Rig.candle, _side(1) * a.pass('can2') * Rig.candleGain));
+    _rgb(_mul(Rig.red, s.red * a.pass('red') * Rig.redGain));
+    _f(s.lampSwing.dx);
+    _f(s.lampSwing.dy);
+    _f(s.spot.dx - tableRect.left);
+    _f(s.spot.dy - tableRect.top);
+    _f(330);
+    _f(s.spotPower);
+    final sc = s.spotColor;
+    _rgb((sc.r * sc.r, sc.g * sc.g, sc.b * sc.b));
+    _f(s.dark[1]);
+    _f(s.dark[0]);
+    _quad(tableRect.size);
+    c.restore();
+  }
+
+  void _ring() {
+    if (s.fuse <= 0 && s.ringIdle <= .01 && s.cordOn <= .01) return;
+    const size = Size(1040, 1040);
+    c.save();
+    c.translate(tableCenter.dx - 520, tableCenter.dy - 520);
+    _begin(a.fx('ring'), size);
+    _f(s.time);
+    _f(s.fuse);
+    _f(s.fuseAngle);
+    _f(s.ringIdle);
+    final t = s.ringTint;
+    _rgb((t.r, t.g, t.b));
+    _f(ringRadius);
+    _f(s.cord);
+    _f(s.cordOn);
+    _f(s.cordAngle);
+    _f(s.alarm);
+    _quad(size);
+    c.restore();
+  }
+
+  void _decal(Decal d) {
+    final crack = d.sprite.startsWith('decal_crack');
+    if (crack) return; // Glass lies above everything: see _overlay.
+    _plain(d.sprite, d.pos, d.angle, 1, Size.square(d.size), alpha: d.alpha, light: _add(_ambient(d.pos), _mul(_candleAt(d.pos).$2, .8)));
+  }
+
+  static const _itemSize = Size(230, 230);
+
+  void _item(ItemActor i) {
+    final name = itemSprite(i.item);
+    if (i.item == Item.coin && i.flip != 0) return _coin(i);
+    _shadow(name, i.pos, i.angle, i.scale, _itemSize, i.lift, i.alpha);
+    _lit(name, i.pos, i.angle, i.scale, _itemSize, alpha: i.alpha, glow: i.glow, boost: 1 + i.lift * .25);
+  }
+
+  void _coin(ItemActor i) {
+    final half = i.flip.floor(), f = i.flip - half;
+    final frame = (f * 16).floor().clamp(0, 15);
+    // Same coin as the one on the tray, whose frame is wider.
+    const size = Size(188, 188);
+    _shadow('coin_lead', i.pos, i.angle, i.scale, size, i.lift, i.alpha);
+    // One sheet for each half turn.
+    if (f < .02) {
+      _lit(half.isEven ? 'coin_lead' : 'coin_skull', i.pos, i.angle, i.scale, size, alpha: i.alpha, boost: 1.2);
+    } else {
+      _plain(half.isEven ? 'coin_spin' : 'coin_spin_back', i.pos, i.angle, i.scale, size, cols: 8, rows: 2, frame: frame, alpha: i.alpha, light: _mul(_ambient(i.pos), 1.35));
+    }
+  }
+
+  void _slip(SlipActor i) {
+    final front = cos(i.flip * pi) < 0;
+    final name = !front ? 'card_back' : (i.face == Shell.live ? 'card_live' : 'card_blank');
+    _plain(name, i.pos, i.angle, i.scale, const Size(170, 272), alpha: i.alpha, sx: max(.02, cos(i.flip * pi).abs()), light: _mul(_ambient(i.pos), 1.25));
+  }
+
+  void _shell(ShellActor sh) {
+    if (sh.tumble case final t?) {
+      _plain(
+        '${shellSprite(sh.kind, spent: sh.spent)}_tumble', sh.pos, sh.angle, sh.scale, const Size(200, 200), //
+        cols: 8, rows: 2, frame: ((t % 1) * 16).floor() % 16, alpha: sh.alpha, light: _mul(_ambient(sh.pos), 1.2),
+      );
+      return;
+    }
+    const size = Size(180, 80);
+    final name = shellSprite(sh.kind, spent: sh.spent);
+    _shadow(name, sh.pos, sh.angle, sh.scale, size, sh.lift, sh.alpha);
+    _lit(name, sh.pos, sh.angle, sh.scale, size, alpha: sh.alpha, boost: 1.1);
+  }
+
+  /// The trophy: a spent shell with one cut for every win in a row.
+  void _capsule(ShellActor k) {
+    _shell(k);
+    if (s.notches == 0 || k.alpha < .1) return;
+    final amb = _add(_ambient(k.pos), _mul(_candleAt(k.pos).$2, .8));
+    c.save();
+    c.translate(k.pos.dx, k.pos.dy);
+    c.rotate(k.angle);
+    c.scale(k.scale);
+    final n = min(s.notches, 9), cut = Paint()..strokeCap = StrokeCap.round;
+    for (var i = 0; i < n; i++) {
+      // Across the hull, from the brass towards the mouth.
+      final x = 34 - i * 11.0;
+      cut
+        ..strokeWidth = 3.6
+        ..color = Color.fromRGBO(12, 5, 3, k.alpha * .9);
+      c.drawLine(Offset(x - 2, -24), Offset(x + 3, -2), cut);
+      cut
+        ..strokeWidth = 1.3
+        ..color = Color.fromRGBO((255 * amb.$1).round().clamp(0, 255), (214 * amb.$2).round().clamp(0, 255), (160 * amb.$3).round().clamp(0, 255), k.alpha * .8);
+      c.drawLine(Offset(x + .6, -24), Offset(x + 5.6, -2), cut);
+    }
+    c.restore();
+  }
+
+  /// Irons over the tray: they fall open in the first half and snap shut in the
+  /// second. Breaking them plays it backwards.
+  void _cuffs(int p) {
+    const size = Size(900, 352);
+    final v = s.cuffs[p], at = seat(p, const Offset(500, 1745)), turn = seatAngle(p);
+    if (v >= 1) {
+      _shadow('cuffs_shut', at, turn, 1, size, 0, 1);
+      _lit('cuffs_shut', at, turn, 1, size, boost: 1.25);
+      return;
+    }
+    final fall = Curves.easeInQuad.transform(min(1, v * 2)), snap = v < .5 ? 0 : 1 + ((v - .5) * 10).floor();
+    _plain('cuffs_snap', at, turn, 1.45 - .45 * fall, size, rows: 6, frame: min(snap, 5), alpha: min(1, v * 5), light: _mul(_ambient(at), 1.15));
+  }
+
+  void _candles() {
+    const size = Size(96, 160);
+    for (final side in s.candles) {
+      for (final k in side) {
+        final name = 'candle_${'abc'[k.variant]}', m = a.candle(name), rot = seatAngle(k.player);
+        _shadow(name, k.base, rot, 1, size, 0, k.alpha, pivot: m.base);
+        _lit(name, k.base, rot, 1, size, pivot: m.base, alpha: k.alpha);
+        if (k.power > 0) {
+          _plain('${name}_glow', k.base, rot, 1, size, pivot: m.base, alpha: k.alpha * min(1, _flicker(k)), add: true, light: _mul(Rig.candle, 1.5));
+        }
+      }
+    }
+    const fs = Size(250, 330);
+    for (final side in s.candles) {
+      for (final k in side) {
+        final m = a.candle('candle_${'abc'[k.variant]}'), rot = seatAngle(k.player);
+        final local = Offset((m.wick.dx - m.base.dx) * size.width, (m.wick.dy - m.base.dy) * size.height);
+        final wick = k.base + (k.player == 0 ? local : -local);
+        if (k.power > .01) {
+          _at(wick, rot, .86, fs, const Offset(.5, .72), () {
+            _begin(a.fx('flame'), fs);
+            _f(s.time);
+            _f(k.index * .37 + k.player * .5 + .1);
+            _f(k.power * (.93 + .12 * noise1(s.time * 5 + k.index * 9, 33)));
+            _f(k.wind);
+            _f(1);
+            _quad(fs);
+          });
+        }
+        if (k.smoke > 0) {
+          const sz = Size(150, 230);
+          _at(wick, rot, 1, sz, const Offset(.5, .86), () {
+            _begin(a.fx('smoke'), sz);
+            _f(1 - k.smoke);
+            _f(k.index * .23 + k.player * .4);
+            _f(.75);
+            _rgb(_add(_mul(_ambient(wick), .5), (.03, .035, .04)));
+            _f(0);
+            _f(-1.6);
+            _quad(sz);
+          });
+        }
+      }
+    }
+  }
+
+  static const gunFrame = Size(840, 240);
+
+  /// [sawCut] as a fraction of the gun frame.
+  static final barrelCut = .5 + sawCut.dx / gunFrame.width;
+
+  void _gun() {
+    final g = s.gun;
+    if (g.alpha <= 0) return;
+    // The frame is centred on (0, -0.2) units, so the pivot sits a little above its middle.
+    const pivot = Offset(.5, .5 - 20 / 240);
+    final pos = g.pos - s.dir(g.angle) * g.recoil * 62;
+    final name = g.sawed ? 'gun_sawed' : 'gun';
+    final frames = '${name}_aim';
+    if (g.aim > .02 && a.has(frames)) {
+      _shadow(name, pos, g.angle, g.scale * .97, gunFrame, g.lift + g.aim * .5, g.alpha, pivot: pivot);
+      const size = Size(400, 900);
+      final f = (g.aim * 15).round().clamp(0, 15);
+      final light = _add(_ambient(pos), _mul(_candleAt(pos).$2, .7));
+      _plain(frames, pos, g.angle - pi / 2, g.scale * (1 + g.recoil * .05), size, cols: 8, rows: 2, frame: f, light: _mul(light, 1.12), alpha: g.alpha);
+      if (g.flash > 0) {
+        _plain('${name}_aim_flash', pos, g.angle - pi / 2, g.scale * (1 + g.recoil * .05), size, light: _mul(Rig.blast, g.flash * 2.4), alpha: g.alpha, add: true);
+      }
+      return;
+    }
+    _shadow(name, pos, g.angle, g.scale, gunFrame, g.lift, g.alpha, pivot: pivot);
+    _lit(name, pos, g.angle, g.scale, gunFrame, pivot: pivot, alpha: g.alpha, glow: g.glow, heat: (barrelCut, .028, g.heat), boost: 1.12);
+    _lit('pump', pos - s.dir(g.angle) * 52 * g.pump * g.scale, g.angle, g.scale, gunFrame, pivot: pivot, alpha: g.alpha, glow: g.glow, boost: 1.12);
+  }
+
+  void _barrel(Actor b) => _lit(
+    'gun', b.pos, b.angle, b.scale, Size(gunFrame.width * (1 - barrelCut), gunFrame.height), //
+    pivot: const Offset(.5, .29), alpha: b.alpha, crop: (barrelCut, 1), heat: (0, .09, .8 * b.alpha),
+  );
+
+  void _specks() {
+    final add = Paint()..blendMode = BlendMode.plus;
+    final wood = Paint();
+    const src = Rect.fromLTWH(0, 0, 64, 64);
+    final tf = <RSTransform>[], rects = <Rect>[], cols = <Color>[];
+    for (final p in s.particles) {
+      switch (p.kind) {
+        case Speck.mote:
+          final d = p.pos - tableCenter;
+          final fade = sin((p.life / p.maxLife).clamp(0, 1) * pi);
+          final l = s.lampNow * _cone((d - s.lampSwing) * 1.7) * fade * .42;
+          if (l < .02) continue;
+          tf.add(RSTransform.fromComponents(rotation: 0, scale: p.size / 12, anchorX: 32, anchorY: 32, translateX: p.pos.dx, translateY: p.pos.dy));
+          rects.add(src);
+          cols.add(Color.fromRGBO(255, 214, 160, l.clamp(0, 1)));
+        case Speck.ember:
+          final l = (p.life / p.maxLife).clamp(0.0, 1.0);
+          tf.add(RSTransform.fromComponents(rotation: 0, scale: p.size / 9, anchorX: 32, anchorY: 32, translateX: p.pos.dx, translateY: p.pos.dy));
+          rects.add(src);
+          cols.add(Color.fromRGBO(255, (90 + 120 * l).round(), 30, l * (.6 + .4 * noise1(s.time * 9 + p.spin, 41))));
+        case Speck.spark:
+          final l = (p.life / p.maxLife).clamp(0.0, 1.0);
+          add
+            ..strokeWidth = p.size * (.5 + l)
+            ..strokeCap = StrokeCap.round
+            ..color = Color.fromRGBO(255, (120 + 120 * l).round(), (40 + 150 * l * l).round(), l);
+          c.drawLine(p.pos, p.pos - p.vel * .022, add);
+        case Speck.splinter || Speck.wax:
+          final l = min(1.0, p.life * 2);
+          final amb = _ambient(p.pos);
+          final k = (amb.$1 * .8).clamp(.05, 1.0);
+          wood.color = Color.fromRGBO((150 * k).round(), (92 * k).round(), (52 * k).round(), l);
+          c.save();
+          c.translate(p.pos.dx, p.pos.dy);
+          c.rotate(p.angle);
+          c.scale(1 + p.z / 300);
+          c.drawRect(Rect.fromCenter(center: Offset.zero, width: p.size, height: p.size * .22), wood);
+          c.restore();
+      }
+    }
+    if (tf.isNotEmpty) {
+      c.drawAtlas(a.dot, tf, rects, cols, BlendMode.modulate, null, Paint()..blendMode = BlendMode.plus);
+    }
+  }
+
+  void _puff(Puff p) {
+    final size = Size.square(p.size);
+    final hot = pow(1 - p.age, 14) * 3.0;
+    _at(p.pos + p.velocity * p.age, 0, 1, size, const Offset(.5, .5), () {
+      _begin(a.fx('smoke'), size);
+      _f(p.age);
+      _f(p.seed);
+      _f(p.density);
+      _rgb(_add(_add(_mul(_ambient(p.pos), .42), _mul(_candleAt(p.pos).$2, .5)), _mul(Rig.blast, hot.toDouble())));
+      _f(p.drift.dx);
+      _f(p.drift.dy);
+      _quad(size);
+    });
+  }
+
+  void _blast(Blast b) {
+    final size = Size(b.size, b.size * .8);
+    _at(b.pos, b.angle, 1, size, const Offset(.30, .5), () {
+      _begin(a.fx('flash'), size);
+      _f(b.age);
+      _f(b.seed);
+      _f(s.calmFlashes ? .5 : 1);
+      _quad(size);
+    });
+  }
+
+  void _overlay(Size size) {
+    // Cracked glass sits on the lens, so it moves with the camera but catches no table light.
+    c.save();
+    c.transform(Float64List.fromList(sceneMatrix(size, s).storage));
+    for (final d in s.decals) {
+      if (!d.sprite.startsWith('decal_crack')) continue;
+      final l = .30 + s.muzzle * .5;
+      _plain(d.sprite, d.pos, d.angle, 1, Size.square(d.size), alpha: d.alpha * .55, add: true, light: (l, l * .93, l * .84));
+    }
+    c.restore();
+    _begin(a.fx('overlay'), size);
+    _f(s.time);
+    _f(.86);
+    _f(s.lite ? 0 : .055);
+    _f(s.blood[1]);
+    _f(s.blood[0]);
+    _f(s.white);
+    _f(s.black);
+    _f(s.focus);
+    _quad(size);
+  }
+
+  @override
+  bool shouldRepaint(StagePainter old) => old.s != s;
+}
+
+/// What a contest of two leaves above the plates of the interface: the matches
+/// that jump from under each finger, and the rope that reaches each hand. Drawn
+/// in table coordinates, inside whatever already follows the camera.
+class ContestPainter extends StagePainter {
+  ContestPainter(super.s);
+
+  static bool busy(Stage s) => (s.rope != null || s.sticks.isNotEmpty) && s.assets.has('rope_strand');
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    c = canvas;
+    if (s.rope case final r?) _rope(r);
+    s.sticks.forEach(_stick);
+  }
+
+  // ------------------------------------------------------------- matches
+
+  static const _stickSize = Size(210, 32);
+
+  void _stick(StickActor k) {
+    if (k.alpha <= 0) return;
+    _shadow('stick', k.pos, k.angle, k.scale, _stickSize, k.lift, k.alpha);
+    if (k.burnt < 1) _lit('stick', k.pos, k.angle, k.scale, _stickSize, alpha: k.alpha, boost: 1.15);
+    if (k.burnt > 0) _lit('stick_burnt', k.pos, k.angle, k.scale, _stickSize, alpha: k.alpha * k.burnt, boost: 1.15);
+    if (k.flame <= .01) return;
+    // The flame walks from the head towards the fingers.
+    const fs = Size(250, 330);
+    final at = k.pos + s.dir(k.angle) * (92 - 150 * k.burnt) * k.scale;
+    _at(at, seatAngle(k.side), .42 * k.scale, fs, const Offset(.5, .72), () {
+      _begin(a.fx('flame'), fs);
+      _f(s.time);
+      _f((k.pos.dx * .013 + k.side * .4) % 1);
+      _f(k.flame);
+      _f(0);
+      _f(1);
+      _quad(fs);
+    });
+  }
+
+  // ------------------------------------------------------------- the rope
+
+  /// Table pixels across the frame of the strand, whose rope fills five eighths.
+  static const _band = 40.0, _grain = _band / 64;
+  static const _cuts = 28;
+
+  void _rope(RopeActor r) {
+    final knot = s.gun.pos + _turn(ropeKnot, s.gun.angle) * s.gun.scale;
+    for (final side in const [1, 0]) {
+      _half(r, side, knot);
+    }
+    if (r.knot > 0) {
+      final t = r.knot;
+      _shadow('rope_knot', knot, pi / 2, 1.35, const Size(100, 100), .05, t * r.alpha);
+      _lit('rope_knot', knot, pi / 2 + (1 - t) * .8, 1.35 * (1.6 - .6 * t), const Size(100, 100), alpha: t * r.alpha, boost: 1.15);
+    }
+    for (final m in r.marks) {
+      _pulled(m);
+    }
+  }
+
+  Offset _turn(Offset o, double a) => Offset(o.dx * cos(a) - o.dy * sin(a), o.dx * sin(a) + o.dy * cos(a));
+
+  /// One half of the rope, from the knot to the hand of [side]: slack makes it
+  /// sag, a pull tightens it and runs along it as a shiver.
+  void _half(RopeActor r, int side, Offset knot) {
+    final gone = r.loose[side], reach = r.out * (1 - gone);
+    if (r.out <= .01 || gone >= 1 || r.alpha <= 0) return;
+    final hand = r.ends[side] + seat(side, tableCenter + Offset(0, 34 * r.jerk[side] + 620 * gone)) - tableCenter;
+    // Loose, it is the end at the knot that comes back to the hand.
+    final from = gone > 0 ? Offset.lerp(knot, hand, Curves.easeOutCubic.transform(gone) * .8)! : knot, to = gone > 0 ? hand : Offset.lerp(knot, hand, reach)!;
+    final span = to - from, len = span.distance;
+    if (len < 8) return;
+    final n = Offset(-span.dy, span.dx) / len, sag = (26 + 90 * r.slack[side]) * min(1, len / 420) * (gone > 0 ? 1.8 : 1);
+    final way = side == 0 ? 1 : -1, shake = r.jerk[side] * 15;
+    final pts = [
+      for (var i = 0; i <= _cuts; i++)
+        () {
+          final t = i / _cuts, w = sin(t * pi);
+          return from + span * t + n * (w * sag * way * (1 - .35 * sin(t * 2 * pi)) + w * shake * sin(t * 19 - s.time * 60));
+        }(),
+    ];
+
+    final shadow = Path()..moveTo(pts[0].dx, pts[0].dy);
+    for (final p in pts.skip(1)) {
+      shadow.lineTo(p.dx, p.dy);
+    }
+    c.drawPath(
+      shadow.shift(const Offset(5, 11)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _band * .56
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = Color.fromRGBO(0, 0, 0, .5 * r.alpha)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+
+    // The strand is a strip of quads bent along the curve. The far end of its
+    // texture meets the frayed tip, so the twist runs through.
+    final pos = <Offset>[], uv = <Offset>[], col = <Color>[];
+    var run = 0.0;
+    final runs = [0.0, for (var i = 1; i < pts.length; i++) run += (pts[i] - pts[i - 1]).distance];
+    for (final (i, p) in pts.indexed) {
+      final d = pts[min(i + 1, _cuts)] - pts[max(i - 1, 0)], u = Offset(-d.dy, d.dx) / max(d.distance, .001) * _band / 2;
+      final light = _daylight(p, r.alpha);
+      final x = (run - runs[i]) / _grain;
+      pos
+        ..add(p - u)
+        ..add(p + u);
+      uv
+        ..add(Offset(-x, 0))
+        ..add(Offset(-x, 64));
+      col
+        ..add(light)
+        ..add(light);
+    }
+    c.drawVertices(
+      ui.Vertices(ui.VertexMode.triangleStrip, pos, textureCoordinates: uv, colors: col),
+      BlendMode.modulate,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..shader = ui.ImageShader(a.image('rope_strand'), TileMode.repeated, TileMode.clamp, Matrix4.identity().storage),
+    );
+
+    // The hand holds a knot of its own; the other end shows once it has torn.
+    const tip = Size(100, 60);
+    void frayed(String name, Offset at, Offset inwards) =>
+        _lit(name, at, atan2(-inwards.dy, -inwards.dx), 1, tip, pivot: const Offset(.02, .5), alpha: r.alpha, boost: 1.1);
+    if (gone > 0) frayed('rope_end_a', pts.first, pts[1] - pts[0]);
+    frayed('rope_end_b', pts.last, pts[_cuts - 1] - pts[_cuts]);
+  }
+
+  /// The light at [p] as a tint for something drawn without a shader.
+  Color _daylight(Offset p, double alpha) {
+    final l = _add(_ambient(p), _mul(_candleAt(p).$2, .8)), hot = _hotAt(p).$2;
+    int k(double v) => (255 * pow(v.clamp(0, 1), .45)).round();
+    return Color.fromARGB((255 * alpha).round().clamp(0, 255), k(l.$1 + hot.$1 * .5), k(l.$2 + hot.$2 * .5), k(l.$3 + hot.$3 * .5));
+  }
+
+  /// A ring where a finger has just landed: bright if it pulled.
+  void _pulled(PullMark m) {
+    final t = Curves.easeOutCubic.transform(m.age.clamp(0, 1)), fade = 1 - m.age.clamp(0.0, 1.0);
+    final color = m.strong ? const Color(0xFFFFC56A) : const Color(0xFF8E8A84);
+    c.drawCircle(
+      m.pos,
+      34 + (m.strong ? 92 : 40) * t,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (m.strong ? 13 : 5) * fade + 1
+        ..color = color.withValues(alpha: (m.strong ? .95 : .5) * fade)
+        ..blendMode = BlendMode.plus,
+    );
+  }
+}

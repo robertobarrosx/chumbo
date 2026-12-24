@@ -1,0 +1,272 @@
+# CHUMBO: os três itens de duas pessoas
+
+Palitinho, Corda e Venda só fazem sentido com duas pessoas e um celular na mesa. Este documento manda nas regras e nas cenas dos três; nos outros seis itens, vale o `MODOS.md`. Números com **(b)** podem ser ajustados no balanceamento. O resto é decisão fechada em 24/12/2026.
+
+**Quem usou** é a pessoa na vez. **Rival** é a outra.
+
+| | Palitinho | Corda | Venda |
+|---|---|---|---|
+| `Item` | `sticks` | `rope` | `blindfold` |
+| Entra no lugar de | Seringa | Remédio | Carta |
+| Frase do cartão | Um ou dois dedos cada. Deu par, você leva um item do outro lado. | Cabo de guerra no toque. A arma dispara em quem perder. | Rival fecha os olhos. Você vê os próximos 2 cartuchos. |
+| Se quem usou vence | escolhe 1 item da bandeja rival | rival leva o cartucho da vez | não é disputa: sempre funciona |
+| Se quem usou perde | só a caixinha se vai | leva o cartucho da vez | |
+| Entre pessoas iguais | 50% a 50% | 55% rival leva, 41% quem usou leva, 4% arrebenta | |
+| Duração típica | 5,5 s, mais a escolha | 9 s, com o tiro | 6 s |
+| Sensação | ler a cabeça do outro lado | gritaria | entrega |
+
+Depois de qualquer um dos três **a vez continua com quem usou**, que ainda usa outros itens e dá o seu tiro.
+
+---
+
+## 1. O que vale para os três
+
+1. **O item se gasta em USAR.** Nada do que acontece na cena o devolve.
+2. **Campo.** Cada pessoa tem um: x 60 a 940, y 1560 a 1960, visto por ela. Fica por cima da bandeja, que é coberta e não responde. Entre os dois campos sobram 898 unidades (uns 6 cm): não existe dedo em dúvida.
+3. **De quem é o dedo.** Do campo onde desceu, até sair do vidro, mesmo que escorregue. Toque que desce fora dos campos é ignorado, então a mão que cobre não atrapalha. Duas exceções: o disco do olho de quem usou a Venda e os itens da bandeja rival na escolha do Palitinho.
+4. **Só toque e dedo parado.** Nada de arrastar, nada de três dedos da mesma pessoa: em aparelhos Xiaomi, três dedos descendo tiram foto da tela.
+5. **O sistema cancelou o toque** (`PointerCancel`, ligação, app em segundo plano): ninguém é punido, a tentativa é anulada e a disputa recomeça da preparação. Depois de duas recomeçadas na mesma cena, a mesa decide como na opção *sorte*. Sem esse limite, um aparelho teimoso prenderia a partida, e quem está perdendo poderia cancelar para sempre.
+6. **Algemas prendem a vez, não a mão.** Rival nas algemas disputa normalmente e continua nas algemas depois.
+7. **Tempo para aparecer**: 8 s **(b)**. A seção 5 diz o que acontece com quem não vem.
+8. **Pavio e *Cobrar*.** Os dois param em USAR. Quando a mesa volta a responder, o pavio reacende inteiro e a contagem de 25 s que libera *Cobrar* recomeça, como depois de qualquer outro item. Nada de código especial (seção 9).
+9. **Pausa** pedida no meio espera a cena acabar. A mais longa possível dura uns 25 s.
+10. **Durante a cena nada mais responde**: itens, outras espiadas, alvos, COBRAR, batida na mesa.
+11. **Depois da cena**, 600 ms surdos, e a mesa só responde quando os dois campos estiverem sem dedo. Sem isso, quem ainda está batendo na Corda abre cartão de item sem querer.
+12. **Texto** sempre virado para quem lê. Ordem principal com 96 unidades ou mais, o resto com 38 ou mais, nada abaixo de 34. Toda ordem funciona sem som.
+13. **Segredo** (Palitinho e Venda) só com mão cobrindo. Som, vibração, brilho e duração são iguais para qualquer valor escondido.
+14. **Lado a lado**: mesmas regras, sem girar o texto. **Canhota**: espelha só o disco do olho da Venda. **Tocar em vez de segurar**: um toque já segura a corda, e na Venda um toque abre e outro fecha; o Palitinho não muda.
+15. **Lado não é pessoa.** Depois de *Vira a mesa* o campo de baixo é da pessoa 1. As regras recebem pessoas: converta com `personAt(lado)`.
+
+---
+
+## 2. Palitinho
+
+Par ou ímpar de boteco. **Par é sempre de quem usou.** Cada lado esconde um ou dois dedos no próprio campo; na terceira batida o celular conta.
+
+| Tempo | O que acontece | Som e vibração |
+|---|---|---|
+| 0 a 0,8 s | A caixinha sacode, abre e joga dois palitos para cada lado. | `use_sticks` |
+| espera, até 8 s | Quem usou lê **PAR É SEU**; rival lê **ÍMPAR É SEU**. Embaixo, dos dois lados: "Uma mão faz parede. Ponha 1 ou 2 dedos." Quando há 1 ou 2 dedos no campo por 300 ms, acende o selo PRONTO, idêntico para um ou dois. | `sticks_wait`; um tique por PRONTO |
+| os dois prontos por 400 ms | Três batidas na mesa, em 0, 0,6 e 1,2 s. Ninguém mais segura o ritmo: ele vai até o fim. | `sticks_show`; um pulso por batida |
+| **3ª batida** | **Sinal.** A conta congela. | |
+| até 1,1 s depois | De cada dedo risca um palito, da ponta do dedo em direção ao meio da mesa (assim aparece mesmo com a mão no vidro). No centro, nos dois sentidos: "3, ÍMPAR". | |
+| resultado | Ímpar: a caixinha queima em 0,6 s e quem usou segue jogando. Par: quem usou escolhe. | par: `sticks_win` |
+
+**Como contar.** Espere 40 ms depois do sinal pelos eventos atrasados, como em `QuickDraw`. Para cada pessoa vale a contagem de dedos que durou mais tempo nos 120 ms antes do sinal; empatou, a mais recente. Três ou mais viram 0.
+
+| Quem usou | Rival | Resultado |
+|---|---|---|
+| 1 ou 2 | 1 ou 2, soma par | quem usou leva 1 item |
+| 1 ou 2 | 1 ou 2, soma ímpar | nada |
+| 1 ou 2 | 0 (não mostrou) | quem usou leva 1 item |
+| 0 | qualquer | nada |
+
+**A escolha.** 8 s. A bandeja rival acende. Tocar num item dela abre o cartão **na metade de quem ganhou**, com LEVAR no lugar de USAR, como já acontece em *Mão trocada*. LEVAR só responde 300 ms depois que o cartão troca: se rival tocar na própria bandeja para empurrar um item ruim, quem ganhou vê o nome antes de confirmar. Estourou, a casa sorteia. Se só há um item, ele vem direto, sem escolha.
+
+**O item levado** vai para a bandeja de quem ganhou. Não age sozinho, como fazia a Seringa: vira um item comum, que pode ser usado quando a pessoa quiser, inclusive nesta vez.
+
+**Travas**
+- *Espiar a mão do outro lado*: a mão que faz parede esconde os dedos e a tela não mostra número nenhum antes do sinal.
+- *Mudar na última hora*: pode, e não adianta, porque ninguém viu nada.
+- *Não mostrar para não perder*: quem não mostra perde.
+- *"Eu pus dois!"* ou dedo intruso no campo do outro lado: cada palito nasce exatamente onde houve um dedo. A prova fica na mesa.
+- *Rapidez* não conta. Quem tem hábito perde: contra alguém que põe um dedo em 7 de cada 10 vezes, quem percebe leva 70%.
+
+**Com a opção *sorte***: sem dedos. A caixinha abre, a mesa tira um ou dois palitos para cada lado (meio a meio) e a soma aparece. Cena de 2 s. A escolha é igual.
+
+**Tensão pretendida**: um segundo e meio olhando nos olhos de alguém e pensando "essa pessoa sempre põe um". **Por que é melhor que a Seringa**: ela roubava sem defesa e sem olhar para ninguém. Aqui quem é roubado teve uma chance, e perder dói mais porque foi lido. **Se ficar fraco**: tire a escolha e deixe a casa sortear.
+
+---
+
+## 3. Corda
+
+A corda é amarrada na **coronha**. Quem puxa a coronha para si vira o cano para o outro lado. A fita vermelha no nó mostra de longe quem está ganhando, como no cabo de guerra de verdade.
+
+| Tempo | O que acontece | Som e vibração |
+|---|---|---|
+| 0 a 0,85 s | A corda cai, dá uma volta na coronha e o nó aperta. A arma vira até apontar para rival e, sem ninguém puxar, descansa um pouco para esse lado. É a vantagem de quem usou, à vista das duas pessoas. | `use_rope` |
+| segurar, até 8 s | Dos dois lados: **SEGURE A CORDA**, na marca grande (500, 1745). A ponta da corda chega até ela. Cada lado acende ao segurar. | `rope_creak` baixo |
+| os dois segurando por 400 ms | **JÁ!** dos dois lados, com clarão no mesmo quadro. | batida seca e pulso forte |
+| 0 a T | Batam o dedo no próprio campo. A arma balança ao vivo. Três fios arrebentam à vista, aos 1,3 s, 2,0 s e 2,6 s; depois do terceiro, a corda pode soltar a qualquer momento. | `rope_creak` sobe com a força; `rope_tug_1` a `3` por puxão; um tique quando a arma cruza o meio |
+| **T**: sorteado entre 2,6 e 3,8 s, sem aviso | A corda solta. A arma chicoteia para o lado em que já estava e trava em 200 ms. | `rope_snap`; pulso forte |
+| meio segundo | Nada. As duas pessoas olham para quem ela aponta. | silêncio |
+| depois | Dispara o cartucho da vez. | tiro ou clique de sempre |
+
+**O tiro.** Tira o dano normal daquele cartucho: 1, ou 2 com cano serrado, madrugada ou *Dose dupla*. Gasta a *serra*, mesmo com VAZIO. Pode apagar a última vela de **qualquer** lado, inclusive a de quem usou. A vez não passa, as algemas não quebram, e VAZIO não muda nada além de sair da câmara.
+
+**Empate.** Arma deitada no instante em que a corda solta (até 2,25° para cada lado): **a corda arrebenta**. Ninguém leva, o cartucho continua no cano, a *serra* continua no cano, a corda se gasta.
+
+### A conta
+
+`x` vai de −1 (arma em quem usou) a +1 (arma em rival). Passo fixo de 1/60 s, com acumulador, para aparelhos de 60 e 120 Hz jogarem igual.
+
+```dart
+// começo: x = 1, v = 0, fichas = [2, 2], fim = 2.6 + rng.nextDouble() * 1.2
+// puxão = dedo que desce no campo depois do JÁ e encontra ficha.
+// cada pessoa ganha 6.5 fichas por segundo e guarda no máximo 2.
+puxao(quemUsou): v += .55 * (1 + 1.6 * max(0, -x));
+puxao(rival):    v -= .55 * (1 + 1.6 * max(0, x));
+// solavanco, a cada .35 a .65 s: a corda escorrega para um lado sorteado
+v += (rng.nextBool() ? 1 : -1) * 2.4 * (.5 + rng.nextDouble() * .5);
+// todo passo: o nó fica um pouco mais perto de rival, por isso o .35
+v += (-1.2 * (x - .35) - 2.2 * v) * dt;
+x += v * dt;
+if (x.abs() > 1) { x = x.sign; v *= -.25; }
+// no fim: x.abs() <= .025 arrebenta; x > 0, quem usou venceu; x < 0, rival venceu
+arma.angle = restAngle(ladoDeQuemUsou) - x * pi / 2;
+```
+
+### Por que não é vitória certa de quem bate mais
+
+1. **Puxões têm teto**: 6,5 por segundo. Um dedo em bom ritmo já chega perto; martelar com dois dedos não passa disso.
+2. **Quem está perdendo puxa mais forte**: até 2,6 vezes, com a arma na própria cara.
+3. **A corda escorrega**: um solavanco visível a cada meio segundo, para qualquer lado.
+4. **Ninguém sabe quando ela solta.** Guardar força para o fim não rende: rival que espera 2,2 s e só então martela vence 45% das vezes; martelando desde o começo, 46%.
+
+| Toques por segundo (quem usou x rival) | Rival leva | Quem usou leva | Arrebenta |
+|---|---|---|---|
+| 5,5 x 5,5 (com 4 x 4 e 7 x 7 muda 1 ponto) | 55% | 41% | 4% |
+| 6,5 x 4,5 | 67% | 30% | 3% |
+| 4,5 x 6,5 | 40% | 57% | 4% |
+| 13 x 5, dois dedos martelando | 66% | 31% | 3% |
+| 5 x 13 | 40% | 56% | 4% |
+| 6 x 3, o dobro da velocidade | 74% | 24% | 3% |
+| 3 x 6 | 31% | 66% | 3% |
+| 5,5 x parado | 97% | 3% | 1% |
+| parado x 5,5 | 9% | 89% | 2% |
+
+Medido com 16 mil disputas simuladas por linha; ninguém de carne e osso jogou ainda. A arma cruza o meio 2 a 3 vezes, e em quase metade das disputas a última virada acontece nos 0,6 s finais. Quem mexer nos números deve manter esta forma: iguais entre 52% e 58%, o dobro da velocidade em no máximo 75%.
+
+**Travas**: puxar no campo rival conta **para rival**. Toque antes do JÁ não conta. Força não conta: a ordem diz "Ponta do dedo. Ritmo, não força.", o que também poupa o vidro.
+
+**Com a opção *sorte***: ninguém bate. A arma gira como garrafa por 1,6 a 2,4 s e para em rival 55% das vezes, em quem usou 45%. Nunca arrebenta. O cartão diz "A arma gira. Pende um pouco para rival."
+
+**Tensão pretendida**: grito, risada e meio segundo de silêncio com a arma escolhida. **Por que é melhor que o Remédio**: ele era uma moeda ao alto que só uma pessoa jogava. A Corda põe as duas mãos na mesma arma, e a culpa é de alguém. Também tem hora certa: rival na última vela e você com folga, ou você sem nada a perder. **Se ficar fraco**: encurte para T entre 2,2 e 3,0 s; não aumente a vantagem.
+
+---
+
+## 4. Venda
+
+Rival fecha os olhos de verdade. **Quem usou decide a hora**: só abre a caixa quando acredita nos olhos fechados.
+
+| Tempo | Metade rival | Metade de quem usou | Som e vibração |
+|---|---|---|---|
+| 0 a 0,86 s | Pano preto cai do meio da mesa até a ponta e cobre tudo. | | `use_blindfold` |
+| até 8 s | **FECHE OS OLHOS**, em duas linhas enormes. Na marca grande: "Dedo aqui até o sino." | "Espere rival fechar os olhos." | `blind_hush` |
+| dedo na marca por 500 ms | A ordem vira **OLHOS FECHADOS**. | O disco do olho acende: "Segure o olho e cubra." | um tique |
+| olhar, até **5 s somados** | nada muda | Segurar 250 ms abre a caixa da espiada com os próximos cartuchos em ordem: "1º CHEIO", "2º VAZIO". Soltar fecha. Pode segurar de novo em até 0,8 s. | nenhum |
+| fim | O sino toca, o dedo sente, o pano sai: **PODE OLHAR**. | A caixa fecha. | `blind_open`; dois pulsos |
+
+- **Quantos**: 2 **(b)**, no máximo 3. Com menos cartuchos na câmara, mostra os que há.
+- **O que foi visto continua visto**: fica na caixa da espiada, como na *lupa*, anda com a câmara e acompanha a *moeda*. Reler depois é com a mão cobrindo e rival de olho aberto.
+- **O fim** chega por 5 s de caixa aberta, por 0,8 s sem segurar de novo, ou por 8 s sem começar a olhar.
+- **O dedo rival serve para sentir o fim.** Em bar barulhento o sino some; a vibração no dedo, não. Também mantém uma mão longe da tela.
+
+**Travas**
+- *Rival abre os olhos*: a mão de quem usou cobre a caixa, como em toda espiada. O pano preto também apaga o reflexo daquele lado.
+- *Rival tira o dedo*: a caixa fecha na hora e o relógio de 5 s para. Voltou, continua. Na terceira vez a cena segue sem o dedo.
+- *Rival se recusa*: depois de 8 s quem usou olha do mesmo jeito. Teimosia não anula o item.
+- *Quem usou mexe em outra coisa no escuro*: impossível, só o disco responde.
+- *Quem usou deixa rival no escuro*: a cena acaba sozinha, no máximo 15 s depois do dedo na marca (ou do fim da espera por ele).
+
+**Com a opção *sorte***: ninguém fecha os olhos. O pano diz "Olhe para o lado." e quem usou espia, com a mesma caixa e os mesmos 5 s. Com "Tocar em vez de segurar", rival só toca na marca uma vez.
+
+**Tensão pretendida**: rival fica no escuro ouvindo respiração, e abre os olhos diante de alguém que agora sabe demais. **Por que é melhor que a Carta**: ela era uma segunda *lupa*, com o mesmo gesto. A Venda usa o corpo de quem não está jogando e vira história para contar. **Se ficar fraco**: passe para 3 cartuchos antes de mexer na cena.
+
+---
+
+## 5. Casos de borda
+
+| Caso | Palitinho | Corda | Venda |
+|---|---|---|---|
+| Bandeja rival vazia | bloqueado: "Nada para ganhar do outro lado" | tanto faz | tanto faz |
+| Própria bandeja cheia | cabe: a caixinha deixou o espaço | tanto faz | tanto faz |
+| Rival nas algemas | disputa e continua nas algemas | disputa; o tiro não quebra as algemas | fecha os olhos |
+| Último cartucho | tanto faz | dispara; nova carga, mesma pessoa na vez | mostra só 1 |
+| Última vela | tanto faz | pode acabar o round para qualquer lado (`FinalBlow.rope`) | tanto faz |
+| Cano serrado | continua serrado | vale 2 e gasta a *serra*; se arrebentar, ela fica | continua serrado |
+| Cartucho já conhecido | tanto faz | vale: usar sabendo o que vem é jogada | mostra de novo |
+| Um dedo escorrega | antes do sinal, volta e conta | nada: soltar e bater é o gesto. Ao segurar, os 400 ms recomeçam | a caixa fecha; segurar abre de novo |
+| Só um lado aparece | as três batidas vêm mesmo assim; quem não mostrou perde | quem segurou vence, sem cabo de guerra | seção 4, travas |
+| Ninguém aparece | nada, só a caixinha se vai | a corda cai, sem tiro; o cartucho fica | o pano sai; dá para ler depois, na espiada |
+| Dedos demais | três no campo apagam o PRONTO ("Só 1 ou 2 dedos"); no sinal, contam como não mostrar | cada toque é um puxão, até o teto | vale o primeiro dedo |
+| Pausa no meio | espera, inclusive a escolha | espera, inclusive o tiro | espera o pano sair |
+| Ligação ou app em segundo plano | recomeça da caixinha aberta; na escolha, recomeçam os 8 s | recomeça de "Segure a corda"; se a arma já travou em alguém, está decidido | o pano volta com o tempo que sobrou, no mínimo 1,5 s |
+| Pavio aceso | apaga em USAR e reacende inteiro quando a mesa volta a responder | idem, já com um cartucho a menos | idem |
+
+**Leis da Casa**
+
+| Lei | Palitinho | Corda | Venda |
+|---|---|---|---|
+| Mão trocada | bloqueado: "As bandejas já estão trocadas" | usa-se a da bandeja rival; "quem usou" é quem está na vez | idem |
+| Apagão | normal | o cartucho aparece ao sair, como em todo tiro | o melhor momento para ela |
+| De cor | normal | as duas pessoas podem saber o que vem: vira blefe | serve de cola, já com a *moeda* |
+| Dose dupla | normal | vale 2 | normal |
+| Garrafa | só antes de girar | só antes de girar; dispara sem girar, e o tiro seguinte volta a pedir GIRAR | só antes de girar |
+| Mão firme | normal | sem polegar na marca, ninguém treme | normal |
+| Saque | normal | a vez não passa, então não há saque | normal |
+| Indenização | normal | quem perde vela recebe 2 itens, inclusive quem usou | normal |
+
+*A casa paga* e *Vira a mesa* agem na carga, antes de qualquer item: nada muda.
+
+---
+
+## 6. Onde entram
+
+- **Duelo, Pavio Curto e Lei da Casa**: os três. Os três modos passam a ter os mesmos nove itens, e `quick` deixa de ter `banned`.
+- **Olho no Olho e Duvido**: nenhum. Lá a disputa já é o modo.
+- **Entrega**: no máximo 1 de cada por bandeja **(b)**. Em `quick`, no máximo 1 dos três por bandeja **(b)**: cada cena dura de 6 a 9 s, e a partida foi feita para 2 a 4 minutos.
+- **Ajuda da casa** a quem perdeu o round: era Remédio, agora é **Alicate**.
+
+---
+
+## 7. Contrato com as regras
+
+A disputa é do palco. As regras só recebem o placar.
+
+```dart
+enum Item { magnifier, drink, pliers, saw, cuffs, coin, sticks, rope, blindfold }
+
+// MatchPhase ganha: sticks(0), rope(0), take(8)
+
+m.use(dono, slot);                              // gasta; phase = sticks ou rope
+m.settleSticks(dedos0, dedos1);                 // 0 = não mostrou
+if (m.phase == MatchPhase.take) m.take(slot);   // null: a casa sorteia
+final r = m.settleRope(quemVenceu);             // null: arrebentou
+final v = m.use(dono, slotDaVenda);             // v.seen: [(1, CHEIO), (2, VAZIO)]
+```
+
+- **`settleSticks`**: com `u = turn`, quem usou ganha se `d[u] > 0 && (d[1 - u] == 0 || (d[0] + d[1]).isEven)`. Aí `phase = take`; senão, `idle`.
+- **`settleRope(quemVenceu)`: quem venceu NÃO leva o tiro.** O alvo é `1 - quemVenceu`. Devolve um `ShotResult` com `turnPassed: false` e `cuffsBroke: false`, ou `null` quando arrebenta. `turn`, `cuffed`, `immune` e `drawPending` não mudam; `sawed` só zera se houve tiro.
+- **Venda**: marca as `min(quantidade, chamber.length)` primeiras posições como vistas por `turn`. Não muda `phase`.
+- Com `phase` em `sticks`, `rope` ou `take`, chamar `use`, `shoot` ou `timeout` é erro.
+- `blocked`: só o Palitinho tem motivos próprios (bandeja rival vazia, *Mão trocada*). O "A arma já girou" vale para os três.
+- `FinalBlow.pill` sai, `FinalBlow.rope` entra. A ajuda da casa usa `Item.pliers`.
+- Caderneta: as velas da Corda contam em `damage` de quem venceu, mas o tiro não entra em `shots`, `hits`, `selfHits` nem `bestStreak`: ninguém escolheu o alvo.
+
+**O que testar nas regras**: as quatro linhas da tabela do Palitinho; soma de itens cai exatamente 1 por uso; Corda com e sem *serra*, na última vela de cada lado, no último cartucho e com `null`; vez e algemas iguais antes e depois; Venda com 1, 2 e 8 cartuchos e com *moeda* depois; 5000 partidas aleatórias por modo terminam.
+
+---
+
+## 8. Pedidos por área
+
+**Dados.** Para as contas entre pessoas iguais: Palitinho 50/50; Corda 55/41/4. Meçam a Venda com 2 e com 3, o limite por bandeja, a duração de `quick` e a ajuda com Alicate. Tempos de cena: Palitinho 5,5 s, mais 2,5 s quando há escolha; Corda 9 s; Venda 6 s.
+
+**Palco.** Duas classes de lógica pura, no molde de `quick_draw.dart`: uma para o Palitinho, uma para a Corda. Testes sem tela: dedo que some 40 ms antes do sinal ainda conta, e 100 ms antes não conta; três dedos viram 0; dois cancelamentos levam à sorte; 13 x 5 toques por segundo vence no máximo 70%; tudo igual a 60 e 120 Hz. No Chrome: Palitinho com `A` (um dedo) e `S` (dois) contra `L` e `K`; Corda e Venda com `A` e `L`. Robô: 1 ou 2 dedos ao acaso, 4,5 a 6 toques por segundo, disco do olho seguro por 1,8 s.
+
+**Arte.** `item_sticks` e o palito solto (inteiro e queimado) já estão em andamento. Faltam: `item_rope` (rolo com nó e fita vermelha); a corda em faixa que se repita ao longo de uma curva; o nó com a fita, para a ponta da coronha; duas pontas desfiadas; `item_blindfold` (pano dobrado); o pano aberto de 1000 x 1111, quase sem brilho, para receber letra enorme.
+
+**Áudio.** Os 13 sons prontos cobrem as cenas. Faltam dois detalhes: o **JÁ!** (sugestão: reaproveitar `word_slam`) e o empate da Corda (o `rope_snap` sem a trava final, com a arma caindo deitada).
+
+**Roteiro.** Ordens desta página, com até 8 palavras. Falas da Mesa: Palitinho par, ímpar e não mostrou; Corda em rival, em quem usou, VAZIO e arrebentou; Venda ao cair e ao sair o pano. Uma família de golpe final para `rope`. Motivos novos: "Nada para ganhar do outro lado" e "As bandejas já estão trocadas". Em Ajustes, a opção *sorte* agora vale para saque, Palitinho e Corda: o nome precisa dizer isso (sugestão: "Disputas: na mão ou na sorte").
+
+**Primeira vez**, uma dica por cena: "Par é de quem usou." / "Ponta do dedo. Ritmo, não força." / "Olhos fechados até o sino."
+
+---
+
+## 9. Por que o pavio reacende inteiro
+
+Decisão da coordenação em 24/12/2026: depois de Palitinho, Corda ou Venda o pavio reacende inteiro, igual aos outros seis itens. A primeira versão desta página o fazia voltar de onde estava.
+
+- Os outros seis itens já funcionam assim (`BALANCO.md`, "Reinicie o pavio depois de cada `use`"). Uma exceção só para estes três pediria código próprio no palco.
+- Em `quick`, da 4ª carga em diante o pavio tem 4 s. Quem levasse 2,5 s para ler o cartão e tocar em USAR voltaria com 1,5 s para entender a mesa nova e já estar segurando um alvo. A Venda entregaria uma informação que não dá tempo de usar, e a Corda viraria convite a um estouro logo depois.

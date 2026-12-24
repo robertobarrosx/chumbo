@@ -1,0 +1,163 @@
+import 'dart:math';
+import 'dart:ui' show Offset;
+
+import '../game/rules.dart';
+import 'director.dart';
+import 'layout.dart';
+import 'rope_tug.dart';
+import 'sticks_duel.dart';
+
+/// Plays both seats through the same entry points as real fingers. Used by the
+/// soak tests and by the demo build, never in a real match.
+class Bot {
+  final Director d;
+  final Random rng;
+
+  /// Lower is faster.
+  final double pace;
+
+  /// Chance of letting a fuse run out, or of a feint.
+  final double folly;
+  Bot(this.d, {Random? rng, this.pace = 1, this.folly = .06}) : rng = rng ?? Random();
+
+  double _wait = 1;
+  bool _chance(double p) => rng.nextDouble() < p;
+
+  void tick(double dt) {
+    _wait -= dt;
+    if (d.contest) return _duo(dt);
+    _lift(0);
+    _lift(1);
+    if (_marks()) return;
+    if (_wait > 0 || !d.open) return;
+    _wait = (.35 + rng.nextDouble() * .7) * pace;
+    if (_chance(folly * .3)) _wait += 12;
+    final m = d.match, me = d.asked;
+    if (d.holds[me] case final h?) {
+      if (h.t > .3 && _chance(folly)) d.padUp(me);
+      return;
+    }
+    // The waiting side presses for a move whenever it may.
+    if (d.canClaim) return d.padDown(1 - me, 0);
+    switch (d.phase) {
+      case Phase.turn:
+        if (d.hasEye(me) && !d.seats[me].looked && !d.seats[me].eyeHeld) return d.eyeDown(me);
+        if (d.seats[me].eyeHeld) return d.eyeUp(me);
+        final owner = d.trayOwner;
+        final usable = [
+          for (var i = 0; i < Match.slots; i++)
+            if (m.items[owner][i] case final it? when m.blocked(it, stolen: owner != me) == null) i,
+        ];
+        final card = d.seats[me].card;
+        if (card != null) return d.whyNot(me, card) == null ? d.useCard() : d.closeCard(me);
+        if (_chance(.12)) return _idle(1 - me);
+        if (usable.isNotEmpty && _chance(.5)) return d.tapItem(d.sideOf(owner), usable[rng.nextInt(usable.length)]);
+        d.padDown(me, m.odds < .42 && _chance(.8) ? 1 : 0);
+      case Phase.take:
+        if (d.seats[me].card != null) return d.useCard();
+        final his = [for (final (i, it) in m.items[1 - me].indexed) if (it != null) i];
+        d.tapItem(d.sideOf(1 - me), his[rng.nextInt(his.length)]);
+      case Phase.word || Phase.answer:
+        if (d.seats[me].eyeHeld) return d.eyeUp(me);
+        if (d.seats[me].card case final card?) return d.whyNot(me, card) == null ? d.useCard() : d.closeCard(me);
+        if (d.phase == Phase.word && _chance(.5)) return d.eyeDown(me);
+        if (m.items[me][0] != null && !m.doubled && _chance(.12)) return d.tapItem(d.sideOf(me), 0);
+        d.padDown(me, rng.nextInt(2));
+      case Phase.eyes:
+        for (final p in [0, 1]) {
+          if (d.lookingAlone == null || d.lookingAlone == p) d.seats[p].eyeHeld ? d.eyeUp(p) : d.eyeDown(p);
+        }
+        _wait = .8;
+      case Phase.bid:
+        if (d.seats[me].eyeHeld) return d.eyeUp(me);
+        final room = m.maxBid - m.bid;
+        if (room > 0 && _chance(.4)) d.choose(me, m.bid + rng.nextInt(min(2, room)));
+        d.padDown(me, m.bid > 0 && (room == 0 || _chance(.45)) ? 0 : 1);
+      case Phase.pull:
+        d.padDown(me, 1);
+      case Phase.busy || Phase.contest || Phase.thumbs || Phase.over:
+        break;
+    }
+  }
+
+  /// Seconds until each side does something in a contest, and what they hold.
+  final _due = [.5, .7];
+  final _down = [<int>[], <int>[]];
+  int _finger = 1000;
+  Object? _at;
+
+  void _duo(double dt) {
+    final Object at = (d.sticks ?? d.tug ?? d.blind)!, stage = (d.sticks?.state, d.tug?.state, d.blind?.state);
+    if (_at != at) {
+      _at = at;
+      _down[0].clear();
+      _down[1].clear();
+      for (final p in const [0, 1]) {
+        // Now and then somebody does not play along.
+        _due[p] = _chance(folly) ? 99 : .9 + rng.nextDouble() * 1.4 * pace;
+      }
+    }
+    for (final p in const [0, 1]) {
+      if ((_due[p] -= dt) > 0) continue;
+      if (d.tug case final r? when r.state == RopeState.pull) {
+        _lift(p);
+        _put(p, 1);
+        _due[p] = (.75 + rng.nextDouble() * .5) / 5.2;
+      } else if (d.blind case final b?) {
+        _due[p] = .1;
+        final eye = d.seats[p];
+        if (p != d.asked) {
+          if (_down[p].isEmpty) _put(p, 1);
+        } else if (b.dark && !eye.eyeHeld && b.seen == 0) {
+          d.eyeDown(p);
+        } else if (b.seen > 1.8) {
+          d.eyeUp(p);
+        }
+      } else if (_down[p].isEmpty && stage != (SticksState.counting, null, null)) {
+        _put(p, d.sticks == null ? 1 : 1 + rng.nextInt(2));
+      }
+    }
+  }
+
+  void _put(int p, int n) {
+    for (var i = 0; i < n; i++) {
+      final id = ++_finger;
+      _down[p].add(id);
+      d.fieldDown(p, id, bigMark + Offset((i * 2 - n + 1) * 75 + rng.nextDouble() * 30, rng.nextDouble() * 40), d.now());
+    }
+  }
+
+  void _lift(int p) {
+    for (final id in _down[p]) {
+      d.fieldUp(id, d.now());
+    }
+    _down[p].clear();
+  }
+
+  /// What people do while they wait: read what they have, or rap on the table.
+  void _idle(int p) {
+    if (d.seats[p].card != null) return d.closeCard(p);
+    final mine = [for (var i = 0; i < Match.slots; i++) if (d.match.items[p][i] != null) i];
+    if (mine.isNotEmpty && _chance(.6)) return d.tapItem(d.sideOf(p), mine[rng.nextInt(mine.length)]);
+    d.knock(p, seat(d.sideOf(p), Offset(360 + rng.nextDouble() * 280, 1330)));
+  }
+
+  /// Rests both thumbs on whatever marks are out; at a flash, lets go.
+  bool _marks() {
+    final marks = d.marks;
+    if (marks == null) return false;
+    final at = d.now(), q = d.draw;
+    if (q != null && q.state.name == 'signal') {
+      if (q.t < .16) return true;
+      for (final p in [0, 1]) {
+        if (marks.held(p) && (q.t > .3 || _chance(.2))) d.thumbUp(p, at);
+      }
+      return true;
+    }
+    if (_wait > 0 || q != null && q.state.name == 'falseStart') return true;
+    for (final p in [0, 1]) {
+      if (!marks.held(p) && marks == d.marks) d.thumbDown(p, at);
+    }
+    return true;
+  }
+}

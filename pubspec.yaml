@@ -1,0 +1,46 @@
+name: chumbo
+description: "CHUMBO - duelo de mesa para duas pessoas"
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_soloud: ^5.6.1
+  vibration: ^3.3.0
+  shared_preferences: ^2.5.6
+  wakelock_plus: ^1.8.2
+  sensors_plus: ^7.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/img/
+    - assets/audio/
+  fonts:
+    - family: NewRocker
+      fonts:
+        - asset: assets/fonts/NewRocker-Regular.ttf
+    - family: Bitter
+      fonts:
+        - asset: assets/fonts/Bitter-Variable.ttf
+        - asset: assets/fonts/Bitter-Italic-Variable.ttf
+          style: italic
+  shaders:
+    - shaders/table.frag
+    - shaders/sprite.frag
+    - shaders/plain.frag
+    - shaders/flame.frag
+    - shaders/smoke.frag
+    - shaders/flash.frag
+    - shaders/ring.frag
+    - shaders/overlay.frag
+    - shaders/post.frag
+    - shaders/menu.frag
