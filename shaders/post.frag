@@ -10,10 +10,9 @@ uniform vec2 uCenter;    // 0..1
 uniform sampler2D tScene;
 out vec4 fragColor;
 
+// No vertical flip for OpenGL, whatever the docs of ImageFilter.shader say: this
+// engine already stores the layer top row first (flutter/flutter#186554).
 vec3 at(vec2 uv) {
-#ifdef IMPELLER_TARGET_OPENGLES
-  uv.y = 1.0 - uv.y;
-#endif
   return texture(tScene, clamp(uv, 0.001, 0.999)).rgb;
 }
 

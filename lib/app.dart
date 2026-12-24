@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'app/probe.dart';
 import 'app/shell.dart';
 import 'stage/assets.dart';
 import 'stage/lab.dart';
@@ -10,8 +11,12 @@ class ChumboApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Test entries: the address bar on the web, `--dart-define=ENTRY=` elsewhere.
+    // A probe build made with `--profile` also takes them from whoever opens it,
+    // so one build shows everything: `am start … --es route demo-chaos`. Flutter
+    // refuses that in a release build, and so it should.
     const given = String.fromEnvironment('ENTRY');
-    final entry = given.isEmpty ? Uri.base.fragment : given;
+    final sent = probing ? WidgetsBinding.instance.platformDispatcher.defaultRouteName.replaceFirst('/', '') : '';
+    final entry = [given, sent, Uri.base.fragment].firstWhere((e) => e.isNotEmpty, orElse: () => '');
     return WidgetsApp(
       title: 'CHUMBO',
       color: const Color(0xFF000000),

@@ -38,6 +38,8 @@ Enquanto espera, bata no couro com o dedo. Não muda nada nas regras, mas quem e
 
 ## Rodar pelo código
 
+Use o Flutter 3.50.1 ou mais novo. Em versões antigas o OpenGL guarda a imagem de cabeça para baixo, e o efeito do tiro sairia virado.
+
 ```sh
 flutter run -d chrome          # no navegador (A e L fazem o papel dos dois polegares)
 flutter run --release          # no celular
@@ -53,7 +55,11 @@ Atalhos de teste, na barra de endereço do navegador (`/#demo-chaos~40`) ou com 
 - `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela.
 - `lab-aim`, `lab-sawed`, `lab-cuffs`, `lab-last`: poses fixas da mesa, para conferir a arte.
 
-`--dart-define=PROBE=true` escreve no log os tempos de quadro a cada dois segundos.
+`--dart-define=PROBE=true` escreve no log os tempos de quadro a cada dois segundos e a hora de cada quadro lento. Junto com `--profile`, também deixa abrir qualquer atalho sem compilar de novo:
+
+```sh
+adb shell am start -S -n com.robertobarros.chumbo/.MainActivity --es route demo-chaos~40
+```
 
 ## Testar
 

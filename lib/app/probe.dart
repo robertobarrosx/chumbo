@@ -1,9 +1,12 @@
+import 'dart:ui' show FramePhase;
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// Frame times in the log every two seconds, for builds made with
 /// `--dart-define=PROBE=true`: median, 95th and worst of each thread, and how
-/// many frames missed the refresh of the screen.
+/// many frames missed the refresh of the screen. A frame that anybody would
+/// notice also gets a line of its own, with the time it reached the screen.
 const probing = bool.fromEnvironment('PROBE');
 
 void startProbe() {
@@ -12,6 +15,11 @@ void startProbe() {
   var since = DateTime.now();
   SchedulerBinding.instance.addTimingsCallback((batch) {
     frames.addAll(batch);
+    for (final f in batch) {
+      if (f.buildDuration.inMilliseconds < 50 && f.rasterDuration.inMilliseconds < 50) continue;
+      final at = DateTime.fromMicrosecondsSinceEpoch(f.timestampInMicroseconds(FramePhase.rasterFinishWallTime));
+      debugPrint('CHUMBO SLOW ${at.toString().substring(11, 23)} ui ${f.buildDuration.inMilliseconds} gpu ${f.rasterDuration.inMilliseconds}');
+    }
     final now = DateTime.now();
     if (now.difference(since).inMilliseconds < 2000 || frames.isEmpty) return;
     final hz = WidgetsBinding.instance.platformDispatcher.views.first.display.refreshRate, budget = 1e6 / (hz > 1 ? hz : 60);

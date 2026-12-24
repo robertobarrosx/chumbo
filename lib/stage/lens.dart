@@ -16,7 +16,10 @@ class Lens extends StatelessWidget {
     if (!ui.ImageFilter.isShaderFilterSupported) return child;
     return ListenableBuilder(
       listenable: stage,
-      child: child,
+      // Blood and sparks fly past the edge of the screen. The filter works on
+      // whatever was drawn, so without this its picture would be larger than
+      // the table and the shock would start from the wrong place.
+      child: ClipRect(child: child),
       builder: (context, child) {
         final s = stage, on = !s.lite && (s.shock > .01 || s.sway > .01 || s.grey > .01);
         final ui.ImageFilter filter;
