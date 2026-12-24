@@ -4,7 +4,8 @@ enum DrawState { waiting, lighting, steady, signal, falseStart, tie, luck, done 
 
 /// Who starts: both hold a thumb on their mark, and the first to let go after
 /// the flash wins. Letting go cannot be cheated by a resting finger, and both
-/// sides are timed by the same kind of event.
+/// sides are timed by the same kind of event. The flash holds good until
+/// somebody lets go, however long it takes: slow is not the same as early.
 ///
 /// Pure logic. Times are [Duration]s on the clock of the pointer events.
 class QuickDraw {
@@ -20,18 +21,21 @@ class QuickDraw {
   void Function(DrawState state)? onState;
   void Function()? onLure;
 
+  /// Nobody has let go yet, and it is time to flash again.
+  void Function()? onRemind;
+
   QuickDraw({required this.rng, this.byLuck = false, this.short = false, this.allowLure = false, this.lightSeconds = 1.2});
 
   static const grace = .5, tooFast = Duration(milliseconds: 100), settle = Duration(milliseconds: 40);
   static const tieWindow = Duration(milliseconds: 10);
-  static const luckSeconds = 2.4;
+  static const luckSeconds = 2.4, remindSeconds = 2.2;
 
   DrawState state = DrawState.waiting;
   final held = [false, false];
 
   /// Seconds in the current state.
   double t = 0;
-  double _delay = 0;
+  double _delay = 0, _remindAt = 0;
   double? _lureAt;
   Duration? _signalAt;
   final _up = <Duration?>[null, null];
@@ -52,6 +56,7 @@ class QuickDraw {
     t = 0;
     // Drawn on entering, so the spinning gun can slow down on the right person.
     if (s == DrawState.luck) winner = rng.nextInt(2);
+    if (s == DrawState.signal) _remindAt = remindSeconds;
     if (s == DrawState.steady) {
       _up[0] = _up[1] = null;
       _signalAt = null;
@@ -107,7 +112,9 @@ class QuickDraw {
         }
       case DrawState.signal:
         if (_judge(now)) return;
-        if (t > 2) _go(DrawState.steady);
+        if (t < _remindAt) return;
+        _remindAt += remindSeconds;
+        onRemind?.call();
       case DrawState.falseStart:
         if (t > 1.1) _go(DrawState.done);
       case DrawState.tie:

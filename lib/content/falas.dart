@@ -52,6 +52,10 @@ enum Fala {
   /// A isca: a lâmpada pisca, o copo tilinta, e não era o clarão.
   saqueIsca(Olhar.ambos, 2),
 
+  /// O clarão veio, passaram uns dois segundos e ninguém soltou. Ele vale até
+  /// alguém soltar: a Mesa cobra o dedo e nunca desmente o clarão.
+  saqueDemora(Olhar.ambos, 2),
+
   /// Alguém soltou antes do clarão. `{vez}` = quem queimou.
   largadaQueimada(Olhar.vez, 3),
 
@@ -64,7 +68,8 @@ enum Fala {
   /// Dois dedos na mesma marca. `{vez}` = quem pôs.
   saqueDoisDedos(Olhar.vez, 2),
 
-  /// Saque decidido com folga. `{vez}` = quem começa.
+  /// Saque decidido com folga. `{vez}` = quem começa. `{'caso': 'lento'}` se o dedo
+  /// levou um segundo ou mais: aí ninguém teve mão rápida.
   saqueGanho(Olhar.ambos, 2),
 
   /// Saque decidido por um nada. `{vez}` = quem começa, `{n}` = milésimos.
@@ -239,7 +244,8 @@ enum Fala {
   /// O pavio acabou, a arma virou para `{vez}` e era vazio: a vez passa.
   estouroVazio(Olhar.vez, 3),
 
-  /// Alguém tocou na mesa fora da vez.
+  /// Quem espera não para de bater no couro enquanto `{vez}` decide. Bater vale, e
+  /// uma dica convida: a Mesa reclama, mas não proíbe.
   foraDaVez(Olhar.rival, 1),
   pausa(Olhar.ambos, 2),
   voltaDaPausa(Olhar.ambos, 2),
@@ -292,7 +298,8 @@ enum Fala {
   calmaria(Olhar.ambos, 3),
 
   // --------------------------------------------------------- Lei da Casa
-  /// Lei nova na mesa: `{'lei': 'dobro'}`, com o id da lei.
+  /// Lei nova na mesa: `{'lei': 'dobro'}`, com o id da lei. Queima junto com a
+  /// carta, antes de qualquer efeito: nada apagou, girou nem passou ainda.
   lei(Olhar.ambos, 3),
 
   /// A arma parou em `{alvo}` sem ninguém mirar nem puxar, e era cheio: a lei

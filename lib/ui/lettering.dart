@@ -313,24 +313,31 @@ class Label {
       }(),
   ];
 
+  /// A line that stops one word into a sentence.
+  static final _barely = RegExp('(?:^|[.?!:\u2026] )[^ \u00A0.?!:\u2026]+\$');
+
   /// Every way to set [words] in up to three lines, for shapes that are not a
   /// box: the text with its line feeds, the width of each line, and how badly
   /// the breaks read, 0 at best.
   static List<(String, List<double>, double)> ways(String words, TextStyle style) {
-    final known = <String, double>{};
-    double width(String s) => known[s] ??= _width(s, style);
-    Iterable<(String, List<double>, double)> part(String s, int lines) sync* {
-      yield (s, [width(s)], 0);
+    final text = words.replaceAllMapped(_loose, (m) => '${m[1]}\u00A0'), line = _painter(text, style, 1, TextAlign.left)..layout();
+    // Laid out once: where each word stands tells how wide any piece of it is.
+    final known = <int, double>{};
+    double x(int at) => known[at] ??= line.getOffsetForCaret(TextPosition(offset: at), Rect.zero).dx;
+    Iterable<(String, List<double>, double)> part(int from, int lines) sync* {
+      yield (text.substring(from), [x(text.length) - x(from)], 0);
       if (lines == 1) return;
-      for (var at = s.indexOf(' '); at > 0; at = s.indexOf(' ', at + 1)) {
-        final first = s.substring(0, at), rest = s.substring(at + 1), lone = !first.contains(RegExp('[ \u00A0.?!:\u2026]')), pause = _pause(first, rest) + (lone ? .25 : 0);
-        for (final (text, wide, bad) in part(rest, lines - 1)) {
-          yield ('$first\n$text', [width(first), ...wide], bad + pause);
+      for (var at = text.indexOf(' ', from); at > from; at = text.indexOf(' ', at + 1)) {
+        final first = text.substring(from, at), pause = _pause(first, text.substring(at + 1)) + (_barely.hasMatch(first) ? .25 : 0);
+        for (final (rest, wide, bad) in part(at + 1, lines - 1)) {
+          yield ('$first\n$rest', [x(at) - x(from), ...wide], bad + pause);
         }
       }
     }
 
-    return part(words.replaceAllMapped(_loose, (m) => '${m[1]}\u00A0'), 3).toList();
+    final all = part(0, 3).toList();
+    line.dispose();
+    return all;
   }
 
   double get width => _shape.width * scale;

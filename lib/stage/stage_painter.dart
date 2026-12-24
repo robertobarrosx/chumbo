@@ -46,11 +46,13 @@ class StagePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    a.newFrame();
     c = canvas;
     c.save();
     c.clipRect(Offset.zero & size);
     c.transform(Float64List.fromList(sceneMatrix(size, s).storage));
     _table();
+    _knock();
     _ring();
     for (final d in s.decals) {
       _decal(d);
@@ -109,7 +111,8 @@ class StagePainter extends CustomPainter {
     return 1 - (s.dark[1] * (1 - v) + s.dark[0] * v);
   }
 
-  double _flicker(CandleActor k) => k.power * (.84 + .22 * noise1(s.time * 7.5 + k.index * 13, 31 + k.player));
+  double _burning(CandleActor k) => k.power * (1 - .62 * k.flinch);
+  double _flicker(CandleActor k) => _burning(k) * (.84 + .22 * noise1(s.time * 7.5 + k.index * 13, 31 + k.player));
 
   double _side(int p) => s.candles[p].fold(0.0, (v, k) => v + _flicker(k)) / 6;
 
@@ -291,7 +294,32 @@ class StagePainter extends CustomPainter {
     _rgb((sc.r * sc.r, sc.g * sc.g, sc.b * sc.b));
     _f(s.dark[1]);
     _f(s.dark[0]);
+    _rgb(linear(s.mood.hide));
+    _rgb(linear(s.mood.felt));
     _quad(tableRect.size);
+    c.restore();
+  }
+
+  /// The wave of a knock lifts the leather: a ridge with its light and its
+  /// shadow, gone before it gets to the brass.
+  void _knock() {
+    final t = s.knockAge / .55;
+    if (t >= 1 || s.lite) return;
+    final r = 30 + 430 * Curves.easeOutCubic.transform(t), fade = pow(1 - t, 1.6) * s.knockForce;
+    final ridge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 34 * (1 - t * .6)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
+    c.save();
+    c.clipPath(Path()..addOval(Rect.fromCircle(center: tableCenter, radius: 401)));
+    c.drawCircle(s.knockAt, r + 20, ridge..color = Color.fromRGBO(0, 0, 0, .55 * fade));
+    c.drawCircle(
+      s.knockAt,
+      r - 10,
+      ridge
+        ..blendMode = BlendMode.plus
+        ..color = Color.fromRGBO(255, 190, 130, .34 * fade * s.lampNow.clamp(0, 1)),
+    );
     c.restore();
   }
 
@@ -327,8 +355,9 @@ class StagePainter extends CustomPainter {
   void _item(ItemActor i) {
     final name = itemSprite(i.item);
     if (i.item == Item.coin && i.flip != 0) return _coin(i);
-    _shadow(name, i.pos, i.angle, i.scale, _itemSize, i.lift, i.alpha);
-    _lit(name, i.pos, i.angle, i.scale, _itemSize, alpha: i.alpha, glow: i.glow, boost: 1 + i.lift * .25);
+    final hop = s.hop(i.pos), scale = i.scale * (1 + hop * .10), angle = i.angle + hop * .07 * (i.pos.dx < 500 ? -1 : 1);
+    _shadow(name, i.pos, angle, scale, _itemSize, i.lift + hop * .55, i.alpha);
+    _lit(name, i.pos, angle, scale, _itemSize, alpha: i.alpha, glow: i.glow, boost: 1 + i.lift * .25);
   }
 
   void _coin(ItemActor i) {
@@ -360,9 +389,9 @@ class StagePainter extends CustomPainter {
       return;
     }
     const size = Size(180, 80);
-    final name = shellSprite(sh.kind, spent: sh.spent);
-    _shadow(name, sh.pos, sh.angle, sh.scale, size, sh.lift, sh.alpha);
-    _lit(name, sh.pos, sh.angle, sh.scale, size, alpha: sh.alpha, boost: 1.1);
+    final name = shellSprite(sh.kind, spent: sh.spent), hop = s.hop(sh.pos), scale = sh.scale * (1 + hop * .14);
+    _shadow(name, sh.pos, sh.angle, scale, size, sh.lift + hop * .6, sh.alpha);
+    _lit(name, sh.pos, sh.angle + hop * .12, scale, size, alpha: sh.alpha, boost: 1.1);
   }
 
   /// The trophy: a spent shell with one cut for every win in a row.
@@ -427,7 +456,7 @@ class StagePainter extends CustomPainter {
             _begin(a.fx('flame'), fs);
             _f(s.time);
             _f(k.index * .37 + k.player * .5 + .1);
-            _f(k.power * (.93 + .12 * noise1(s.time * 5 + k.index * 9, 33)));
+            _f(_burning(k) * (.93 + .12 * noise1(s.time * 5 + k.index * 9, 33)));
             _f(k.wind);
             _f(1);
             _quad(fs);
@@ -460,7 +489,7 @@ class StagePainter extends CustomPainter {
     if (g.alpha <= 0) return;
     // The frame is centred on (0, -0.2) units, so the pivot sits a little above its middle.
     const pivot = Offset(.5, .5 - 20 / 240);
-    final pos = g.pos - s.dir(g.angle) * g.recoil * 62;
+    final pos = g.pos - s.dir(g.angle) * g.recoil * 62, hop = s.hop(g.pos), scale = g.scale * (1 + hop * .035);
     final name = g.sawed ? 'gun_sawed' : 'gun';
     final frames = '${name}_aim';
     if (g.aim > .02 && a.has(frames)) {
@@ -474,9 +503,9 @@ class StagePainter extends CustomPainter {
       }
       return;
     }
-    _shadow(name, pos, g.angle, g.scale, gunFrame, g.lift, g.alpha, pivot: pivot);
-    _lit(name, pos, g.angle, g.scale, gunFrame, pivot: pivot, alpha: g.alpha, glow: g.glow, heat: (barrelCut, .028, g.heat), boost: 1.12);
-    _lit('pump', pos - s.dir(g.angle) * 52 * g.pump * g.scale, g.angle, g.scale, gunFrame, pivot: pivot, alpha: g.alpha, glow: g.glow, boost: 1.12);
+    _shadow(name, pos, g.angle, scale, gunFrame, g.lift + hop * .4, g.alpha, pivot: pivot);
+    _lit(name, pos, g.angle, scale, gunFrame, pivot: pivot, alpha: g.alpha, glow: g.glow, heat: (barrelCut, .028, g.heat), boost: 1.12);
+    _lit('pump', pos - s.dir(g.angle) * 52 * g.pump * scale, g.angle, scale, gunFrame, pivot: pivot, alpha: g.alpha, glow: g.glow, boost: 1.12);
   }
 
   void _barrel(Actor b) => _lit(

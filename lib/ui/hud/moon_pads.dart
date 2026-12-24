@@ -17,12 +17,16 @@ class Choice {
   final String? detail;
   final PadTone tone;
   final MoonArrow arrow;
-  const Choice(this.label, this.detail, this.tone, {this.arrow = MoonArrow.none});
+
+  /// The largest letter for [label] on a half, where a short word would shout
+  /// louder than the longer one it is weighed against.
+  final double? letter;
+  const Choice(this.label, this.detail, this.tone, {this.arrow = MoonArrow.none, this.letter});
 
   @override
-  bool operator ==(Object other) => other is Choice && other.label == label && other.detail == detail && other.tone == tone && other.arrow == arrow;
+  bool operator ==(Object other) => other is Choice && other.label == label && other.detail == detail && other.tone == tone && other.arrow == arrow && other.letter == letter;
   @override
-  int get hashCode => Object.hash(label, detail, tone, arrow);
+  int get hashCode => Object.hash(label, detail, tone, arrow, letter);
 }
 
 /// The lower segment of the leather disc, whole or as one of its halves.
@@ -105,10 +109,31 @@ class MoonPads extends StatefulWidget {
   /// False sinks the pads flat into the leather and lets touches through.
   final bool shown;
 
+  /// The barrel is coming down over them: they fade to nothing, so that whoever
+  /// holds one looks into the muzzle and not at a button. Touches go on
+  /// counting.
+  final bool bare;
+
+  /// The side in [holding] had its first tap and waits for the second: it glows,
+  /// and stays in sight whatever else happens.
+  final bool armed;
+
   /// 0 = left, 1 = right.
   final void Function(int side) onStart;
   final VoidCallback onCancel;
-  const MoonPads({super.key, this.left, this.right, this.progress = 0, this.holding, this.enabled = true, this.shown = true, required this.onStart, required this.onCancel});
+  const MoonPads({
+    super.key,
+    this.left,
+    this.right,
+    this.progress = 0,
+    this.holding,
+    this.enabled = true,
+    this.shown = true,
+    this.bare = false,
+    this.armed = false,
+    required this.onStart,
+    required this.onCancel,
+  });
 
   @override
   State<MoonPads> createState() => _MoonPadsState();
@@ -117,7 +142,15 @@ class MoonPads extends StatefulWidget {
 class _MoonPadsState extends State<MoonPads> {
   /// What was last on show, and in which state. The pads leave looking like
   /// this, whatever their owner has moved on to; the next pair starts afresh.
-  ({Choice? left, Choice? right, int? held, double heat, bool enabled}) _look = (left: null, right: null, held: null, heat: 0, enabled: true);
+  ({Choice? left, Choice? right, int? held, double heat, bool enabled, bool bare, bool armed}) _look = (
+    left: null,
+    right: null,
+    held: null,
+    heat: 0,
+    enabled: true,
+    bare: false,
+    armed: false,
+  );
 
   int _sideAt(Offset at) => widget.left == null ? 1 : (widget.right == null || at.dx < MoonShape.center.dx ? 0 : 1);
 
@@ -134,27 +167,45 @@ class _MoonPadsState extends State<MoonPads> {
           onStart: (at) => w.onStart(_sideAt(at)),
           onCancel: w.onCancel,
           builder: (context, at) {
-            if (w.shown) _look = (left: w.left, right: w.right, held: w.holding ?? (at == null ? null : _sideAt(at)), heat: w.progress, enabled: w.enabled);
+            if (w.shown) {
+              _look = (
+                left: w.left,
+                right: w.right,
+                held: w.holding ?? (at == null ? null : _sideAt(at)),
+                heat: w.armed ? .5 : w.progress,
+                enabled: w.enabled,
+                bare: w.bare,
+                armed: w.armed,
+              );
+            }
             final left = _look.left, right = _look.right, held = _look.held, one = left ?? right;
             return TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: w.shown ? 1 : 0),
-              duration: w.shown ? const Duration(milliseconds: 260) : const Duration(milliseconds: 130),
-              curve: w.shown ? Pace.settle : Pace.leave,
-              builder: (context, v, _) => Transform.scale(
-                scale: .93 + .07 * v,
-                alignment: Alignment.topCenter,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Sunk for good, they are gone, and with them all they knew.
-                    if (w.shown || v > 0)
-                      if (left != null && right != null) ...[
-                        _pad(0, left, held == 0, held == 1, v),
-                        _pad(1, right, held == 1, held == 0, v),
-                      ] else if (one != null)
-                        _pad(null, one, held != null, false, v),
-                  ],
-                ),
+              tween: Tween(end: _look.bare ? 1 : 0),
+              duration: _look.bare ? const Duration(milliseconds: 240) : const Duration(milliseconds: 160),
+              curve: Curves.easeOut,
+              builder: (context, bare, _) => TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: w.shown ? 1 : 0),
+                duration: w.shown ? const Duration(milliseconds: 260) : const Duration(milliseconds: 130),
+                curve: w.shown ? Pace.settle : Pace.leave,
+                builder: (context, v, _) {
+                  double seen(bool here) => v * (here && _look.armed ? 1 : 1 - bare);
+                  return Transform.scale(
+                    scale: .93 + .07 * v,
+                    alignment: Alignment.topCenter,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Sunk for good, they are gone, and with them all they knew.
+                        if (w.shown || v > 0)
+                          if (left != null && right != null) ...[
+                            _pad(0, left, held == 0, held == 1, seen(held == 0)),
+                            _pad(1, right, held == 1, held == 0, seen(held == 1)),
+                          ] else if (one != null)
+                            _pad(null, one, held != null, false, seen(held != null)),
+                      ],
+                    ),
+                  );
+                },
               ),
             );
           },
@@ -211,7 +262,7 @@ class _MoonPadsState extends State<MoonPads> {
     final left = side == 0, lone = glyph == null;
     final titleY = lone ? (detail == null ? 104.0 : 72.0) : 49.0;
     final (a, b) = shape.span(titleY + 30, 30);
-    final title = Label(it.label, Face.title(lone ? 76 : 70), maxWidth: b - a);
+    final title = Label(it.label, Face.title(math.min(it.letter ?? 76, lone ? 76 : 70)), maxWidth: b - a);
     // Short words sit in the middle of the room; long ones reach the cut.
     text(title, title.centredOn(Offset(left ? b - math.max(title.width, (b - a) * .86) / 2 : a + math.max(title.width, (b - a) * .86) / 2, titleY)));
     final axis = left ? b - (b - a) * .43 : a + (b - a) * .43;

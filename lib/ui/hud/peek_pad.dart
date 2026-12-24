@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../content/rotulos.dart';
 import '../../game/rules.dart' show Shell;
 import '../bakery.dart';
 import '../core_space.dart';
@@ -47,7 +48,7 @@ class PeekPad extends StatelessWidget {
     this.enabled = true,
     this.canSwap = false,
     required this.onHold,
-    this.hint = 'Cubra com a mão',
+    this.hint = Rotulo.espiarCobrir,
   });
 
   @override

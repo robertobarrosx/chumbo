@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:chumbo/content/itens.dart' show vozDoMotivo;
+import 'package:chumbo/content/rotulos.dart';
 import 'package:chumbo/ui/bakery.dart';
 import 'package:chumbo/ui/lettering.dart';
 import 'package:chumbo/ui/worked.dart';
@@ -16,6 +19,23 @@ const longA = 'Wanderleia', longB = 'Maximilian';
 /// units of its width; what somebody has to act on, at 38; nothing anywhere
 /// goes under 30.
 const onTable = 34.0, toAct = 38.0, least = 30.0;
+
+/// Everything the name plate can be asked to say under the name.
+final orders = <String>[
+  Rotulo.fazMarca, Rotulo.fazEsperarMarca, Rotulo.fazSoltar, Rotulo.fazSoltarJa, Rotulo.fazAtirar, Rotulo.fazSoAtirar, Rotulo.fazAtirarToque, Rotulo.fazSoAtirarToque, Rotulo.fazGirar, Rotulo.fazSoGirar, Rotulo.fazGirarToque, Rotulo.fazSoGirarToque, Rotulo.fazConfirmar, Rotulo.fazGuardar, //
+  Rotulo.fazEsperar, Rotulo.fazCarregar, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar, Rotulo.fazAguardar, Rotulo.fazLance, Rotulo.fazPuxar, Rotulo.fazContar, Rotulo.fazLevar, Rotulo.fazPerder, //
+  Rotulo.naoEhSuaVez, Rotulo.agoraNao, Rotulo.bandejaVazia, Rotulo.bandejaCheia, Rotulo.esperePouco, Rotulo.pausaDepoisDoTiro, Rotulo.pausaDepoisDaDisputa, Rotulo.valeDuas, Rotulo.valendo, //
+  for (final d in Dica.values) d.texto,
+];
+
+/// Every reason a card can give for not being used: what `Match.blocked` says,
+/// read from its source so that none is forgotten, in the words of the house.
+List<String> reasons() {
+  final body = RegExp(r'String\? blocked\(.*?\n  }\n', dotAll: true).firstMatch(File('lib/game/rules.dart').readAsStringSync())!.group(0)!;
+  final said = [for (final m in RegExp(r"'([^'\n]+)'").allMatches(body)) vozDoMotivo[m.group(1)] ?? m.group(1)!];
+  expect(said.length, greaterThan(8), reason: 'the reasons are no longer where they were');
+  return {...said, Rotulo.agoraNao}.toList();
+}
 
 /// How big the things inside [box] come out, whatever their angle.
 double zoomOf(RenderObject box) {

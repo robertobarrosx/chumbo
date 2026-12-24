@@ -22,13 +22,19 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 | Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
 | Duvido | Quantos cliques você aguenta? | 2 a 4 min |
 
+Cada modo tem a sua mesa, na mesma ordem da tabela:
+
+![As cinco mesas: Duelo, Pavio Curto, Olho no Olho, Lei da Casa e Duvido](docs/img/modos.jpg)
+
 Entre um tiro e outro há nove itens. Três deles só existem porque há duas pessoas ali:
 
 - **Palitinho.** Cada lado esconde um ou dois dedos na tela. Deu par, quem usou leva um item do outro lado.
 - **Corda.** Cabo de guerra no toque. A arma atira em quem perder.
 - **Venda.** Rival fecha os olhos enquanto você vê os próximos dois cartuchos.
 
-Quem não quiser ou não puder disputar no toque troca tudo por sorteio em Opções, em **Disputas**.
+Quem não quiser ou não puder disputar no toque troca tudo por sorteio em Opções, em **Disputas**. Ali também dá para tocar em vez de segurar e para deixar a contagem de cartuchos sempre à vista.
+
+Enquanto espera, bata no couro com o dedo. Não muda nada nas regras, mas quem está decidindo sente.
 
 ## Rodar pelo código
 
@@ -42,7 +48,8 @@ Atalhos de teste, na barra de endereço do navegador (`/#demo-chaos~40`) ou com 
 
 - `demo-<modo>`: robôs jogam os dois lados. `~40` pula 40 segundos e `~end` vai direto ao resultado.
 - `play-<modo>`: senta direto à mesa. Os modos são `classic`, `quick`, `bluff`, `chaos` e `wager`.
-- `play-classic+rope,sticks,blindfold~10`: os dois lados já começam com esses itens. `+luck` decide as disputas por sorteio.
+- `play-classic+rope,sticks,blindfold~10`: os dois lados já começam com esses itens.
+- `+luck`, `+tap` e `+count`, depois do modo: disputas por sorteio, tocar em vez de segurar e contagem sempre à vista.
 - `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela.
 - `lab-aim`, `lab-sawed`, `lab-cuffs`, `lab-last`: poses fixas da mesa, para conferir a arte.
 

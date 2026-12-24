@@ -92,8 +92,8 @@ mixin Wager on Bluff {
     await stage.wait(.7);
     show.rest = restAngle(sideOf(match.turn));
     show.eject(Shell.live);
-    set(() => bidPlaque = pullsLeft = null);
     await show.clearSlips();
+    set(() => bidPlaque = pullsLeft = null);
   }
 
   /// Each person learns one position, both at the same time, or one after the
@@ -120,21 +120,24 @@ mixin Wager on Bluff {
   bool hasSeen(int p) => _seen[p] >= .4 && !seats[p].eyeHeld;
 
   Future<void> _raise(int who, int n, {bool late = false}) async {
+    // Not every bid is worth a word, but the ones that are get read: there is
+    // no room for the paper once the other person has something to decide.
+    final worth = late || match.bid == 0 || n == match.maxBid || rng.nextBool();
     match.raise(n);
     set(() => bidPlaque = (n: n, by: who));
     audio.play('chips', vol: .7 + n * .05, rate: 1 + n * .02);
     hap.heartbeat(n / 7);
     stage.trauma = .12 + n * .035;
-    speak(voice.lance(match, n, estourou: late), hold: 1.8);
-    await stage.wait(.75);
+    if (worth) cutIn(voice.lance(match, n, estourou: late), hold: 1.8);
+    await stage.wait(reading(.75, 2.3));
   }
 
   Future<void> _doubt(int who, {bool late = false}) async {
     match.doubt();
-    speak(voice.duvido(match, estourou: late), hold: 1.8);
+    cutIn(voice.duvido(match, estourou: late), hold: 1.8);
     audio.play('word_slam', jitter: 0);
     show.knock(.25, .4);
-    await stage.wait(.8);
+    await stage.wait(reading(.8, 2.6));
   }
 
   /// A tap on slip [i] of the tray.
@@ -145,6 +148,7 @@ mixin Wager on Bluff {
       audio.play('ui_blocked', vol: .6);
       return;
     }
+    _disarm();
     audio.play('counter', rate: 1 + n * .04);
     hap.tick();
     set(() => pick = n);

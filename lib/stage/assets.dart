@@ -12,9 +12,8 @@ import '../game/rules.dart';
 class GameAssets {
   final _img = <String, ui.Image>{};
   final _prog = <String, ui.FragmentProgram>{};
-  final _lit = <String, ui.FragmentShader>{};
-  final _plain = <String, ui.FragmentShader>{};
-  final _fx = <String, ui.FragmentShader>{};
+  final _made = <String, List<ui.FragmentShader>>{};
+  final _used = <String, int>{};
   Map<String, dynamic> props = {}, passes = {}, menu = {}, aim = {};
   late final ui.Image _flat, _clear;
 
@@ -126,17 +125,32 @@ class GameAssets {
   bool has(String k) => _img.containsKey(k);
   ui.Image image(String k) => _img[k] ?? _clear;
 
+  /// To be called before the first drawing of a frame.
+  void newFrame() => _used.clear();
+
+  /// One shader for each name is enough where a drawing copies its numbers. On
+  /// the web it keeps reading them until the frame is on the screen, and two
+  /// candles sharing a shader would both burn like the last: there, every use in
+  /// a frame has its own.
+  ui.FragmentShader _own(String key, ui.FragmentShader Function() make) {
+    final all = _made[key] ??= [], n = kIsWeb ? _used.update(key, (v) => v + 1, ifAbsent: () => 0) : 0;
+    if (n >= all.length) all.add(make());
+    return all[n];
+  }
+
   /// Shader for a sprite with a normal map.
-  ui.FragmentShader lit(String k) => _lit[k] ??= _prog['sprite']!.fragmentShader()
-    ..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium)
-    ..setImageSampler(1, _img['${k}_n'] ?? _flat, filterQuality: ui.FilterQuality.medium);
+  ui.FragmentShader lit(String k) => _own(
+    'lit $k',
+    () => _prog['sprite']!.fragmentShader()
+      ..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium)
+      ..setImageSampler(1, _img['${k}_n'] ?? _flat, filterQuality: ui.FilterQuality.medium),
+  );
 
   /// Shader for a sheet or sprite without one.
-  ui.FragmentShader plain(String k) => _plain[k] ??= _prog['plain']!.fragmentShader()
-    ..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium);
+  ui.FragmentShader plain(String k) => _own('plain $k', () => _prog['plain']!.fragmentShader()..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium));
 
-  /// Effect shader, one instance per name.
-  ui.FragmentShader fx(String k) => _fx[k] ??= _build(k);
+  /// Effect shader.
+  ui.FragmentShader fx(String k) => _own(k, () => _build(k));
 
   ui.FragmentShader _build(String k) {
     final s = _prog[k]!.fragmentShader();

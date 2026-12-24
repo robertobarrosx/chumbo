@@ -207,6 +207,37 @@ void main() {
       expect(n, 1);
     });
 
+    testWidgets('a card is put away by its plate, used or not', (tester) async {
+      final log = <String>[];
+      Widget card(String? why, {bool plate = true}) => ItemCard(
+        name: 'Palitinho',
+        effect: 'Par ou ímpar. Deu par, leve um item do outro lado.',
+        flavour: 'Na caixa diz quarenta. Até a caixa mente.',
+        blockedReason: why,
+        onUse: () => log.add('use'),
+        onClose: plate ? () => log.add('close') : null,
+      );
+      for (final why in [null, 'Nada para ganhar do outro lado']) {
+        await bench(tester, ItemCard.size, card(why));
+        await tester.tap(find.bySemanticsLabel(Rotulo.guardar));
+        // 120 units each way, out to the corner of the paper.
+        for (final at in const [Offset(794, 6), Offset(914, 6), Offset(914, 126), Offset(794, 126)]) {
+          await tester.tapAt(at);
+        }
+        await run(tester, 400);
+        expect(log, List.filled(5, 'close'), reason: '$why');
+        log.clear();
+      }
+      // The button next to it keeps its own ground, and nobody owns the gap.
+      await bench(tester, ItemCard.size, card(null));
+      await tester.tapAt(const Offset(774, 70));
+      await tester.tapAt(const Offset(784, 70));
+      await run(tester, 400);
+      expect(log, ['use']);
+      await bench(tester, ItemCard.size, card(null, plate: false));
+      expect(find.bySemanticsLabel(Rotulo.guardar), findsNothing);
+    });
+
     testWidgets('only the losing side changes the mode; leaving is a hold', (tester) async {
       final log = <String>[];
       Widget result(bool won) => SeatResult(

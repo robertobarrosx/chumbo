@@ -18,7 +18,7 @@ A Mesa. Madeira velha nos fundos de um bar sem letreiro, que foi confessionário
 3. **Para ser lida em voz alta** num bar barulhento, por alguém rindo. Se tropeça na boca, reescreva.
 4. **Ditado, só torcido.** "Quem vê cara não vê cartucho." Um por baralho, dois no máximo.
 5. **Ironiza o que a pessoa fez, nunca quem ela é.** Nada de insulto, nada sexual, nada de grupo nenhum.
-6. **Não explica, não consola, não comemora.** Regra é serviço de dica e cartão.
+6. **Não explica, não consola, não comemora.** Regra é serviço de placa, dica e cartão.
 7. **Neutra em gênero:** nome, "você", "rival", "quem". "Ele" e "ela" só para coisas: o cano, a vela, a escopeta.
 8. **Pontuação de madeira:** ponto e, às vezes, interrogação. Sem exclamação, reticências ou travessão. O único grito do jogo é o JÁ! da Corda, e é ordem de tela, não fala. Depois de "quem", sem vírgula antes do verbo: "Quem cala paga."
 
@@ -31,6 +31,7 @@ Quem vai agir tem os botões no lugar da faixa e não lê nada. A Mesa fala com 
 | `{vez}` pensa, carrega ou tem o pavio aceso | quem espera, em **cochicho** | "Diga que sabe o que tem no cano. Minta." |
 | Alguém deu a palavra e espera o veredito | quem carregou, em **cochicho** | "Não leia isto. Olhe para {rival}." |
 | Alguém foi ameaçado: serra, algemas, lupa | quem sofre a ameaça | "Ninguém serra um cano por tédio." |
+| Quem espera não para de bater no couro | quem bateu: ela reclama, não proíbe | "A vela pulou. {vez} também." |
 | Deu par no Palitinho | quem vai perder o item, em **cochicho** | "Defenda o pior. Com emoção." |
 | O pano da Venda caiu | quem usou, em **cochicho** | "Só olhe quando acreditar." |
 | Alguém errou e perdeu a vez | quem errou | "Vazio. Agora explique." |
@@ -43,10 +44,22 @@ O cochicho é a marca da casa. Quem espera nunca fica sem serviço: a Mesa consp
 Em Palitinho, Corda e Venda as duas pessoas agem ao mesmo tempo, e a tela já está cheia de ordens. A Mesa entra e sai:
 
 - **Trinta caracteres**, contando nomes de 10 letras: cabe em segundo e meio, com gente gritando.
-- **Abre e fecha.** Uma linha quando a cena começa, outra no resultado. A do meio é das pessoas.
+- **Abre e fecha.** Uma linha quando a cena começa, se as ordens deixarem lugar, e outra no resultado. A do meio é das pessoas.
 - **Na Corda, silêncio** entre a arma travar e o tiro. A Mesa também prende o ar.
 - **Só elogia o que houve.** Na sorte, ou quando um lado não veio, ninguém suou: as falas são outras.
 - **O segredo continua dela.** Nem quantos dedos antes do sinal, nem o que a Venda mostrou.
+
+## Junto com a carta e com o saque
+
+A carta da lei e as marcas do saque também disputam os olhos com a faixa: valem os mesmos trinta caracteres.
+
+- **A lei queima junto com a carta.** A linha comenta, não repete o que está escrito nela, e só fala do que ainda vai acontecer: nada apagou, girou nem passou.
+- **O clarão vale até alguém soltar.** Quem demora ouve cobrança, nunca que ele não valeu. E quem soltou devagar não teve mão rápida.
+
+## A placa e a dica
+
+- **A placa do nome diz o que fazer agora**, o tempo todo: duas linhas de vinte letras, sem ponto final. De um passo para o outro, muda só o que mudou: "Solte no clarão", "Solte agora".
+- **A dica diz o que ninguém adivinha.** Até oito palavras, uma única vez.
 
 ## Léxico
 
@@ -94,7 +107,7 @@ O golpe final e o título são o que vira foto da tela. O título é apelido de 
 ## Escrever uma linha nova
 
 1. Ache o momento em `falas.dart` e leia quem é `{vez}`, `{rival}` e `{alvo}` ali.
-2. Escreva em `linhas.dart`, dentro de `Limite.fala`, ou de `Limite.falaCena` se for no meio de uma disputa. `{nome}` troca pela variável, `{Nome}` com maiúscula, e número sai por extenso. Linha que pede variável ausente fica de fora: todo baralho precisa de uma que não peça nenhuma.
-3. `chave=valor|` no começo prende a linha a um caso (`lei=apagao|Caiu a luz. Não fui eu.`).
+2. Escreva em `linhas.dart`, dentro de `Limite.fala`, ou de `Limite.falaCena` se dividir a tela com outra coisa. `{nome}` troca pela variável, `{Nome}` com maiúscula, e número sai por extenso. Linha que pede variável ausente fica de fora: todo baralho precisa de uma que não peça nenhuma.
+3. `chave=valor|` no começo prende a linha a um caso (`lei=apagao|Esqueci de pagar a luz.`).
 4. Entrou uma, saia a pior. Baralho grande com linha fraca é pior que baralho pequeno.
 5. `flutter test test/content` confere tamanho, repetição, gênero, léxico e se a frase é verdade na hora em que sai.

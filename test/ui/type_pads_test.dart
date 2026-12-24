@@ -19,11 +19,7 @@ void main() {
 
   testWidgets('name plates', (tester) async {
     await prepare(tester);
-    for (final hint in [
-      null, Rotulo.fazAtirar, Rotulo.fazSoAtirar, Rotulo.fazEsperar, Rotulo.fazCarregar, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar, Rotulo.fazAguardar, //
-      Rotulo.fazLance, Rotulo.fazPuxar, Rotulo.fazContar, Rotulo.naoEhSuaVez, Rotulo.agoraNao, Rotulo.bandejaVazia, Rotulo.bandejaCheia, Rotulo.esperePouco, Rotulo.pausaEspera, Rotulo.valeDuas, Rotulo.fazLevar, Rotulo.fazPerder, Rotulo.valendo, //
-      for (final d in Dica.values) d.texto,
-    ]) {
+    for (final hint in [null, ...orders]) {
       for (final (name, state) in [(longA, Rotulo.vezDe(longB)), (longB, Rotulo.algemado), ('Zé', 'Você carrega')]) {
         await type.table(tester, SeatPlate.size, SeatPlate(name: name, mood: SeatMood.active, state: state, prompt: hint), 200);
       }

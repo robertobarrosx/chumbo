@@ -34,6 +34,10 @@ class GameAudio {
     'rope_tug': ['rope_tug_1', 'rope_tug_2', 'rope_tug_3'],
   };
 
+  /// Brings the takes of one thing to the same loudness, measured by the
+  /// loudest 400 ms of each recording.
+  static const _trim = {'shot_2': .95, 'shot_3': 1.08, 'shot_sawed_2': .99, 'rack_back_2': .95, 'rack_back_3': .91, 'rack_fwd_2': .96, 'rack_fwd_3': .95, 'candle_out_2': .96, 'candle_out_3': 1.08, 'shell_insert_3': .90};
+
   /// Loops that lie under one scene.
   static const beds = ['fuse_loop', 'sticks_wait', 'rope_creak', 'blind_hush'];
   static const loops = ['music_menu', 'music_table', 'music_tension', 'amb_room', ...beds];
@@ -83,10 +87,10 @@ class GameAudio {
   /// Plays an effect. [jitter] detunes repeated sounds slightly so they never
   /// come out identical; [skip] leaves out its first seconds.
   SoundHandle? play(String name, {double vol = 1, double pan = 0, double rate = 1, double jitter = .03, double skip = 0}) {
-    final s = _src[_take(name)];
+    final take = _take(name), s = _src[take];
     if (!_ready || !_sound || s == null) return null;
     try {
-      final h = _so.play(s, volume: vol, pan: pan.clamp(-1, 1).toDouble(), paused: skip > 0);
+      final h = _so.play(s, volume: vol * (_trim[take] ?? 1), pan: pan.clamp(-1, 1).toDouble(), paused: skip > 0);
       if (skip > 0) {
         _so.seek(h, _d(skip));
         _so.setPause(h, false);
@@ -130,8 +134,11 @@ class GameAudio {
     final s = _src[n];
     if (s == null || _alive(n)) return;
     final h = _so.play(s, volume: 0, looping: true, paused: true);
+    // With every voice taken there may be none for it: the next call tries again.
+    if (!_so.getIsValidVoiceHandle(h)) return;
     _so.setProtectVoice(h, true);
     _loop[n] = h;
+    _level[n] = 0;
     if (!kIsWeb) {
       s.filters.biquadResonantFilter
         ..wet(soundHandle: h).value = 0
@@ -205,7 +212,7 @@ class GameAudio {
   void bed(String name, double level, {double t = .2}) => _guard(() {
     if (level > 0) _start(name);
     final h = _loop[name];
-    if (h == null || (_level[name] ?? 0) == level) return;
+    if (h == null || (_level[name] ?? 0) == level || !_alive(name)) return;
     if (level > 0) _so.setPause(h, false);
     _fade(name, level, t);
   });
@@ -248,8 +255,8 @@ class GameAudio {
   /// App in background.
   void suspend(bool on) => _guard(() {
     _so.fadeGlobalVolume(on ? 0 : 1, _d(on ? .1 : .5));
-    for (final h in _loop.values) {
-      _so.setPause(h, on);
+    for (final n in _loop.keys.where(_alive)) {
+      _so.setPause(_loop[n]!, on);
     }
   });
 }

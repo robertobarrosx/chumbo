@@ -31,6 +31,7 @@ import '../ui/motion.dart' show Arrival, Entrance, HudSlot;
 import 'director.dart';
 import 'eyes_shut.dart';
 import 'layout.dart';
+import 'quick_draw.dart';
 import 'rope_tug.dart';
 import 'stage.dart';
 import 'stage_painter.dart';
@@ -149,7 +150,7 @@ abstract final class Choices {
   static const empty = Choice(Rotulo.ehVazio, Rotulo.palavraDetalhe, PadTone.brass);
   static const giveBack = Choice(Rotulo.devolvo, Rotulo.devolvoDetalhe, PadTone.wax, arrow: MoonArrow.up);
   static const face = Choice(Rotulo.encaro, Rotulo.encaroDetalhe, PadTone.lead, arrow: MoonArrow.down);
-  static const doubt = Choice(Rotulo.duvido, Rotulo.duvidoDetalhe, PadTone.wax, arrow: MoonArrow.up);
+  static const doubt = Choice(Rotulo.duvido, Rotulo.duvidoDetalhe, PadTone.wax, arrow: MoonArrow.up, letter: 54);
   static Choice pull(int left) => Choice(Rotulo.puxar, Rotulo.puxarDetalhe(left), PadTone.lead, arrow: MoonArrow.down);
   static Choice bid(int n) => Choice(Rotulo.aguento(n), Rotulo.aguentoDetalhe(n), PadTone.lead, arrow: MoonArrow.down);
 
@@ -170,8 +171,11 @@ extension on Hud {
 class _Lit extends StatefulWidget {
   final Director d;
   final int side;
+
+  /// It never gets darker than this, 0..1.
+  final double floor;
   final Widget child;
-  const _Lit(this.d, this.side, {required this.child});
+  const _Lit(this.d, this.side, {this.floor = 0, required this.child});
 
   @override
   State<_Lit> createState() => _LitState();
@@ -195,7 +199,7 @@ class _LitState extends State<_Lit> {
   void _read() {
     // The bill of the winner shines; the other has to be readable all the same.
     final floor = switch (widget.d.ending) {
-      null => 0.0,
+      null => widget.floor,
       final e => e.winner == widget.d.personAt(widget.side) ? 1.0 : .62,
     };
     final v = max(floor, widget.d.stage.edgeLight(widget.side)) * 20;
@@ -367,13 +371,13 @@ class _Seat extends _Side {
     final (left, right) = _choices;
     final law = d.lawSeal, note = v.note && law != null;
     final pads = (left != null || right != null) && card == null && !v.eyeHeld && !note;
-    final hold = d.holds[p], marks = d.marks, blind = d.blind;
+    final hold = d.holds[p], marks = d.marks, blind = d.blind, lefty = d.setup.leftHanded[p];
     // In a contest only who used the blindfold has something to look at.
     final eye = d.hasEye(p) && (!d.contest || blind != null && asked);
     final question = d.question?.to == p ? d.question!.text : null;
     // The table talks on the leather in front of each person, unless something
-    // else lies there or the gun points across it: then the paper goes down to
-    // the second row of the tray.
+    // else lies there, or the gun spins on it or points across it: then the
+    // paper goes down to the second row of the tray.
     final leather =
         !pads &&
         card == null &&
@@ -381,8 +385,9 @@ class _Seat extends _Side {
         d.tug == null &&
         !v.eyeHeld &&
         !note &&
-        d.stage.gun.aim < .3 &&
-        d.holds.every((h) => h?.aimAt == null) &&
+        !d.gunUp &&
+        m.spun == null &&
+        d.aimedAt == null &&
         d.lawCard == null &&
         d.verdict == null &&
         d.roundBanner == null &&
@@ -390,16 +395,32 @@ class _Seat extends _Side {
         !(d.wordAside && d.word != null && !asked) &&
         !(d.phase == Phase.bid && d.bidPlaque != null && !asked);
     final line = d.caption, mine = line != null && (line.to == null || line.to == p);
-    final speaks = mine && question == null && (leather || marks?.at != bigMark && !d.contest) && d.ending == null && (blind == null || asked);
-    final slips = d.stage.slips[side].length;
-    final count = d.count;
+    final slips = m.mode == GameMode.wager ? d.stage.slips[side].length : 0, count = d.count;
+    // The other place for the paper is the far row of the tray, clear of the
+    // flames; not while there are squares of a bid to count there. A bid that
+    // has just been slammed in the middle leaves it less room on the leather.
+    final onLeather = leather && count == null, onTray = (slips <= 4 || d.pullsLeft != null) && marks?.at != bigMark && !d.contest;
+    final near = d.bidPlaque != null && d.pullsLeft == null ? 264.0 : 214.0;
+    final speaks = mine && question == null && (onLeather || onTray) && d.ending == null && (blind == null || asked);
     return Stack(
       clipBehavior: Clip.none,
       children: [
         if (count != null && !d.contest)
           _at('count', const Offset(170, 1238), ShellCount.size, ShellCount(live: count.live ?? 0, blank: count.total - (count.live ?? 0), hidden: count.live == null)),
+        if (d.counted case final n? when count == null && !d.contest && d.ending == null)
+          _at(
+            'tag',
+            lefty ? CountTag.originLeftHanded : CountTag.origin,
+            CountTag.size,
+            IgnorePointer(
+              child: Entrance(
+                arrival: Arrival.drop,
+                child: CountTag(live: n.live, total: n.total, coin: n.coin, leftHanded: lefty),
+              ),
+            ),
+          ),
         _at('banner', RoundBanner.origin, RoundBanner.size, IgnorePointer(child: HudSlot(child: d.roundBanner == null ? null : _banner()))),
-        if (slips > 0 && m.mode == GameMode.wager)
+        if (slips > 0)
           _at('bids', BidGrid.origin, BidGrid.size, BidGrid(count: slips, chosen: asked && d.phase == Phase.bid ? d.pick : 0, committed: m.bid)),
         if (m.mode == GameMode.bluff)
           for (final (k, truth) in d.verdicts[p].indexed)
@@ -413,10 +434,16 @@ class _Seat extends _Side {
                 child: VerdictTag(lied: !truth),
               ),
             ),
-        // The paper lies on top of whatever is on the tray.
+        // The paper lies on top of whatever is on the tray, and is read by the
+        // light of its own burning when there is no other.
         Positioned.fill(
           key: const ValueKey('caption'),
-          child: NarratorCaption(seat: 0, text: speaks ? line.text : null, line: line?.id, distance: leather ? (count == null ? 214 : 366) : 730),
+          child: _Lit(
+            d,
+            side,
+            floor: .74,
+            child: NarratorCaption(seat: 0, text: speaks ? line.text : null, line: line?.id, distance: onLeather ? near : 680, also: onTray ? 680 : null),
+          ),
         ),
         if (d.pullsLeft case final left? when !asked) _scaled('pulls', const Offset(500, 1325), PullCounter.size, 1, PullCounter(left: left)),
         _at('question', QuestionCard.origin, QuestionCard.size, IgnorePointer(child: HudSlot(child: question == null ? null : QuestionCard(question)))),
@@ -436,6 +463,8 @@ class _Seat extends _Side {
               enabled: asked ? d.open : true,
               progress: t,
               holding: hold?.pad ?? (asked ? d.armedPad : null),
+              bare: d.aimedAt == p,
+              armed: asked && d.armedPad != null,
               onStart: (i) => d.padDown(p, i),
               onCancel: () => d.padUp(p),
             ),
@@ -449,7 +478,7 @@ class _Seat extends _Side {
             PeekPad(
               known: d.knownBy(p),
               open: v.eyeOpen,
-              leftHanded: d.setup.leftHanded[p],
+              leftHanded: lefty,
               enabled: hold == null && d.holds.every((h) => h?.aimAt == null) && (blind == null || blind.state == BlindState.shut),
               canSwap: d.phase == Phase.word,
               onHold: (on) => on ? d.eyeDown(p) : d.eyeUp(p),
@@ -594,6 +623,7 @@ class _Seat extends _Side {
       useLabel: d.phase == Phase.take ? Rotulo.levar : Rotulo.usar,
       blockedReason: d.whyNot(p, card),
       onUse: d.useCard,
+      onClose: () => d.closeCard(p),
     );
   }
 }
@@ -689,8 +719,29 @@ class _Plate extends _Side {
   @override
   Widget build(BuildContext context) => Stack(
     clipBehavior: Clip.none,
-    children: [_at('plate', const Offset(60, 2080), SeatPlate.size, SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: d.seats[p].hint ?? _task))],
+    children: [_at('plate', const Offset(60, 2080), SeatPlate.size, SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: _news ?? d.seats[p].hint ?? _task))],
   );
+
+  /// Orders that come before any advice, for everybody and not only for those
+  /// who are learning.
+  String? get _news {
+    if (d.pausePending) return d.contest ? Rotulo.pausaDepoisDaDisputa : Rotulo.pausaDepoisDoTiro;
+    if (d.draw case final it?) return _drawing(it);
+    if (asked && d.armedPad != null) return Rotulo.fazConfirmar;
+    if (d.guided && d.seats[p].card != null && d.phase != Phase.take) return Rotulo.fazGuardar;
+    return null;
+  }
+
+  /// Each step of the draw stays in sight until it is done: nobody loses it for
+  /// not knowing what was wanted.
+  String? _drawing(QuickDraw it) => switch (it.state) {
+    DrawState.waiting || DrawState.tie => it.held[p] ? Rotulo.fazEsperarMarca : Rotulo.fazMarca,
+    DrawState.lighting || DrawState.steady || DrawState.luck when it.byLuck => Rotulo.armaGira,
+    DrawState.lighting || DrawState.steady => Rotulo.fazSoltar,
+    DrawState.signal => it.held[p] ? Rotulo.fazSoltarJa : null,
+    DrawState.luck => Rotulo.armaGira,
+    DrawState.falseStart || DrawState.done => null,
+  };
 
   bool get _peeking => d.phase == Phase.eyes && d.hasEye(p) && !d.hasSeen(p);
 
@@ -709,8 +760,18 @@ class _Plate extends _Side {
     if (d.phase == Phase.eyes) return _peeking ? Rotulo.fazEspiar : Rotulo.fazAguardar;
     if (d.phase == Phase.take) return asked ? Rotulo.fazLevar : Rotulo.fazPerder;
     if (!d.guided) return null;
+    final items = m.items[d.trayOwner].any((it) => it != null);
     return switch (d.phase) {
-      Phase.turn when asked => m.items[d.trayOwner].any((it) => it != null) ? Rotulo.fazAtirar : Rotulo.fazSoAtirar,
+      Phase.turn when asked => switch ((m.law == Law.garrafa, items, d.setup.tapToArm)) {
+        (false, true, false) => Rotulo.fazAtirar,
+        (false, false, false) => Rotulo.fazSoAtirar,
+        (false, true, true) => Rotulo.fazAtirarToque,
+        (false, false, true) => Rotulo.fazSoAtirarToque,
+        (true, true, false) => Rotulo.fazGirar,
+        (true, false, false) => Rotulo.fazSoGirar,
+        (true, true, true) => Rotulo.fazGirarToque,
+        (true, false, true) => Rotulo.fazSoGirarToque,
+      },
       Phase.turn => Rotulo.fazEsperar,
       Phase.word => asked ? Rotulo.fazCarregar : Rotulo.fazVigiar,
       Phase.answer => asked ? (d.question == null ? Rotulo.fazDecidir : Rotulo.fazPerguntar) : Rotulo.fazResponder,

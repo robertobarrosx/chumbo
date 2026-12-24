@@ -74,7 +74,7 @@ class VozDaMesa {
     if (folga != null && folga <= 10) return null;
     return folga != null && folga < 25
         ? dizer(Fala.saquePorUmFio, vez: vencedor, vars: {'n': '$folga'})
-        : dizer(Fala.saqueGanho, vez: vencedor);
+        : dizer(Fala.saqueGanho, vez: vencedor, vars: {if (a != null && a >= 1000) 'caso': 'lento'});
   }
 
   /// Logo depois de `startRound`.
@@ -104,7 +104,7 @@ class VozDaMesa {
     final f => dizer(f, vars: {'cheios': '${c.live}', 'vazios': '${c.blank}'}),
   };
 
-  /// A carta da lei virou.
+  /// A carta da lei virou: a linha queima junto com ela. Chame depois de `load`.
   Dito lei(Law l) {
     if (l == Law.vira) {
       // As velas mudaram de mãos. O que a Mesa lembra delas vai junto.

@@ -309,7 +309,7 @@ class _Index extends StatelessWidget {
       bleed: const EdgeInsets.fromLTRB(56, 28, 56, 84),
       paint: (c, s) {
         _sheet(c, s, 9, fans: false);
-        final title = Label('Os nove itens', Face.title(92), maxWidth: 600);
+        final title = Label(Rotulo.osNoveItens, Face.title(92), maxWidth: 600);
         title.paint(c, title.centredOn(Offset(s.width / 2, 106)), Craft.letterpress, color: Tone.redInk);
         const top = 172.0, left = 186.0;
         final row = (s.height - top - 62) / Item.values.length, icon = math.min(row + 8, 132.0);

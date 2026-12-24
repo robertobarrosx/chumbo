@@ -13,6 +13,7 @@ import 'package:chumbo/ui/hud/peek_pad.dart';
 import 'package:chumbo/ui/hud/question_card.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
 import 'package:chumbo/ui/hud/seat_result.dart';
+import 'package:chumbo/ui/hud/shell_count.dart';
 import 'package:chumbo/ui/hud/thumb_mark.dart';
 import 'package:chumbo/ui/hud/wager.dart';
 import 'package:chumbo/ui/screens/seats_screen.dart' show RulesMat;
@@ -20,7 +21,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'kit.dart';
-import 'type_kit.dart' show longA, longB;
+import 'type_kit.dart' show longA, longB, reasons;
 
 /// Proof sheets: the pieces with the words the game really prints on them, at
 /// their own size, one unit per pixel.
@@ -50,11 +51,55 @@ void main() {
     for (final (l, r) in {for (final m in GameMode.values) ...Choices.of(m), (Choices.claim, null)}) (MoonPads.size, MoonPads(left: l, right: r, onStart: (_) {}, onCancel: nop)),
   ]));
 
-  testWidgets('cards', (tester) => proof(tester, 'proof_cards', 1920, 2360, [
-    for (final i in Item.values) (ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeito, flavour: i.texto.sabor, onUse: nop)),
-    for (final (i, why) in [(Item.drink, 'Suas velas já estão todas acesas'), (Item.sticks, 'Nada para ganhar do outro lado'), (Item.cuffs, 'Rival já está sem a próxima vez'), (Item.sticks, 'As bandejas já estão trocadas'), (Item.rope, Rotulo.agoraNao)])
-      (ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeito, flavour: i.texto.sabor, blockedReason: why, onUse: nop)),
+  testWidgets('cards', (tester) => proof(tester, 'proof_cards', 1920, 1740, [
+    for (final i in Item.values) (ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeito, flavour: i.texto.sabor, onUse: nop, onClose: nop)),
+    (ItemCard.size, ItemCard(name: Item.rope.texto.nome, effect: Item.rope.texto.efeitoNaSorte, flavour: Item.rope.texto.sabor, onUse: nop)),
   ]));
+
+  // Every reason, next to the shortest name and to the longest.
+  testWidgets('cards that say no', (tester) {
+    final all = reasons();
+    return proof(tester, 'proof_blocked', 1920, 340.0 * all.length + 30, [
+      for (final why in all)
+        for (final i in [why.startsWith('Suas velas') ? Item.drink : Item.magnifier, why.contains('Rival') || why.contains('reflexo') ? Item.cuffs : Item.sticks])
+          (ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeito, flavour: i.texto.sabor, blockedReason: why, onUse: nop, onClose: nop)),
+    ]);
+  });
+
+  // The count in short, twice its size, and caught while it turns.
+  testWidgets('counts', (tester) async {
+    const wide = 1740.0, high = 1500.0;
+    await prepare(tester, physical: const Size(wide, high), dpr: 1);
+    Future<void> page(bool later) => show(
+      tester,
+      ColoredBox(
+        color: const Color(0xFF4A2A18),
+        child: Padding(
+          padding: const EdgeInsets.all(30),
+          child: Wrap(
+            spacing: 50,
+            runSpacing: 50,
+            children: [
+              for (final (live, total, coin, left) in const [(3, 5, false, false), (1, 2, true, false), (null, 5, false, false), (4, 8, true, true)]) scaled(CountTag.size, 2.1, CountTag(live: live, total: total, coin: coin, leftHanded: left)).$2,
+              // The last row turns: one shell less, then a new load.
+              scaled(CountTag.size, 2.1, later ? const CountTag(live: 2, total: 4, coin: true) : const CountTag(live: 3, total: 5)).$2,
+              scaled(CountTag.size, 2.1, later ? const CountTag(live: 4, total: 8) : const CountTag(live: 0, total: 0)).$2,
+              scaled(CountTag.size, 2.1, later ? const CountTag(live: null, total: 6) : const CountTag(live: null, total: 7)).$2,
+              for (var n = 0; n <= 9; n++) SizedBox.fromSize(size: CountTag.size, child: CountTag(live: n, total: n * 2, coin: n.isOdd)),
+              SizedBox.fromSize(size: CountTag.size, child: const CountTag(live: null, total: 8, leftHanded: true)),
+            ].map((w) => w is SizedBox ? w : SizedBox.fromSize(size: CountTag.size * 2.1, child: w)).toList(),
+          ),
+        ),
+      ),
+    );
+    await page(false);
+    await settle(tester, 400);
+    await page(true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 85));
+    await snap(tester, 'proof_count');
+    expect(tester.takeException(), isNull);
+  });
 
   // The mat of every mode, on the longest screen and on the shortest.
   for (final (name, side) in const [('proof_mats', 836.0), ('proof_mats_short', 690.0)]) {

@@ -41,9 +41,11 @@ Path sunPath(Offset at, double r, {int rays = 12}) {
   return p;
 }
 
-/// Bake-time. [r] should be about 0.42 : 1.
-void paintShell(Canvas c, Rect r, {required bool? live, bool shadow = true}) {
-  final w = r.width, h = r.height, k = h / 100, cx = r.center.dx, cut = live == true ? .625 : .79;
+/// Bake-time. [r] should be about 0.42 : 1. With [plain] the hull is left free
+/// for a figure: no sun, the bands down at the brass, a red dark enough to read
+/// pale letters on.
+void paintShell(Canvas c, Rect r, {required bool? live, bool shadow = true, bool plain = false}) {
+  final w = r.width, h = r.height, k = h / 100, cx = r.center.dx, cut = live == true ? (plain ? .68 : .625) : .79;
   Rect part(double half, double y0, double y1) => Rect.fromLTRB(cx - w * half, r.top + h * y0, cx + w * half, r.top + h * y1);
   final hull = part(.44, live == false ? .03 : 0, cut + .02), base = part(.465, cut, .95), rim = part(.5, .945, 1);
   final outline = Path()
@@ -54,6 +56,7 @@ void paintShell(Canvas c, Rect r, {required bool? live, bool shadow = true}) {
     paintShadow(c, Path()..addPath(outline, Offset.zero)..addRect(base)..addRect(rim), lift: 5 * k);
   }
   c.drawPath(outline, tube(hull, switch (live) {
+    true when plain => const [Color(0xFF3A0607), Color(0xFF84150F), Color(0xFF9E2119), Color(0xFF76120E), Color(0xFF2E0405)],
     true => const [Color(0xFF52090A), Color(0xFFA9211C), Color(0xFFDE5444), Color(0xFF9A1A16), Color(0xFF3A0506)],
     false => const [Color(0xFF6C6A60), Color(0xFFD2CEBF), Color(0xFFFFFDF2), Color(0xFFCBC6B4), Color(0xFF5C594D)],
     null => const [Color(0xFF3E2A16), Color(0xFF9C7A4C), Color(0xFFC9A877), Color(0xFF8C6A3E), Color(0xFF332110)],
@@ -67,13 +70,15 @@ void paintShell(Canvas c, Rect r, {required bool? live, bool shadow = true}) {
       c.drawLine(Offset(x, hull.top + 3 * k), Offset(x, hull.bottom), Paint()..strokeWidth = .7 * k..color = const Color(0x52200000));
       c.drawLine(Offset(x + .8 * k, hull.top + 3 * k), Offset(x + .8 * k, hull.bottom), Paint()..strokeWidth = .35 * k..color = const Color(0x3DFFB4A0));
     }
-    c.saveLayer(hull, Paint());
-    c.drawPath(sunPath(Offset(cx, r.top + h * .35), w * .36), Paint()..color = const Color(0xFFF2D9A6));
-    c.drawRect(hull, grit(Grit.wear, BlendMode.dstOut, .5, sx: .3));
-    c.restore();
+    if (!plain) {
+      c.saveLayer(hull, Paint());
+      c.drawPath(sunPath(Offset(cx, r.top + h * .35), w * .36), Paint()..color = const Color(0xFFF2D9A6));
+      c.drawRect(hull, grit(Grit.wear, BlendMode.dstOut, .5, sx: .3));
+      c.restore();
+    }
   } else if (live == false) {
-    for (final y in const [.235, .425]) {
-      final b = part(.44, y, y + .1);
+    for (final y in plain ? const [.655, .727] : const [.235, .425]) {
+      final b = part(.44, y, y + (plain ? .045 : .1));
       c.drawRect(b, tube(b, const [Color(0xFF0B1015), Color(0xFF232F3C), Color(0xFF4F6072), Color(0xFF1F2A36), Color(0xFF080C10)]));
       c.drawRect(b, grit(Grit.wear, BlendMode.plus, .3, sx: .3, tint: const Color(0xFF6C6A60)));
     }

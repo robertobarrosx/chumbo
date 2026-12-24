@@ -250,7 +250,8 @@ class Choreography {
     final g = s.gun, a0 = g.angle, d = turnDelta(a0, aimAngle(target)), l0 = g.lift, sc0 = g.scale, am0 = g.aim;
     s.stop(_aim);
     s.stop(_lamp);
-    audio.play('aim_swing', vol: .8);
+    if (d.abs() > .1) audio.play('aim_swing', vol: .8);
+    audio.stop(_riser, fade: .05);
     _riser = audio.play('tension_riser', vol: .9, rate: 1.4 / max(seconds, .3), jitter: 0);
     audio.hush(true);
     s.run(.32, (v) {
@@ -511,15 +512,22 @@ class Choreography {
     hap.win();
   }
 
-  /// Whoever waits raps on the leather at [at].
-  void rap(Offset at) {
-    audio.play('knock', pan: _pan(at), jitter: .06);
+  /// Whoever waits raps on the leather at [at]: everything loose on the table
+  /// jumps, and the flames of [felt], who is deciding, cower.
+  void rap(Offset at, int felt) {
+    audio.play('knock', vol: 1.15, pan: _pan(at), jitter: .06);
+    // A glass on the table has something to say as well.
+    if (s.items.any((side) => side.any((it) => it?.item == Item.drink))) audio.play('lure', vol: .22, rate: 1.25);
     hap.clunk();
-    s.trauma = max(s.trauma, .26);
-    s.gun.recoil = max(s.gun.recoil, .05);
-    s.gust(at, .9);
-    s.kickLamp(at - tableCenter);
-    s.embers(at, 5, 40);
+    s.trauma = max(s.trauma, .36);
+    s.knock(at, 1);
+    s.gust(at, 1.2);
+    for (final c in s.candles[felt]) {
+      c.flinch = 1;
+    }
+    s.kickLamp((at - tableCenter) * 1.6);
+    s.puff(at, size: 210, life: .8, density: .22);
+    s.embers(at, 6, 40);
   }
 
   /// Everything that was played is taken away before the bill comes, and the

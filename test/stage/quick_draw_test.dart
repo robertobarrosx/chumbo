@@ -117,14 +117,30 @@ void main() {
     expect(s.d.winner, isNotNull);
   });
 
-  test('nobody lets go: it arms again; a system cancel never punishes', () {
+  test('the flash holds good until somebody lets go: slow is not early', () {
     final s = Sim()..both();
+    var reminded = 0;
+    s.d.onRemind = () => reminded++;
     s.until(DrawState.signal);
-    s.run(2.1);
-    expect(s.d.state, DrawState.steady);
-    s.run(.7);
-    s.d.cancel(0);
-    expect((s.d.state, s.d.burnt), (DrawState.waiting, null));
+    final at = s.now;
+    s.run(2.5);
+    expect((s.d.state, reminded), (DrawState.signal, 1));
+    s.run(4.5);
+    expect((s.d.state, reminded), (DrawState.signal, 3));
+    s.release(1, at, 7000);
+    s.run(.08);
+    expect((s.d.state, s.d.burnt, s.d.winner), (DrawState.done, null, 1));
+    expect(s.d.reaction, [null, 7000]);
+  });
+
+  test('a system cancel never punishes', () {
+    for (final state in [DrawState.steady, DrawState.signal]) {
+      final s = Sim()..both();
+      s.until(state);
+      s.run(.7);
+      s.d.cancel(0);
+      expect((s.d.state, s.d.burnt), (DrawState.waiting, null));
+    }
   });
 
   test('chance mode skips the reflex and is fair', () {

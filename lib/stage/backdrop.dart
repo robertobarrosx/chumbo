@@ -96,7 +96,7 @@ class _BackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final a = b.widget.assets, t = b._frame.value, m = b._now;
+    final a = b.widget.assets..newFrame(), t = b._frame.value, m = b._now;
     final img = a.image(GameAssets.menuLayers.first);
     final iw = img.width.toDouble(), ih = img.height.toDouble();
     // Cover fit with a little overscan, so parallax never shows an edge.
@@ -138,7 +138,7 @@ class _BackdropPainter extends CustomPainter {
   void _flames(Canvas canvas, Size size, Rect src, double k) {
     final a = b.widget.assets, t = b._frame.value, m = b._now, spots = a.menu['flames'] as Map?;
     if (spots == null) return;
-    final sh = a.fx('flame'), art = a.image(GameAssets.menuLayers.first).height;
+    final art = a.image(GameAssets.menuLayers.first).height;
     const fs = Size(250, 330);
     // Depth in the art, flame height and wick below its centre in art pixels.
     for (final (side, depth, tall, drop, power) in [('far', .128, 64.0, 29.0, m.far), ('near', .612, 146.0, 66.0, m.near)]) {
@@ -152,6 +152,7 @@ class _BackdropPainter extends CustomPainter {
           ..save()
           ..translate(wick.dx - fs.width * .5 * unit, wick.dy - fs.height * .72 * unit)
           ..scale(unit);
+        final sh = a.fx('flame');
         var i = 0;
         for (final v in [fs.width, fs.height, t, seed, power * (.93 + .12 * noise1(t * 5 + n * 9, 33)), -b._tilt.dx * .3, .3 + .7 * m.dim]) {
           sh.setFloat(i++, v);

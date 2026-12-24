@@ -39,8 +39,8 @@ enum Place { title, modes, seats, howTo, options, ledger, table }
 class Shell extends StatefulWidget {
   /// Test entry, from the address bar: "demo-chaos~40" (seconds to skip),
   /// "demo-quick~end" (straight to the bill), "play-bluff", "modes". With
-  /// "+rope,sticks" both sides start with those items and no ritual, and with
-  /// "+luck" the contests are drawn.
+  /// "+rope,sticks" both sides start with those items and no ritual. "+luck",
+  /// "+tap" and "+count" turn on the options of the same name.
   final String entry;
   const Shell({super.key, this.entry = ''});
 
@@ -68,6 +68,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   bool _chooserAbove = false;
 
   bool get _testing => widget.entry.startsWith('demo') || widget.entry.startsWith('play');
+  bool _asked(String option) => _testing && widget.entry.contains('+$option');
 
   @override
   void initState() {
@@ -338,9 +339,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       names: _names,
       setup: TableSetup(
         sideBySide: false,
-        alwaysCount: o.alwaysCount,
-        byLuck: o.byLuck || _testing && widget.entry.contains('+luck'),
-        tapToArm: o.tapToArm,
+        alwaysCount: o.alwaysCount || _asked('count'),
+        byLuck: o.byLuck || _asked('luck'),
+        tapToArm: o.tapToArm || _asked('tap'),
         voiceOn: o.voice,
         leftHanded: o.leftHanded,
       ),
@@ -389,7 +390,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   if (!_warm) Warmup(assets: a, onDone: _ready),
                   if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
                   if (_baking case final b?)
-                    Prebake(mode: _mode, names: _names, onDone: b.complete)
+                    Prebake(mode: _mode, names: _names, count: _options.alwaysCount || _asked('count'), leftHanded: _options.leftHanded, onDone: b.complete)
                   else if (_warm)
                     KeyedSubtree(key: ValueKey(_place), child: _screen(a)),
                 ],

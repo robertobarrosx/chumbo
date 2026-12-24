@@ -23,8 +23,12 @@ import 'layout.dart';
 class Prebake extends StatefulWidget {
   final GameMode mode;
   final List<String> names;
+
+  /// The count stays in sight, on the side that suits each person.
+  final bool count;
+  final List<bool> leftHanded;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.count = false, this.leftHanded = const [false, false], required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -62,27 +66,32 @@ class _PrebakeState extends State<Prebake> {
       if (items) ...[
         (const Offset(170, 1238), ShellCount.size, const ShellCount(live: 2, blank: 3)),
         for (final it in Item.values)
-          (const Offset(40, 1240), ItemCard.size, ItemCard(name: it.texto.nome, effect: it.texto.efeito, flavour: it.texto.sabor, onUse: none)),
+          (const Offset(40, 1240), ItemCard.size, ItemCard(name: it.texto.nome, effect: it.texto.efeito, flavour: it.texto.sabor, onUse: none, onClose: none)),
         for (final t in const [Rotulo.parEhSeu, Rotulo.imparEhSeu]) (BetPlaque.origin, BetPlaque.size, BetPlaque(text: t, seal: Rotulo.pronto)),
         (GoStamp.origin, GoStamp.size, const GoStamp(text: Rotulo.ja)),
         (SlateBoard.origin, SlateBoard.size, const SlateBoard(line: Rotulo.mostreDedos, fingers: true)),
         for (final (w, lit) in const [(Rotulo.segureCorda, false), (Rotulo.bataDedo, true)])
           (SlateBoard.origin, SlateBoard.size, SlateBoard(left: w.$1, right: w.$2, line: Rotulo.ritmo, lit: lit)),
-        (
-          Offset.zero,
-          Size.zero,
-          Builder(
-            builder: (context) {
-              BlindCloth.prepare(CoreSpace.ratioOf(context), words: const [Rotulo.fecheOsOlhos, Rotulo.olhosFechados, Rotulo.podeOlhar], note: Rotulo.dedoAteOSino);
-              return const SizedBox();
-            },
-          ),
-        ),
+        _ahead((ratio) => BlindCloth.prepare(ratio, words: const [Rotulo.fecheOsOlhos, Rotulo.olhosFechados, Rotulo.podeOlhar], note: Rotulo.dedoAteOSino)),
+        if (widget.count)
+          for (final lefty in widget.leftHanded.toSet()) _ahead((ratio) => CountTag.prepare(ratio, leftHanded: lefty)),
       ],
       if (m.laws)
         for (final law in Law.values) (const Offset(0, 1122), LawSeal.size, LawSeal(emblem: law.index, nome: law.texto.nome, onTap: none)),
     ];
   }
+
+  /// Something that bakes itself without being shown.
+  (Offset, Size, Widget) _ahead(void Function(double ratio) bake) => (
+    Offset.zero,
+    Size.zero,
+    Builder(
+      builder: (context) {
+        bake(CoreSpace.ratioOf(context));
+        return const SizedBox();
+      },
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(

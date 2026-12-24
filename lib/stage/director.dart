@@ -127,7 +127,10 @@ class Hold {
 
   /// The fuse ended under this finger: letting go now is the end of it.
   bool late = false;
-  Hold(this.pad, this.seconds, {this.move, this.aimAt, this.done});
+
+  /// Confirmed by a second tap: it goes on by itself, whatever the finger does.
+  final bool sure;
+  Hold(this.pad, this.seconds, {this.move, this.aimAt, this.done, this.sure = false});
 }
 
 /// What the panel of one person shows, beyond the phase.
@@ -335,6 +338,17 @@ abstract class Core extends ChangeNotifier {
   Dito? _nextLine;
   double _nextAt = 0;
 
+  /// How long to wait for what the table is saying to be read, between [least]
+  /// and [most].
+  double reading(double least, double most) => caption == null ? least : (_captionNeeds - _captionAge).clamp(least, most);
+
+  /// Speaks at once: whatever was being said is about something else by now.
+  void cutIn(Dito? d, {double hold = 2}) {
+    if (d == null || !setup.voiceOn) return;
+    caption = _nextLine = null;
+    speak(d, hold: hold);
+  }
+
   void say(Fala f, {int? by, int? at, Map<String, String> vars = const {}, double hold = 2}) =>
       speak(voice.dizer(f, vez: by, alvo: at, vars: vars), hold: hold);
 
@@ -356,6 +370,12 @@ abstract class Core extends ChangeNotifier {
     stage.wait(after).then((_) => set(() {
       if (seats[p].hint == now) seats[p].hint = null;
     }));
+  }
+
+  void _dropHints() {
+    for (final p in const [0, 1]) {
+      _dropHint(p, 0);
+    }
   }
 
   // ------------------------------------------------------------- decisions
@@ -398,6 +418,7 @@ abstract class Core extends ChangeNotifier {
     if (fuse > 0) _light();
     final m = await c.future;
     _ask = null;
+    _armed = null;
     _quench();
     if (_thinking > .05) match.thought(Duration(milliseconds: (_thinking * 1000).round()));
     stage.ringIdle = 0;
@@ -509,7 +530,7 @@ abstract class Core extends ChangeNotifier {
   void padDown(int p, int pad) {
     if (holds[p] != null || paused || !open) return;
     if (p != asked) {
-      if (canClaim) _start(p, Hold(pad, holdSeconds, done: _claim));
+      if (canClaim) _start(p, Hold(pad, setup.tapToArm ? .16 : holdSeconds, done: _claim, sure: setup.tapToArm));
       return;
     }
     if (seats[p].eyeHeld) return;
@@ -536,26 +557,47 @@ abstract class Core extends ChangeNotifier {
   (int, Hold)? _armed;
   double _armedFor = 0;
 
+  /// How long the first tap waits for the second one.
+  static const armSeconds = 4.0;
+
   /// "Tap instead of hold": the first tap points, the second one confirms.
   void _arm(int p, Hold h) {
     if (_armed case (final q, final a) when q == p && a.pad == h.pad) {
       _armed = null;
-      _start(p, h);
-      h.t = h.seconds - .02;
-      return;
+      return _start(p, Hold(h.pad, .16, move: h.move, aimAt: h.aimAt, sure: true));
     }
-    _armed = (p, h);
     _armedFor = 0;
-    if (h.aimAt case final t?) show.holdAim(sideOf(t), 3);
-    set(() {});
+    if (h.aimAt case final t?) {
+      closeCard(1 - p, quiet: true);
+      stage.ringIdle = 0;
+      show.holdAim(sideOf(t), armSeconds);
+    } else {
+      if (_armed?.$2.aimAt != null) show.releaseAim();
+      audio.play('ritual_hold', vol: .5, rate: 1.3);
+      hap.tap();
+    }
+    set(() => _armed = (p, h));
+  }
+
+  /// The second tap never came, or something else did.
+  void _disarm() {
+    final a = _armed;
+    if (a == null) return;
+    set(() => _armed = null);
+    if (a.$2.aimAt == null) return;
+    show.releaseAim();
+    stage.ringIdle = _burning ? 0 : 1;
   }
 
   /// Pad waiting for its second tap, for whoever is asked.
   int? get armedPad => _armed?.$2.pad;
 
+  /// Person the gun is turning to because a thumb said so.
+  int? get aimedAt => holds[0]?.aimAt ?? holds[1]?.aimAt ?? _armed?.$2.aimAt;
+
   void padUp(int p) {
     final h = holds[p];
-    if (h == null || h.t >= h.seconds) return;
+    if (h == null || h.sure || h.t >= h.seconds) return;
     set(() => holds[p] = null);
     progress[p].value = 0;
     if (h.late) {
@@ -585,14 +627,7 @@ abstract class Core extends ChangeNotifier {
         notifyListeners();
       }
     }
-    if (_armed case (_, final a)?) {
-      _armedFor += dt;
-      if (_armedFor > 3) {
-        _armed = null;
-        if (a.aimAt != null) show.releaseAim();
-        notifyListeners();
-      }
-    }
+    if (_armed != null && (_armedFor += dt) > armSeconds) _disarm();
   }
 
   // ------------------------------------------------------------- pressing for a move
@@ -621,6 +656,7 @@ abstract class Core extends ChangeNotifier {
   void eyeDown(int p) {
     final s = seats[p];
     if (paused || contest && p != asked || !hasEye(p) || holds.any((h) => h?.aimAt != null) || holds[p] != null) return;
+    _disarm();
     set(() {
       s.eyeHeld = true;
       s.eyeTime = 0;
@@ -737,8 +773,14 @@ abstract class Core extends ChangeNotifier {
     );
     _drawn = Completer();
     _alone = 0;
+    var urged = false;
     d
       ..onLure = show.lure
+      ..onRemind = (() {
+        show.drawSignal(short: short);
+        if (!urged) say(Fala.saqueDemora);
+        urged = true;
+      })
       ..onState = (s) => _drawState(d, s);
     set(() {
       phase = Phase.thumbs;
@@ -775,7 +817,6 @@ abstract class Core extends ChangeNotifier {
       case DrawState.steady:
         audio.hush(true);
         show.lampTo(t: .4, k: .5);
-        if (!d.short) hint(Dica.soltem);
       case DrawState.signal:
         show.drawSignal(short: d.short);
       case DrawState.falseStart:
@@ -878,13 +919,13 @@ abstract class Core extends ChangeNotifier {
     audio.play('cloth');
     audio.tension(0);
     _shutEyes();
-    if (holds.any((h) => h?.aimAt != null)) show.releaseAim();
+    if (aimedAt != null) show.releaseAim();
     // Thumbs will lift during the pause: they have to come back afterwards.
     _draw?.cancel(0);
     _draw?.cancel(1);
     marks?.fingers.fillRange(0, 2, 0);
     set(() {
-      holds[0] = holds[1] = null;
+      holds[0] = holds[1] = _armed = null;
       pauseMarks
         ..fingers.fillRange(0, 2, 0)
         ..together = 0;
@@ -933,8 +974,13 @@ abstract class Core extends ChangeNotifier {
 
   // ------------------------------------------------------------- frame
 
+  /// The barrel stands over the leather: nothing lies there now.
+  bool gunUp = false;
+
   /// Called every frame with the seconds elapsed.
   void tick(double dt) {
+    final up = stage.gun.aim >= .3;
+    if (up != gunUp) set(() => gunUp = up);
     _getUp(dt);
     if (paused) {
       final m = pauseMarks;
@@ -979,6 +1025,7 @@ abstract class Core extends ChangeNotifier {
   int _notes = 0;
   void readLaw(int p) {
     if (lawSeal == null || paused || holds[p] != null) return;
+    if (p == asked) _disarm();
     final v = seats[p], id = ++_notes;
     audio.play(v.note ? 'ui_back' : 'ui_card', vol: .6);
     set(() {
@@ -1003,7 +1050,7 @@ abstract class Core extends ChangeNotifier {
     if (!open || paused || p == asked || canClaim || stage.time - _knocked < .45) return;
     if (!const {Phase.turn, Phase.word, Phase.answer, Phase.bid, Phase.pull}.contains(phase)) return;
     _knocked = stage.time;
-    show.rap(at);
+    show.rap(at, sideOf(asked));
     if (++_knocks == 4) say(Fala.foraDaVez, by: asked);
   }
 
@@ -1158,7 +1205,6 @@ class Director extends Core with Duo, Turns, Bluff, Wager {
   }
 
   Future<int> _ritual(bool rematch) async {
-    hint(Dica.polegares);
     final w = await drawLots(short: false, first: !rematch);
     speak(voice.saque(w!, reactions), hold: 1.6);
     await show.spinTo(sideOf(w));

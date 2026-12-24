@@ -108,6 +108,9 @@ class CandleActor {
   double power = 0;
   double wind = 0;
 
+  /// Cowering after a knock on the table, 1 fading to 0.
+  double flinch = 0;
+
   /// Smoke rising from a wick that just went out, 1 to 0.
   double smoke = 0;
   double alpha = 1;

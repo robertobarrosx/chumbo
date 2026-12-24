@@ -75,6 +75,12 @@ class Shot {
     return s <= .04045 ? s / 12.92 : math.pow((s + .055) / 1.055, 2.4).toDouble();
   }
 
+  /// Relative luminance of one pixel, 0 to 1.
+  double light(int x, int y) {
+    final o = (y * width + x) * 4;
+    return .2126 * _lin(rgba[o]) + .7152 * _lin(rgba[o + 1]) + .0722 * _lin(rgba[o + 2]);
+  }
+
   /// The strongest channel of any pixel inside [r] (logical pixels), 0 to 255.
   int brightest(Rect r) {
     var top = 0;
@@ -141,6 +147,9 @@ ui.Image? _table, _gun;
 
 /// The black cloth of the workshop, once [loadTable] found it.
 ui.Image? clothSprite;
+
+/// Spent shells, live and blank.
+final spentSprites = <ui.Image?>[];
 final _candles = <ui.Image?>[];
 
 /// Loads a draft render of the real table and the gun, when this machine has
@@ -156,6 +165,7 @@ Future<void> loadTable(WidgetTester tester) => tester.runAsync(() async {
   _table ??= await read('$_drafts/table_real.png');
   _gun ??= await read('assets/img/gun.webp');
   clothSprite ??= await read('assets/img/blind_cloth.webp');
+  if (spentSprites.isEmpty) spentSprites.addAll([await read('assets/img/shell_live_spent.webp'), await read('assets/img/shell_blank_spent.webp')]);
   if (_candles.isEmpty) {
     for (final v in 'abc'.split('')) {
       _candles.addAll([await read('assets/img/candle_$v.webp'), await read('assets/img/candle_${v}_glow.webp')]);
@@ -233,6 +243,37 @@ class _TablePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TablePainter old) => old.gun != gun || old.candles != candles;
+}
+
+/// Shells where the gun drops them, in the corner beside the ring.
+class SpentShells extends StatelessWidget {
+  final int count;
+  final bool right;
+  const SpentShells(this.count, {super.key, this.right = false});
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(child: CustomPaint(painter: _SpentPainter(count, right)));
+}
+
+class _SpentPainter extends CustomPainter {
+  final int count;
+  final bool right;
+  _SpentPainter(this.count, this.right);
+  @override
+  void paint(Canvas c, Size s) {
+    final rnd = math.Random(4);
+    for (var i = 0; i < count; i++) {
+      final image = spentSprites.isEmpty ? null : spentSprites[i % 2], at = Offset((right ? 908 : 92) + (rnd.nextDouble() - .5) * 130, 1466 + (rnd.nextDouble() - .5) * 130);
+      c.save();
+      c.translate(at.dx, at.dy);
+      c.rotate(rnd.nextDouble() * math.pi * 2);
+      if (image != null) c.drawImageRect(image, Offset.zero & Size(image.width.toDouble(), image.height.toDouble()), const Rect.fromLTWH(-58, -26, 116, 52), Paint()..filterQuality = FilterQuality.medium);
+      c.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SpentPainter old) => old.count != count || old.right != right;
 }
 
 ui.Image? _menu, _reading, heroLogo;

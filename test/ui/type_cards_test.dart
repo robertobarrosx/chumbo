@@ -24,17 +24,18 @@ void main() {
 
   testWidgets('items', (tester) async {
     await prepare(tester);
-    // What the rules answer, and the words the house puts on top of it.
-    final whys = <String?>{null, Rotulo.bandejaVazia, Rotulo.agoraNao, ...vozDoMotivo.keys, ...vozDoMotivo.values, 'Rival já está sem a próxima vez', 'Rival acabou de se soltar'};
     for (final i in Item.values) {
-      for (final why in whys) {
-        if (why != null && i.index > 1) continue;
-        await type.table(tester, ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeito, flavour: i.texto.sabor, blockedReason: why, onUse: nop), 100);
+      for (final why in [null, ...reasons()]) {
+        await type.table(tester, ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeito, flavour: i.texto.sabor, blockedReason: why, onUse: nop, onClose: nop), 50);
       }
-      await type.table(tester, ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeitoNaSorte, flavour: i.texto.sabor, useLabel: Rotulo.levar, onUse: nop), 100);
+      for (final close in [null, nop]) {
+        await type.table(tester, ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeitoNaSorte, flavour: i.texto.sabor, useLabel: Rotulo.levar, onUse: nop, onClose: close), 50);
+      }
     }
     final small = type.under(toAct);
-    expect([for (final t in small) if (!Item.values.any((i) => t.endsWith(i.texto.sabor))) t], isEmpty);
+    bool of(Iterable<String> texts, String t) => texts.any((s) => t.replaceAll(RegExp('[\n\u00A0]'), ' ').endsWith(s));
+    // Only the flavour, and a long reason next to a long name.
+    expect([for (final t in small) if (!of([for (final i in Item.values) i.texto.sabor, ...reasons()], t)) t], isEmpty);
     expect([for (final t in small) if (double.parse(t.split(' ').first) < onTable) t], isEmpty);
   });
 
@@ -59,6 +60,9 @@ void main() {
       for (final hidden in [true, false]) {
         await type.table(tester, ShellCount.size, ShellCount(live: live, blank: blank, hidden: hidden), 100);
       }
+    }
+    for (final live in [0, 3, null]) {
+      await type.table(tester, CountTag.size, CountTag(live: live, total: 8, coin: true), 300);
     }
     for (final lied in [true, false]) {
       await type.table(tester, VerdictTag.size, VerdictTag(lied: lied), 100);

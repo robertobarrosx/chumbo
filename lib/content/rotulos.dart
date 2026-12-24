@@ -66,6 +66,7 @@ abstract final class Rotulo {
   static const usar = 'USAR';
   static const guardar = 'GUARDAR';
   static const espiar = 'Segure e cubra com a mão';
+  static const espiarCobrir = 'Cubra com a mão';
   static const espiarSoltar = 'Solte para esconder';
   static const naoOlhe = 'Rival, olhe para o lado';
   static const algemado = 'Mãos presas';
@@ -193,9 +194,34 @@ abstract final class Rotulo {
   static String faltam(int n) => n == 1 ? 'FALTA 1' : 'FALTAM $n';
   static const ultimaVelaAviso = 'ÚLTIMA VELA';
 
-  // O que fazer agora, para a faixa do nome. Quem espera também tem serviço.
+  // O que fazer agora, para a placa do nome: até duas linhas de vinte letras. Quem
+  // espera também tem serviço.
+
+  /// Saque, passo a passo: falta o seu polegar, falta o de rival, os dois seguram.
+  static const fazMarca = 'Segure a sua marca';
+  static const fazEsperarMarca = 'Falta o outro lado';
+  static const fazSoltar = 'Solte no clarão';
+
+  /// O clarão veio e ninguém soltou. Ele vale até alguém soltar.
+  static const fazSoltarJa = 'Solte agora';
   static const fazAtirar = 'Use itens ou segure para atirar';
   static const fazSoAtirar = 'Segure em quem vai levar';
+
+  /// Com [tocarParaAtirar] ligado, no lugar das duas de cima.
+  static const fazAtirarToque = 'Use itens ou toque para mirar';
+  static const fazSoAtirarToque = 'Toque em quem vai levar';
+
+  /// As mesmas quatro na lei Garrafa, em que ninguém escolhe o alvo.
+  static const fazGirar = 'Use itens ou segure para girar';
+  static const fazSoGirar = 'Segure para girar';
+  static const fazGirarToque = 'Use itens ou toque para girar';
+  static const fazSoGirarToque = 'Toque para girar';
+
+  /// Depois do primeiro toque, seja tiro, palavra ou lance.
+  static const fazConfirmar = 'Toque de novo para confirmar';
+
+  /// Com o cartão de um item aberto diante de quem decide.
+  static const fazGuardar = 'Toque fora para guardar';
   static const fazEsperar = 'Olhe para a pessoa, não para a tela';
   static const fazCarregar = 'Toque no olho troca, segurar mostra';
   static const fazVigiar = 'Vigie a mão de quem carrega';
@@ -221,7 +247,13 @@ abstract final class Rotulo {
 
   // Pausa
   static const pausa = 'Pausa';
-  static const pausaEspera = 'A pausa espera o pavio acabar';
+
+  /// Nos dois lados, assim que alguém segura o prego com o pavio aceso. Nem sempre
+  /// sai tiro: item, palavra e lance também são jogada.
+  static const pausaDepoisDoTiro = 'A pausa vem depois da jogada';
+
+  /// O mesmo, no meio de Palitinho, Corda ou Venda.
+  static const pausaDepoisDaDisputa = 'A pausa vem depois da disputa';
   static const voltarAoJogo = 'Voltar ao jogo';
   static const retomar = 'Dois polegares para voltar';
   static const recomecar = 'Recomeçar a partida';
@@ -279,6 +311,12 @@ abstract final class Rotulo {
 
   // Caderneta
   static const cadernetaVazia = 'Nenhuma conta aberta. Por enquanto.';
+
+  /// Na faixa de pano da caderneta, como em todo boteco.
+  static const fiado = 'Fiado só amanhã';
+
+  /// No alto da folha de itens de "Como jogar".
+  static const osNoveItens = 'Os nove itens';
   static String seguidas(int n) => n == 1 ? '1 vitória' : '$n seguidas';
   static const melhorSequencia = 'Melhor sequência';
   static const saqueMaisRapido = 'Saque mais rápido';
@@ -322,17 +360,15 @@ const comoJogar = <Cartao>[
 /// Dicas da primeira partida, com até oito palavras. Cada uma aparece uma única
 /// vez, no momento do seu comentário. Guarde as já vistas por [Enum.name].
 enum Dica {
-  /// Mesa escura, duas marcas.
-  polegares('Um polegar de cada lado.'),
-
-  /// Velas acesas, à espera do clarão.
-  soltem('Soltem no clarão.'),
-
   /// Primeira carga à mostra: um cheio e dois vazios.
   carga('Contem agora. A arma embaralha.'),
 
   /// Primeira jogada.
   segurar('Segure em quem vai levar o tiro.'),
+
+  /// Para quem espera a decisão de rival pela primeira vez: tocar no couro da
+  /// roleta bate na mesa, treme as chamas e não muda nada nas regras.
+  batida('Bata no couro. Quem decide sente.'),
 
   /// Primeira vez que alguém soltou antes do disparo.
   soltou('Soltou, cancelou.'),

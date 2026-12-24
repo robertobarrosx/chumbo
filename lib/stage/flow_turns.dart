@@ -9,6 +9,16 @@ mixin Turns on Core, Duo {
   /// `firme`: when each thumb left the mark, on the stage clock.
   List<double?>? _letGo;
 
+  /// "The count always in sight": what anybody who kept count knows by now,
+  /// never ahead of what the table has shown. [live] is null when the law hides
+  /// it; [coin] says that a coin turned the shell in the barrel.
+  ({int? live, int total, bool coin})? counted;
+
+  void _recount() {
+    final n = match.chamber.length;
+    counted = !setup.alwaysCount || n == 0 ? null : (live: match.law == Law.apagao ? null : match.liveLeft, total: n, coin: match.flipped);
+  }
+
   Future<void> turnsRound() async {
     lawSeal = null;
     while (!match.roundOver) {
@@ -22,7 +32,7 @@ mixin Turns on Core, Duo {
   Future<void> _load() async {
     set(() {
       phase = Phase.busy;
-      lawSeal = null;
+      lawSeal = counted = null;
     });
     stage.dark[0] = stage.dark[1] = 0;
     final info = match.load(), n = info.shown.length;
@@ -59,10 +69,15 @@ mixin Turns on Core, Duo {
       // The count stays up long enough to be read, longer for the first one.
       final stay = _loadsShown == 1 ? 3.2 : 1.7 + n * .1;
       await stage.wait(max(.4, stay - (stage.time - born)));
-      if (!setup.alwaysCount) set(() => count = null);
+      // The order to count leaves with what there was to count.
+      set(() => count = null);
+      _dropHints();
       await show.loadInTheDark(side);
     }
-    if (!setup.alwaysCount) set(() => count = null);
+    set(() {
+      count = null;
+      _recount();
+    });
     if (info.dealt.any((d) => d.isNotEmpty)) {
       await show.dealItems([info.dealt[personAt(0)], info.dealt[personAt(1)]]);
       if (hints.contains(Dica.tocarItem.name)) {
@@ -82,14 +97,20 @@ mixin Turns on Core, Duo {
     set(() => lawCard = law);
     audio.play('law_card', jitter: 0);
     show.knock(.53, .25);
+    // The words burn beside the card, and are over before the law begins. What
+    // the table was still saying is heard out: there is a card to read meanwhile.
+    final lands = reading(.35, 1.2);
+    final line = voice.lei(law), words = setup.voiceOn ? max(1.6, line.tempo) : 0.0;
+    await stage.wait(lands);
+    cutIn(line, hold: words);
     if (law == Law.vira && !setup.sideBySide) {
-      await stage.wait(1.6);
+      await stage.wait(max(1.6 - lands, words + .1));
       audio.play('table_creak');
       await thumbs(Rotulo.girem);
       set(() => flipped = !flipped);
       hap.alarm();
     } else {
-      await stage.wait(law == Law.apagao ? 1.9 : 2.6);
+      await stage.wait(max((law == Law.apagao ? 1.9 : 2.6) - lands, words + .1));
       if (law == Law.vira) await show.slideTables();
     }
     if (law == Law.apagao) await show.blackout();
@@ -98,8 +119,7 @@ mixin Turns on Core, Duo {
       lawCard = null;
       lawSeal = law;
     });
-    speak(voice.lei(law));
-    await stage.wait(.8);
+    await stage.wait(.5);
   }
 
   Future<void> _shortDraw() async {
@@ -130,12 +150,14 @@ mixin Turns on Core, Duo {
     }
     _waited = 0;
     _spoken = false;
-    if (match.lesson && match.round == 0) hint(Dica.segurar, me);
+    _recount();
+    if (match.lesson && match.round == 0 && !setup.tapToArm) hint(Dica.segurar, me);
     switch (await ask(Phase.turn, me, fuse: match.fuseSeconds.toDouble())) {
       case Fire(:final target):
         await _fire(target);
       case Spin():
-        final t = match.spin();
+        late final int t;
+        set(() => t = match.spin());
         await show.bottle(sideOf(t), 1.2 + rng.nextDouble() * .8);
         await stage.wait(.25);
         await _fire(t);
@@ -173,6 +195,7 @@ mixin Turns on Core, Duo {
       hint(target == shooter ? Dica.vazioEmSi : Dica.vazioNoRival, shooter);
     }
     await show.eject(r.shell);
+    set(_recount);
     if (r.dealt.isNotEmpty) await show.dealItems([for (final s in [0, 1]) personAt(s) == target ? r.dealt : const []]);
     if (r.cuffsBroke) {
       await show.breakCuffs(sideOf(1 - shooter));
@@ -283,6 +306,8 @@ mixin Turns on Core, Duo {
     final could = canClaim;
     _waited += dt;
     if (canClaim != could) notifyListeners();
+    // Two people know by now how it is played: there is more to do than wait.
+    if (_waited > 4 && match.loads > 1 && seats[1 - asked].card == null) hint(Dica.batida, 1 - asked);
     if (!_spoken && _waited > 14) {
       _spoken = true;
       say(Fala.hesitacao, by: asked, hold: 2.2);
@@ -317,6 +342,7 @@ mixin Turns on Core, Duo {
   void _read(int p, int slot, {int? owner}) {
     final seat = seats[p], card = (owner ?? p, slot), same = seat.card == card;
     if (match.items[card.$1][slot] == null) return closeCard(p);
+    if (p == asked) _disarm();
     _glowCard(seat.card, 0);
     audio.play(same ? 'ui_back' : 'item_pick', vol: .6);
     hap.tick();

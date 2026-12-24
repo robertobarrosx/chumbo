@@ -307,7 +307,7 @@ class _Blank extends StatelessWidget {
 /// Book cloth sewn over the top of the pad, with a tack at each end and the
 /// one sign no bar in Brazil goes without.
 class _Strip extends StatelessWidget {
-  static const over = 20.0, motto = 'Fiado só amanhã';
+  static const over = 20.0, motto = Rotulo.fiado;
   const _Strip();
 
   @override

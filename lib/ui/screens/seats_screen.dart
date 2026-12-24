@@ -387,17 +387,17 @@ class RulesMat extends StatelessWidget {
     c.drawPath(beads, Paint()..color = const Color(0xFFF3E3BC));
 
     // On a small mat the rules stay as large to read, so the heading makes room.
-    final low = ((1 - k) / .175).clamp(0.0, 1.0), big = (82 - 10 * low) * k;
+    final low = ((1 - k) / .175).clamp(0.0, 1.0), big = (82 - 15 * low) * k;
     final emblem = modeArt(mode), top = at.translate(0, -340 * k + big);
     final place = (Matrix4.translationValues(top.dx, top.dy, 0)..scaleByDouble(big / 100, big / 100, 1, 1)).storage, area = Rect.fromCircle(center: top, radius: big * 1.2);
     final accent = emblem.accent.transform(place), ink = emblem.ink.transform(place);
     print(area, (cv, p) => cv.drawPath(accent, p), ink: color);
     print(area, (cv, p) => cv.drawPath(ink, p));
 
-    final name = Label(mode.texto.nome, Face.title((104 - 4 * low) * k), maxWidth: 560 * k), nameAt = name.centredOn(at.translate(0, (-128 - 21 * low) * k));
+    final name = Label(mode.texto.nome, Face.title((104 - 4 * low) * k), maxWidth: 560 * k), nameAt = name.centredOn(at.translate(0, (-128 - 28 * low) * k));
     print(nameAt & name.size, (cv, p) => name.stampAt(nameAt.translate(3.6, 4.4))(cv, p), ink: Color.lerp(color, Tone.paper, .12), size: name.cap);
     name.paint(c, nameAt, Craft.letterpress);
-    final under = at.translate(0, (-66 - 23 * low) * k), rule = rulePath(under, 420 * k);
+    final under = at.translate(0, (-66 - 32 * low) * k), rule = rulePath(under, 420 * k);
     print(Rect.fromCenter(center: under, width: 420 * k, height: 24), (cv, p) => cv.drawPath(rule, p), ink: color, size: 30);
 
     // The rules, a lozenge between them.

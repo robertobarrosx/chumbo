@@ -21,7 +21,7 @@ const frequentes = {
   Fala.cargaVazia, Fala.cargaEquilibrada, Fala.cargaUmCheio, Fala.serra, Fala.algema, Fala.algemaQuebrada,
   Fala.moeda, Fala.lupa, Fala.bebida, Fala.hesitacao, Fala.carregar, Fala.pergunta,
   Fala.sustente, Fala.mentiraEncarada, Fala.confianca, Fala.espiaDupla, Fala.lanceBaixo, Fala.lanceAlto, Fala.duvido,
-  Fala.fimRodada, Fala.fimPartida, Fala.revanche,
+  Fala.fimRodada, Fala.fimPartida, Fala.revanche, Fala.saqueDemora,
 };
 
 /// Ditas no meio de Palitinho, Corda e Venda, para ler em segundo e meio.
@@ -31,6 +31,9 @@ const deCena = {
   Fala.cordaNinguem, Fala.vendaCai, Fala.vendaSai,
 };
 
+/// Tudo o que divide a tela com outra coisa: as cenas, a carta da lei, o saque.
+const deRelance = {...deCena, Fala.lei, Fala.saqueDemora};
+
 /// Tudo o que a Mesa pode dizer em [f], pelo caminho que a tela usa.
 Set<String> ditosDe(Fala f) {
   final n = Narrador(Random(7));
@@ -38,6 +41,7 @@ Set<String> ditosDe(Fala f) {
     Fala.inicioModo => [for (final m in GameMode.values) {'modo': m.name}, <String, String>{}],
     Fala.lei => [for (final l in Law.values) {'lei': l.name}, <String, String>{}],
     Fala.clique => [for (var i = 1; i < 9; i++) {'n': '$i'}],
+    Fala.saqueGanho => const [{'caso': 'lento'}, <String, String>{}],
     Fala.pavioFalou => const [{'caso': 'lance'}, {'caso': 'duvido'}, <String, String>{}],
     Fala.sustente => const [{'palavra': 'cheio'}, {'palavra': 'vazio'}, <String, String>{}],
     Fala.palitinhoLevou => const [{'item': 'palitinho'}],
@@ -154,6 +158,14 @@ void narra(GameMode modo, int semente, void Function(Match m, Dito d) ouve, {Voz
 
 int palavras(String s) => s.split(' ').length;
 
+/// [s] se parte em até duas linhas de [largura] letras, como na placa do nome.
+bool cabeNaPlaca(String s, [int largura = 20]) {
+  final w = s.split(' ');
+  return [
+    for (var i = 1; i <= w.length; i++) [w.take(i).join(' '), w.skip(i).join(' ')],
+  ].any((linhas) => linhas.every((l) => l.length <= largura));
+}
+
 void main() {
   group('linhas', () {
     test('todo momento tem o que dizer, e os frequentes têm variedade', () {
@@ -196,9 +208,32 @@ void main() {
         for (final MapEntry(key: caso, value: n) in jeitos.entries) {
           expect(n, inInclusiveRange(3, 5), reason: '${f.name} $caso');
         }
+      }
+    });
+
+    test('o que divide a tela com outra coisa se lê num relance', () {
+      for (final f in deRelance) {
         for (final d in ditosDe(f)) {
-          expect(d.length, lessThanOrEqualTo(Limite.falaCena), reason: d);
+          expect(d.length, lessThanOrEqualTo(Limite.falaCena), reason: '${f.name}: $d');
         }
+      }
+    });
+
+    test('a lei não repete a carta que está na tela', () {
+      for (final l in Law.values) {
+        final carta = '${l.texto.nome}. ${l.texto.frase}'.toLowerCase();
+        for (final s in falas[Fala.lei]!.where((s) => s.startsWith('lei=${l.name}|'))) {
+          final frases = s.split('|').last.toLowerCase().split(RegExp(r'[.?] ?')).where((f) => f.isNotEmpty);
+          for (final f in frases) {
+            expect(carta, isNot(contains(f)), reason: s);
+          }
+        }
+      }
+    });
+
+    test('quem demora no saque ouve cobrança, nunca que o clarão não valeu', () {
+      for (final l in falas[Fala.saqueDemora]!) {
+        expect(l, isNot(matches(RegExp(r'\bnão (era|valeu|foi)|de novo|\boutr[ao]|pressa|queim', caseSensitive: false))), reason: l);
       }
     });
 
@@ -248,6 +283,8 @@ void main() {
       'Uma delas', // as mãos
       'pensando nele', // o cheio
       'pagou por ela', // a verdade
+      'a parte dela', // a luz
+      'Ela se vira', // a escopeta
     };
     final aspas = RegExp(r"""'((?:[^'\\]|\\.)*)'|"([^"]*)" """.trim());
     var textos = 0;
@@ -424,7 +461,7 @@ void main() {
               default:
                 break;
             }
-            if (deCena.contains(d.fala)) expect(d.texto.length, lessThanOrEqualTo(Limite.falaCena), reason: onde);
+            if (deRelance.contains(d.fala)) expect(d.texto.length, lessThanOrEqualTo(Limite.falaCena), reason: onde);
           });
         }
       }
@@ -467,6 +504,15 @@ void main() {
       expect(v.saque(0, [231, 252])!.fala, Fala.saquePorUmFio);
       expect(v.saque(0, [231, 290])!.fala, Fala.saqueGanho);
       expect(v.saque(0, [231, null])!.fala, Fala.saqueGanho);
+    });
+
+    test('quem soltou bem depois do clarão não teve mão rápida', () {
+      Set<String> de(int reacao) => {
+        for (var i = 0; i < 40; i++) VozDaMesa(longos, rng: Random(i)).saque(0, [reacao, i.isEven ? null : reacao + 300])!.texto,
+      };
+      expect(de(4600), hasLength(3));
+      expect(de(4600).join(' '), isNot(contains('rápida')));
+      expect(de(231).intersection(de(4600)), isEmpty);
     });
 
     test('percebe troco, sequência e o escape', () {
@@ -803,6 +849,24 @@ void main() {
       for (final d in Dica.values) {
         expect(palavras(d.texto), lessThanOrEqualTo(8), reason: d.texto);
         expect(d.texto.length, lessThanOrEqualTo(Limite.dica), reason: d.texto);
+      }
+    });
+
+    test('a placa do nome: duas linhas de vinte letras, até oito palavras, sem ponto solto', () {
+      const placa = [
+        Rotulo.fazMarca, Rotulo.fazEsperarMarca, Rotulo.fazSoltar, Rotulo.fazSoltarJa, Rotulo.fazAtirar, Rotulo.fazSoAtirar, //
+        Rotulo.fazAtirarToque, Rotulo.fazSoAtirarToque, Rotulo.fazGirar, Rotulo.fazSoGirar, Rotulo.fazGirarToque, Rotulo.fazSoGirarToque, Rotulo.fazConfirmar, Rotulo.fazGuardar, Rotulo.fazEsperar,
+        Rotulo.fazCarregar, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar,
+        Rotulo.fazAguardar, Rotulo.fazLance, Rotulo.fazPuxar, Rotulo.fazContar, Rotulo.fazLevar, Rotulo.fazPerder,
+        Rotulo.pausaDepoisDoTiro, Rotulo.pausaDepoisDaDisputa,
+      ];
+      expect(placa.toSet(), hasLength(placa.length), reason: 'cada passo muda o texto');
+      for (final o in placa) {
+        expect(palavras(o), lessThanOrEqualTo(8), reason: o);
+        expect(o.endsWith('.'), o.contains('. ') && o.endsWith('.'), reason: 'ponto só entre duas frases: $o');
+      }
+      for (final o in [...placa, for (final d in Dica.values) d.texto]) {
+        expect(cabeNaPlaca(o), isTrue, reason: o);
       }
     });
 

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../content/rotulos.dart';
 import '../bakery.dart';
 import '../buttons.dart';
 import '../core_space.dart';
@@ -162,8 +163,8 @@ class PauseCloth extends StatefulWidget {
     this.held = const [false, false],
     this.progress = 0,
     this.title = 'PAUSA',
-    this.hint = 'Dois polegares para voltar',
-    this.markLabel = 'SEGURE',
+    this.hint = Rotulo.retomar,
+    this.markLabel = Rotulo.segure,
     this.faceToFace = true,
     this.leaveLabel,
     this.leaveProgress = const [0, 0],
@@ -174,7 +175,7 @@ class PauseCloth extends StatefulWidget {
 
   /// Weaves the cloth ahead of time so the first pause does not hitch. Call it
   /// once with the pixel ratio of the core while something else is loading.
-  static void prepare(double ratio, {String title = 'PAUSA', String hint = 'Dois polegares para voltar', bool faceToFace = true}) => _weave(ratio, title, hint, faceToFace);
+  static void prepare(double ratio, {String title = 'PAUSA', String hint = Rotulo.retomar, bool faceToFace = true}) => _weave(ratio, title, hint, faceToFace);
 
   static ui.Image _weave(double ratio, String title, String hint, bool faceToFace) =>
       Bakery.get(('cloth', title, hint, faceToFace), _bounds, math.min(1.1, ratio), (c) => _paintCloth(c, title, hint, faceToFace));

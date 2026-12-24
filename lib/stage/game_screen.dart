@@ -385,7 +385,15 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
                 animation: stage,
                 builder: (context, child) {
                   final s = stage.shake;
-                  return Transform.translate(offset: s.offset * k, child: Transform.rotate(angle: s.angle, child: child));
+                  return Transform.translate(
+                    offset: s.offset * k,
+                    child: Transform.rotate(
+                      angle: s.angle,
+                      // Brass and paper burn out in the flash of a shot: for that
+                      // moment there is nothing but light.
+                      child: Opacity(opacity: 1 - ((stage.gun.flash - .3) / .45).clamp(0, 1), child: child),
+                    ),
+                  );
                 },
                 child: RepaintBoundary(
                   child: FittedBox(

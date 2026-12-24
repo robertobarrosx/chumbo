@@ -31,13 +31,17 @@ class NarratorCaption extends StatelessWidget {
   /// stays where it lies, and the next one comes up where it belongs.
   final double distance;
 
+  /// Another place that is free right now, if there is one. A strip that is
+  /// already there stays: paper only moves when something needs its place.
+  final double? also;
+
   /// False when people sit side by side: nothing is turned around, and one
   /// strip is enough.
   final bool faceToFace;
 
   /// Skips the burning (reduced motion).
   final bool instant;
-  const NarratorCaption({super.key, required this.text, this.line, this.seat, this.distance = 214, this.faceToFace = true, this.instant = false});
+  const NarratorCaption({super.key, required this.text, this.line, this.seat, this.distance = 214, this.also, this.faceToFace = true, this.instant = false});
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -51,7 +55,7 @@ class NarratorCaption extends StatelessWidget {
           height: 200,
           child: RotatedBox(
             quarterTurns: s == 1 && faceToFace ? 2 : 0,
-            child: Center(child: _Voice(this, talks: talks, away: s == 1 && !faceToFace ? -distance : distance)),
+            child: Center(child: _Voice(this, talks: talks, sign: s == 1 && !faceToFace ? -1 : 1)),
           ),
         );
         return Stack(
@@ -70,8 +74,8 @@ class NarratorCaption extends StatelessWidget {
 class _Voice extends StatefulWidget {
   final NarratorCaption says;
   final bool talks;
-  final double away;
-  const _Voice(this.says, {required this.talks, required this.away});
+  final int sign;
+  const _Voice(this.says, {required this.talks, required this.sign});
 
   @override
   State<_Voice> createState() => _VoiceState();
@@ -81,9 +85,19 @@ class _VoiceState extends State<_Voice> {
   /// The last utterance that was written here.
   Object? _written;
 
+  /// The one that lies here now, and how far from the middle.
+  Object? _lying;
+  double _far = 0;
+
   @override
   Widget build(BuildContext context) {
     final w = widget.says, text = w.text, line = w.line;
+    if (text == null) {
+      _lying = null;
+    } else {
+      if (line == null || line != _lying || _far != w.also) _far = w.distance;
+      _lying = line;
+    }
     return HudSlot(
       place: (shown, piece) => TweenAnimationBuilder<double>(
         key: shown.key,
@@ -97,7 +111,7 @@ class _VoiceState extends State<_Voice> {
           ? null
           : _Slip(
               key: ValueKey((line, text)),
-              away: widget.away,
+              away: _far * widget.sign,
               child: CaptionStrip(text: text, instant: w.instant || line != null && line == _written, talks: widget.talks, onBegin: () => _written = line),
             ),
     );

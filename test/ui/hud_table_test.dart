@@ -80,6 +80,22 @@ void main() {
     ],
   ), 1300));
 
+  testWidgets('table: the count in sight', (t) => scene(t, 'table_6', TableScene(
+    mine: [
+      const SpentShells(5),
+      put(strip, const SeatPlate(name: 'Brasa', mood: SeatMood.active, state: 'Sua vez')),
+      put(MoonPads.origin, moons(left: rival, right: self)),
+      put(PeekPad.origin, PeekPad(known: const [(1, Shell.blank)], open: false, onHold: (_) {})),
+      put(CountTag.origin, const CountTag(live: 3, total: 5, coin: true)),
+    ],
+    rival: [
+      const SpentShells(4, right: true),
+      put(strip, const SeatPlate(name: 'Cinza', mood: SeatMood.waiting, state: 'Vez de Brasa')),
+      put(PeekPad.origin, PeekPad(known: const [(1, Shell.live)], open: false, leftHanded: true, onHold: (_) {})),
+      put(CountTag.originLeftHanded, const CountTag(live: null, total: 5, leftHanded: true)),
+    ],
+  )));
+
   testWidgets('table: card and marks', (t) => scene(t, 'table_5', TableScene(
     mine: [
       put(strip, const SeatPlate(name: 'Brasa', mood: SeatMood.active, state: 'Sua vez')),

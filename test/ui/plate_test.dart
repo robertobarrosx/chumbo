@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'kit.dart';
+import 'type_kit.dart' show orders;
 
 /// What the name plate says, one thing at a time and clear of the metalwork.
 void main() {
@@ -28,12 +29,12 @@ void main() {
     await plate(tester, 'À mesa');
     expect(said(tester).$1, {'À mesa'});
     expect(said(tester).$2, 1, reason: 'the first one is simply there');
-    await plate(tester, Rotulo.suaVez, Dica.soltem.texto);
+    await plate(tester, Rotulo.suaVez, Dica.soltou.texto);
     var turned = 0;
     for (var t = 10; t <= 300; t += 10) {
       await tester.pump(const Duration(milliseconds: 10));
       final (texts, solid) = said(tester);
-      expect(texts, anyOf(equals({'À mesa'}), equals({Rotulo.suaVez, Dica.soltem.texto})), reason: 'at $t ms');
+      expect(texts, anyOf(equals({'À mesa'}), equals({Rotulo.suaVez, Dica.soltou.texto})), reason: 'at $t ms');
       if (texts.contains('À mesa')) {
         expect(turned, 0);
         expect(t, lessThanOrEqualTo(100));
@@ -70,10 +71,7 @@ void main() {
 
   testWidgets('no order touches the divider or the screw', (tester) async {
     await prepare(tester, physical: SeatPlate.size, dpr: 1);
-    for (final order in [
-      Rotulo.fazAtirar, Rotulo.fazSoAtirar, Rotulo.fazEsperar, Rotulo.fazCarregar, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar, Rotulo.fazAguardar, Rotulo.fazLance, Rotulo.fazPuxar, Rotulo.fazContar, //
-      for (final d in Dica.values) d.texto,
-    ]) {
+    for (final order in orders) {
       await plate(tester, Rotulo.vezDe('Maximilian'), order);
       await settle(tester, 300);
       for (final e in find.byType(WorkedText).evaluate()) {

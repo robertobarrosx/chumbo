@@ -29,8 +29,8 @@ abstract final class Limite {
   /// Fala da Mesa e frase do golpe final, já com os nomes no lugar.
   static const fala = 64;
 
-  /// Fala no meio de Palitinho, Corda e Venda, com os nomes: dá para ler em
-  /// segundo e meio.
+  /// Fala que divide a tela com outra coisa, com os nomes: Palitinho, Corda, Venda,
+  /// a carta da lei e o saque que ninguém solta. Dá para ler num relance.
   static const falaCena = 30;
 
   static const itemNome = 12, itemEfeito = 60, itemSabor = 60;

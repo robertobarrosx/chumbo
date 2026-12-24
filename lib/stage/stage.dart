@@ -112,6 +112,23 @@ class Stage extends ChangeNotifier {
   double trauma = 0, zoom = 1, zoomTo = 1;
   Offset pan = Offset.zero, panTo = Offset.zero;
 
+  // A knock on the table: a wave that runs out from where the knuckles fell.
+  Offset knockAt = tableCenter;
+  double _knockedAt = -9, knockForce = 0;
+  double get knockAge => time - _knockedAt;
+
+  void knock(Offset at, double force) {
+    knockAt = at;
+    knockForce = force;
+    _knockedAt = time;
+  }
+
+  /// How high something loose at [p] jumps as the wave goes by, 0..1.
+  double hop(Offset p) {
+    final d = (p - knockAt).distance, t = (knockAge - d / 2600) / .19;
+    return t <= 0 || t >= 1 ? 0 : sin(t * pi) * knockForce / (1 + d / 900);
+  }
+
   double get lampNow => lamp * _buzz;
 
   /// How well lit the edge of the table is on [side], 0..1: the brass and the
@@ -208,6 +225,7 @@ class Stage extends ChangeNotifier {
     for (final side in candles) {
       for (final c in side) {
         c.wind += -c.wind * min(1, dt * 2.6);
+        c.flinch = max(0, c.flinch - dt * 2.8);
         if (shiver[c.player] > 0) c.wind += (noise1(time * 13 + c.index * 7, 51) - .5) * shiver[c.player] * dt * 26;
         if (c.smoke > 0) c.smoke = max(0, c.smoke - dt / 3.4);
       }
