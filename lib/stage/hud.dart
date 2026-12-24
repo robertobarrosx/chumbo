@@ -15,6 +15,7 @@ import '../ui/hud/bet.dart';
 import '../ui/hud/blind_cloth.dart';
 import '../ui/hud/bluff.dart';
 import '../ui/hud/caption.dart';
+import '../ui/hud/card_fuse.dart';
 import '../ui/hud/front_panel.dart';
 import '../ui/hud/item_card.dart';
 import '../ui/hud/law_card.dart';
@@ -32,8 +33,10 @@ import '../ui/hud/thumb_mark.dart';
 import '../ui/hud/wager.dart';
 import '../ui/letters/gift_card.dart';
 import '../ui/letters/letter_sheet.dart';
+import '../ui/letters/owners_plate.dart' show OwnersArrival;
 import '../ui/letters/stake_sheet.dart';
 import '../ui/motion.dart' show Arrival, Entrance, HudSlot;
+import 'choreography.dart';
 import 'clock_duel.dart';
 import 'director.dart';
 import 'eyes_shut.dart';
@@ -71,6 +74,7 @@ class Hud extends StatelessWidget {
               _Contest(d.stage),
               for (final side in const [1, 0]) _turned(side, _Shout(d, side)),
               _Middle(d),
+              if (d.plating case final text?) Positioned.fill(child: _Plating(d, text)),
             ],
           ),
         ),
@@ -214,7 +218,10 @@ class _LitState extends State<_Lit> {
     // The bill of the winner shines; the other has to be readable all the same,
     // and so does what people read before there are candles.
     final floor = switch (widget.d.ending) {
-      null => widget.d.letter != null || widget.d.staking != null ? .86 : widget.floor,
+      null when widget.d.letter != null || widget.d.staking != null => .86,
+      // Whoever has just lost it all still wants to know if it was the truth.
+      null when widget.d.verdict != null => .6,
+      null => widget.floor,
       // Both read the same one, and lost it together.
       MatchSummary(house: HouseBill(won: false)) => .8,
       _ => widget.d.wins(widget.d.personAt(widget.side), widget.d.ending!.winner) ? 1.0 : .62,
@@ -233,6 +240,23 @@ class _LitState extends State<_Lit> {
       child: widget.child,
     );
   }
+}
+
+/// The plate of the owners on its way to the ring, in the light it will have
+/// there.
+class _Plating extends StatelessWidget {
+  final Director d;
+  final String text;
+  const _Plating(this.d, this.text);
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: d.stage,
+      child: OwnersArrival(text: text, onLand: d.show.plateLands),
+      builder: (context, child) => CoreSpace(pixelRatio: CoreSpace.ratioOf(context), light: StagePainter(d.stage).ringLight(0), child: child!),
+    ),
+  );
 }
 
 /// What lies in the middle of the table, for both people.
@@ -400,11 +424,12 @@ abstract class _Side extends StatelessWidget {
         at != midMark &&
         !(d.wordAside && d.word != null && !asked) &&
         !(d.phase == Phase.bid && d.bidPlaque != null && !asked);
-    // The other place is the far row of the tray, where it is empty. A law is
-    // the one thing read over whatever lies there: its card has the middle, and
-    // nobody is choosing.
+    // The other place is the far row of the tray, where it is empty, or with the
+    // round over and all of it about to be swept away. A law is the one thing
+    // read over whatever lies there: its card has the middle, and nobody is
+    // choosing.
     final far = [for (var i = Match.slots ~/ 2; i < Match.slots; i++) m.items[p][i] ?? d.stage.items[side][i]];
-    final bare = m.mode == GameMode.wager ? d.stage.slips[side].length <= 4 : far.nonNulls.isEmpty;
+    final bare = d.roundWinner != null || (m.mode == GameMode.wager ? d.stage.slips[side].length <= 4 : far.nonNulls.isEmpty);
     return [
       // A bid that has just been slammed in the middle leaves it less room.
       if (leather) d.bidPlaque != null && d.pullsLeft == null ? 264 : 214,
@@ -469,7 +494,7 @@ class _Seat extends _Side {
           for (final (k, truth) in d.verdicts[p].indexed)
             _at(
               'verdict$k',
-              slotPos(0, Bluff.cells[k]) + Offset(-VerdictTag.size.width / 2, 36),
+              slotPos(0, Bluff.cells[k]) + Bluff.tagged - VerdictTag.size.center(Offset.zero),
               VerdictTag.size,
               Entrance(
                 key: ValueKey((k, truth)),
@@ -765,8 +790,8 @@ class _Seat extends _Side {
     final b = d.blind;
     if (b == null || !asked || b.state == BlindState.over) return null;
     final text = switch (b.state) {
-      BlindState.shut => b.dark ? Rotulo.segureEcubra : Rotulo.tirouDedo,
-      _ => Rotulo.espereFechar,
+      BlindState.shut => b.dark ? Rotulo.segureEcubra : Rotulo.tirouDedo(d.names[1 - p]),
+      _ => Rotulo.espereFechar(d.names[1 - p]),
     };
     return QuestionCard(text, key: ValueKey(text), heading: Item.blindfold.texto.nome.toUpperCase());
   }
@@ -775,17 +800,27 @@ class _Seat extends _Side {
 
   Widget _card((int, int) card) {
     final it = m.items[card.$1][card.$2]!, t = it.texto;
-    return ItemCard(
+    return Stack(
       key: ValueKey(card),
-      name: t.nome,
-      effect: d.setup.byLuck ? t.efeitoNaSorte : t.efeito,
-      flavour: t.sabor,
-      useLabel: d.phase == Phase.take ? Rotulo.levar : Rotulo.usar,
-      blockedReason: d.whyNot(p, card),
-      onUse: d.useCard,
-      onClose: () => d.closeCard(p),
+      clipBehavior: Clip.none,
+      children: [
+        ItemCard(
+          name: t.nome,
+          effect: d.setup.byLuck ? t.efeitoNaSorte : t.efeito,
+          flavour: t.sabor,
+          useLabel: d.phase == Phase.take ? Rotulo.levar : Rotulo.usar,
+          blockedReason: d.whyNot(p, card),
+          onUse: d.useCard,
+          onClose: () => d.closeCard(p),
+        ),
+        // The card lies over the last seconds of the ring: whoever reads has
+        // them round what they are reading.
+        if (asked) Positioned.fill(child: CardFuse(clock: d.stage, sight: _fuse)),
+      ],
     );
   }
+
+  FuseSight _fuse() => (left: d.stage.cord, on: d.stage.cordOn, alarm: d.stage.alarm, time: d.stage.time);
 }
 
 /// What is said over the rope and the hands: the order to pull, and the cloth
@@ -945,6 +980,8 @@ class _Plate extends _Side {
     if (d.draw case final it?) return _drawing(it);
     if (asked && d.armedPad != null) return Rotulo.fazConfirmar;
     if (d.seats[p].nudges > 0) return Rotulo.fazSegurar;
+    // Somebody lit a fuse under them: the paper told the other side.
+    if (asked && d.claiming) return Rotulo.cobraram;
     if (!asked && d.canAccuse) return Rotulo.fazAcusar;
     if (!asked && d.canClaim) return d.setup.tapToArm ? Rotulo.fazCobrarToque : Rotulo.fazCobrar;
     if (d.guided && d.seats[p].card != null && d.phase != Phase.take) return Rotulo.fazGuardar;
@@ -1028,14 +1065,18 @@ class _Plate extends _Side {
         (true, true, true) => Rotulo.fazGirarToque,
         (true, false, true) => Rotulo.fazSoGirarToque,
       },
-      Phase.turn => Rotulo.fazEsperar,
+      Phase.turn => _idle,
       Phase.word => asked ? const [Rotulo.fazVer, Rotulo.fazTrocar, Rotulo.fazDizer][d.loaderStep] : Rotulo.fazVigiar,
       Phase.answer => asked ? (d.question == null ? Rotulo.fazDecidir : Rotulo.fazPerguntar) : Rotulo.fazResponder,
-      Phase.bid => asked ? Rotulo.fazLance : Rotulo.fazEsperar,
+      Phase.bid => asked ? Rotulo.fazLance : _idle,
       Phase.pull => asked ? Rotulo.fazPuxar : Rotulo.fazContar,
       _ => null,
     };
   }
+
+  /// What there is to do in somebody else's turn: another thing every time, and
+  /// in the end nothing. Against the house nobody at the table is a rival.
+  String? get _idle => m.mode == GameMode.house ? Rotulo.fazEsperar : Rotulo.esperas.elementAtOrNull(d.seats[p].waits - 1);
 
   String get _state {
     if (d.reactions?[p] case final ms?) return '${(ms / 1000).toStringAsFixed(3).replaceAll('.', ',')} s';

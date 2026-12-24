@@ -5,16 +5,20 @@ import 'package:flutter/widgets.dart';
 
 import '../../content/itens.dart';
 import '../../content/rotulos.dart';
+import '../../game/letters.dart';
 import '../../game/rules.dart';
 import '../bakery.dart';
 import '../core_space.dart';
 import '../deck.dart';
 import '../grit.dart';
 import '../hold.dart' show PadTone;
+import '../hud/front_panel.dart';
 import '../hud/item_card.dart';
 import '../hud/moon_pads.dart';
+import '../hud/thumb_mark.dart' show fingerprint;
 import '../icons.dart';
 import '../lettering.dart';
+import '../letters/envelope.dart' show LetterArt, drawLetterSeal;
 import '../mode_emblems.dart';
 import '../motion.dart';
 import '../ornaments.dart';
@@ -30,7 +34,11 @@ class HowToScreen extends StatefulWidget {
 
   /// Renders of the items, 1:1; initials stand in for them when null.
   final ui.Image Function(Item item)? sprite;
-  const HowToScreen({super.key, required this.onBack, this.sprite});
+
+  /// `Ledger.gifts`: the letters add two items to the index, which then takes two
+  /// sheets, and a plate about the table of the house.
+  final Set<Gift> gifts;
+  const HowToScreen({super.key, required this.onBack, this.sprite, this.gifts = const {}});
 
   @override
   State<HowToScreen> createState() => _HowToScreenState();
@@ -41,10 +49,29 @@ class _HowToScreenState extends State<HowToScreen> {
 
   void _go(int i) => setState(() => _at = i);
 
+  List<Cartao> get _plates => [...comoJogar, if (widget.gifts.contains(Gift.house)) comoJogarNaCasa];
+
+  /// The items there are, as many to a sheet as can be read.
+  List<List<Item>> get _sheets {
+    final all = [for (final i in Item.values) if (_gift[i] == null || widget.gifts.contains(_gift[i])) i];
+    if (all.length <= 9) return [all];
+    final half = (all.length / 2).ceil();
+    return [all.sublist(0, half), all.sublist(half)];
+  }
+
+  static const _gift = {Item.saint: Gift.saint, Item.watch: Gift.watch};
+
+  Widget _card(int i) {
+    final plates = _plates, sheets = _sheets;
+    if (i < plates.length) return _Page(i, plates[i], widget.sprite);
+    final at = i - plates.length;
+    return _Index(sheets, at, widget.sprite);
+  }
+
   @override
   Widget build(BuildContext context) => CoreFit(
     builder: (context, core) {
-      final top = core.safe.top + 30, under = top + ScreenHead.height + 26, belt = core.height - core.safe.bottom - 40 - 60 * core.tall - Belt.height, count = comoJogar.length + 1;
+      final top = core.safe.top + 30, under = top + ScreenHead.height + 26, belt = core.height - core.safe.bottom - 40 - 60 * core.tall - Belt.height, count = _plates.length + _sheets.length;
       final h = math.min(1420.0, belt - 44 - under), at = under + (belt - 44 - under - h) * .5;
       return Stack(
         children: [
@@ -56,7 +83,7 @@ class _HowToScreenState extends State<HowToScreen> {
             height: h,
             child: Entrance(
               distance: 260,
-              child: Deck(count: count, index: _at, card: Size(760, h), onIndex: _go, builder: (context, i) => i < comoJogar.length ? _Page(i, widget.sprite) : _Index(widget.sprite)),
+              child: Deck(count: count, index: _at, card: Size(760, h), onIndex: _go, builder: (context, i) => _card(i)),
             ),
           ),
           Positioned(
@@ -95,12 +122,12 @@ void _sheet(Canvas c, Size s, int seed, {bool fans = true}) {
 
 class _Page extends StatelessWidget {
   final int i;
+  final Cartao card;
   final ui.Image Function(Item item)? sprite;
-  const _Page(this.i, this.sprite);
+  const _Page(this.i, this.card, this.sprite);
 
   @override
   Widget build(BuildContext context) {
-    final card = comoJogar[i];
     return Semantics(
       label: '${card.titulo}. ${card.corpo}',
       excludeSemantics: true,
@@ -219,7 +246,66 @@ class _Page extends StatelessWidget {
           paintGlyph(c, Glyph.candleOut, Rect.fromCenter(center: at.translate(x, 104), width: k, height: k), Craft.letterpress);
         }
         paintGlyph(c, Glyph.candle, Rect.fromCenter(center: at.translate(0, 28), width: 330, height: 330), Craft.letterpress, color: Tone.redInk);
+      case 6:
+        _question(c, at.dx, cut);
     }
+  }
+
+  /// The question of the house, a column for each person. The eye over a shell is
+  /// of whoever sits at the other one. On the third lamp, the thumb of who has the
+  /// blank is still there.
+  void _question(Canvas c, double x, double cut) {
+    const step = 165.0;
+    // A shell stands between the eye and the head, touching neither.
+    final eyes = 118.0, busts = cut - 388, roof = eyes + 40, head = busts - 60, high = math.min(180.0, head - roof - 26);
+    for (final (side, ink, live) in const [(-1.0, Tone.ink, true), (1.0, Tone.redInk, false)]) {
+      final own = x + side * step, other = x - side * step;
+      // From the person to the eye that is theirs.
+      final from = Offset(own - side * 58, busts - 30), to = Offset(other + side * 62, eyes + 30), way = to - from, dots = Path();
+      for (var d = 0.0; d <= way.distance; d += 21) {
+        dots.addOval(Rect.fromCircle(center: from + way / way.distance * d, radius: 4.6));
+      }
+      _print(c, dots.getBounds(), (cv, p) => cv.drawPath(dots, p), ink: ink, size: 30);
+      paintGlyph(c, Glyph.eye, Rect.fromCenter(center: Offset(other, eyes), width: 116, height: 116), Craft.letterpress, color: ink);
+      final bust = _bust(Offset(own, busts));
+      _print(c, bust.getBounds(), (cv, p) => cv.drawPath(bust, p), ink: ink);
+      paintShell(c, Rect.fromCenter(center: Offset(own, (roof + head) / 2), width: high * .42, height: high), live: live);
+
+      final thumb = Offset(own, cut - 150), edge = Path()..addOval(Rect.fromCenter(center: thumb, width: 80, height: 98)), ridges = fingerprint(47).shift(thumb);
+      Paint line(Paint p, double w) => Paint.from(p)..style = PaintingStyle.stroke..strokeCap = StrokeCap.round..strokeWidth = w;
+      _print(c, edge.getBounds(), (cv, p) => live ? cv.drawPath(edge, line(p, 3)) : cv.drawPath(ridges, line(p, 3)), ink: ink, size: 30);
+      c.save();
+      c.translate(own, cut - 58);
+      c.scale(.5);
+      c.translate(-FrontPlate.size.width / 2, -FrontPlate.size.height / 2);
+      FrontPlate.paint(c, inFront: !live, text: live ? Rotulo.ficou : Rotulo.entrou);
+      c.restore();
+    }
+    c.save();
+    c.translate(x, cut - 264);
+    c.scale(1.12);
+    c.translate(-BeatMarks.size.width / 2, -BeatMarks.size.height / 2);
+    BeatMarks.paint(c, beat: 3);
+    c.restore();
+  }
+
+  /// Head and shoulders in a coat, cut out of black paper like the portraits of
+  /// old: 128 by 120.
+  Path _bust(Offset at) {
+    // The neck ends in the open collar; the coat has its lapels turned over.
+    var p = Path()..addOval(Rect.fromCenter(center: at.translate(0, -30), width: 45, height: 58));
+    p = pathOp(PathOperation.union, p, Path()..addPolygon([for (final (x, y) in const [(-13.0, -14.0), (13.0, -14.0), (14.0, 14.0), (0.0, 34.0), (-14.0, 14.0)]) at.translate(x, y)], true));
+    for (final s in const [-1.0, 1.0]) {
+      p = pathOp(PathOperation.union, p, Path()..addOval(Rect.fromCenter(center: at.translate(s * 23, -27), width: 9, height: 16)));
+      final coat = Path()
+        ..moveTo(at.dx + s * 18, at.dy + 7)
+        ..cubicTo(at.dx + s * 30, at.dy + 18, at.dx + s * 61, at.dy + 16, at.dx + s * 64, at.dy + 60)
+        ..lineTo(at.dx + s * 2, at.dy + 60)
+        ..lineTo(at.dx + s * 2, at.dy + 42)
+        ..close();
+      p = pathOp(PathOperation.union, p, coat);
+    }
+    return p;
   }
 
   void _items(Canvas c, List<Item> items, Offset at, double size, double step) {
@@ -296,31 +382,49 @@ void _item(Canvas c, Item item, ui.Image Function(Item item)? sprite, Rect r) {
   draw(r, Paint());
 }
 
-/// Everything that can fall on a tray, with what it does.
+/// What can fall on a tray, with what it does.
 class _Index extends StatelessWidget {
+  /// What goes on each sheet, and which one this is.
+  final List<List<Item>> sheets;
+  final int sheet;
   final ui.Image Function(Item item)? sprite;
-  const _Index(this.sprite);
+  const _Index(this.sheets, this.sheet, this.sprite);
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: [for (final i in Item.values) '${i.texto.nome}: ${i.texto.efeito}'].join(' '),
+    label: [for (final i in sheets[sheet]) '${i.texto.nome}: ${i.texto.efeito}'].join(' '),
     child: Baked(
-      bakeKey: ('howto-items', sprite != null),
+      bakeKey: ('howto-items', sheet, [for (final i in sheets.expand((s) => s)) i.name].join(), sprite != null, LetterArt.seal != null),
       bleed: const EdgeInsets.fromLTRB(56, 28, 56, 84),
       paint: (c, s) {
-        _sheet(c, s, 9, fans: false);
-        final title = Label(Rotulo.osNoveItens, Face.title(92), maxWidth: 600);
+        _sheet(c, s, 9 + sheet, fans: false);
+        final items = sheets[sheet], all = [for (final s in sheets) ...s], roomy = sheets.length > 1;
+        final title = Label(Rotulo.osItens(all.length), Face.title(92), maxWidth: 600);
         title.paint(c, title.centredOn(Offset(s.width / 2, 106)), Craft.letterpress, color: Tone.redInk);
-        const top = 172.0, left = 186.0;
-        final row = (s.height - top - 62) / Item.values.length, icon = math.min(row + 8, 132.0);
-        for (final (k, item) in Item.values.indexed) {
+        if (roomy) {
+          final page = Label(Rotulo.deTantas(sheet + 1, sheets.length), Face.body(36, weight: 640, italic: true)), y = 178.0, gap = page.width / 2 + 24;
+          page.paint(c, page.centredOn(Offset(s.width / 2, y)), Craft.letterpress);
+          for (final side in const [-1, 1]) {
+            final rule = rulePath(Offset(s.width / 2 + side * (gap + 90), y), 180);
+            work(c, rule.getBounds(), (cv, p) => cv.drawPath(rule, p), Craft.letterpress, size: 30);
+          }
+        }
+        // Fewer to a sheet, and everything is bigger.
+        final top = roomy ? 214.0 : 172.0;
+        const left = 186.0, wide = 520.0;
+        final row = (s.height - top - 58) / items.length, icon = math.min(row + (roomy ? -14 : 8), roomy ? 138.0 : 132.0), big = roomy ? 58.0 : 47.0;
+        // One size for all of them, on every sheet: that of the longest.
+        final body = all.map((i) => Label(i.texto.efeito, Face.body(roomy ? 39 : 34.5, weight: 640, height: 1.08), maxWidth: wide, maxLines: 2).cap).reduce(math.min);
+        for (final (k, item) in items.indexed) {
           final y = top + row * (k + .5), t = item.texto;
           _item(c, item, sprite, Rect.fromCenter(center: Offset(112, y), width: icon, height: icon));
-          final name = Label(t.nome, Face.title(47), maxWidth: 480), what = Label(t.efeito, Face.body(34.5, weight: 640, height: 1.08), maxWidth: 520, maxHeight: 76, maxLines: 2);
-          final high = name.cap * .74 + 9 + what.height, from = y - high / 2;
+          final name = Label(t.nome, Face.title(big), maxWidth: wide - 70), what = Label(t.efeito, Face.body(body, weight: 640, height: 1.08), maxWidth: wide, maxLines: 2);
+          final high = name.cap * .74 + (roomy ? 14 : 9) + what.height, from = y - high / 2;
           name.paint(c, Offset(left, from + name.cap * .37 - name.capMiddle), Craft.letterpress);
-          what.paint(c, Offset(left, from + name.cap * .74 + 9), Craft.letterpress, color: Tone.inkSoft);
-          if (k > 0) c.drawLine(Offset(left, y - row / 2), Offset(left + 520, y - row / 2), Paint()..strokeWidth = 1.6..color = const Color(0x40241209));
+          what.paint(c, Offset(left, from + high - what.height), Craft.letterpress, color: Tone.inkSoft);
+          // It came in a letter.
+          if (_HowToScreenState._gift.containsKey(item)) drawLetterSeal(c, Offset(left + name.width + 44, from + name.cap * .37), 27, LetterArt.seal);
+          if (k > 0) c.drawLine(Offset(left, y - row / 2), Offset(left + wide, y - row / 2), Paint()..strokeWidth = 1.6..color = const Color(0x40241209));
         }
       },
     ),

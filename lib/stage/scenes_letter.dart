@@ -72,6 +72,18 @@ extension LetterScenes on Choreography {
     await s.run(.4, (v) => open.frame = min(7, (v * 8).floor()));
   }
 
+  /// Brass meets brass, on both sides of the ring at once.
+  void plateLands() {
+    hap.lock();
+    s
+      ..trauma = max(s.trauma, .36)
+      ..knock(tableCenter, .9)
+      ..kickLamp(const Offset(-40, 70));
+    for (final side in const [0, 1]) {
+      s.puff(seat(side, const Offset(500, 1560)), size: 460, life: 1.3, density: .16);
+    }
+  }
+
   /// The light dies on one table and comes back on another.
   Future<void> tableTurns(Mood mood) async {
     await s.wait(.35);

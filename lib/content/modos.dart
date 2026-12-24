@@ -59,7 +59,7 @@ const textosModo = <GameMode, TextoModo>{
     'Sem sorte nenhuma. Quem carrega dá a palavra, e pode mentir. Quem está na frente decide se acredita.',
     [
       'Carregue em segredo. Dê a sua palavra.',
-      'Rival encara ou devolve.',
+      'Quem ouviu encara ou devolve.',
       'Devolver vazio custa uma vela. Calar também.',
     ],
     duracao: '3 a 5 min',

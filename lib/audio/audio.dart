@@ -8,6 +8,10 @@ import 'package:flutter_soloud/flutter_soloud.dart';
 /// Where people are, as far as the music is concerned.
 enum _Scene { silence, menu, table }
 
+/// The last candle, step by step: the music of the table plays on to its
+/// barline, the room is bare, and a mouth organ is alone in it.
+enum _Vigil { no, leaving, bare, alone }
+
 /// Every sound of the game. Never throws: without a working audio device the
 /// game simply stays silent, and a sound that is late comes in when it arrives.
 class GameAudio {
@@ -25,7 +29,7 @@ class GameAudio {
     'pen_write', 'pen_sign', 'gift', 'saint_up', 'saint_burn', 'saint_fall',
     'use_watch', 'watch_go', 'watch_tick', 'watch_run', 'watch_stop',
     'house_breath', 'house_beat_1', 'house_beat_2', 'house_beat_3', 'house_open', 'blue_row', 'blue_lit', 'blue_out', 'cup_break',
-    'pair_win', 'house_win',
+    'pair_win', 'house_win', 'shot_last', 'breath_last', 'match_last',
   ];
 
   /// Several recordings of the same thing, so nobody hears the same bang twice
@@ -41,6 +45,7 @@ class GameAudio {
     'shell_insert': ['shell_insert', 'shell_insert_2', 'shell_insert_3'],
     'knock': ['knock_1', 'knock_2', 'knock_3'],
     'rope_tug': ['rope_tug_1', 'rope_tug_2', 'rope_tug_3'],
+    'rope_slip': ['rope_slip', 'rope_slip_2', 'rope_slip_3'],
     'watch_tick': ['watch_tick', 'watch_tick_2', 'watch_tick_3'],
   };
 
@@ -91,7 +96,7 @@ class GameAudio {
     }
     _ready = true;
     await Future.wait([
-      for (final n in {...effects, for (final t in takes.values) ...t, ...loops, ..._parts}) _load(n),
+      for (final n in {...effects, for (final t in takes.values) ...t, ...loops, ..._own}) _load(n),
     ]);
   }
 
@@ -129,6 +134,7 @@ class GameAudio {
   /// come out identical; [skip] leaves out its first seconds.
   SoundHandle? play(String name, {double vol = 1, double pan = 0, double rate = 1, double jitter = .03, double skip = 0}) {
     final take = _take(name), s = _src[take];
+    if (name == 'match_last') _answered();
     if (!_ready || !_sound || s == null) return null;
     try {
       final h = _so.play(s, volume: vol * (_trim[take] ?? 1), pan: pan.clamp(-1, 1).toDouble(), paused: skip > 0);
@@ -231,10 +237,19 @@ class GameAudio {
     if (_mode case final m?) ...['music_${m}_a', 'music_${m}_b', 'music_${m}_t'],
   ];
 
+  /// Everything only this table plays. The house has no last candle.
+  List<String> get _own => [..._parts, if (_mode != null && _mode != 'house') 'music_last'];
+
   /// How loud each loop should be right now, the [beds] apart. One that is not
   /// here has no business playing.
   Map<String, double> get _levels {
-    if (_still && _scene == _Scene.table) return {for (final n in _parts) n: 0, 'amb_room': .3};
+    if (_scene == _Scene.table && (_still || _vigil == _Vigil.bare || _vigil == _Vigil.alone)) {
+      return {
+        for (final n in _parts) n: 0,
+        if (_vigil == _Vigil.alone) 'music_last': _still ? 0 : (_hushed ? .12 : .45),
+        'amb_room': _still ? .3 : (_hushed ? .35 : .7),
+      };
+    }
     final base = _hushed ? .10 : .46 * (1 - _tension * .35);
     return switch (_scene) {
       _Scene.silence => const {},
@@ -252,7 +267,7 @@ class GameAudio {
   /// whichever is missing and stopping whichever is over.
   void _mix(double seconds) {
     final want = _levels, parts = _parts;
-    for (final n in const ['music_menu', 'amb_room']) {
+    for (final n in const ['music_menu', 'amb_room', 'music_last']) {
       if (want.containsKey(n)) _wake([n]);
     }
     // The three parts start together or not at all.
@@ -283,6 +298,7 @@ class GameAudio {
 
   void menuMusic() {
     _scene = _Scene.menu;
+    _noVigil();
     _conductor?.cancel();
     _conductor = null;
     _guard(() => _mix(2));
@@ -293,6 +309,7 @@ class GameAudio {
     _scene = _Scene.table;
     _tension = 0;
     _hushed = _still = false;
+    _noVigil();
     prepare(mode);
     _guard(() => _mix(1.5));
   }
@@ -302,12 +319,12 @@ class GameAudio {
   void prepare(String mode) {
     _mode = mode;
     _guard(() {
-      final parts = _parts;
-      for (final n in _src.keys.where((n) => n.startsWith('music') && !loops.contains(n) && !parts.contains(n)).toList()) {
+      final own = _own;
+      for (final n in _src.keys.where((n) => n.startsWith('music') && !loops.contains(n) && !own.contains(n)).toList()) {
         _loop.remove(n);
         _so.disposeSource(_src.remove(n)!, fadeOut: const Duration(milliseconds: 600)).ignore();
       }
-      parts.forEach(_load);
+      own.forEach(_load);
     });
   }
 
@@ -385,6 +402,51 @@ class GameAudio {
   }
 
   bool _still = false;
+
+  _Vigil _vigil = _Vigil.no;
+  Timer? _next;
+
+  /// One candle on each side. The music of the table leaves at its barline, or
+  /// fades if that is too far away; for a second there is only the room; and then
+  /// `music_last`, alone and deaf to [tension], until somebody gets a candle back
+  /// or the match is over.
+  void finale(bool on) {
+    if (on == (_vigil != _Vigil.no)) return;
+    // What answers it rings out before the table plays again.
+    if (!on) return _go(_Vigil.no, 3, after: _answer.isRunning ? 8 - _answer.elapsedMilliseconds / 1000 : 0);
+    var left = 0.0;
+    _guard(() => left = beatIn(bars[_mode] ?? 3.5));
+    final near = left < 1.5, out = near ? .15 : 1.2;
+    _vigil = _Vigil.leaving;
+    _go(_Vigil.bare, out, after: near ? left - out : 0, then: () => _go(_Vigil.alone, .1, after: out + 1));
+  }
+
+  void _go(_Vigil to, double seconds, {double after = 0, void Function()? then}) {
+    void now() {
+      _vigil = to;
+      _guard(() => _mix(seconds));
+      then?.call();
+    }
+
+    _next?.cancel();
+    after > 0 && _ready ? _next = Timer(_d(after), now) : now();
+  }
+
+  /// Since `match_last`: it answers what the mouth organ asked, and nobody asks
+  /// again.
+  final _answer = Stopwatch();
+  void _answered() {
+    _answer
+      ..reset()
+      ..start();
+    if (_vigil != _Vigil.no) _go(_Vigil.bare, .3);
+  }
+
+  void _noVigil() {
+    _next?.cancel();
+    _answer.stop();
+    _vigil = _Vigil.no;
+  }
 
   /// Blast deafness: everything but the gun goes under water, then clears.
   void deafen() => _guard(() {

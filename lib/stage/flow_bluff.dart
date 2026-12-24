@@ -24,8 +24,10 @@ mixin Bluff on Turns {
   int get loaderStep => !seats[asked].looked ? 0 : (swaps == 0 && _known < 3.5 ? 1 : 2);
 
   /// Cells of a tray where past shells lie; the first one belongs to the saw.
-  static const cells = [1, 2, 3];
-  List<Offset> _cells(int side) => [for (final i in cells) slotPos(side, i)];
+  /// The shell in the upper half of the cell and what it was worth in the lower
+  /// one: words on paper have the other row to themselves.
+  static const cells = [1, 2, 3], filed = Offset(0, -36), tagged = Offset(0, 33);
+  List<Offset> _cells(int side) => [for (final i in cells) seat(side, slotPos(0, i) + filed)];
 
   Future<void> bluffRound() async {
     await show.dealItems([[(0, Item.saw)], [(0, Item.saw)]]);
@@ -43,6 +45,7 @@ mixin Bluff on Turns {
     _loading = _known = 0;
     swaps = 0;
     _mood2();
+    await mindFinale();
     if (start.sawedByHouse) {
       say(Fala.calmaria, hold: 1.8);
       await show.houseCut();
@@ -57,7 +60,7 @@ mixin Bluff on Turns {
     if (word is! Say) {
       final r = match.bluffMute();
       speak(voice.troca(match, r) ?? voice.dizer(Fala.silencio, vez: loader), hold: 2.2);
-      await show.silence(sideOf(loader), r.damage);
+      r.killed && _hangs(loader) ? await show.lastBreath(sideOf(loader)) : await show.silence(sideOf(loader), r.damage);
       if (stage.gun.sawed) show.mend();
       return;
     }
@@ -87,17 +90,18 @@ mixin Bluff on Turns {
     final forced = m is! Answer, face = forced || m.face;
     if (forced) await show.whip(sideOf(receiver));
     set(() => this.word = null);
+    final fate = decides(face ? receiver : loader);
     final r = match.bluffAnswer(face: face, forced: forced), shot = r.shot!;
     final target = sideOf(shot.target);
     if (shot.shell == Shell.live) {
-      await show.fireLive(target, heavy: shot.wasSawed, damage: r.damage, killed: r.killed);
+      await show.fireLive(target, heavy: shot.wasSawed, damage: r.damage, killed: r.killed, fate: fate, last: _ends(shot));
     } else {
-      await show.fireBlank(target);
-      if (r.byFear) await show.fear(sideOf(receiver), r.damage);
+      await show.fireBlank(target, fate: fate);
+      if (r.byFear) r.killed && _hangs(receiver) ? await show.lastBreath(sideOf(receiver)) : await show.fear(sideOf(receiver), r.damage);
     }
     // The shell comes out face up, whoever is left to read it.
     if (r.killed) {
-      stage.fill = 1;
+      stage.fill = _vigil ? .6 : 1;
       show.lampTo(t: .5, k: .8);
     }
     await show.present(r.secret);

@@ -13,6 +13,7 @@ import 'stage.dart';
 
 part 'scenes_clock.dart';
 part 'scenes_duo.dart';
+part 'scenes_finale.dart';
 part 'scenes_house.dart';
 part 'scenes_items.dart';
 part 'scenes_letter.dart';
@@ -39,6 +40,13 @@ class Choreography {
 
   /// Where the gun goes back to when nobody is aiming.
   double rest = 0;
+
+  /// What the night gives back once there is no lamp in it.
+  static const nightFill = .5;
+  double get _fill => s.vigil > 0 ? nightFill : 1;
+
+  /// Flames on their way out with the last shot.
+  final _torn = <CandleActor>{};
 
   double _pan(Offset p) => ((p.dx - 500) / 900).clamp(-.6, .6);
 
@@ -279,13 +287,14 @@ class Choreography {
         }
       }
       if (v > .12 + beats * .34 && beats < 3) {
-        audio.play('heartbeat', vol: .7 + .15 * beats, rate: 1 + beats * .08, jitter: 0);
+        // It has to leave room above it: the shot cannot get any louder.
+        audio.play('heartbeat', vol: .42 + .09 * beats, rate: 1 + beats * .08, jitter: 0);
         hap.heartbeat(beats / 2);
         beats++;
       }
       if (v > .02 && s.rng.nextDouble() < .5) {
         final a = s.fuseAngle + (1 - v) * pi * (s.rng.nextBool() ? 1 : -1);
-        s.sparks(tableCenter + s.dir(a) * ringRadius, a, 1, spread: 2.5, speed: 260);
+        s.sparks(tableCenter + s.dir(a) * s.cordRadius, a, 1, spread: 2.5, speed: 260);
       }
     }, tag: _aim);
   }
@@ -337,17 +346,35 @@ class Choreography {
     await s.wait(.32);
   }
 
-  /// The held breath between the trigger and the answer.
-  Future<void> _breath() async {
+  /// The held breath between the trigger and the answer. When a live shell would
+  /// end the match, whatever it is, it is a longer one, with the flames down and
+  /// nothing at all to be heard.
+  Future<void> _breath([bool fate = false]) async {
     audio.stop(_riser, fade: .03);
     s.fuse = 1;
-    await s.wait(.10 + s.rng.nextDouble() * .38);
+    if (!fate) return s.wait(.10 + s.rng.nextDouble() * .38);
+    audio.still(true, within: .06);
+    s.run(.35, (v) => s.cower = .75 * v, tag: _hush);
+    await s.wait(.55 + s.rng.nextDouble() * .5);
+  }
+
+  static const _hush = 'hush';
+
+  void _breathe() {
+    if (s.cower == 0) return;
+    s.stop(_hush);
+    audio.still(false, within: 1.6);
+    final c = s.cower;
+    s.run(.4, (v) => s.cower = c * (1 - v), tag: _hush);
   }
 
   /// [keepCut]: the barrel stays sawn after this shot. [saint]: one of those got
-  /// it in the place of the candles.
-  Future<void> fireLive(int target, {required bool heavy, required int damage, required bool killed, bool keepCut = false, bool breath = true, bool saint = false}) async {
-    if (breath) await _breath();
+  /// it in the place of the candles. [fate]: it may end the match, and [last]: it
+  /// does.
+  Future<void> fireLive(int target, {required bool heavy, required int damage, required bool killed, bool keepCut = false, bool breath = true, bool saint = false, bool fate = false, bool last = false}) async {
+    if (breath) await _breath(fate);
+    s.stop(_hush);
+    if (last) return fireLast(target, damage: damage);
     final g = s.gun, aim = aimAngle(target);
     s.stop(_lamp);
     s.stop('shade');
@@ -376,16 +403,17 @@ class Choreography {
     await s.wait(.30);
     await (saint ? saintBurns(target) : loseCandles(target, damage));
     if (killed) return;
-    s.fill = 1;
+    s.fill = _fill;
     lampOn(t: 1);
     audio.hush(false);
+    _breathe();
     await s.wait(.5);
     if (g.sawed && !keepCut) mend();
   }
 
   /// [snap]: the short version, for many triggers in a row.
-  Future<void> fireBlank(int target, {bool keepCut = false, bool snap = false, double pitch = 1, bool saint = false}) async {
-    await _breath();
+  Future<void> fireBlank(int target, {bool keepCut = false, bool snap = false, double pitch = 1, bool saint = false, bool fate = false}) async {
+    await _breath(fate);
     audio.play('click_empty', vol: 1.1, jitter: .02, rate: pitch);
     hap.dryClick();
     final f = s.focus;
@@ -398,6 +426,7 @@ class Choreography {
     lampTo(t: .5);
     s.run(.4, (v) => s.focus = f * (1 - v));
     audio.hush(false);
+    _breathe();
     if (saint) s.wait(.12).then((_) => saintFalls(target));
     await s.wait(snap ? .3 : .55);
     if (s.gun.sawed && !keepCut) mend();
@@ -500,12 +529,12 @@ class Choreography {
   // ------------------------------------------------------------- endings
 
   Future<void> roundOver(int winner, {bool last = false}) async {
-    final loser = 1 - winner, l = s.lamp, f = s.fill;
+    final loser = 1 - winner, l = s.lamp, f = s.fill, alone = s.vigil > 0;
     s.stop('shade');
     s.stop(_lamp);
     s.cordOn = 0;
     s.run(1.3, (v) {
-      s.lamp = _lerp(l, .30, v);
+      s.lamp = _lerp(l, alone ? .03 : .30, v);
       s.dark[loser] = max(s.dark[loser], (last ? .86 : .8) * v);
       s.dark[winner] = 0;
       s.fill = _lerp(f, .5, v);
@@ -514,7 +543,7 @@ class Choreography {
       s.run(1.4, (v) => c.power = 1 + sin(v * pi) * .55);
     }
     await s.wait(last ? .5 : .9);
-    audio.play(last ? 'match_win' : 'round_win', vol: .8, jitter: 0);
+    audio.play(alone ? 'match_last' : (last ? 'match_win' : 'round_win'), vol: .8, jitter: 0);
     hap.win();
   }
 
@@ -575,12 +604,13 @@ class Choreography {
   /// The lamp leans over whoever won. The other side keeps enough light to read
   /// by, once the eyes get used to it.
   void afterglow(int loser) {
-    final d = s.dark[loser], l = s.lamp, f = s.fill;
+    final d = s.dark[loser], l = s.lamp, f = s.fill, tall = s.vigil;
     s.stop('shade');
     s.run(1.2, (v) {
       s.dark[loser] = _lerp(d, .58, v);
       s.lamp = _lerp(l, .8, v);
       s.fill = _lerp(f, .8, v);
+      s.vigil = tall * (1 - v);
     }, tag: 'shade');
     s.embers(seat(1 - loser, const Offset(500, 1900)), 60, 420);
   }

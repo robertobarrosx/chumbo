@@ -38,6 +38,11 @@ class Sticks {
   }
 }
 
+/// Taps a second that somebody tries for, along a tug.
+typedef Hand = double Function(double t);
+Hand steady(double rate) =>
+    (_) => rate;
+
 class Tug {
   final RopeTug r;
   final int hz;
@@ -72,17 +77,26 @@ class Tug {
     r.up(_id);
   }
 
-  /// Both tap at these rates, by a clock of their own.
-  void fight(double user, double rival, int seed) {
+  /// Seconds since the go.
+  double get clock => (now - _go).inMicroseconds / 1e6;
+  Duration _go = Duration.zero;
+
+  /// Both tap like this, person 0 first, each by a clock of their own.
+  void fight(Hand a, Hand b, int seed) {
     go();
-    final rates = [user, rival], start = now, hands = [Random(seed), Random(seed + 1)];
-    final next = [for (final p in [0, 1]) rates[p] == 0 ? 99.0 : hands[p].nextDouble() / rates[p] + .15];
+    _go = now;
+    final hands = [a, b], rngs = [Random(seed), Random(seed + 1)];
+    final next = [for (final p in [0, 1]) rngs[p].nextDouble() / max(1, hands[p](0)) + .15];
     while (r.state == RopeState.pull) {
-      final t = (now - start).inMicroseconds / 1e6 + 1 / hz;
       for (final p in [0, 1]) {
-        while (next[p] <= t) {
-          tap(p, start + Duration(microseconds: (next[p] * 1e6).round()));
-          next[p] += (.75 + hands[p].nextDouble() * .5) / rates[p];
+        while (next[p] <= clock + 1 / hz) {
+          final rate = hands[p](next[p]);
+          if (rate <= 0) {
+            next[p] += .02;
+            continue;
+          }
+          tap(p, _go + Duration(microseconds: (next[p] * 1e6).round()));
+          next[p] += (.75 + rngs[p].nextDouble() * .5) / rate;
         }
       }
       frame();
@@ -91,7 +105,7 @@ class Tug {
 }
 
 /// Shares of tugs won by the user, by the rival, and broken.
-(double, double, double) shares(double user, double rival, {int n = 1500}) {
+(double, double, double) shares(Hand user, Hand rival, {int n = 1500}) {
   final w = [0, 0, 0];
   for (var i = 0; i < n; i++) {
     final t = Tug(i)..fight(user, rival, 7000 + i);
@@ -240,32 +254,122 @@ void main() {
 
     test('the same tug at 60 and at 120 Hz', () {
       for (var i = 0; i < 40; i++) {
-        final a = Tug(i)..fight(5.5, 5, i), b = Tug(i, hz: 120)..fight(5.5, 5, i);
-        expect(a.r.winner, b.r.winner, reason: 'seed $i');
-        expect(a.r.x, closeTo(b.r.x, .02), reason: 'seed $i');
+        final a = Tug(i)..fight(steady(5.5), steady(5), i), b = Tug(i, hz: 120)..fight(steady(5.5), steady(5), i);
+        // A tap may fall into the next step, and that is all the difference.
+        const least = RopeTug.kick * RopeTug.step * 1.2;
+        expect(a.r.x, closeTo(b.r.x, least), reason: 'seed $i');
+        expect(a.r.strands, 3);
+        if (a.r.x.abs() > least + RopeTug.level) expect(a.r.winner, b.r.winner, reason: 'seed $i');
       }
     });
 
-    test('equal people: a small edge for whoever brought the rope', () {
-      final (user, rival, broke) = shares(5.5, 5.5);
-      expect(user, inInclusiveRange(.50, .60));
-      expect(rival, inInclusiveRange(.36, .46));
-      expect(broke, inInclusiveRange(.01, .07));
+    test('equal hands: a fight for the middle, with a small edge for whoever brought the rope', () {
+      for (final r in const [4.0, 5.5, 7.0]) {
+        final (user, rival, broke) = shares(steady(r), steady(r));
+        expect(user, inInclusiveRange(.47, .56), reason: '$r a second');
+        expect(rival, inInclusiveRange(.41, .50), reason: '$r a second');
+        expect(broke, inInclusiveRange(.01, .06), reason: '$r a second');
+      }
+      var crossed = 0, late = 0;
+      for (var i = 0; i < 600; i++) {
+        final t = Tug(i);
+        double? last;
+        t.r.onCross = () => last = t.clock;
+        t.fight(steady(5.5), steady(5.5), 7000 + i);
+        if (last == null) continue;
+        crossed++;
+        if (t.clock - last! < .8) late++;
+      }
+      expect(crossed / 600, greaterThan(.88));
+      expect(late / 600, greaterThan(.6));
     });
 
-    test('hammering is not enough', () {
-      expect(shares(13, 5).$1, lessThanOrEqualTo(.70));
-      expect(shares(6, 3).$1, lessThanOrEqualTo(.78));
-      expect(shares(5.5, 0).$1, greaterThan(.90));
+    test('the faster hand has it, on either side, and is never quite sure', () {
+      expect(shares(steady(6), steady(4)).$1, inInclusiveRange(.84, .92));
+      expect(shares(steady(4), steady(6)).$2, inInclusiveRange(.78, .88));
+      expect(shares(steady(5.5), steady(4.5)).$1, inInclusiveRange(.64, .74));
+      expect(shares(steady(4.5), steady(5.5)).$2, inInclusiveRange(.57, .68));
+      expect(shares(steady(6), steady(3)).$1, greaterThan(.95));
+      expect(shares(steady(3), steady(6)).$2, greaterThan(.93));
+      expect(shares(steady(5.5), steady(0)).$1, greaterThan(.98));
+    });
+
+    test('two fingers are worth one that keeps the rhythm', () {
+      expect(shares(steady(13), steady(5.5)).$1, closeTo(shares(steady(6.5), steady(5.5)).$1, .04));
+    });
+
+    test('nobody gains by lagging behind on purpose, or by saving strength', () {
+      const at = RopeTug.strandsAt;
+      Hand pausing(double back) =>
+          (t) => at.any((e) => t > e - .3 && t < e + back) ? 0 : 5.5;
+      final even = shares(steady(5.5), steady(5.5)).$1;
+      expect(shares(pausing(0), steady(5.5)).$1, lessThan(even - .08));
+      expect(shares(pausing(.15), steady(5.5)).$1, lessThan(even - .2));
+      final all = shares(steady(5.5), steady(6.5)).$2;
+      expect(shares(steady(5.5), (t) => t < 2.2 ? 0 : 6.5).$2, lessThan(all - .05));
+      expect(shares(steady(5.5), (t) => 7 - t).$2, lessThan(.38), reason: 'tired hands');
     });
 
     test('the edge follows whoever used it', () {
       var w = 0;
-      for (var i = 0; i < 1200; i++) {
-        final t = Tug(i, user: 1)..fight(5.5, 5.5, 7000 + i);
+      for (var i = 0; i < 1500; i++) {
+        final t = Tug(i, user: 1)..fight(steady(5.5), steady(5.5), 7000 + i);
         if (t.r.winner == 1) w++;
       }
-      expect(w / 1200, inInclusiveRange(.50, .60));
+      expect(w / 1500, inInclusiveRange(.47, .56));
+    });
+
+    test('three strands give way: the knot jumps in sight, blind to who is ahead', () {
+      for (var i = 0; i < 60; i++) {
+        final seen = <List<double>>[];
+        for (final (a, b) in const [(6.0, 0.0), (0.0, 6.0), (5.0, 5.0)]) {
+          final t = Tug(i), places = [RopeTug.edge], order = <int>[];
+          double? last;
+          t.r.onSlip = (n, by) {
+            order.add(n);
+            last = t.clock;
+            places.add(t.r.place);
+            // Where it says the gun will go is where it goes, hands aside.
+            expect(t.r.x + by, inInclusiveRange(-1.6, 1.6));
+          };
+          t.fight(steady(a), steady(b), i);
+          expect(order, [1, 2, 3]);
+          expect(t.clock, inInclusiveRange(2.86, 3.76));
+          expect(t.clock - last!, inInclusiveRange(.27, .94), reason: 'time to answer the last one');
+          for (var k = 1; k < places.length; k++) {
+            expect((places[k] - places[k - 1]).abs(), greaterThanOrEqualTo(RopeTug.least));
+            expect(places[k], inInclusiveRange(RopeTug.edge - RopeTug.reach, RopeTug.edge + RopeTug.reach));
+          }
+          seen.add(places);
+        }
+        expect(seen[1], seen[0]);
+        expect(seen[2], seen[0]);
+        // And the same with nobody listening.
+        expect((Tug(i)..fight(steady(5), steady(5), i)).r.place, seen[0].last);
+      }
+    });
+
+    test('left alone, the gun follows the knot and stays there', () {
+      final t = Tug(5);
+      double? place, aim;
+      t.r.onSlip = (n, by) {
+        if (n > 1) return;
+        place = t.r.place;
+        aim = t.r.x + by;
+      };
+      t.go();
+      while (place == null) {
+        t.frame();
+      }
+      // It gets there within a quarter of a second, and swings a little past.
+      var most = 0.0;
+      final from = t.r.x, way = (aim! - from).sign;
+      for (var i = 0; i < 24; i++) {
+        t.frame();
+        most = max(most, (t.r.x - from) * way);
+        if (i == 15) expect((t.r.x - aim!).abs(), lessThan((aim! - from).abs() * .35));
+      }
+      expect(most, greaterThan((aim! - from).abs() * .9));
     });
 
     test('touches before the go move nothing, and past the reserve neither', () {
@@ -281,18 +385,6 @@ void main() {
       }
       t.frame();
       expect(hits, [true, true, false, false]);
-    });
-
-    test('strands give way in sight, and it lasts from 2.6 to 3.8 s', () {
-      for (var i = 0; i < 30; i++) {
-        final t = Tug(i), seen = <int>[];
-        t.r.onStrand = seen.add;
-        t.go();
-        final from = t.now;
-        t.until(RopeState.done);
-        expect(seen, [1, 2, 3]);
-        expect((t.now - from).inMilliseconds, inInclusiveRange(2590, 3830));
-      }
     });
 
     test('a system cancel starts it over, and the second time the gun spins', () {

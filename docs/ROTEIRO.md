@@ -21,7 +21,7 @@ A Mesa. Madeira velha nos fundos de um bar sem letreiro, que foi confessionário
 4. **Ditado, só torcido.** "Quem vê cara não vê cartucho." Um por baralho, dois no máximo.
 5. **Ironiza o que a pessoa fez, nunca quem ela é.** Nada de insulto, nada sexual, nada de grupo nenhum.
 6. **Não explica, não consola, não comemora.** Regra é serviço de placa, dica e cartão.
-7. **Neutra em gênero:** nome, "você", "rival", "quem". "Ele" e "ela" só para coisas: o cano, a vela, a escopeta.
+7. **Neutra em gênero:** nome, "você", "quem", "o outro lado". "Rival" anda sem artigo, e por isso só serve de cartaz ou de botão: no meio da frase, tropeça. "Ele" e "ela" só para coisas: o cano, a vela, a escopeta.
 8. **Pontuação de madeira:** ponto e, às vezes, interrogação. Sem exclamação, reticências ou travessão. O único grito do jogo é o JÁ! da Corda, e é ordem de tela, não fala. Depois de "quem", sem vírgula antes do verbo: "Quem cala paga."
 
 ## Com quem fala
@@ -63,7 +63,8 @@ A carta da lei, as marcas do saque e o envelope também disputam os olhos com a 
 ## A placa e a dica
 
 - **A placa do nome diz o que fazer agora**, o tempo todo: duas linhas de vinte letras, sem ponto final. De um passo para o outro, muda só o que mudou: "Solte no clarão", "Solte agora".
-- **A dica diz o que ninguém adivinha.** Até oito palavras, uma única vez.
+- **A dica diz o que ninguém adivinha.** Até oito palavras, uma única vez. Quando trata de alguém, usa o nome: "Em {nome}, vazio passa a vez."
+- **Quem espera tem uma ideia por espera**, nunca a mesma duas vezes: "Sorria. Estão lendo a sua cara", "Não ajude. Nem com a sobrancelha". Acabaram as ideias, fica só o nome.
 
 ## Léxico
 
@@ -71,7 +72,7 @@ A carta da lei, as marcas do saque e o envelope também disputam os olhos com a 
 |---|---|
 | cheio, vazio, cartucho, carga, cano, clique | bala, festim, munição |
 | vela, pavio, sopro, apagar, ficar no escuro | vida, morrer, matar, sangue, alma |
-| a vez, rival, quem está na sua frente | jogador, oponente, turno |
+| a vez, o outro lado, quem está na sua frente | jogador, oponente, turno |
 | disputa (saque, palitinho, corda), na mão ou na sorte | minijogo, desafio, QTE |
 | a conta, a caderneta, a saideira, a casa, talheres (os itens) | pontos, dano, prêmio |
 | uma rodada, outra | boa sorte, parabéns, bem-vindos, roleta russa |
@@ -90,6 +91,9 @@ Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre feri
 | **Primeira carga** | Fazer contar, e duvidar da conta | "Só um portão tem cachorro." |
 | **Meio** | Plantar rancor | "Fazia tempo que {vez} queria fazer isso." |
 | **Última vela** | Sussurrar: menos falas, mais curtas | "Não soprem." |
+| **O próximo cheio pode fechar a partida** (a lâmpada apaga) | Prometer silêncio, e cumprir | "Quem fala por último não sou eu." |
+| **Alguém bebe, e a lâmpada volta** | Pôr a culpa em outra coisa | "Não fui eu que falei. Foi a cachaça." |
+| **Luz de um lado só** | Dizer o nome de quem venceu, ou soltar o ar | "Há quanto tempo vocês não piscam?" |
 | **Virada** | Acordar | "Viraram a mesa. E a mesa sou eu." |
 | **Fim** | Apresentar a conta, sem crueldade | "Acabou. Podem voltar a se gostar." |
 | **Revanche** | Tentar | "Saideira é a mentira mais velha deste bar." |
@@ -103,7 +107,7 @@ O golpe final e o título são o que vira foto da tela. O título é apelido de 
 - **Olho no Olho:** fofoca e confissão. Fala mais com quem espera do que em qualquer outro modo.
 - **Lei da Casa:** a dona da casa de mau humor, inventando regra.
 - **Duvido:** leiloeira. Conta os cliques, e a cada um fala mais baixo.
-- **A Casa Joga:** agora ela é a adversária, e por isso perde a pose. Na primeira fileira desdenha: "Levaram uma. Eu tenho outras." Na segunda se atrapalha: "Foi o vento. Digam que foi o vento." Na última chama negocia: "Proponho empate." Não comenta a carga nem ajuda, porque está jogando.
+- **A Casa Joga:** agora ela é a adversária, e por isso perde a pose. Na primeira fileira desdenha: "Levaram uma. Eu tenho outras." Na segunda se atrapalha: "Foi o vento. Digam que foi o vento." Na última chama negocia: "Proponho empate." Quando alguém da dupla leva um cheio da própria mão, agradece: "Que gentileza, {vez}. Não precisava." Não comenta a carga nem ajuda, porque está jogando.
 
 Nessa mesa o cochicho tem uma regra a mais: **fala da outra pessoa, nunca do cartucho.** Cada pessoa vê um segredo, e o papel se lê dos dois lados. No fim há uma conta só, igual para os dois, e um apelido só, da dupla: não diz quanto ela acertou, diz como jogou.
 
@@ -116,6 +120,8 @@ O que a partida vale é tarefa de casa, leve, possível no mesmo dia e boa de co
 - No máximo uma fala por acontecimento. Se dois caem juntos, vence o maior `peso`. Silêncio também é fala.
 - `Dito.tempo` é o tempo que a frase precisa ficar na tela. Tirar antes é cortar a piada antes do fim.
 - Com alguém na última vela, os comentários de até 32 caracteres saem primeiro. Os momentos fortes não encolhem.
+- Quando o próximo cheio pode fechar a partida, a lâmpada apaga, a Mesa diz uma linha só e se cala até o fim. O silêncio é dela: quem joga pode falar à vontade, então a linha nunca manda ninguém calar.
+- Se uma vela reacende, a lâmpada volta, e a Mesa volta a falar com uma desculpa: a promessa era para o escuro. A última vela pode ir e vir na mesma rodada, então nenhuma dessas linhas conta as vezes nem jura que é a última.
 - Cada momento é um baralho: nada volta antes de as outras linhas saírem, nem de uma revanche para a outra.
 
 ## Escrever uma linha nova

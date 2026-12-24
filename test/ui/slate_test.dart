@@ -1,3 +1,4 @@
+import 'package:chumbo/content/rotulos.dart';
 import 'package:chumbo/ui/bakery.dart';
 import 'package:chumbo/ui/hud/slate.dart';
 import 'package:chumbo/ui/lettering.dart';
@@ -95,6 +96,25 @@ void main() {
       for (final r in spots) {
         expect(shot.contrast(r, pale: true), greaterThan(4.5), reason: '${slate.left} ${slate.line} $r');
       }
+    }
+  });
+
+  testWidgets('a result fills the slate, and the worse one is not only red', (tester) async {
+    await prepare(tester);
+    final under = const Rect.fromLTRB(100, 386, 820, 414).shift(SlateBoard.origin);
+    for (final (ms, pays) in const [(6410, true), (7080, false), (7000, false), (12370, true), (120, true)]) {
+      await table(tester, SlateBoard(key: UniqueKey(), number: Rotulo.segundos(ms), line: Rotulo.errouPor(ms), warning: pays), dpr: 1.22);
+      await settle(tester, 1500);
+      final shot = await pixels(tester);
+      // The tail of the comma ends well above the line under it.
+      expect(shot.brightest(Rect.fromLTRB(60, 293, 860, 306).shift(SlateBoard.origin)), lessThan(150), reason: '$ms');
+      for (final r in const [Rect.fromLTRB(60, 60, 860, 250), Rect.fromLTRB(120, 312, 800, 366)]) {
+        expect(shot.contrast(r.shift(SlateBoard.origin), pale: true), greaterThan(4.5), reason: '$ms $r');
+      }
+      // Whoever does not tell red from white sees two strokes under it.
+      expect(shot.brightest(under), pays ? greaterThan(200) : lessThan(170), reason: '$ms');
+      expect(find.semantics.byLabel('${Rotulo.segundos(ms)}. ${Rotulo.errouPor(ms)}'), findsOne);
+      if (ms == 6410 || ms == 7000) await snap(tester, 'v7_slate_$ms');
     }
   });
 

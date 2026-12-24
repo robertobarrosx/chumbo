@@ -14,6 +14,7 @@ import '../ui/hud/seat_plate.dart';
 import '../ui/hud/shell_count.dart';
 import '../ui/hud/slate.dart';
 import '../ui/hud/thumb_mark.dart';
+import '../ui/letters/owners_plate.dart' show OwnersPlate;
 import 'hud.dart' show Choices;
 import 'layout.dart';
 
@@ -27,8 +28,11 @@ class Prebake extends StatefulWidget {
   /// The count stays in sight, on the side that suits each person.
   final bool count;
   final List<bool> leftHanded;
+
+  /// What the plate on the ring says, if there is one.
+  final String? plate;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, this.count = false, this.leftHanded = const [false, false], required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.count = false, this.leftHanded = const [false, false], this.plate, required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -78,6 +82,7 @@ class _PrebakeState extends State<Prebake> {
         if (widget.count)
           for (final lefty in widget.leftHanded.toSet()) _ahead((ratio) => CountTag.prepare(ratio, leftHanded: lefty)),
       ],
+      if (widget.plate case final text?) _ahead((ratio) => OwnersPlate.image(text, ratio)),
       if (m.laws)
         for (final law in Law.values) (const Offset(0, 1122), LawSeal.size, LawSeal(emblem: law.index, nome: law.texto.nome, onTap: none)),
     ];

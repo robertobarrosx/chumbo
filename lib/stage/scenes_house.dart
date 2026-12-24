@@ -136,6 +136,7 @@ extension HouseScenes on Choreography {
             final a = from + pi * v;
             fire
               ..pos = tableCenter + s.dir(a) * ringRadius
+              ..angle = a + pi / 2
               ..power = 1.25 * min(1, sin(v * pi) * 3)
               ..wind = -.8 * sin(v * pi);
             if (s.rng.nextDouble() < .5) s.coldSparks(fire.pos, a - pi / 2, 1, speed: 200);
@@ -206,9 +207,9 @@ extension HouseScenes on Choreography {
 
   /// The barrel swings from one person to the other, [x] seconds from the first
   /// beat: wider each time, and on the third it points at nobody. [way] is where
-  /// it goes first.
+  /// it goes first. It never gets as far as the window of either.
   void houseSways(double x, int way) {
-    final reach = x < 0 ? .13 * Curves.easeIn.transform((x / 3 + 1).clamp(0, 1)) : (x < 1 ? .5 : .62);
+    final reach = x < 0 ? .13 * Curves.easeIn.transform((x / 3 + 1).clamp(0, 1)) : (x < 1 ? .28 : .4);
     s.gun.angle = rest + (x > 2 ? 0 : way * reach * sin(pi * x));
   }
 
@@ -405,8 +406,9 @@ extension HouseScenes on Choreography {
 
   // ------------------------------------------------------------- the end
 
-  /// For both people at once. Beaten, the house goes dark, and then the lamp
-  /// comes back over the two of them. If not, its flames are all that is left.
+  /// For both people at once. Beaten, the house gets up in the dark, and the lamp
+  /// comes back over the table they had before it came. If not, it keeps their
+  /// candles, and they burn for it.
   Future<void> houseOver(bool won) async {
     s
       ..stop('shade')
@@ -425,6 +427,9 @@ extension HouseScenes on Choreography {
       lampOff(t: .2);
       s.run(.3, (v) => s.fill = _lerp(f, .2, v));
       await s.wait(.55);
+      s
+        ..mood = Mood.classic
+        ..cups.clear();
       audio.play('pair_win', jitter: 0);
       hap.win();
       for (final side in s.candles) {
@@ -447,11 +452,32 @@ extension HouseScenes on Choreography {
       lampTo(t: 1, k: .3);
       s.run(1, (v) => s.fill = _lerp(f, .8, v));
       _flare(1.1, 1.8);
+      _keeps();
     }
     _even(won ? 0 : .3, t: .8);
     _gunDown();
     await _putAway();
     await s.wait(.7);
+  }
+
+  /// One after the other, every candle there is catches the fire of the house.
+  Future<void> _keeps() async {
+    await s.wait(.5);
+    for (final k in [for (final side in s.candles) ...side]) {
+      final turn = seatAngle(k.player), fire = CupActor(_wick(k), k.index * .37 + k.player * .5, angle: turn, bare: true);
+      s.cups.add(fire);
+      audio.play('blue_lit', vol: .5, pan: _pan(fire.pos), jitter: .06);
+      hap.tap();
+      s
+        ..coldSparks(fire.pos, turn - pi / 2, 7, spread: 2.4, speed: 260)
+        ..run(.5, (v) => fire.power = v < .35 ? v / .35 * 1.7 : 1.7 - .7 * (v - .35) / .65, tag: fire);
+      await s.wait(.11);
+    }
+  }
+
+  Offset _wick(CandleActor k) {
+    final m = s.assets.candle('candle_${'abc'[k.variant]}');
+    return k.base + _rot(Offset((m.wick.dx - m.base.dx) * 96, (m.wick.dy - m.base.dy) * 160), seatAngle(k.player));
   }
 
   void _gunDown() {

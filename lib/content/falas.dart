@@ -176,8 +176,25 @@ enum Fala {
   /// `{alvo}` acabou de ficar com uma vela só.
   ultimaVela(Olhar.ambos, 3),
 
-  /// As duas pessoas com uma vela só.
+  /// As duas pessoas com uma vela só, e ainda há rodada pela frente. Na que decide a
+  /// partida, é [finale].
   ultimaVelaDosDois(Olhar.ambos, 3),
+
+  /// A última vela da partida ([Match.finale]): o próximo cheio pode fechar a conta. A
+  /// lâmpada acabou de morrer, e a Mesa avisa que vai se calar. É uma linha só: depois
+  /// dela, nem uma palavra até [finaleFim] ou [finaleAdiado]. `{'caso': 'volta'}` se já
+  /// tinha prometido nesta rodada.
+  finale(Olhar.ambos, 3),
+
+  /// Uma vela reacendeu, e a lâmpada voltou. A promessa era para o escuro, então a Mesa
+  /// volta a falar, como quem foi interrompida. `{vez}` é quem bebeu; `{'caso': 'lei'}`
+  /// quando ninguém bebeu, e foi a própria casa que pagou.
+  finaleAdiado(Olhar.ambos, 3),
+
+  /// As primeiras palavras depois daquele silêncio, ainda no escuro, com luz de um lado
+  /// só. `{vez}` é quem venceu. `{'caso': 'calou'}` se quem carregava deixou o pavio
+  /// acabar sem dar a palavra: aí não houve tiro, e é preciso dizer o que faltou.
+  finaleFim(Olhar.ambos, 3),
 
   /// Quem estava para perder passou à frente.
   virada(Olhar.ambos, 3),
@@ -441,8 +458,9 @@ enum Fala {
   /// `{vez}` atirou em si e era vazio: a vez continua.
   casaSorte(Olhar.ambos, 2),
 
-  /// `{vez}` atirou em si e era cheio.
-  casaAjuda(Olhar.ambos, 3),
+  /// `{vez}` atirou em si e era cheio. A Mesa agradece, com toda a educação: é vela que
+  /// ela não vai precisar apagar.
+  casaAgradece(Olhar.ambos, 3),
 
   /// `{vez}` usou um item: `{'item': 'saw'}`.
   casaItem(Olhar.ambos, 2),

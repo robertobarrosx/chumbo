@@ -50,10 +50,12 @@ Path fanPath(double r, {int blades = 6}) {
     ..close();
 }
 
-/// [fanPath] in the four corners of [r].
-Path cornerFans(Rect r, double size) {
+/// [fanPath] in the four corners of [r], or in all but the lower right one when
+/// something else lies on the [last].
+Path cornerFans(Rect r, double size, {bool last = true}) {
   final out = Path()..fillType = PathFillType.evenOdd, fan = fanPath(size);
   for (final (i, at) in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft].indexed) {
+    if (i == 2 && !last) continue;
     out.addPath(fan.transform((Matrix4.translationValues(at.dx, at.dy, 0)..rotateZ(i * math.pi / 2)).storage), Offset.zero);
   }
   return out;

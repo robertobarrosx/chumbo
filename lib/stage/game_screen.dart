@@ -71,6 +71,9 @@ class GameScreen extends StatefulWidget {
   /// with no ritual before it.
   final List<Item> tray;
 
+  /// For rehearsals too: the round that decides, with so many candles each.
+  final List<int>? brink;
+
   /// What the letters opened so far bring to a match, and the one that waits in
   /// the drawer when people sit down or ask for a rematch.
   final Set<Gift> Function()? gifts;
@@ -78,6 +81,11 @@ class GameScreen extends StatefulWidget {
 
   /// Both have read a letter: it will not come again.
   final void Function(Gift gift)? onLetter;
+
+  /// What the plate on the ring says once this bar has owners, and whether it
+  /// was there already when people sat down.
+  final String? Function()? plate;
+  final bool plated;
 
   /// A law with every load of the plain tables.
   final bool lawful;
@@ -111,10 +119,13 @@ class GameScreen extends StatefulWidget {
     this.seed,
     this.skip = 0,
     this.tray = const [],
+    this.brink,
     this.lite = false,
     this.gifts,
     this.letter,
     this.onLetter,
+    this.plate,
+    this.plated = false,
     this.lawful = false,
     this.stakes,
     this.owed,
@@ -145,6 +156,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   void initState() {
     super.initState();
     if (widget.capsule case (final who, final n)?) show.setCapsule(who, n - 1);
+    if (widget.plated) stage.plate = widget.plate?.call();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_key);
     _open();
@@ -157,14 +169,14 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   Future<void> _hurry() async {
     const step = 1 / 30;
     var t = 0.0;
-    final clock = director.now;
+    final at = _clock();
     for (; t < widget.skip && mounted; t += step) {
       if (widget.skip.isInfinite && director.phase == Phase.over) {
         bot = null;
         debugPrint('CHUMBO OVER ${t.toStringAsFixed(1)}');
         break;
       }
-      director.now = () => Duration(microseconds: (t * 1e6).round());
+      director.now = () => at + Duration(microseconds: (t * 1e6).round());
       stage.tick(step);
       director.tick(step);
       if (!stage.paused) bot?.tick(step);
@@ -172,8 +184,14 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
         await null;
       }
     }
-    director.now = clock;
+    // A contest may be half way through: its clock goes on from where it was.
+    _ahead = at + Duration(microseconds: (t * 1e6).round()) - (_clock() - _ahead);
+    director.now = _clock;
   }
+
+  /// How far a demo that skipped a part is ahead of the clock of the fingers.
+  Duration _ahead = Duration.zero;
+  Duration _clock() => SchedulerBinding.instance.currentSystemFrameTimeStamp + _ahead;
 
   void _open({int? before, bool flipped = false}) {
     final sealed = widget.letter?.call(), chosen = _mode;
@@ -202,14 +220,22 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       hints: widget.hints,
       tally: _tally,
     )
+      ..now = _clock
       ..onHint = widget.onHint
       ..onOver = (() => widget.onOver?.call(director))
       ..onLetter = widget.onLetter
+      ..plate = widget.plate
       ..worth = _worth
       ..owed = widget.owed
       ..next = widget.letter
       ..streak = widget.streak
       ..resting = _resting;
+    if (widget.brink != null) {
+      final last = _mode.winsNeeded - 1;
+      director.match
+        ..round = last * 2
+        ..wins.fillRange(0, 2, last);
+    }
     if (widget.demo) bot = Bot(director, rng: _rng);
     _run(director, before, sealed, chosen);
   }
@@ -220,7 +246,8 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
 
   Future<void> _run(Director d, int? before, Gift? sealed, GameMode chosen) async {
     final fresh = sealed == Gift.tab, stakes = before == null || fresh ? widget.stakes?.call(letter: fresh) : null;
-    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty ? null : 0, sealed: sealed, guise: chosen, stakes: stakes);
+    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty && widget.brink == null ? null : 0, sealed: sealed, guise: chosen, stakes: stakes);
+    if (widget.brink case final left?) _burnDown(d, left);
     if (widget.tray.isNotEmpty) _rehearse(d);
     final after = await d.after;
     if (!mounted) return;
@@ -230,6 +257,18 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     if (!mounted) return;
     setState(() => _open(before: d.match.matchWinner, flipped: d.flipped));
     d.dispose();
+  }
+
+  Future<void> _burnDown(Director d, List<int> left) async {
+    while (mounted && !(d.match.maxLives > 0 && stage.litCount(0) == d.match.maxLives && stage.litCount(1) == d.match.maxLives)) {
+      await stage.wait(.05);
+    }
+    // The last of them is still flaring up.
+    await stage.wait(.7);
+    for (final p in const [0, 1]) {
+      d.match.lives[p] = min(left[p], d.match.maxLives);
+      stage.candles[d.sideOf(p)].where((c) => c.index >= left[p]).forEach(stage.snuff);
+    }
   }
 
   Future<void> _rehearse(Director d) async {
@@ -309,7 +348,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       for (final s in [0, 1]) {
         if ((seat(s, c) - marks.at).distance > marks.radius + 26) continue;
         _thumbs[e.pointer] = (s, marks.at);
-        d.paused ? d.pauseThumb(d.personAt(s), true) : d.thumbDown(d.personAt(s), e.timeStamp);
+        d.paused ? d.pauseThumb(d.personAt(s), true) : d.thumbDown(d.personAt(s), e.timeStamp + _ahead);
         return;
       }
     }
@@ -318,7 +357,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       for (final s in [0, 1]) {
         if (!contestField.contains(seat(s, c))) continue;
         _fielders[e.pointer] = s;
-        d.fieldDown(d.personAt(s), e.pointer, seat(s, c), e.timeStamp);
+        d.fieldDown(d.personAt(s), e.pointer, seat(s, c), e.timeStamp + _ahead);
       }
       return;
     }
@@ -376,11 +415,11 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       _hand = null;
       director.handLeft();
     }
-    if (_fielders.remove(e.pointer) != null) director.fieldUp(e.pointer, e.timeStamp, cancelled: cancelled);
+    if (_fielders.remove(e.pointer) != null) director.fieldUp(e.pointer, e.timeStamp + _ahead, cancelled: cancelled);
     final s = _thumbs.remove(e.pointer);
     if (s == null) return;
     final p = director.personAt(s.$1);
-    director.paused ? director.pauseThumb(p, false) : director.thumbUp(p, e.timeStamp, cancelled: cancelled);
+    director.paused ? director.pauseThumb(p, false) : director.thumbUp(p, e.timeStamp + _ahead, cancelled: cancelled);
   }
 
   /// Without multitouch (desktop): A and L are the two thumbs, S and K two
@@ -394,7 +433,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       _ => null,
     };
     if (hand == null || !kIsWeb && !kDebugMode || e is KeyRepeatEvent) return false;
-    final now = SchedulerBinding.instance.currentSystemFrameTimeStamp, down = e is KeyDownEvent, d = director;
+    final now = _clock(), down = e is KeyDownEvent, d = director;
     final (p, fingers) = hand;
     if (d.contest && !d.paused || !down && fingers == 2) {
       for (var i = 0; i < fingers; i++) {
@@ -427,7 +466,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
           child: Stack(
             fit: StackFit.expand,
             children: [
-              RepaintBoundary(child: CustomPaint(painter: StagePainter(stage), size: Size.infinite)),
+              RepaintBoundary(child: CustomPaint(painter: StagePainter(stage, pixels: MediaQuery.devicePixelRatioOf(context)), size: Size.infinite)),
               AnimatedBuilder(
                 animation: stage,
                 builder: (context, child) {

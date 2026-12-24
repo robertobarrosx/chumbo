@@ -9,6 +9,7 @@ import 'package:chumbo/ui/hud/item_card.dart';
 import 'package:chumbo/ui/hud/law_card.dart';
 import 'package:chumbo/ui/hud/question_card.dart';
 import 'package:chumbo/ui/hud/round_banner.dart';
+import 'package:chumbo/ui/hud/rule_strip.dart';
 import 'package:chumbo/ui/hud/slate.dart';
 import 'package:chumbo/ui/hud/shell_count.dart';
 import 'package:chumbo/ui/hud/wager.dart';
@@ -80,10 +81,18 @@ void main() {
     }
     expect(type.under(44).where((t) => !const ['LEIA', 'EM VOZ', 'ALTA'].any(t.endsWith)), isEmpty);
     // The same card tells whoever used the blindfold what to wait for.
-    for (final a in [Rotulo.espereFechar, Rotulo.segureEcubra, Rotulo.tirouDedo]) {
+    for (final a in [Rotulo.espereFechar(longB), Rotulo.segureEcubra, Rotulo.tirouDedo(longB)]) {
       await type.table(tester, QuestionCard.size, QuestionCard(a, heading: Item.blindfold.texto.nome.toUpperCase()), 50);
     }
     expect(type.under(onTable), isEmpty);
+  });
+
+  testWidgets('what has to be learnt, about whoever has the longest name', (tester) async {
+    await prepare(tester);
+    for (final t in {for (final d in Dica.values) ...{d.texto, d.para(longA), d.para(longB)}}) {
+      await type.table(tester, RuleStrip.sizeFor(t), RuleStrip(t), 50);
+    }
+    expect(type.under(toAct), isEmpty);
   });
 
   testWidgets('both games of fingers', (tester) async {

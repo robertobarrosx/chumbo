@@ -94,12 +94,14 @@ void main() {
 
   for (final gift in Gift.values) {
     test('letter ${gift.index + 1} is opened by the bots, and the match that follows ends', () async {
-      final read = <Gift>[], s = Sim(gift == Gift.house ? GameMode.house : GameMode.classic, 11, gifts: {...Gift.values.take(gift.index)});
-      s.stage.mood = Mood.classic;
+      final read = <Gift>[], moods = <Mood>{}, s = Sim(gift == Gift.house ? GameMode.house : GameMode.classic, 11, gifts: {...Gift.values.take(gift.index)});
+      s.stage
+        ..mood = Mood.classic
+        ..addListener(() => moods.add(s.stage.mood));
       s.d.onLetter = read.add;
       await s.play(seed: 11, sealed: gift, guise: GameMode.classic);
       expect(read, [gift]);
-      expect(s.stage.mood, gift == Gift.house ? Mood.house : Mood.classic);
+      expect(moods, {Mood.classic, if (gift == Gift.house) Mood.house});
       if (gift == Gift.laws) expect(s.m.log, isNotEmpty);
     }, timeout: const Timeout(Duration(minutes: 2)));
   }

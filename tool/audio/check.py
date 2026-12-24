@@ -9,15 +9,15 @@ from concurrent.futures import ProcessPoolExecutor
 from dsp import *
 from dsp import _kfilt
 
-GUNS = "shot shot_sawed".split()
+GUNS = "shot shot_sawed shot_last".split()
 DUEL = """click_empty rack_back rack_fwd shell_insert shell_drop shells_reveal gun_lift gun_down aim_swing
 heartbeat tension_riser ear_ring candle_out candle_lit item_pick item_deal use_magnifier use_drink use_pliers use_saw
-use_cuffs use_coin good bad turn_change round_start round_win match_win
+use_cuffs use_coin good bad turn_change round_start round_win match_win match_last breath_last
 peek_open ritual_hold draw_signal spin_ring""".split()
 MODES = """fuse_lit fuse_loop fuse_snap whip bottle_spin shell_swap word_slam stamp fear_blow law_card wax_seal table_creak
 lure chips counter cloth capsule""".split()
 UI = "ui_tap ui_back ui_press ui_tick ui_bolt ui_card ui_burn ui_chain ui_blocked ui_shutter".split()
-ITEMS = """use_sticks sticks_wait sticks_show sticks_win use_rope rope_creak rope_go rope_tug_1 rope_tug_2 rope_tug_3 rope_snap rope_break
+ITEMS = """use_sticks sticks_wait sticks_show sticks_win use_rope rope_creak rope_go rope_tug_1 rope_tug_2 rope_tug_3 rope_slip rope_snap rope_break
 use_blindfold blind_hush blind_open knock_1 knock_2 knock_3""".split()
 LETTERS = """drawer_knock drawer_open drawer_shut wax_tick wax_break paper_open paper_unfold paper_turn pen_write pen_sign gift
 saint_up saint_burn saint_fall""".split()
@@ -26,16 +26,18 @@ use_watch watch_go watch_tick watch_run watch_stop""".split()
 # one music for each table: seconds in one bar (the engine changes parts at a barline) and bars in one lap
 TABLES = dict(classic=(157500, 18), quick=(66150, 40), chaos=(253000, 12), wager=(112000, 28), bluff=(211680, 12), house=(132300, 24))
 MODE_MUSIC = [f"music_{m}_{p}" for m in TABLES for p in "abt"]
-MUSIC = ["music_menu", "amb_room"] + MODE_MUSIC
+MUSIC = ["music_menu", "amb_room", "music_last"] + MODE_MUSIC
 FADER = dict(a=.46, b=.46, t=.60)                                                    # as lib/audio/audio.dart has them, the last one at full tension
 CALM = .35                                                                           # and how much of a and b full tension takes away
+HEARTS = (.42, .51, .60)                                                             # lib/stage/choreography.dart, holdAim: three hearts over a riser at .9
+TRIM = dict(shot_2=.95, shot_3=1.08, shot_sawed_2=.99)                               # and lib/audio/audio.dart again
 LEAD = dict(house=0)                                                                 # samples before the first downbeat, 1200 for the others
 # other takes, and the first one each of them must match in length, peak, loudness and moments
-TAKES = {f"{of}_{k}": of for of, n in dict(shot=3, shot_sawed=2, click_empty=3, rack_back=3, rack_fwd=3, shell_insert=3, heartbeat=2, candle_out=3, watch_tick=3).items()
+TAKES = {f"{of}_{k}": of for of, n in dict(shot=3, shot_sawed=2, click_empty=3, rack_back=3, rack_fwd=3, shell_insert=3, heartbeat=2, candle_out=3, watch_tick=3, rope_slip=3).items()
          for k in range(2, n + 1)}
 SFX = GUNS + DUEL + MODES + UI + ITEMS + LETTERS + HOUSE + list(TAKES)
 LOOPS = set(MUSIC) | {"ritual_hold", "fuse_loop", "sticks_wait", "rope_creak", "blind_hush", "pen_write"}
-SAMPLES = dict(music_menu=2116800, amb_room=882000, pen_write=529200, **{f"music_{m}_{p}": b * n for m, (b, n) in TABLES.items() for p in "abt"}, bottle_spin=88200, fuse_loop=88200,
+SAMPLES = dict(music_menu=2116800, amb_room=882000, music_last=2963520, pen_write=529200, **{f"music_{m}_{p}": b * n for m, (b, n) in TABLES.items() for p in "abt"}, bottle_spin=88200, fuse_loop=88200,
                ritual_hold=88200, sticks_wait=88200, rope_creak=88200, blind_hush=88200,
                use_sticks=35280, sticks_show=77175, sticks_win=35280, use_rope=52920, rope_tug_1=5292, rope_tug_2=5292, rope_tug_3=5292,
                rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435,
@@ -218,6 +220,34 @@ def table(m):
     return m, fail, "; ".join(said)
 
 
+def aim():
+    """The last second before the trigger answers, as the game mixes it, under every blast it may have. The loudest tenth of a second of
+    each, K-weighted: how far the shot stands above everything before it, in dB, worst first."""
+    def get(n):
+        with open(os.path.join(OUT, n + ".ogg"), "rb") as f:
+            ch = f.read(64)[39]
+        return stereo(ffdecode(os.path.join(OUT, n + ".ogg"), ch))                   # ffmpeg would take 3 dB off a mono file it had to spread
+
+    def at_rate(x, q):
+        return np.stack([np.interp(np.arange(int(x.shape[-1] / q)) * q, np.arange(x.shape[-1]), c) for c in x])
+
+    def loudest(x):
+        c = np.concatenate([[0], np.cumsum(_kfilt(x).mean(0) ** 2)])
+        return 10 * np.log10((c[ns(.1):] - c[:-ns(.1)]).max() + 1e-12)
+
+    hold, out = .9, []
+    for h in [k for k in ["heartbeat", *TAKES] if TAKES.get(k, k) == "heartbeat"]:
+        y = np.zeros((2, ns(hold + .1)))
+        add(y, get("music_classic_a")[:, ns(6):ns(7)], 0, .10)
+        add(y, get("amb_room")[:, ns(3):ns(4)], 0, .35)
+        add(y, fade(at_rate(get("tension_riser"), 1.4 / hold)[:, : ns(hold + .03)], 0, 30), 0, .9)
+        for i, v in enumerate(HEARTS):
+            add(y, at_rate(get(h), 1 + .08 * i), (.12 + .34 * i) * hold, v)
+        before = loudest(y)
+        out += [(loudest(get(s)[:, : ns(.5)]) + float(todb(TRIM.get(s, 1))) - before, s, h) for s in GUNS + [k for k, of in TAKES.items() if of in GUNS]]
+    return sorted(out)
+
+
 def main(names):
     full = not names
     names = [k for n in names for k in ([f"music_{n}_{p}" for p in "abt"] if n in TABLES else [n])]
@@ -260,6 +290,9 @@ def main(names):
         tier = lambda ks: sorted((d["fast"], k) for k, d in R.items() if k in ks)
         guns = tier(GUNS + [k for k, of in TAKES.items() if of in GUNS])
         rest, ui = tier(DUEL + MODES + ITEMS + LETTERS + HOUSE + [k for k, of in TAKES.items() if of not in GUNS]), tier(UI)
+        gap = aim()
+        print(f"the shot over the last second of the aim: {gap[0][0]:.1f} dB at worst ({gap[0][1]} after {gap[0][2]}), {np.mean([g[0] for g in gap]):.1f} dB on average")
+        bad += gap[0][0] < 9
         print(f"quietest gunshot {guns[0][1]} {guns[0][0]:.1f} | loudest other {rest[-1][1]} {rest[-1][0]:.1f} | "
               f"loudest interface {ui[-1][1]} {ui[-1][0]:.1f}, quietest {ui[0][1]} {ui[0][0]:.1f}")
         bad += guns[0][0] < rest[-1][0] + 3
@@ -269,7 +302,7 @@ def main(names):
         five = sum(R[n]["kb"] for n in MODE_MUSIC if n in R)
         print(f"total {tot / 1024:.2f} MB in {len(R)}/{len(SFX + MUSIC)} files, music of the tables {five / 1024:.2f} MB" + (f"  unexpected: {extra}" if extra else ""))
         bad += five > 17 * 1024
-        bad += tot > 20.5 * 1024
+        bad += tot > 21.5 * 1024
     print("ALL RULES PASS" if not bad else f"{bad} PROBLEM(S)")
     return bad
 

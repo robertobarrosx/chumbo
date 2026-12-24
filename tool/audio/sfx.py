@@ -109,7 +109,7 @@ def at_level(x, L):
 
 
 # What one blast is made of. sfx_takes.py bends it for other recordings of the same two guns.
-GUN = dict(dur=3.0, t0=.0009, fizz=(.0045, .030), bark=(260, 3400), bite=(420, 1100, .060), boom=(55, 160, .13), sub=(36, .24), twin=None,
+GUN = dict(dur=3.0, t0=.0009, fizz=(.0045, .030), bark=(260, 3400), bite=(420, 1100, .060), boom=(55, 160, .13), sub=(36, .24), mix=(-7.5, -5, -11, -17), twin=None,
            body=(.10, 4.0), hall=(2.5, 5, 480), hall_db=-4.2, scatter=3, ring=1.0, glass=28, extra=None, after=None)
 SAWED = GUN | dict(dur=3.6, t0=.0013, boom=(50, 175, .17), sub=(31, .34), twin=.0125, body=(.15, 4.5), hall=(3.0, 5, 480), hall_db=-3.2,
                    ring=.84, glass=40)
@@ -139,7 +139,7 @@ def _gunshot(r, k):
     su = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / k["sub"][1]) * (1 - np.exp(-t / .004))
     ba = sat(ba / ba.std() * .35, 4.0, bias=.10)
     bo = sat(bo * 1.6, 3.2, bias=.22)                                                # harmonics carry it on small speakers
-    src = at_level(cr, -7.5) + at_level(ba, -5) + at_level(bo, -11) + at_level(su, -17)
+    src = sum(at_level(x, L) for x, L in zip((cr, ba, bo, su), k["mix"]))
     if k["twin"]:
         w = bp(r.standard_normal(N), 90, 800) * (1 - np.exp(-t / .010)) * np.exp(-t / .12) * np.clip(1 + wander(r, N, 24, .35), 0, 2)
         src += at_level(sat(w / w.std() * .3, 3), -10)                               # muzzle fireball
@@ -344,42 +344,55 @@ def aim_swing(r):
 
 
 # ---------------------------------------------------------------- body and nerves
-@sfx(-14.5, ceil=-3, out=60)
+def chest(y):
+    """Less of what only moves air and more of what a phone can say: heard as well as before, it can beat much further below the shot."""
+    return eq(shelf(y, 110, -7), 330, 5, .7)
+
+
+@sfx(-15.5, ceil=-4, out=60)
 def heartbeat(r):
     y = np.zeros(ns(.86))
     add(y, beat(r, 1.0, 1.0), 0)
     add(y, beat(r, .72, 1.20, .30), .292)
-    return fit(small_room(y, -22, .3), ns(.82))
+    return chest(fit(small_room(y, -22, .3), ns(.82)))
 
 
-@sfx(-12.0, out=28)
+HEARTS = (.12, .46, .80)                                                             # where the game beats a heart into the aim, of its whole
+
+
+@sfx(-18.0, out=28)
 def tension_riser(r):
+    """Strings that shake on the same few notes until the bow bites, a trigger spring taking the load. The hearts are the game's:
+    here the blood only takes the rest away for a moment each time. The usual aim plays it 1.556 times faster, up into D minor."""
     dur = 1.42
     N = ns(dur)
     t = tt(N)
     u = t / dur
-    semi = 9.0 * u ** 2.1
     y = np.zeros((2, N))
-    # bowed cluster (D, Eb, A, Bb) climbing and spreading apart
-    for k, (m, sp, p) in enumerate(((50, -.5, -.6), (51, .7, .6), (57, 0, -.2), (58, 1.2, .3), (62, 1.8, 0))):
-        f = hz(m + semi + sp * u ** 2 + wander(r, N, 5, .10))
+    for m, p, g in ((62, -.5, 1), (63, .5, .9), (68, -.15, .8), (69, .3, .8), (74, .65, .5), (75, -.7, .5), (81, .1, .3), (80, -.3, .3)):
+        f = hz(m - 7.65 + wander(r, N, 6, .07))
         ph = 2 * np.pi * np.cumsum(f) / SR
+        fc = 500 + 3400 * u ** 1.6
         v = np.zeros(N)
-        fc = 380 + 4200 * u ** 2
-        for h in range(1, 28):
-            v += np.sin(h * ph + h * k) / h ** .85 / np.sqrt(1 + (h * f / fc) ** 4) * (h * f < 14000)
-        trem = 1 - (.25 + .4 * u) * (.5 + .5 * np.sin(2 * np.pi * np.cumsum(6 + 13 * u ** 1.5) / SR + k))
-        y += pan(v * trem, p) * .11
-    y += sweep_bp(r.standard_normal((2, N)), [0, dur * .5, dur], [260, 900, 5200], 1.6) * u ** 2 * .75
-    # trigger spring taking load
-    cr = creak(r, dur, [24, 38, 70, 150], [520, 870, 1390, 2150, 3300], [.07, .06, .05, .04, .03],
-               [.8, 1, .8, .6, .3], .10, env=.35 + .65 * u)
-    y += stereo(cr) * .16
-    for at, v in ((0, .55), (.40, .6), (.73, .7), (.98, .8), (1.17, .9), (1.31, 1.0)):
-        add(y, beat(r, v, 1 + at * .22, .30), at, .42)
-    lvl = db(-19 + 19 * u ** 1.15)
-    lvl[:ns(.10)] = np.maximum(lvl[:ns(.10)], db(-19 + 6 * np.exp(-t[:ns(.10)] / .03)))
-    y = sat(y * lvl * 1.1, 1.7)
+        for h in range(1, min(40, int(11000 / hz(m)))):                              # closer and closer to the bridge
+            v += np.sin(h * ph + r.uniform(0, 6.28)) * h ** -(.95 - .35 * u) / np.sqrt(1 + (h * f / fc) ** 4) * np.abs(np.sin(np.pi * h * .09)) ** .5
+        s = 2 * np.pi * np.cumsum(12 + wander(r, N, 5, .6)) / SR + r.uniform(0, 6.28)
+        turn = .5 + .5 * np.abs(np.sin(s / 2)) ** .55                                # every change of bow is a small gap
+        hair = bp(r.standard_normal(N), 1800, 7500) * (1 - turn) * .5 * (.3 + u)
+        y += pan((v * turn / 3 + hair * .10) * g, p)
+    y = at_level(y * db(-28 * (1 - u ** 1.4)), -10)
+    y += stereo(at_level(creak(r, dur, [16, 26, 48, 95], np.array([430, 760, 1210, 1890, 2900]) * .8, [.06, .05, .04, .035, .025],
+                               [.8, 1, .85, .6, .3], .14, env=.30 + .70 * u ** 1.3), -18))
+    sear = np.zeros(N)
+    for at in (.30, .62, .86, 1.04, 1.18, 1.29, 1.37):
+        add(sear, steel(r, ns(.05), size=.66, vel=.5, ring=.25), at, .4 + .6 * at / dur)
+    y += stereo(at_level(sear, -20))
+    add(y, at_level(wood(r, ns(.12), size=.8, vel=.5, hard=.5, ring=.5), -27))          # the hand closes on the stock
+    y = sat(y / np.abs(y).max() * .9, 1.6)
+    y = eq(shelf(y, 170, -9), 270, -7, .6)                                           # the register of the heart is left to the heart
+    for v in HEARTS:
+        s = np.clip(t - (v * 1.4 - .012), 0, None)
+        y = y * (1 - .70 * np.minimum(s / .012, 1) * np.exp(-np.clip(s - .12, 0, None) / .11))
     return y + verb(y, "room", -14, None, tail=.3)[:, :N]
 
 

@@ -128,15 +128,12 @@ abstract final class Rotulo {
   static const emRivalDetalhe = 'A vez passa';
   static const emVoce = 'EM VOCÊ';
   static const emVoceDetalhe = 'Vazio: jogue de novo';
-  static const atirarNoRival = 'Segure para atirar no rival';
-  static const atirarEmSi = 'Segure para atirar em si';
   static const soltarCancela = 'Solte para desistir';
   static const usar = 'USAR';
   static const guardar = 'GUARDAR';
   static const espiar = 'Segure e cubra com a mão';
   static const espiarCobrir = 'Cubra com a mão';
   static const espiarSoltar = 'Solte para esconder';
-  static const naoOlhe = 'Rival, olhe para o lado';
   static const algemado = 'Mãos presas';
   static const canoSerrado = 'Cano serrado';
   static const novaCarga = 'Nova carga';
@@ -219,9 +216,9 @@ abstract final class Rotulo {
   static const olheParaOLado = ('OLHE PARA', 'O LADO');
 
   // Venda, no lado de quem usou
-  static const espereFechar = 'Espere rival fechar os olhos';
+  static String espereFechar(String nome) => 'Espere $nome fechar os olhos';
   static const segureEcubra = 'Segure o olho e cubra';
-  static const tirouDedo = 'Rival soltou. Espere voltar';
+  static String tirouDedo(String nome) => '$nome soltou. Espere voltar';
 
   // Relógio
   static const segureConte = ('SEGURE', 'E CONTE');
@@ -239,7 +236,7 @@ abstract final class Rotulo {
 
   /// O que deu, em cada lado.
   static const vocePerdeAProxima = 'Você perde a próxima vez';
-  static const rivalPerdeAProxima = 'Rival perde a próxima vez';
+  static const rivalPerdeAProxima = 'O outro lado perde a próxima vez';
   static const ninguemPerdeAVez = 'Ninguém perde a vez';
 
   // Quem espera cobra quem demora
@@ -248,6 +245,9 @@ abstract final class Rotulo {
 
   /// Com [tocarParaAtirar] ligado.
   static const cobrarToque = 'Toque: pavio de $claimFuseSeconds segundos';
+
+  /// Na placa de quem foi cobrado, até decidir.
+  static const cobraram = 'Cobraram você: $claimFuseSeconds segundos';
 
   // Lei Silêncio: quem espera acusa, uma vez por carga
   static const falou = 'FALOU';
@@ -259,7 +259,7 @@ abstract final class Rotulo {
   // A Casa Joga. Aqui ninguém é rival: vale o nome, e o par é "a dupla".
   /// No lugar de "NO RIVAL".
   static const naCasa = 'NA CASA';
-  static const naCasaDetalhe = 'Cheio apaga uma chama';
+  static const naCasaDetalhe = 'Cheio apaga chama';
   static const vezDaCasa = 'Vez da casa';
 
   /// Sobre o cartucho que só você vê.
@@ -380,6 +380,20 @@ abstract final class Rotulo {
   static const fazGuardar = 'Toque fora para guardar';
   static const fazEsperar = 'Olhe para a pessoa, não para a tela';
 
+  /// O serviço de quem espera a vez ou o lance do outro lado: uma por espera, nesta
+  /// ordem, e depois da última a placa fica só com o nome. Repetida, vira papel de parede.
+  ///
+  /// Nenhuma manda falar, porque na lei Silêncio isso custa a vez, nem conta com itens,
+  /// que Duvido não tem. Em A Casa Joga ninguém é rival: ali vale só a primeira.
+  static const esperas = [
+    fazEsperar,
+    'Sorria. Estão lendo a sua cara',
+    'A cara mente. Vigie as mãos',
+    'Bata no couro se a mão hesitar',
+    'Não ajude. Nem com a sobrancelha',
+    'Faça cara de quem já sabe',
+  ];
+
   /// Para quem espera, enquanto pode usar [falou].
   static const fazAcusar = 'Ouviu uma palavra? Acuse';
 
@@ -397,7 +411,7 @@ abstract final class Rotulo {
 
   /// Quem carrega, um passo de cada vez: ver, trocar, dar a palavra.
   static const fazVer = 'Segure o olho para ver';
-  static const fazTrocar = 'Toque no olho troca o cartucho';
+  static const fazTrocar = 'Toque no olho para trocar o cartucho';
   static const fazDizer = 'Diga cheio ou vazio';
   static const fazVigiar = 'Vigie a mão de quem carrega';
   static const fazPerguntar = 'Leia a pergunta em voz alta';
@@ -411,7 +425,7 @@ abstract final class Rotulo {
 
   /// Palitinho: quem ganhou escolhe, e o outro lado espera.
   static const fazLevar = 'Toque no item que vai levar';
-  static const fazPerder = 'Espere. Rival vai levar um item seu';
+  static const fazPerder = 'Espere. Vão levar um item seu';
 
   // Avisos
   static const naoEhSuaVez = 'Não é a sua vez';
@@ -547,8 +561,8 @@ const comoJogar = <Cartao>[
     'Lupa e venda mostram só a você. Cubra a tela com a mão, olhe, e depois conte o que quiser.',
   ),
   Cartao(
-    'A última vela',
-    'Quem fica sem velas perde a rodada. O modo escolhido diz quantas rodadas valem a partida.',
+    'Vela e pavio',
+    'Ficou sem velas, perdeu a rodada. O modo diz quantas rodadas são. Pavio aceso é prazo: acabou, a arma vira para você.',
   ),
 ];
 
@@ -562,6 +576,16 @@ const comoJogarNaCasa = Cartao(
 /// papel da Mesa uma única vez, no momento do seu comentário, e a piada espera.
 /// Guarde as já vistas por [Enum.name].
 enum Dica {
+  /// Nos dois lados, antes da primeira carga do primeiro Pavio Curto, enquanto um pavio
+  /// de mostra queima em volta da roleta e a arma vazia vira sozinha.
+  pavio('Fim do pavio, a arma vira para você.'),
+
+  /// Só para quem abre o cartão de um item pela primeira vez com um pavio aceso.
+  pavioEspera('O pavio espera só desta vez. Leia.'),
+
+  /// Nos dois lados, no primeiro empate do saque.
+  empate('Empatou. Segurem a marca de novo.'),
+
   /// Primeira carga à mostra: um cheio e dois vazios.
   carga('Contem agora. A arma embaralha.'),
 
@@ -572,9 +596,10 @@ enum Dica {
   /// Primeira vez que alguém soltou antes do disparo.
   soltou('Soltou, cancelou.'),
 
-  /// Estas três valem para as duas pessoas, e saem nos dois lados.
+  /// Estas três valem para as duas pessoas, e saem nos dois lados. A do meio leva o
+  /// nome de quem estava na mira.
   vazioEmSi('Vazio em si: a vez continua.'),
-  vazioNoRival('Vazio em rival: a vez passa.'),
+  vazioNoRival('Vazio em quem espera: a vez passa.', 'Em {nome}, vazio passa a vez.'),
   cheio('Cheio apaga vela. Sem velas, acabou.'),
 
   /// Primeiros itens na bandeja.
@@ -594,8 +619,9 @@ enum Dica {
   corda('Quem perder leva o tiro.'),
 
   /// No lado de rival, depois que o pano sai: antes disso ele cobre a placa, e as
-  /// ordens já estão nele. Quem fechou os olhos fica sabendo o que perdeu.
-  venda('Rival viu o que vem no cano.'),
+  /// ordens já estão nele. Quem fechou os olhos fica sabendo o que perdeu, e pelo nome
+  /// de quem usou.
+  venda('Já viram o que vem no cano.', '{nome} viu o que vem no cano.'),
 
   /// Nos dois lados, no primeiro santinho em pé: quem não usou precisa saber que um
   /// vazio basta.
@@ -610,8 +636,14 @@ enum Dica {
   /// Nos dois lados, na primeira vez em que há item na bandeja da outra pessoa.
   casaItens('Na sua vez, valem as duas bandejas.');
 
-  const Dica(this.texto);
+  const Dica(this.texto, [this._comNome]);
+
+  /// A regra sem dizer de quem se fala. Serve sempre.
   final String texto;
+  final String? _comNome;
+
+  /// A mesma regra com o nome de quem ela trata, para as poucas que tratam de alguém.
+  String para(String? nome) => nome == null ? texto : (_comNome ?? texto).replaceFirst('{nome}', nome);
 }
 
 /// O que a casa sugere para quem perder ficar devendo. Vêm depois de "Quem perder deve"

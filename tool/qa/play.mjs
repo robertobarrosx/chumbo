@@ -1,13 +1,31 @@
 // Plays the web build with real multitouch in headless Edge.
 // node play.mjs <outDir> <WxH@dpr> <fragment> "<step>; <step>; ..."
 // Steps, in table coordinates (1000 x 2222): "w 500" wait, "t x y" tap, "h x y ms" hold,
-// "d id x y" finger down, "m id x y" move, "u id" finger up, "s name" screenshot.
-import { mkdirSync } from 'node:fs';
+// "d id x y" finger down, "m id x y" move, "u id" finger up, "s name" screenshot,
+// "r name" films into the folder of that name until "x" (or another "r").
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { edge, page, size, sleep } from './edge.mjs';
 const [out, dim, frag, script] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const { W, H, D } = size(dim), b = await edge({ W, H, D });
+const film = [];
+const { W, H, D } = size(dim), b = await edge({ W, H, D }, {
+  on: (method, p, cmd) => { if (method === 'Page.screencastFrame') { film.push([p.metadata.timestamp, p.data]); cmd('Page.screencastFrameAck', { sessionId: p.sessionId }); } },
+});
+let reel;
+const roll = async (name) => {
+  if (reel) {
+    await b.cmd('Page.stopScreencast');
+    const dir = join(out, reel), t0 = film[0]?.[0] ?? 0;
+    mkdirSync(dir, { recursive: true });
+    // The name of each frame is its time, in milliseconds.
+    for (const [t, data] of film) writeFileSync(join(dir, `${String(Math.round((t - t0) * 1000)).padStart(6, '0')}.jpg`), Buffer.from(data, 'base64'));
+    console.log('filmed', reel, film.length);
+  }
+  reel = name;
+  film.length = 0;
+  if (name) await b.cmd('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: Math.round(W * D), maxHeight: Math.round(H * D) });
+};
 console.log(await b.open(page(frag, 8091)) ? 'ready' : 'TIMEOUT');
 const k = Math.min(W / 1000, H / 2222), at = (x, y) => ({ x: (x - 500) * k + W / 2, y: (y - 1111) * k + H / 2 });
 const fingers = new Map();
@@ -26,7 +44,10 @@ try {
     if (op === 'm') { fingers.set(a[0], at(+a[1], +a[2])); await send('move', a[0], fingers.get(a[0])); }
     if (op === 'u') await lift(a[0]);
     if (op === 's') { await b.shot(join(out, a[0] + '.png')); console.log('shot', a[0]); }
+    if (op === 'r') await roll(a[0]);
+    if (op === 'x') await roll();
   }
+  await roll();
 } finally {
   console.log(b.said(/READY|menu|logo|DDC|Injecting/));
   await b.close();

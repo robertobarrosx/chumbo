@@ -119,11 +119,11 @@ class _Page {
   Offset boxAt(int i) => Offset(box, line(i).center.dy);
   Offset ringAt(int i) => Offset(ring, line(i).center.dy);
 
-  Label? get _badge => badge == null ? null : Label(badge!.toUpperCase(), Face.body(33, weight: 800, height: 1.04, spacing: .5), maxWidth: 140, maxHeight: 72, maxLines: 2, align: TextAlign.center);
-  Rect get _badgeBox => Rect.fromLTWH(774 - _badge!.width - 24, line(0).center.dy - 40, _badge!.width + 24, 80);
+  Label? get _badge => badge == null ? null : Label(badge!.toUpperCase(), Face.body(34.5, weight: 800, height: 1), maxWidth: 160, maxHeight: 73, maxLines: 2, align: TextAlign.center);
+  Rect get _badgeBox => Rect.fromLTWH(780 - _badge!.width, line(0).center.dy - 41, _badge!.width, 82);
 
-  /// Where the words of a line have to end.
-  double _end(int i) => i == 0 && badge != null ? _badgeBox.left - 16 : 778;
+  /// Where the words of a line have to end: the pen still has to go around them.
+  double _end(int i) => i == 0 && badge != null ? _badgeBox.left - 28 : 778;
 
   Label words(int i) {
     final last = i == options.length - 1;
@@ -183,14 +183,15 @@ class _Page {
       final r = _badgeBox, at = r.center;
       c.save();
       c.translate(at.dx, at.dy);
-      c.rotate(-.055);
+      c.rotate(-.04);
       c.translate(-at.dx, -at.dy);
+      // Between two bars, open at the sides: a frame would not leave the pen
+      // room to pass.
       work(c, r, (cv, p) {
         cv.drawPath(
           Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRRect(RRect.fromRectAndRadius(r, const Radius.circular(8)))
-            ..addRRect(RRect.fromRectAndRadius(r.deflate(3.6), const Radius.circular(5))),
+            ..addRect(Rect.fromLTWH(r.left, r.top, r.width, 3.2))
+            ..addRect(Rect.fromLTWH(r.left, r.bottom - 3.2, r.width, 3.2)),
           p,
         );
         l.stampAt(Offset(at.dx - l.width / 2, at.dy - l.height / 2))(cv, p);

@@ -10,6 +10,7 @@ import '../core_space.dart';
 import '../grit.dart';
 import '../icons.dart';
 import '../lettering.dart';
+import '../letters/owners_sign.dart';
 import '../letters/waiting_letter.dart';
 import '../motion.dart';
 import '../ornaments.dart';
@@ -29,8 +30,11 @@ class TitleScreen extends StatelessWidget {
   /// plate. With a [letter] waiting it is written on the envelope instead.
   final String? pending;
   final bool letter;
+
+  /// The two names of `Ledger.owners`: their sign hangs where the motto was.
+  final List<String>? owners;
   final VoidCallback onPlay, onHowTo, onOptions, onLedger;
-  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
+  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.owners, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
 
   @override
   Widget build(BuildContext context) => CoreFit(
@@ -43,6 +47,11 @@ class TitleScreen extends StatelessWidget {
       return Stack(
         children: [
           Positioned(left: core.left - 40, width: 1080, top: sign - 330, height: 760, child: const Pool(color: Color(0xA6080402), core: .12)),
+          // Its chains come down from behind the letters.
+          if (owners case [final a, final b])
+            Positioned(left: core.left + 40, top: sign + 50, child: OwnersSign(text: Rotulo.casaDe(a, b), order: 9))
+          else
+            Positioned(left: core.left, width: 1000, top: sign + 168, child: const Entrance(order: 7, distance: 26, child: Center(child: _Motto()))),
           Positioned(
             left: core.left + 40,
             width: 920,
@@ -59,7 +68,6 @@ class TitleScreen extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(left: core.left, width: 1000, top: sign + 168, child: const Entrance(order: 7, distance: 26, child: Center(child: _Motto()))),
           Positioned(left: core.left + 20, width: 960, top: edge - 120, height: 470, child: const _Candlelight()),
           // A corner of paper over the bodies of the candles, never over a flame.
           if (letter)

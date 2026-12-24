@@ -85,7 +85,7 @@ void main() {
     await prepare(tester);
     await loadTable(tester);
     const shut = Rotulo.fecheOsOlhos, dark = Rotulo.olhosFechados, open = Rotulo.podeOlhar, note = Rotulo.dedoAteOSino;
-    final advice = at(QuestionCard.origin, QuestionCard.size, QuestionCard(Rotulo.espereFechar, heading: Item.blindfold.texto.nome.toUpperCase()));
+    final advice = at(QuestionCard.origin, QuestionCard.size, QuestionCard(Rotulo.espereFechar('Maximilian'), heading: Item.blindfold.texto.nome.toUpperCase()));
     BlindCloth veil(double fall, (String, String) words, {String? note, ThumbState? mark, double progress = 0, bool dim = false}) =>
         BlindCloth(cloth: clothSprite, fall: fall, words: words, note: note, mark: mark, progress: progress, dim: dim);
     for (final (name, cloth) in [

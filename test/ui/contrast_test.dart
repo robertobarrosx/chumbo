@@ -46,36 +46,47 @@ void main() {
     await loadHero(tester);
     await show(tester, Hero3(reading: true, child: OptionsScreen(value: const OptionsData(), onChanged: (_) {}, onBack: nop, onResetHints: nop)));
     await settle(tester, 1800);
-    final shot = await pixels(tester), floor = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    for (final e in find.byType(WorkedText).evaluate()) {
-      final r = onScreen(e.renderObject! as RenderBox);
-      if (r.bottom > floor - 30) continue;
-      final w = e.widget as WorkedText;
-      check(shot, 'options, "${w.text}"', r, pale: w.text == Rotulo.opcoes);
+    final shot = await pixels(tester), floor = tester.view.physicalSize.height / tester.view.devicePixelRatio, seen = <String>{};
+    void labels(Shot shot) {
+      for (final e in find.byType(WorkedText).evaluate()) {
+        final r = onScreen(e.renderObject! as RenderBox), w = e.widget as WorkedText;
+        if (r.bottom > floor - 30 || !seen.add(w.text)) continue;
+        check(shot, 'options, "${w.text}"', r, pale: w.text == Rotulo.opcoes);
+      }
     }
+
+    labels(shot);
     // The piece of type that is not chosen is still a choice.
     final tray = tester.getRect(find.byType(SortPicker<bool>)), half = tray.width / 2;
     check(shot, 'options, chosen type', Rect.fromLTWH(tray.left, tray.top, half, tray.height).deflate(12));
     check(shot, 'options, other type', Rect.fromLTWH(tray.left + half, tray.top, half, tray.height).deflate(12));
-    check(shot, 'options, lead plate', tester.getRect(find.byType(PlateButton)).deflate(16));
     final bolts = find.byType(BoltSwitch);
     final on = tester.getRect(bolts.at(0));
     check(shot, 'options, SIM', Rect.fromLTRB(on.left + on.width * .1, on.top + on.height * .24, on.left + on.width * .46, on.top + on.height * .72), pale: true);
+    // The rest of the board only shows once it is pulled up.
+    await tester.ensureVisible(find.byType(PlateButton));
+    await settle(tester, 600);
+    final foot = await pixels(tester);
+    labels(foot);
+    check(foot, 'options, lead plate', tester.getRect(find.byType(PlateButton)).deflate(16));
+    expect(seen, containsAll([for (final e in find.byType(WorkedText).evaluate()) (e.widget as WorkedText).text]), reason: 'some words were never measured');
     verdict();
   });
 
   testWidgets('every word of the posters', (tester) async {
     await prepare(tester);
     for (final m in modeOrder) {
-      await show(tester, Room(child: ModeScreen(key: ValueKey(m), selected: m, onSelect: (_) {}, onConfirm: (_) {}, onBack: nop)));
+      // The bill of the house is printed the other way round: light on black.
+      final night = m == GameMode.house;
+      await show(tester, Room(child: ModeScreen(key: ValueKey(m), selected: m, onSelect: (_) {}, onConfirm: (_) {}, onBack: nop, house: true)));
       await settle(tester, 1500);
       final shot = await pixels(tester), card = tester.getRect(find.byWidgetPredicate((w) => w is ModePoster && w.mode == m)), k = card.width / 760, plan = BillPlan(card.size / k);
       Rect on(Rect r) => Rect.fromLTWH(card.left + r.left * k, card.top + r.top * k, r.width * k, r.height * k);
       final (say, at) = plan.say(m);
-      check(shot, 'poster ${m.name}, description', on(at & say.size));
+      check(shot, 'poster ${m.name}, description', on(at & say.size), pale: night);
       check(shot, 'poster ${m.name}, hook', on(const Rect.fromLTRB(120, 60, 640, 120)), pale: true);
-      check(shot, 'poster ${m.name}, name', on(Rect.fromCenter(center: Offset(380, plan.nameMiddle), width: 420, height: 100)));
-      check(shot, 'poster ${m.name}, time', on(Rect.fromLTWH(142, plan.seal.dy - 24, 170, 48)));
+      check(shot, 'poster ${m.name}, name', on(Rect.fromCenter(center: Offset(380, plan.nameMiddle), width: 420, height: 100)), pale: night);
+      check(shot, 'poster ${m.name}, time', on(Rect.fromLTWH(142, plan.seal.dy - 24, 170, 48)), pale: night);
     }
     verdict();
   });

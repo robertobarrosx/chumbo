@@ -1,6 +1,6 @@
 """Builds CHUMBO's audio into assets/audio.
 
-  python build.py              everything (about four minutes, 4 workers)
+  python build.py              everything (about eight minutes, 4 workers)
   python build.py shot chips   only these
   python check.py              then measure the decoded files
 
@@ -11,6 +11,7 @@ import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 
+import finale
 import music
 import music_modes
 import sfx
@@ -22,10 +23,10 @@ import sfx_house  # noqa: F401
 from dsp import *
 
 SFX = sfx.SFX
-TRACKS = music.TRACKS | music_modes.TRACKS
+TRACKS = music.TRACKS | music_modes.TRACKS | finale.TRACKS
 # Vorbis quality, 5 unless it says otherwise. The tables would take 23 MB at 5: this spreads the same damage over all of them,
 # below the ear's threshold up to 2 kHz and only another hiss for the hiss above 6 kHz
-QUALITY = {f"music_{m}_{p}": q for m, q in dict(classic=4, chaos=4, wager=4, quick=3, bluff=3, house=3).items() for p in "abt"}
+QUALITY = {f"music_{m}_{p}": q for m, q in dict(classic=4, chaos=4, wager=4, quick=3, bluff=3, house=3).items() for p in "abt"} | dict(music_last=4)
 
 
 def export_like(name, x, o):

@@ -81,6 +81,8 @@ void main() {
           for (final (i, l) in 'CHUMBO'.split('').indexed) {
             paintInitial(c, Rect.fromLTWH(40 + i % 4 * 440, 30 + i ~/ 4 * 440, 410, 410), l, seed: i);
             paintInitial(c, Rect.fromLTWH(40 + i * 150, 905, 132, 132), l, seed: i);
+            // As they lie in the drawer: the word has to jump out at this size.
+            paintInitial(c, Rect.fromLTWH(1000 + i * 78, 940, 60, 60), l, seed: i);
           }
         }, EdgeInsets.zero, 1, const Color(0xFFFFFFFF)),
       ),
@@ -125,7 +127,7 @@ void main() {
   testWidgets('the seven gifts', (tester) async {
     await board(tester, 'v7_gifts', const Size(1960, 2240), [
       for (final (i, g) in Gift.values.indexed)
-        Positioned(left: 50 + i % 2 * 960, top: 40 + i ~/ 2 * 550, child: GiftCard(gift: g, note: const ['J\u00e1 est\u00e1 nas bandejas', null, 'J\u00e1 est\u00e1 nas bandejas', null, null, 'Vale nesta partida', null][i])),
+        Positioned(left: 50 + i % 2 * 960, top: 40 + i ~/ 2 * 550, child: GiftCard(gift: g, note: g.carta.agora)),
     ], 2000);
   });
 

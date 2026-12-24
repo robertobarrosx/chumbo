@@ -26,10 +26,24 @@ mixin Turns on Core, Duo {
 
   Future<void> turnsRound() async {
     lawSeal = null;
+    if (match.mode.fuse.isNotEmpty && !hints.contains(Dica.pavio.name)) await _showFuse();
     while (!match.roundOver) {
       if (match.chamber.isEmpty) await _load();
       if (!match.roundOver) await _takeTurn();
     }
+  }
+
+  /// What kills at this table is time. The first time ever, before anything is
+  /// loaded, the cord burns to its end and the empty gun does what it always
+  /// does then.
+  Future<void> _showFuse() async {
+    final side = sideOf(_me);
+    hint(Dica.pavio);
+    await burnForShow(max(2.6, reading(0, 4.5) - .5), _me);
+    await show.whip(side);
+    await show.fireBlank(side);
+    await show.releaseAim();
+    await stage.wait(.2);
   }
 
   // ------------------------------------------------------------- loading
@@ -105,7 +119,7 @@ mixin Turns on Core, Duo {
     // The words burn beside the card, and are over before the law begins. What
     // the table was still saying is heard out: there is a card to read meanwhile.
     final lands = reading(.35, caption?.rule ?? false ? 3.4 : 1.2);
-    final line = voice.lei(law), words = setup.voiceOn ? max(1.6, line.tempo + Core.linger) : 0.0;
+    final line = voice.lei(law), words = setup.voiceOn && !_vigil ? max(1.6, line.tempo + Core.linger) : 0.0;
     await stage.wait(lands);
     cutIn(line, hold: words);
     if (law == Law.vira && !setup.sideBySide) {
@@ -140,10 +154,13 @@ mixin Turns on Core, Duo {
   void _mood() {
     final low = min(match.lives[0], match.lives[1]);
     final both = match.lives[0] == 1 && match.lives[1] == 1;
-    audio.tension(both ? 1 : (low == 1 ? .75 : (match.late ? .6 : (match.chamber.length <= 2 ? .45 : .2))));
+    // The round that decides never quite calms down.
+    final least = match.deciding && match.mode.winsNeeded > 1 ? .4 : .2;
+    audio.tension(both ? 1 : (low == 1 ? .75 : (match.late ? .6 : max(least, match.chamber.length <= 2 ? .45 : .2))));
   }
 
   Future<void> _takeTurn() async {
+    await mindFinale();
     final me = _me, side = sideOf(me);
     show.shade(side);
     _mood();
@@ -202,20 +219,21 @@ mixin Turns on Core, Duo {
   Future<void> _fire(int target, {bool forced = false}) async {
     final shooter = _me, last = match.chamber.length == 1;
     if (match.law == Law.firme && !forced) await _steadyHands();
-    final r = forced ? match.timeout() : match.shoot(target), back = r.back;
+    final fate = decides(target), r = forced ? match.timeout() : match.shoot(target), back = r.back;
     // With a shell to return, the round goes on for one more shot at least.
     final killed = r.killed && back == null;
-    await _bang(r, killed: killed);
+    await _bang(r, killed: killed, fate: fate);
     if (_letGo != null) await _judgeHands(killed);
     final line = voice.tiro(match, r);
     if (killed) return;
-    // One shell left is worth more than a word about the one that is gone.
+    // One shell left is worth more than a word about the one that is gone. Down to
+    // one candle each, the table keeps what it has to say for the dark.
     final alone = !last && match.chamber.length == 1 && match.law != Law.apagao && (line?.fala.peso ?? 0) < 3;
-    if (back == null) speak(alone ? voice.dizer(Fala.ultimoCartucho) : line, hold: 1.9);
+    if (back == null && (!match.finale || _vigil)) speak(alone ? voice.dizer(Fala.ultimoCartucho) : line, hold: 1.9);
     if (r.shell == Shell.live) {
       hint(Dica.cheio);
     } else if (!forced) {
-      hint(target == shooter ? Dica.vazioEmSi : Dica.vazioNoRival);
+      target == shooter ? hint(Dica.vazioEmSi) : hint(Dica.vazioNoRival, null, target);
     }
     await show.eject(r.shell);
     if (back != null && await _returned(back, line)) return;

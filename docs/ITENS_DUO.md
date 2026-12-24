@@ -8,10 +8,10 @@ Palitinho, Corda, Venda e Relógio só fazem sentido com duas pessoas e um celul
 |---|---|---|---|
 | `Item` | `sticks` | `rope` | `blindfold` |
 | Entra no lugar de | Seringa | Remédio | Carta |
-| Frase do cartão | Um ou dois dedos cada. Deu par, você leva um item do outro lado. | Cabo de guerra no toque. A arma dispara em quem perder. | Rival fecha os olhos. Você vê os próximos 2 cartuchos. |
+| Frase do cartão | Um ou dois dedos cada. Deu par, você leva um item do outro lado. | Cabo de guerra no toque. A arma atira em quem perde. | Rival fecha os olhos. Você vê os próximos 2 cartuchos. |
 | Se quem usou vence | escolhe 1 item da bandeja rival | rival leva o cartucho da vez | não é disputa: sempre funciona |
 | Se quem usou perde | só a caixinha se vai | leva o cartucho da vez | |
-| Entre pessoas iguais | 50% a 50% | 55% rival leva, 41% quem usou leva, 4% arrebenta | |
+| Entre pessoas iguais | 50% a 50% | 52% rival leva, 45% quem usou leva, 3% arrebenta | |
 | Duração típica | 5,5 s, mais a escolha | 9 s, com o tiro | 6 s |
 | Sensação | ler a cabeça do outro lado | gritaria | entrega |
 
@@ -87,61 +87,79 @@ A corda é amarrada na **coronha**. Quem puxa a coronha para si vira o cano para
 | 0 a 0,85 s | A corda cai, dá uma volta na coronha e o nó aperta. A arma vira até apontar para rival e, sem ninguém puxar, descansa um pouco para esse lado. É a vantagem de quem usou, à vista das duas pessoas. | `use_rope` |
 | segurar, até 8 s | Dos dois lados: **SEGURE A CORDA**, na marca grande (500, 1745). A ponta da corda chega até ela. Cada lado acende ao segurar. | `rope_creak` baixo |
 | os dois segurando por 400 ms | **JÁ!** dos dois lados, com clarão no mesmo quadro. | batida seca e pulso forte |
-| 0 a T | Batam o dedo no próprio campo. A arma balança ao vivo. Três fios arrebentam à vista, aos 1,3 s, 2,0 s e 2,6 s; depois do terceiro, a corda pode soltar a qualquer momento. | `rope_creak` sobe com a força; `rope_tug_1` a `3` por puxão; um tique quando a arma cruza o meio |
-| **T**: sorteado entre 2,6 e 3,8 s, sem aviso | A corda solta. A arma chicoteia para o lado em que já estava e trava em 200 ms. | `rope_snap`; pulso forte |
+| 0 a T | Batam o dedo no próprio campo. A arma balança ao vivo. | `rope_creak` sobe com a força; `rope_tug_1` a `3` por puxão; um tique quando a arma cruza o meio |
+| perto de 1,2 s, 2,0 s e 2,7 s, cada um até 0,12 s antes ou depois | **Um fio arrebenta e o nó pula** para outro ponto da coronha. A arma vai atrás num tranco de uns 40° e balança uma vez de volta. A metade da corda de quem ficou sob a mira estica, a outra afrouxa. Voam fiapos e poeira, e mais um fio solto fica pendurado no nó. | estalo do fio e `rope_slip`, com uma batida curta na mão das duas pessoas |
+| **T**: sorteado, de 0,3 a 0,9 s depois do terceiro fio, sem aviso (entre 2,9 e 3,7 s) | A corda solta. A arma chicoteia para o lado em que já estava e trava em 200 ms. | `rope_snap`; pulso forte |
 | meio segundo | Nada. As duas pessoas olham para quem ela aponta. | silêncio |
-| depois | Dispara o cartucho da vez. | tiro ou clique de sempre |
+| depois | Dispara o cartucho da vez. Se ele pode decidir a partida, com a mesma respiração presa dos outros tiros. | tiro ou clique de sempre |
 
 **O tiro.** Tira o dano normal daquele cartucho: 1, ou 2 com cano serrado, madrugada ou *Dose dupla*. Gasta a *serra*, mesmo com VAZIO. Pode apagar a última vela de **qualquer** lado, inclusive a de quem usou. A vez não passa, as algemas não quebram, e VAZIO não muda nada além de sair da câmara.
 
-**Empate.** Arma deitada no instante em que a corda solta (até 2,25° para cada lado): **a corda arrebenta**. Ninguém leva, o cartucho continua no cano, a *serra* continua no cano, a corda se gasta.
+**Empate.** Arma deitada no instante em que a corda solta (até 1,6° para cada lado): **a corda arrebenta**. Ninguém leva, o cartucho continua no cano, a *serra* continua no cano, a corda se gasta.
 
 ### A conta
 
-`x` vai de −1 (arma em quem usou) a +1 (arma em rival). Passo fixo de 1/60 s, com acumulador, para aparelhos de 60 e 120 Hz jogarem igual.
+`x` vai de −1 (arma em quem usou) a +1 (arma em rival). É a soma de duas coisas: **onde o nó deixa a arma** e **a dianteira** que as mãos puxaram. Passo fixo de 1/60 s, com acumulador, para aparelhos de 60 e 120 Hz jogarem igual.
 
 ```dart
-// começo: x = 1, v = 0, fichas = [2, 2], fim = 2.6 + rng.nextDouble() * 1.2
+// começo: lugar = no = .03, dianteira = .97 (x = 1), velocidades 0, fichas = [2, 2]
+// fios = [1.2, 2.0, 2.7], cada um ± .12; fim = terceiro fio + .3 + rng.nextDouble() * .6
+
 // puxão = dedo que desce no campo depois do JÁ e encontra ficha.
 // cada pessoa ganha 6.5 fichas por segundo e guarda no máximo 2.
-puxao(quemUsou): v += .55 * (1 + 1.6 * max(0, -x));
-puxao(rival):    v -= .55 * (1 + 1.6 * max(0, x));
-// solavanco, a cada .35 a .65 s: a corda escorrega para um lado sorteado
-v += (rng.nextBool() ? 1 : -1) * 2.4 * (.5 + rng.nextDouble() * .5);
-// todo passo: o nó fica um pouco mais perto de rival, por isso o .35
-v += (-1.2 * (x - .35) - 2.2 * v) * dt;
-x += v * dt;
-if (x.abs() > 1) { x = x.sign; v *= -.25; }
-// no fim: x.abs() <= .025 arrebenta; x > 0, quem usou venceu; x < 0, rival venceu
+puxao(quemUsou): vDianteira += 2;
+puxao(rival):    vDianteira -= 2;
+
+// fio que arrebenta: o nó pula para um lugar sorteado, a pelo menos .2 de onde estava,
+// e um quarto da dianteira vai embora com o tranco
+do { novo = .03 + .52 * (rng.nextDouble() * 2 - 1); } while ((novo - lugar).abs() < .2);
+lugar = novo;
+no += dianteira * .25;
+dianteira *= .75;
+
+// todo passo: a arma corre atrás do nó como um peso numa mola;
+// a dianteira se desfaz em cerca de 1 s se ninguém a sustenta
+vNo += (200 * (lugar - no) - 12.7 * vNo) * dt;
+no += vNo * dt;
+vDianteira += (-6.5 * dianteira - 7 * vDianteira) * dt;
+dianteira += vDianteira * dt;
+x = (no + dianteira).clamp(-1, 1);
+
+// no fim: x.abs() <= .018 arrebenta; x > 0, quem usou venceu; x < 0, rival venceu
 arma.angle = restAngle(ladoDeQuemUsou) - x * pi / 2;
 ```
 
 ### Por que não é vitória certa de quem bate mais
 
 1. **Puxões têm teto**: 6,5 por segundo. Um dedo em bom ritmo já chega perto; martelar com dois dedos não passa disso.
-2. **Quem está perdendo puxa mais forte**: até 2,6 vezes, com a arma na própria cara.
-3. **A corda escorrega**: um solavanco visível a cada meio segundo, para qualquer lado.
-4. **Ninguém sabe quando ela solta.** Guardar força para o fim não rende: rival que espera 2,2 s e só então martela vence 45% das vezes; martelando desde o começo, 46%.
+2. **O nó pula**, e todo mundo vê. É a única sorte da Corda. Entre mãos iguais, 3 de cada 4 pulos vão contra quem está na frente e a arma troca de lado. Contra uma mão bem mais rápida, o pulo assusta e raramente decide: em 6 x 4, o último muda quem leva em 13% das disputas.
+3. **Ninguém sabe quando ela solta**, mas depois do último pulo há sempre 0,3 s para responder.
+
+**O nó não olha quem está na frente**, e isso é de propósito. Fazê-lo ajudar quem está perdendo parecia melhor e foi testado: ensinava a perder de propósito. Parar de puxar 0,3 s antes do último fio passava a vencer 75% das vezes entre mãos iguais. Do jeito que está, parar antes de cada fio vence 35%, e esperar para martelar só no fim também custa caro.
 
 | Toques por segundo (quem usou x rival) | Rival leva | Quem usou leva | Arrebenta |
 |---|---|---|---|
-| 5,5 x 5,5 (com 4 x 4 e 7 x 7 muda 1 ponto) | 55% | 41% | 4% |
-| 6,5 x 4,5 | 67% | 30% | 3% |
-| 4,5 x 6,5 | 40% | 57% | 4% |
-| 13 x 5, dois dedos martelando | 66% | 31% | 3% |
-| 5 x 13 | 40% | 56% | 4% |
-| 6 x 3, o dobro da velocidade | 74% | 24% | 3% |
-| 3 x 6 | 31% | 66% | 3% |
-| 5,5 x parado | 97% | 3% | 1% |
-| parado x 5,5 | 9% | 89% | 2% |
+| 5,5 x 5,5 (igual com 4 x 4 e 7 x 7) | 52% | 45% | 3% |
+| 5,5 x 4,5 | 69% | 27% | 3% |
+| 4,5 x 5,5 | 34% | 63% | 3% |
+| 6 x 4 | 89% | 8% | 3% |
+| 4 x 6 | 15% | 82% | 4% |
+| 6 x 3, o dobro da velocidade | 99% | 1% | 1% |
+| 3 x 6 | 2% | 97% | 1% |
+| 6,5 x 5,5, um dedo no teto | 68% | 29% | 3% |
+| 13 x 5,5, dois dedos martelando | 69% | 28% | 3% |
+| 5,5 x 6,5 desde o começo | 36% | 61% | 3% |
+| 5,5 x 6,5 que só começa aos 2,2 s | 49% | 49% | 3% |
 
-Medido com 16 mil disputas simuladas por linha; ninguém de carne e osso jogou ainda. A arma cruza o meio 2 a 3 vezes, e em quase metade das disputas a última virada acontece nos 0,6 s finais. Quem mexer nos números deve manter esta forma: iguais entre 52% e 58%, o dobro da velocidade em no máximo 75%.
+Medido com 10 mil disputas simuladas por linha na própria `RopeTug`; ninguém de carne e osso jogou ainda, e a mão simulada erra o ritmo em até 25% para cada lado. Entre mãos iguais a arma cruza o meio em 96% das disputas, quase 3 vezes em média, e em 7 de cada 10 a última virada acontece nos 0,8 s finais.
+
+**Quem mexer nos números deve manter esta forma**, que `test/stage/duels_test.dart` cobra: iguais com 47% a 56% para quem usou; 6 x 4 entre 78% e 92% para a mão mais rápida, dos dois lados; o dobro da velocidade acima de 93%; dois dedos valem um; e nem parar antes do fio nem esperar pode render.
 
 **Travas**: puxar no campo rival conta **para rival**. Toque antes do JÁ não conta. Força não conta: a ordem diz "Ponta do dedo. Ritmo, não força.", o que também poupa o vidro.
 
-**Com a opção *sorte***: ninguém bate. A arma gira como garrafa por 1,6 a 2,4 s e para em rival 55% das vezes, em quem usou 45%. Nunca arrebenta. O cartão diz "A arma gira. Pende um pouco para rival."
+**Com a opção *sorte***: ninguém bate. A arma gira como garrafa por 1,6 a 2,4 s e para em rival 55% das vezes, em quem usou 45%. Nunca arrebenta. O cartão diz "A arma gira e dispara. Pende um pouco para o outro lado."
 
-**Tensão pretendida**: grito, risada e meio segundo de silêncio com a arma escolhida. **Por que é melhor que o Remédio**: ele era uma moeda ao alto que só uma pessoa jogava. A Corda põe as duas mãos na mesma arma, e a culpa é de alguém. Também tem hora certa: rival na última vela e você com folga, ou você sem nada a perder. **Se ficar fraco**: encurte para T entre 2,2 e 3,0 s; não aumente a vantagem.
+**Tensão pretendida**: grito, risada e meio segundo de silêncio com a arma escolhida. **Por que é melhor que o Remédio**: ele era uma moeda ao alto que só uma pessoa jogava. A Corda põe as duas mãos na mesma arma, e a culpa é de alguém. Também tem hora certa: rival na última vela e você com folga, ou você sem nada a perder. **Se ficar fraco**: aumente o pulo do nó (`reach`) e o puxão (`kick`) juntos; não aumente a vantagem.
 
 ---
 
@@ -250,9 +268,9 @@ final v = m.use(dono, slotDaVenda);             // v.seen: [(1, CHEIO), (2, VAZI
 
 ## 8. Pedidos por área
 
-**Dados.** Para as contas entre pessoas iguais: Palitinho 50/50; Corda 55/41/4. Meçam a Venda com 2 e com 3, o limite por bandeja, a duração de `quick` e a ajuda com Alicate. Tempos de cena: Palitinho 5,5 s, mais 2,5 s quando há escolha; Corda 9 s; Venda 6 s.
+**Dados.** Para as contas entre pessoas iguais: Palitinho 50/50; Corda 52/45/3. Meçam a Venda com 2 e com 3, o limite por bandeja, a duração de `quick` e a ajuda com Alicate. Tempos de cena: Palitinho 5,5 s, mais 2,5 s quando há escolha; Corda 9 s; Venda 6 s.
 
-**Palco.** Duas classes de lógica pura, no molde de `quick_draw.dart`: uma para o Palitinho, uma para a Corda. Testes sem tela: dedo que some 40 ms antes do sinal ainda conta, e 100 ms antes não conta; três dedos viram 0; dois cancelamentos levam à sorte; 13 x 5 toques por segundo vence no máximo 70%; tudo igual a 60 e 120 Hz. No Chrome: Palitinho com `A` (um dedo) e `S` (dois) contra `L` e `K`; Corda e Venda com `A` e `L`. Robô: 1 ou 2 dedos ao acaso, 4,5 a 6 toques por segundo, disco do olho seguro por 1,8 s.
+**Palco.** Duas classes de lógica pura, no molde de `quick_draw.dart`: uma para o Palitinho, uma para a Corda. Testes sem tela: dedo que some 40 ms antes do sinal ainda conta, e 100 ms antes não conta; três dedos viram 0; dois cancelamentos levam à sorte; na Corda, dois dedos valem um em bom ritmo e nenhum truque de esperar rende; tudo igual a 60 e 120 Hz. No Chrome: Palitinho com `A` (um dedo) e `S` (dois) contra `L` e `K`; Corda e Venda com `A` e `L`. Robô: 1 ou 2 dedos ao acaso, 4,5 a 6 toques por segundo, disco do olho seguro por 1,8 s.
 
 **Arte.** `item_sticks` e o palito solto (inteiro e queimado) já estão em andamento. Faltam: `item_rope` (rolo com nó e fita vermelha); a corda em faixa que se repita ao longo de uma curva; o nó com a fita, para a ponta da coronha; duas pontas desfiadas; `item_blindfold` (pano dobrado); o pano aberto de 1000 x 1111, quase sem brilho, para receber letra enorme.
 

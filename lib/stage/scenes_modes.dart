@@ -199,7 +199,7 @@ extension ModeScenes on Choreography {
 
   // ------------------------------------------------------------- bluff
 
-  /// The gun turns to face [side] without threatening yet.
+  /// The gun turns to face [side], without threatening yet.
   Future<void> pointAt(int side, {double t = .5}) async {
     final g = s.gun;
     rest = aimAngle(side);
@@ -301,11 +301,12 @@ extension ModeScenes on Choreography {
     }
   }
 
-  /// [k] triggers endured so far: the room closes in with every one.
-  void tighten(int k, int of) {
+  /// [k] triggers endured so far: the room closes in with every one, from what
+  /// the lamp gave before the first, [rest].
+  void tighten(int k, int of, {required double rest}) {
     s
       ..zoomTo = 1 + .10 * k / max(1, of)
-      ..lampBase = 1 - .6 * k / max(1, of);
+      ..lampBase = rest * (1 - .6 * k / max(1, of));
   }
 
   /// Works the pump with the barrel still on somebody.

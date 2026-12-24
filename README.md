@@ -22,17 +22,27 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 | Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
 | Duvido | Quantos cliques você aguenta? | 2 a 4 min |
 
+Na parede há ainda um sexto cartaz, lacrado. Ele se abre com o tempo.
+
 Cada modo tem a sua mesa e a sua música. As mesas, na mesma ordem da tabela:
 
 ![As cinco mesas: Duelo, Pavio Curto, Olho no Olho, Lei da Casa e Duvido](docs/img/modos.jpg)
 
-Entre um tiro e outro há nove itens. Três deles só existem porque há duas pessoas ali:
+Entre um tiro e outro há nove itens, e outros chegam depois. Três dos primeiros só existem porque há duas pessoas ali:
 
 - **Palitinho.** Cada lado esconde um ou dois dedos na tela. Deu par, quem usou leva um item do outro lado.
 - **Corda.** Cabo de guerra no toque. A arma atira em quem perder.
-- **Venda.** Rival fecha os olhos enquanto você vê os próximos dois cartuchos.
+- **Venda.** O outro lado tapa os olhos e você vê os próximos dois cartuchos.
 
 Quem não quiser ou não puder disputar no toque troca tudo por sorteio em Opções, em **Disputas**. Ali também dá para tocar em vez de segurar e para deixar a contagem de cartuchos sempre à vista.
+
+## Cartas
+
+A mesa tem uma gaveta com sete cartas lacradas. Elas chegam uma de cada vez, conforme vocês jogam, e só abrem com os dois polegares ao mesmo tempo. Cada uma traz um presente que muda o jogo, e as abertas ficam guardadas na Caderneta.
+
+Quem só tem uma noite pode ligar **Abrir a gaveta** em Opções e usar todos os presentes na hora. As cartas continuam chegando no tempo delas.
+
+## Na mesa
 
 Alguns celulares, como os da Xiaomi, capturam a tela com três dedos, e esse gesto pode cortar o toque no meio de uma disputa. Se as placas avisarem que o celular cortou o toque, desligue o gesto nas configurações do aparelho.
 
@@ -51,10 +61,11 @@ flutter build apk --release --target-platform android-arm64
 Atalhos de teste, na barra de endereço do navegador (`/#demo-chaos~40`) ou com `--dart-define=ENTRY=demo-chaos~40` no celular:
 
 - `demo-<modo>`: robôs jogam os dois lados. `~40` pula 40 segundos e `~end` vai direto ao resultado.
-- `play-<modo>`: senta direto à mesa. Os modos são `classic`, `quick`, `bluff`, `chaos` e `wager`.
+- `play-<modo>`: senta direto à mesa. Os modos são `classic`, `quick`, `bluff`, `chaos`, `wager` e `house`.
 - `play-classic+rope,sticks,blindfold~10`: os dois lados já começam com esses itens.
 - `+luck`, `+tap` e `+count`, depois do modo: disputas por sorteio, tocar em vez de segurar e contagem sempre à vista.
-- `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela.
+- `+letter1` a `+letter7`: a partida começa com essa carta. `+gifts` traz os presentes de todas, `+lawful` põe uma lei em cada carga, `+stakes` pergunta o que a partida vale e `+owned` mostra o jogo com as sete já abertas.
+- `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela. Aceitam as mesmas marcas, como `ledger+owned`.
 - `lab-aim`, `lab-sawed`, `lab-cuffs`, `lab-last`: poses fixas da mesa, para conferir a arte.
 
 `--dart-define=PROBE=true` escreve no log os tempos de quadro a cada dois segundos e a hora de cada quadro lento. Junto com `--profile`, também deixa abrir qualquer atalho sem compilar de novo:
@@ -91,10 +102,10 @@ PORT=8091 node tool/qa/play.mjs saida 375x834@2 "" "w 2500; t 500 1625; w 2000; 
 - `tool/blender`, `tool/audio`: scripts que geram a arte e os sons.
 - `tool/sim`: simulador usado para equilibrar os modos.
 
-Documentos: `docs/MODOS.md` (regras de cada modo), `docs/ITENS_DUO.md` (Palitinho, Corda e Venda), `docs/BALANCO.md` (números e medições), `docs/ROTEIRO.md` (voz e textos) e `docs/CONTRATO.md` (coordenadas, luz e imagens).
+Documentos: `docs/MODOS.md` (regras de cada modo), `docs/ITENS_DUO.md` (itens de duas pessoas), `docs/CARTAS.md` (as sete cartas; **conta o segredo delas**), `docs/BALANCO.md` (números e medições), `docs/ROTEIRO.md` (voz e textos) e `docs/CONTRATO.md` (coordenadas, luz e imagens).
 
 ## Créditos
 
-As regras partem da ideia de Buckshot Roulette: cartuchos cheios e vazios, itens, atirar no rival ou em si. O resto é do jogo: arte, textos, sons, três itens e quatro modos. É um projeto independente, sem ligação com Buckshot Roulette nem com quem o criou.
+As regras partem da ideia de Buckshot Roulette: cartuchos cheios e vazios, itens, atirar no rival ou em si. O resto é do jogo: arte, textos, sons, os itens de duas pessoas, as cartas e os outros modos. É um projeto independente, sem ligação com Buckshot Roulette nem com quem o criou.
 
-Fontes: New Rocker e Bitter, sob a licença SIL Open Font License, com os textos em `assets/fonts`.
+Fontes: New Rocker e Bitter, sob a SIL Open Font License, e Homemade Apple, sob a Apache License 2.0, com os textos em `assets/fonts`.

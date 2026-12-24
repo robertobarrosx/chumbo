@@ -70,7 +70,7 @@ class VozDaMesa {
 
   var _seguidos = 0;
   int? _credor;
-  var _servida = false, _virou = false;
+  var _servida = false, _virou = false, _prometeu = false;
   final _avisou = [false, false], _escapou = [false, false];
   final _desvantagem = [0, 0];
 
@@ -123,15 +123,14 @@ class VozDaMesa {
     _casa = m.mode == GameMode.house;
     _seguidos = 0;
     _credor = null;
-    _virou = false;
+    _virou = _prometeu = false;
     _avisou.fillRange(0, 2, false);
     _escapou.fillRange(0, 2, false);
     _desvantagem.fillRange(0, 2, 0);
     narrador.baixo = false;
-    final falta = m.mode.winsNeeded - 1;
     return dizer(switch (m.round) {
       _ when m.mode.winsNeeded == 1 => Fala.rodadaUnica,
-      _ when m.wins[0] == falta && m.wins[1] == falta => Fala.rodadaDecisiva,
+      _ when m.deciding => Fala.rodadaDecisiva,
       0 => Fala.rodada1,
       1 => Fala.rodada2,
       _ => Fala.rodada3,
@@ -176,7 +175,8 @@ class VozDaMesa {
     return !_casa && _rng.nextInt(3) == 0 ? dizer(Fala.passaVez, vez: m.turn) : null;
   }
 
-  /// Logo depois de `shoot` ou `timeout`. Null quando a rodada acabou.
+  /// Logo depois de `shoot` ou `timeout`. Null quando a rodada acabou, e na última vela da
+  /// partida ([Match.finale]): dela, quem fala é [vigilia].
   ///
   /// Com `r.back`, na lei Chumbo trocado, a arma já girou e atirou de volta: a fala é
   /// da devolução, e só entra depois dela.
@@ -187,7 +187,7 @@ class VozDaMesa {
     final troco = feriu && !emSi && _credor == r.shooter, devolveu = (volta?.damage ?? 0) > 0;
     if (feriu) _credor = emSi || devolveu ? null : r.target;
     final marco = _marco(m, [if (feriu) r.target, if (devolveu) r.shooter]);
-    if (m.roundOver) return null;
+    if (m.roundOver || m.finale) return null;
     if (volta != null) {
       final fala = switch (volta.shell) {
         _ when volta.saint != null => null,
@@ -278,15 +278,14 @@ class VozDaMesa {
   ///
   /// Sem tiro, [arrebentou] separa o empate da corda que caiu sem ninguém. Com
   /// tiro, [sozinho] diz que só um lado segurou, e [sorte], que a arma girou sem
-  /// ninguém puxar: a Mesa não elogia um esforço que não houve. Null quando a
-  /// rodada acabou.
+  /// ninguém puxar: a Mesa não elogia um esforço que não houve. Null como em [tiro].
   Dito? corda(Match m, ShotResult? r, {bool arrebentou = false, bool sozinho = false, bool sorte = false}) {
     if (r == null) return dizer(arrebentou ? Fala.cordaArrebentou : Fala.cordaNinguem, vez: m.turn);
     final cheio = r.shell == Shell.live, alvo = r.target, feriu = r.damage > 0;
     _seguidos = 0;
     if (feriu) _credor = alvo;
     final marco = _marco(m, [if (feriu) alvo]);
-    if (m.roundOver) return null;
+    if (m.roundOver || m.finale) return null;
     if (r.saint != null) return _santinho(r);
     final porPouco = _porPouco(m, r);
     return dizer(
@@ -331,11 +330,35 @@ class VozDaMesa {
   /// Até aqui, em milésimos, quem perdeu o Relógio perdeu por pouco.
   static const _porUmTique = 500;
 
+  // --------------------------------------------- a última vela da partida
+
+  /// A lâmpada acabou de apagar para a última vela, ou de voltar porque uma reacendeu.
+  /// Chame nas duas horas, com a partida já mudada: enquanto vale [Match.finale], é a
+  /// promessa de silêncio; quando deixou de valer, a desculpa de quem foi interrompida.
+  /// Pode ir e vir quantas vezes for na mesma rodada.
+  Dito vigilia(Match m) {
+    if (m.finale) {
+      final volta = _prometeu;
+      _prometeu = true;
+      return dizer(Fala.finale, vars: {if (volta) 'caso': 'volta'});
+    }
+    // No meio da rodada, só duas coisas acendem vela: a cachaça e a lei A casa paga.
+    final acendeu = m.log.lastWhere((e) => e.deed == Deed.load || e.deed == Deed.item && e.item == Item.drink);
+    return dizer(Fala.finaleAdiado, vez: acendeu.who, vars: {if (acendeu.deed == Deed.load) 'caso': 'lei'});
+  }
+
+  /// No lugar de [fimPartida], quando a partida acaba com a lâmpada apagada. No escuro
+  /// ninguém ouviu [Fala.silencio]: se foi isso que apagou a última, é aqui que se sabe.
+  Dito fimDaVigilia(Match m) => dizer(
+    Fala.finaleFim,
+    vez: m.matchWinner,
+    vars: {if (m.bluffLog.lastOrNull?.bySilence ?? false) 'caso': 'calou'},
+  );
+
   // --------------------------------------------------------- Olho no Olho
 
-  /// Logo depois de `bluffBegin`. Na primeira troca com uma vela de cada lado,
-  /// é disso que a Mesa fala.
-  Dito carregar(Match m) => dizer(_ultimas(m) ? Fala.ultimaVelaDosDois : Fala.carregar, vez: m.turn);
+  /// Logo depois de `bluffBegin`.
+  Dito carregar(Match m) => dizer(Fala.carregar, vez: m.turn);
 
   /// No meio da espera, com a pergunta já fora da tela: a Mesa cochicha com quem
   /// deu a palavra e precisa sustentar. Não entrega se era verdade.
@@ -401,7 +424,7 @@ class VozDaMesa {
     if (m.roundOver) return null;
     if (r.target != eu) return cheio ? _apagou(m, r.damage, vez: eu) : dizer(Fala.casaVazio, vez: eu);
     if (r.saint != null) return _santinho(r);
-    return dizer(marco?.$1 ?? (cheio ? Fala.casaAjuda : Fala.casaSorte), vez: eu, alvo: eu);
+    return dizer(marco?.$1 ?? (cheio ? Fala.casaAgradece : Fala.casaSorte), vez: eu, alvo: eu);
   }
 
   /// [vez] apagou uma chama ou mais. Na segunda fileira, a Mesa perde a compostura.
@@ -514,15 +537,6 @@ class VozDaMesa {
     final t = r.target;
     if (r.shell == Shell.live || m.lives[t] > 1 || m.maxLives == 1 || _escapou[t]) return false;
     return _escapou[t] = true;
-  }
-
-  var _avisouAsDuas = false;
-
-  /// Verdade uma única vez: quando as duas pessoas chegam à última vela.
-  bool _ultimas(Match m) {
-    final sim = m.lives[0] == 1 && m.lives[1] == 1, nova = sim && !_avisouAsDuas;
-    _avisouAsDuas = sim;
-    return nova;
   }
 
   /// O que as velas contam depois que alguém de [feridos] perdeu alguma: última vela, e

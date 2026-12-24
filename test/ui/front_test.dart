@@ -42,6 +42,44 @@ void main() {
     await snap(tester, 'front');
   });
 
+  testWidgets('proof on the table', (tester) async {
+    await prepare(tester);
+    await loadTable(tester);
+    Widget at(Offset o, Size s, Widget w) => Positioned(left: o.dx, top: o.dy, width: s.width, height: s.height, child: w);
+    Future<void> table(int beat, bool? mine, bool? rival) => show(
+      tester,
+      TableScene(
+        candles: 3,
+        mine: [at(BeatMarks.origin, BeatMarks.size, BeatMarks(beat: beat)), if (mine != null) at(FrontPlate.origin, FrontPlate.size, FrontPlate(inFront: mine, text: mine ? Rotulo.entrou : Rotulo.ficou))],
+        rival: [at(BeatMarks.origin, BeatMarks.size, BeatMarks(beat: beat)), if (rival != null) at(FrontPlate.origin, FrontPlate.size, FrontPlate(inFront: rival, text: rival ? Rotulo.entrou : Rotulo.ficou))],
+      ),
+    );
+    await table(0, null, null);
+    await settle(tester, 700);
+    await table(1, null, null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await snap(tester, 'v7_front_beat');
+    await tester.pump(const Duration(milliseconds: 540));
+    await snap(tester, 'v7_front_run');
+    await table(3, null, null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    await snap(tester, 'v7_front_now');
+    await table(3, true, false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 330));
+    await snap(tester, 'v7_front_land');
+    await settle(tester, 1200);
+    await snap(tester, 'v7_front_rest');
+    // Both words are read from both ends of the table.
+    final k = tester.view.physicalSize.width / tester.view.devicePixelRatio / 1000, top = (tester.view.physicalSize.height / tester.view.devicePixelRatio - 2222 * k) / 2, shot = await pixels(tester);
+    for (final (name, r) in const [('in front', Rect.fromLTRB(310, 1300, 690, 1400)), ('stayed', Rect.fromLTRB(360, 822, 640, 922))]) {
+      expect(shot.contrast(Rect.fromLTRB(r.left * k, r.top * k + top, r.right * k, r.bottom * k + top), pale: true), greaterThan(7), reason: name);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the window is there before any finger, says whose shell it is, and opens only when told', (tester) async {
     await prepare(tester, physical: const Size(1000, 340), dpr: 1, sharp: false);
     await show(tester, pad(hint: Rotulo.quemEntra));

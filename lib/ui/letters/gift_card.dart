@@ -132,15 +132,15 @@ class _Face {
     // Under the band the paper falls into its shadow.
     c.drawRect(Rect.fromLTRB(field.left, field.bottom, field.right, field.bottom + 12), Paint()..shader = ui.Gradient.linear(Offset(0, field.bottom), Offset(0, field.bottom + 12), const [Color(0x66200E02), Color(0x00200E02)]));
 
-    gild(c, _all, (cv, p) => cv.drawPath(leaf, p), size: 30, across: true);
+    gild(c, _all, (cv, p) => cv.drawPath(_leaf, p), size: 30, across: true);
     final name = _name, at = _nameAt(name);
     gild(c, at & name.size, name.stampAt(at), size: name.cap);
 
     if (note case final n?) {
-      final l = Label(n, Face.body(35, weight: 720), maxWidth: right - left - 60), tag = PlateShape(Rect.fromCenter(center: Offset((left + right) / 2, 221), width: l.width + 62, height: 52), corner: 9, cut: Cut.chamfer);
+      final l = Label(n, Face.body(35, weight: 760), maxWidth: 464), tag = PlateShape(Rect.fromCenter(center: Offset((left + right) / 2, 221), width: l.width + 50, height: 54), corner: 9, cut: Cut.chamfer);
       paintShadow(c, tag.at(), lift: 6, strength: .8);
-      paintMetal(c, tag, metal: Metal.brass, depth: 3.5, bevel: 3.5, groove: false, seed: 9);
-      l.paint(c, l.centredOn(tag.rect.center), Craft.engraved);
+      paintMetal(c, tag, metal: Metal.brass, depth: 3.5, bevel: 3.5, groove: false, seed: 9, shine: 1.35, tarnish: .5);
+      l.paint(c, l.centredOn(tag.rect.center), Craft.engraved, color: const Color(0xFF150900));
     }
 
     // The rule first and larger; the joke after it.
@@ -151,8 +151,11 @@ class _Face {
     joke.paint(c, Offset((900 - joke.width) / 2, foot), Craft.letterpress, color: Tone.inkSoft);
   }
 
-  /// All the gold but the name: frame, band, halo, corners.
-  static final leaf = () {
+  /// All the gold but the name: frame, band, halo, corners. The brass tag takes
+  /// the place of the last of them.
+  Path get _leaf => note == null ? _four : _three;
+  static final _four = _gold(true), _three = _gold(false);
+  static Path _gold(bool all) {
     final p = Path()..fillType = PathFillType.evenOdd;
     void line(RRect r, double w) => p
       ..addRRect(r)
@@ -164,15 +167,13 @@ class _Face {
       ..addPath(beadsAlong(halo, gap: 29.6, size: 15), Offset.zero)
       ..addOval(Rect.fromCircle(center: figure, radius: 102))
       ..addOval(Rect.fromCircle(center: figure, radius: 99.4));
-    final fans = cornerFans(field.deflate(9), 31);
-    // Three of the corners: the thing stands on the fourth.
-    return p..addPath(fans, Offset.zero);
-  }();
+    return p..addPath(cornerFans(field.deflate(9), 31, last: all), Offset.zero);
+  }
 
   /// The same gold, white hot, for the light that runs over it.
   void glint(Canvas c) {
     final hot = Paint()..color = const Color(0xFFFFFBEA), name = _name;
-    c.drawPath(leaf, hot);
+    c.drawPath(_leaf, hot);
     name.stampAt(_nameAt(name))(c, hot);
   }
 

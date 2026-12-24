@@ -18,7 +18,7 @@ class CupActor extends Actor {
   /// Buckshot has gone through it.
   bool torn = false;
 
-  /// Nothing but the fire, on its way along the ring.
+  /// Nothing but the fire: on its way along the ring, or on somebody's candle.
   final bool bare;
   final double seed;
   CupActor(super.pos, this.seed, {super.angle, super.scale = rest, super.alpha, super.lift, this.bare = false});
@@ -26,8 +26,9 @@ class CupActor extends Actor {
   /// The way out from the middle of the table.
   double get way => (pos - tableCenter).direction;
 
-  /// Seen from over the middle, whatever stands up leans outwards.
-  double get lean => way + pi / 2;
+  /// Seen from over the middle, whatever stands up leans outwards. Those of the
+  /// candles are drawn as people see them from their side.
+  double get lean => bare ? angle : way + pi / 2;
 }
 
 /// Four at each end of the resting gun, clear of the pads and of everything that
@@ -45,8 +46,8 @@ class StandingShell extends ShellActor {
   StandingShell(super.kind, super.pos, {super.angle, super.scale, super.alpha, super.lift});
 
   /// In front of whoever it is meant for.
-  static Offset place(int side) => seat(side, const Offset(500, 1232));
-  static const size = 1.45;
+  static Offset place(int side) => seat(side, const Offset(500, 1217));
+  static const size = 1.4;
 }
 
 /// A spark of the cold fire.

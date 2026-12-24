@@ -10,7 +10,7 @@ from sfx import _gunshot
 
 # what the first takes measure once decoded: peak dBFS, loudest 125 ms
 FIRST = dict(shot=(-1.4, -6.3), shot_sawed=(-1.2, -5.5), click_empty=(-4.7, -14.6), rack_back=(-6.9, -14.0), rack_fwd=(-5.8, -13.3),
-             shell_insert=(-10.5, -18.6), heartbeat=(-3.1, -14.6), candle_out=(-9.2, -17.8))
+             shell_insert=(-10.5, -18.6), heartbeat=(-4.0, -15.6), candle_out=(-9.2, -17.8), rope_slip=(-5.2, -18.3))
 
 
 def take(of, **how):
@@ -248,7 +248,7 @@ def heartbeat_2(r):
     fl = bp(r.standard_normal(N), 70, 260) * curve(N, [(0, 0), (.06, 1), (.17, .35), (.30, 0)]) * np.clip(1 + wander(r, N, 14, .4), 0, 2)
     fl = lp(fl, 420, 4)
     add(y, fl / np.abs(fl).max(), .050, .10)
-    return fit(small_room(y, -22, .3), ns(.82))
+    return chest(fit(small_room(y, -22, .3), ns(.82)))
 
 
 # ---------------------------------------------------------------- one more candle

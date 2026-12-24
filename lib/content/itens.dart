@@ -44,7 +44,7 @@ const textosItem = <Item, TextoItem>{
   ),
   Item.cuffs: TextoItem(
     'Algemas',
-    'Rival perde a próxima vez.',
+    'O outro lado perde a próxima vez.',
     'A chave se perdeu em 1962. Ninguém procurou.',
   ),
   Item.coin: TextoItem(
@@ -61,13 +61,13 @@ const textosItem = <Item, TextoItem>{
     'Corda',
     'Cabo de guerra no toque. A arma atira em quem perde.',
     'Arrebenta do lado mais fraco. Descubram qual.',
-    naSorte: 'A arma gira e dispara. Pende um pouco para rival.',
+    naSorte: 'A arma gira e dispara. Pende um pouco para o outro lado.',
   ),
   Item.blindfold: TextoItem(
     'Venda',
-    'Rival fecha os olhos e você vê os próximos $blindfoldShells cartuchos.',
+    'O outro lado tapa os olhos. Você vê os próximos $blindfoldShells cartuchos.',
     'Era pano de prato. Já viu de tudo.',
-    naSorte: 'Rival olha para o lado e você vê os próximos $blindfoldShells cartuchos.',
+    naSorte: 'O outro lado não olha. Você vê os próximos $blindfoldShells cartuchos.',
   ),
   Item.saint: TextoItem(
     'Santinho',
@@ -95,6 +95,8 @@ String? impedimento(Match m, Item item, {bool roubado = false, String? nome}) {
 
 const vozDoMotivo = <String, String>{
   'Suas velas já estão acesas': 'Suas velas já estão todas acesas',
+  'Rival já está nas algemas': 'O outro lado já está nas algemas',
+  'Rival acabou de se soltar': 'O outro lado acabou de se soltar',
 };
 
 /// Os mesmos motivos, lidos do outro lado da mesa.

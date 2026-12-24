@@ -162,7 +162,7 @@ extension DuoScenes on Choreography {
 
   // ------------------------------------------------------------- rope
 
-  Offset get _knot => s.gun.pos + _rot(ropeKnot, s.gun.angle) * s.gun.scale;
+  Offset get _knot => s.gun.pos + _rot(ropeKnot + Offset(s.rope?.slide ?? 0, 0), s.gun.angle) * s.gun.scale;
 
   /// The rope unrolls to both edges, goes round the stock and the knot bites at
   /// .85 s, with the gun already on the rival of [user].
@@ -216,7 +216,7 @@ extension DuoScenes on Choreography {
     if (r == null) return;
     r.marks.add(PullMark(at, strong: strong));
     if (!strong) return;
-    r.jerk[side] = 1;
+    r.jerk[side] = max(r.jerk[side], 1);
     audio.play('rope_tug', vol: .6, pan: _pan(at), jitter: .07);
     s.trauma = max(s.trauma, .16);
   }
@@ -225,16 +225,28 @@ extension DuoScenes on Choreography {
   /// a second would sound like a machine gun.
   void strain(double k) => audio.bed('rope_creak', .3 + .7 * min(1, k), t: .1);
 
-  /// One of three strands gives way: whoever looks knows the end is near.
-  void strand(int n) {
-    s.rope?.frayed = n;
+  /// Strand [n] of three gives way and the knot jumps to [place] on the stock.
+  /// The gun lurches [by] to [to], whose half of the rope is dragged tight while
+  /// the other one falls loose: one look tells what happened, and to whom.
+  void slip(int n, int to, double by, double place) {
+    final r = s.rope;
+    if (r == null) return;
+    final k = min(1.0, by / .6), at = _knot, from = r.slide, d = -place * 120 - from;
+    r.frayed = n;
+    audio.play('rope_slip', vol: .8 + .3 * k, pan: _pan(seat(to, bigMark)));
     // Only the crack of it: the gun locking comes later in the same recording.
     final h = audio.play('rope_snap', vol: .3 + n * .08, rate: 1.7 - n * .12, jitter: .02);
     s.wait(.1).then((_) => audio.stop(h, fade: .04));
+    hap.clunk();
+    _spot(at, const Color(0xFFFFE2B0), s.calmFlashes ? .5 : 1.1);
+    s.run(.24, (v) => r.slide = from + d * v, curve: Curves.easeOutBack);
+    r.jerk[to] = 1.7 + .5 * k;
+    s.run(.42, (v) => r.slack[1 - to] = 1.7 * (1 - v), curve: Curves.easeInCubic, tag: ('slack', 1 - to));
     s
-      ..splinters(_knot, 7 + n * 3)
-      ..trauma = max(s.trauma, .2 + n * .05);
-    hap.tick();
+      ..fibres(at, 14 + n * 6)
+      ..puff(at, size: 260 + 120 * k, life: .8, density: .7)
+      ..trauma = max(s.trauma, .32 + .12 * k)
+      ..zoomTo = 1.03 + .015 * n;
   }
 
   void _letFly({double t = .55}) {

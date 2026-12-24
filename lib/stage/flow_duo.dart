@@ -40,11 +40,12 @@ mixin Duo on Core {
   bool get _staysCut => match.late || match.law == Law.dobro;
 
   /// What everybody sees of a shot: fire and what it takes, or a click.
-  Future<void> _bang(ShotResult r, {bool? killed}) {
-    final side = sideOf(r.target), saint = r.saint != null;
+  /// [fate]: a live one would have ended the match, and people knew.
+  Future<void> _bang(ShotResult r, {bool? killed, bool fate = false}) {
+    final side = sideOf(r.target), saint = r.saint != null, over = killed ?? r.killed;
     return r.shell == Shell.live
-        ? show.fireLive(side, heavy: r.wasSawed, damage: r.damage, killed: killed ?? r.killed, keepCut: _staysCut, saint: saint)
-        : show.fireBlank(side, keepCut: _staysCut, saint: saint);
+        ? show.fireLive(side, heavy: r.wasSawed, damage: r.damage, killed: over, keepCut: _staysCut, saint: saint, fate: fate, last: over && _ends(r))
+        : show.fireBlank(side, keepCut: _staysCut, saint: saint, fate: fate);
   }
 
   void _open(VoidCallback f, [Dica? d]) {
@@ -158,12 +159,12 @@ mixin Duo on Core {
         set(() {});
       }
       ..onTug = ((p, strong, at) => show.tugged(sideOf(p), strong, seat(sideOf(p), at)))
-      ..onStrand = show.strand
+      ..onSlip = ((n, by) => show.slip(n, sideOf(by > 0 ? 1 - me : me), by.abs(), r.place))
       ..onCross = hap.tick;
     _open(() => tug = r, Dica.corda);
     r.byLuck ? show.spend(it) : show.tieRope(it, side);
     await over.future;
-    final shot = match.settleRope(r.winner);
+    final fate = r.winner != null && decides(1 - r.winner!), shot = match.settleRope(r.winner);
     final line = voice.corda(match, shot, arrebentou: r.broke, sozinho: shot != null && !r.contested && !lucky, sorte: lucky);
     if (shot == null) {
       await (r.broke ? show.ropeBreaks() : show.ropeFalls());
@@ -182,7 +183,7 @@ mixin Duo on Core {
     });
     // Both look at who it points to.
     await stage.wait(.3);
-    await _bang(shot);
+    await _bang(shot, fate: fate);
     if (shot.killed) return;
     speak(line, hold: 1.9);
     await show.eject(shot.shell);
@@ -215,7 +216,7 @@ mixin Duo on Core {
     });
     speak(voice.venda(match, seen), hold: 1.6);
     // Under the cloth nobody could read it.
-    hint(Dica.venda, _rival);
+    hint(Dica.venda, _rival, _me);
     await _handsOff();
   }
 
@@ -300,7 +301,7 @@ mixin Duo on Core {
       r.tick(dt, at);
       if (r.state == RopeState.pull) {
         stage.gun.angle = restAngle(sideOf(r.user)) - r.swing * pi / 2;
-        show.strain(r.v.abs() / 3);
+        show.strain(r.v.abs() / 2);
       }
     }
     if (blind case final b?) {

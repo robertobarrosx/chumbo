@@ -103,10 +103,21 @@ class ArcLabel {
   final Label label;
   final double radius;
   final Offset centre;
-  ArcLabel(String text, TextStyle style, {required this.centre, required this.radius, double most = double.infinity}) : label = Label(text, style, maxWidth: most);
+
+  /// How far to the right along the circle, for a last letter with a long tail.
+  final double drift;
+  final double _most;
+
+  /// The words take [most] units at the very most: a long line gets narrower
+  /// letters, down to [squeeze] of their width, before it gets smaller ones.
+  ArcLabel(String text, TextStyle style, {required this.centre, required this.radius, this.drift = 0, double most = double.infinity, double squeeze = 1}) : _most = most, label = Label(text, style, maxWidth: most / squeeze);
+
+  /// How narrow the letters came out.
+  double get narrow => math.min(1, _most / label.width);
+  double get width => label.width * narrow;
 
   /// Half of the angle that the words take.
-  double get half => label.width / 2 / radius;
+  double get half => width / 2 / radius;
 
   /// One letter at a time, with the middle of the capitals on the circle.
   Stamp get stamp => (c, p) {
@@ -117,10 +128,11 @@ class ArcLabel {
     final boxes = label.boxes();
     for (var i = 0; i < label.text.length; i++) {
       if (boxes[i].isEmpty) continue;
-      final a = (boxes[i].center.dx - label.width / 2) / radius, one = Label(label.text[i], label.style.copyWith(fontSize: label.cap));
+      final a = ((boxes[i].center.dx - label.width / 2) * narrow + drift) / radius, one = Label(label.text[i], label.style.copyWith(fontSize: label.cap));
       c.save();
       c.translate(centre.dx + math.sin(a) * radius, centre.dy + math.cos(a) * radius);
       c.rotate(-a);
+      if (narrow < 1) c.scale(narrow, 1);
       one.stampAt(Offset(-one.width / 2, -one.capMiddle))(c, p);
       c.restore();
     }

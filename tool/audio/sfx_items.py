@@ -7,6 +7,7 @@ Moments (seconds from the start of the file):
 Loops, exactly 2.000 s: sticks_wait, rope_creak, blind_hush.
 """
 from sfx import *
+from sfx_takes import take
 
 
 def unit(x):
@@ -243,6 +244,47 @@ def rope_tug_2(r):
 @sfx(-25.0, ceil=-12, out=25, inn=1)
 def rope_tug_3(r):
     return tug(r, .85, 102)
+
+
+SLIP = dict(bark=.71, high=1.40, bt=.050, wood=.22, size=.42, ring=.65, low=1.07, lt=.73, knock=.23, fibre=.06, rub=.18, lo=490, hi=2600, r0=147, r1=30, groan=.09, two=.46)
+
+
+def slips(r, z, bite, drag, again):
+    """Nobody pulled: the knot loses its grip on the wood by itself. The fibre barks, the knot hops and lands (at `bite`), drags a hand's breadth
+    over the grain, and catches again (`again` later)."""
+    y = np.zeros(ns(.40))
+    k = ns(bite + .012)
+    p = np.zeros(k)                                                                  # few slips, each one closer and harder than the last
+    for at, v in ((0, .7), (.42, .55), (.70, .75), (.88, 1.0)):
+        p[ns(at * bite)] = v
+    s = SLIP
+    f = STRAIN * s["high"] * z * (1 + .03 * r.standard_normal(10))
+    add(y, unit(modal(signal.fftconvolve(p, hertz(.42))[:k], f, decay_law(f, s["bt"], 250, .5), STRAIN_A, ns(.10))), 0, s["bark"])
+    for at, v, q in ((bite, 1.0, 1.0), (bite + again, s["two"], 1.13)):              # a fist of hemp on oak: wood first, and soft around it
+        add(y, wood(r, ns(.18), size=s["size"] * z * q, vel=s["wood"] * v, hard=.52, ring=s["ring"]), at)
+        add(y, hit(r, np.array([188, 279, 397, 566, 812, 1160]) * s["low"] / (z * q), np.array([.055, .050, .042, .033, .024, .017]) * s["lt"], [.8, 1.1, 1.15, .95, .6, .35], ns(.18),
+                   contact=.95, noise=.5), at, s["knock"] * v)
+        add(y, coil(r, s["fibre"] * v, .70 * z), at)
+    k = ns(drag)
+    e = curve(k, [(0, .4), (drag * .12, 1), (drag * .55, .55), (drag, 0)])
+    add(y, unit(twist(r, k, np.linspace(s["r0"], s["r1"], k), e, s["lo"], s["hi"], .82)), bite + .004, s["rub"])
+    add(y, unit(creak(r, drag, [150, 88, 41], STRAIN * .80 * z, decay_law(STRAIN, .060, 250, .5), STRAIN_A, .22, e)), bite + .006, s["groan"])
+    return small_room(sat(y, 1.35), -19, .12)[: ns(.33)]
+
+
+@sfx(-18.0, ceil=-5, out=60)
+def rope_slip(r):
+    return slips(r, 1.0, .026, .150, .118)
+
+
+@take("rope_slip")
+def rope_slip_2(r):
+    return slips(r, .88, .021, .125, .096)
+
+
+@take("rope_slip")
+def rope_slip_3(r):
+    return slips(r, 1.14, .031, .170, .137)
 
 
 @sfx(-12.0, ceil=-2, out=50)

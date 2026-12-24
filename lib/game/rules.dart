@@ -114,6 +114,18 @@ abstract class _Board {
   /// The next live shell takes two candles. Reasons never add up.
   bool get doubled => sawed || late || law == Law.dobro;
 
+  /// Whoever wins this round wins the match.
+  bool get deciding => mode != GameMode.house && wins.every((w) => w == mode.winsNeeded - 1);
+
+  /// The end is in sight: one more live shell and there may be no other. It
+  /// takes both people down to what a shell costs, or one of them where a round
+  /// that decides starts with so many candles that both hardly ever get there.
+  bool get finale {
+    if (!deciding || maxLives < 2 || roundOver) return false;
+    final cost = late ? 2 : 1;
+    return mode == GameMode.classic ? lives.any((n) => n <= cost) : lives.every((n) => n <= cost);
+  }
+
   /// Sticks, rope or watch were used and wait to be settled, spoils included:
   /// until then nobody can shoot or use anything.
   bool get duel => switch (phase) {
@@ -731,8 +743,8 @@ class Match extends _Board with _Bluff, _Wager, _House {
   // -------------------------------------------------------------------- laws
 
   /// Laws that need no explaining, for the first load of a match. The plain
-  /// tables open with too few candles for the first one, and get another.
-  late final _openers = {Law.dobro, Law.garrafa, Law.indenizacao, if (!mode.laws) Law.fartura};
+  /// tables open with too few candles for `dobro`.
+  late final _openers = {Law.garrafa, Law.indenizacao, mode.laws ? Law.dobro : Law.apagao};
 
   /// Next card of the deck. One that cannot be played now goes to the bottom;
   /// when nothing left can, which takes 8 loads or more, a new deck joins it.
@@ -756,6 +768,8 @@ class Match extends _Board with _Bluff, _Wager, _House {
     if (loads == 1 && round == 0 && !_openers.contains(card)) return false;
     return switch (card) {
       Law.dobro => !late && _spares(3),
+      // With every candle lit it would only arm whoever is on the move.
+      Law.fartura => mode.laws || min(lives[0], lives[1]) < maxLives,
       Law.trocada => mode.laws || config.itemsPerLoad > 0,
       Law.decor => _spares(1),
       Law.vira => loads >= 3 && lives[0] != lives[1] && _spares(1),

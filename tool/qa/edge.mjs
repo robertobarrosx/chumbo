@@ -14,7 +14,9 @@ export const page = (fragment, port) => `http://127.0.0.1:${process.env.PORT ?? 
 export async function edge({ W, H, D }, { on } = {}) {
   const port = 9300 + Math.floor(Math.random() * 1000), profile = mkdtempSync(join(tmpdir(), 'chumbo-edge-'));
   const proc = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--ignore-gpu-blocklist', '--use-angle=d3d11', 'about:blank'], { stdio: 'ignore' });
+    '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--ignore-gpu-blocklist', '--use-angle=d3d11',
+    // A page that Edge takes for hidden gets no frames, and looks like a frozen game.
+    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' });
   const gone = new Promise((r) => proc.once('exit', r));
   let tabs;
   for (let i = 0; i < 50 && !tabs; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); } catch { await sleep(200); } }
@@ -39,6 +41,8 @@ export async function edge({ W, H, D }, { on } = {}) {
   await cmd('Runtime.enable'); await cmd('Page.enable');
   await cmd('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: D, mobile: true });
   await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  // A window that loses the focus gets no frames, and the match seems to hang.
+  await cmd('Emulation.setFocusEmulationEnabled', { enabled: true });
   return {
     cmd, logs,
     /** Goes to [url]; true once the game says it is ready, false after [patience] ms. */

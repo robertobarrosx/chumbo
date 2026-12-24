@@ -14,13 +14,9 @@ mixin Wager on Bluff {
       bidPlaque = pullsLeft = null;
       pick = 1;
     });
+    await mindFinale();
     stage.lampBase = lampRest;
-    if (match.lives[0] == 1 && match.lives[1] == 1) {
-      say(Fala.ultimaVelaDosDois, hold: 2.2);
-      audio.tension(1);
-    } else {
-      audio.tension(match.lives.contains(1) ? .7 : .25);
-    }
+    audio.tension(match.finale ? 1 : (match.lives.contains(1) ? .7 : .25));
     show.shade(sideOf(match.turn), depth: .15);
     await show.showShells(info.shown);
     set(() => count = (live: info.live, total: n));
@@ -63,15 +59,16 @@ mixin Wager on Bluff {
         _hush();
         await show.whip(side);
       }
+      final fate = decides(brave);
       r = match.pull();
       show.rest = aimAngle(side);
       if (r.shell == Shell.live) {
-        await show.fireLive(side, heavy: false, damage: r.damage, killed: r.killed);
+        await show.fireLive(side, heavy: false, damage: r.damage, killed: r.killed, fate: fate, last: _ends(r));
         show.turnSlip(at, Shell.live);
         break;
       }
-      show.tighten(at + 1, promised);
-      await show.fireBlank(side, snap: true, pitch: 1 + at * .07);
+      show.tighten(at + 1, promised, rest: lampRest);
+      await show.fireBlank(side, snap: true, pitch: 1 + at * .07, fate: fate);
       show.turnSlip(at++, Shell.blank);
       set(() => pullsLeft = match.pullsLeft);
       speak(voice.gatilho(match, r), hold: 1.2);
@@ -86,7 +83,7 @@ mixin Wager on Bluff {
       await show.turnOn(sideOf(p.target));
       await show.spit(p.skipped, (i) => show.turnSlip(at + i, Shell.blank));
       await stage.wait(.35);
-      await show.fireLive(sideOf(p.target), heavy: false, damage: p.damage, killed: p.killed, breath: false);
+      await show.fireLive(sideOf(p.target), heavy: false, damage: p.damage, killed: p.killed, breath: false, last: _ends(p));
       show.turnSlip(at + p.skipped, Shell.live);
       r = p;
     }

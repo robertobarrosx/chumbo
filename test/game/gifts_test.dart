@@ -382,9 +382,11 @@ void main() {
                 m.lives[p] = 1 + rng.nextInt(m.maxLives);
               }
               final bare = m.items.every((t) => t.nonNulls.isEmpty), first = r == 0 && i == 0;
-              final law = m.load().law!, few = min(m.lives[0], m.lives[1]);
+              if (first) m.lives.fillRange(0, 2, m.maxLives);
+              final info = m.load(), law = info.law!, few = min(m.lives[0], m.lives[1]);
               seen.add(law);
-              if (first) expect(const [Law.garrafa, Law.indenizacao, Law.fartura], contains(law));
+              if (first) expect(const [Law.garrafa, Law.indenizacao, Law.apagao], contains(law));
+              if (law == Law.fartura) expect(info.relit, contains(1), reason: 'nenhuma vela para reacender');
               if (law == Law.dobro) expect(few > 3 && !m.late, true, reason: '${mode.name} $seed');
               if (law == Law.vira) expect(few, greaterThan(m.late ? 2 : 1), reason: '${mode.name} $seed');
               if (law == Law.trocada) expect(bare && m.config.itemsPerLoad == 0, false, reason: 'nada nas bandejas');

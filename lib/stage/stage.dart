@@ -15,9 +15,9 @@ export 'cups.dart';
 
 class _Tween {
   final double seconds, delay;
-  final void Function(double) apply;
+  void Function(double) apply;
   final Curve curve;
-  final Object? tag;
+  Object? tag;
   final done = Completer<void>();
   double t = 0;
   _Tween(this.seconds, this.delay, this.apply, this.curve, this.tag);
@@ -116,6 +116,21 @@ class Stage extends ChangeNotifier {
   /// How low every flame crouches, 0..1: the room is as good as dark.
   double cower = 0;
 
+  /// How far the last flame of each side has stood up to do the work of the
+  /// lamp, 0..1.
+  double vigil = 0;
+
+  /// Where the light of the last shot comes from: for as long as it lasts,
+  /// everything that stands on the table throws its shadow away from there.
+  Offset? castFrom;
+
+  /// What the plate screwed to the ring says, once the bar has owners.
+  String? plate;
+
+  /// Where the cord burns and the hot edge closes: along the middle of the ring,
+  /// or round the outside of it once there are names to read there.
+  double get cordRadius => plate == null ? ringRadius : 449;
+
   /// How much a hand makes the candles of each side shiver, 0..1.
   final shiver = [0.0, 0.0];
   Color ringTint = const Color(0xFFFFA04A);
@@ -151,7 +166,7 @@ class Stage extends ChangeNotifier {
   /// How well lit the edge of the table is on [side], 0..1: the brass and the
   /// paper of the interface follow it.
   double edgeLight(int side) {
-    final candles = min(1.0, litCount(side) / 3.2);
+    final candles = min(1.0, litCount(side) * (1 + 1.8 * vigil) / 3.2);
     final l = .30 + .34 * min(1, lamp) + .36 * candles * (1 - focus * .35) + muzzle * .5 + red * .2;
     return (l * (1 - dark[side] * .62) * (1 - black)).clamp(.16, 1.0);
   }
@@ -172,8 +187,18 @@ class Stage extends ChangeNotifier {
 
   Future<void> wait(double seconds) => run(seconds, (_) {});
 
-  /// Drops running tweens with [tag] without completing them.
-  void stop(Object tag) => _tweens.removeWhere((t) => t.tag == tag);
+  /// From here on the tweens with [tag] change nothing. Whoever waits for one
+  /// goes on when it would have ended: a scene cut short by another must never
+  /// leave a match waiting forever.
+  void stop(Object tag) {
+    for (final t in _tweens.where((t) => t.tag == tag)) {
+      t
+        ..tag = null
+        ..apply = _nothing;
+    }
+  }
+
+  static void _nothing(double _) {}
 
   /// Advances the simulation by [real] seconds.
   void tick(double real) {
@@ -456,6 +481,25 @@ class Stage extends ChangeNotifier {
     }
   }
 
+  /// Bits of straw, out of a rope that gives way.
+  void fibres(Offset at, int n) {
+    for (var i = 0; i < n; i++) {
+      final a = rng.nextDouble() * 2 * pi;
+      particles.add(
+        Particle(
+          Speck.fibre,
+          at + dir(a) * rng.nextDouble() * 40,
+          dir(a) * (60 + rng.nextDouble() * 560),
+          .7 + rng.nextDouble() * 1.3,
+          14 + rng.nextDouble() * 32,
+          vz: 140 + rng.nextDouble() * 340,
+          spin: rng.nextDouble() * 30 - 15,
+          angle: a,
+        ),
+      );
+    }
+  }
+
   /// Bits of hard wax.
   void crumbs(Offset at, int n) {
     for (var i = 0; i < n; i++) {
@@ -521,7 +565,8 @@ class Stage extends ChangeNotifier {
     sticks.clear();
     rope = null;
     watch = null;
-    cower = 0;
+    cower = vigil = grey = 0;
+    castFrom = null;
     cuffs[0] = cuffs[1] = 0;
     cloth[0] = cloth[1] = 0;
     offered = null;

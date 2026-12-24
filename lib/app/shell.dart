@@ -46,7 +46,8 @@ class Shell extends StatefulWidget {
   /// "+tap" and "+count" turn on the options of the same name. "+letter3" opens
   /// with the third letter sealed on the table, "+gifts" with everything the
   /// letters bring, "+lawful" also with a law in every load, and "+stakes" with
-  /// the match worth something.
+  /// the match worth something. "+brink" sits down at the end of the night: the
+  /// deciding round, one candle each. "+seed12" is another night of bots.
   final String entry;
   const Shell({super.key, this.entry = ''});
 
@@ -133,6 +134,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _opening = _greet();
       _mode = _ledger.lastMode ?? GameMode.classic;
       _names = _ledger.names.every((n) => n.isEmpty) ? [duplas.first.$1, duplas.first.$2] : _ledger.names.toList();
+      _plated = _ledger.owners != null;
       if (_testing) {
         _place = Place.table;
         _mode = GameMode.values.firstWhere((m) => widget.entry.contains(m.name), orElse: () => GameMode.classic);
@@ -306,6 +308,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// The bar belongs to the pair that opened the last letter. If they gave no
   /// names, to the next one that does.
   void _own() {
+    _plated = _ledger.owners != null;
     if (_ledger.opened < Gift.values.length || _ledger.owners != null || Ledger.guests(_names[0], _names[1])) return;
     _ledger.owners = _names;
   }
@@ -314,6 +317,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _ledger.openLetter();
     _own();
   }
+
+  /// What the plate on the ring says once the bar has owners, and whether it was
+  /// there already when these two sat down.
+  String? get _plate => switch (_ledger.owners) {
+    [final a, final b] => Rotulo.casaDe(a, b),
+    _ => null,
+  };
+  bool _plated = false;
 
   /// What the table suggests that whoever loses will owe: first what is already
   /// owed between these two, and nothing at all in the end.
@@ -362,6 +373,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // While hidden there are no frames at all: from outside it looks frozen.
+    debugPrint('CHUMBO ${state.name}');
     if (_place != Place.table) audio.suspend(state != AppLifecycleState.resumed);
   }
 
@@ -384,6 +397,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       logo: a.has('logo') ? a.image('logo') : null,
       pending: _opening,
       letter: _ledger.due != null,
+      owners: _ledger.owners,
       onPlay: () => _go(Place.modes),
       onHowTo: () => _go(Place.howTo),
       onOptions: () => _go(Place.options),
@@ -413,7 +427,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       onStart: _sit,
       onBack: _back,
     ),
-    Place.howTo => HowToScreen(onBack: _back, sprite: (i) => a.image('item_${i.name}')),
+    Place.howTo => HowToScreen(onBack: _back, sprite: (i) => a.image('item_${i.name}'), gifts: _ledger.gifts),
     Place.options => OptionsScreen(
       value: _options,
       onChanged: _setOptions,
@@ -474,6 +488,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       gifts: () => _ledger.gifts,
       letter: () => _ledger.due,
       onLetter: _letterRead,
+      plate: () => _plate,
+      plated: _plated,
       lawful: o.lawful && _ledger.gifts.contains(Gift.lawful),
       stakes: _stakes,
       owed: () => _ledger.owed,
@@ -484,7 +500,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       flashes: o.flashes,
       lite: keeper.power.value == Power.light,
       demo: demo,
-      seed: _testing ? 7 : null,
+      brink: _testing && _asked('brink') ? [for (final d in (RegExp(r'\+brink(\d\d)').firstMatch(widget.entry)?[1] ?? '11').split('')) int.parse(d)] : null,
+      seed: _testing ? int.parse(RegExp(r'\+seed(\d+)').firstMatch(widget.entry)?[1] ?? '7') : null,
       tray: [
         if (_testing)
           for (final name in widget.entry.split('~').first.split('+').skip(1).expand((s) => s.split(',')))
@@ -508,7 +525,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 if (!_warm) Warmup(assets: a, onDone: _ready),
                 if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
                 if (_baking case final b?)
-                  Prebake(mode: _mode, names: _names, count: _options.alwaysCount, leftHanded: _options.leftHanded, onDone: b.complete)
+                  Prebake(mode: _mode, names: _names, count: _options.alwaysCount, leftHanded: _options.leftHanded, plate: _plate, onDone: b.complete)
                 else if (_warm)
                   KeyedSubtree(key: ValueKey(_place), child: _page(a)),
               ],

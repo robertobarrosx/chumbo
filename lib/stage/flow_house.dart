@@ -65,8 +65,6 @@ mixin House on Core, Duo, Turns {
 
   Future<void> houseRound() async {
     lawSeal = null;
-    // The voice has to know which side it is on, also where nobody saw the ritual.
-    voice.rodada(match);
     if (stage.cups.isEmpty) await show.houseSits(match.flames);
     while (!match.roundOver) {
       if (match.houseTurn) {
@@ -109,9 +107,21 @@ mixin House on Core, Duo, Turns {
 
   // ------------------------------------------------------------- the question
 
+  /// The rules of a turn leave with it. One that nobody had the time to read
+  /// comes back on another.
+  void _clearPaper() {
+    final text = Dica.casaItens.texto;
+    if (_rules.any((r) => r.$1 == text) || caption?.text == text && _captionAge < _captionNeeds) {
+      hints.remove(Dica.casaItens.name);
+      onHint?.call();
+    }
+    _dropRules();
+  }
+
   List<T> _bySide<T>(List<T> byPerson) => [for (final s in const [0, 1]) byPerson[personAt(s)]];
 
   Future<void> _question() async {
+    _clearPaper();
     // The very first one there is on this phone goes slowly, and shows it all.
     final lesson = !hints.contains(Dica.casa.name), torn = match.row > 0;
     set(() {
@@ -204,7 +214,6 @@ mixin House on Core, Duo, Turns {
   Future<List<bool>> _byLuck() async {
     await show.houseDeals(_bySide(match.houseAsks()));
     final steps = match.houseDraws();
-    hint(Dica.casa);
     set(() => choosing = true);
     await show.bottle(sideOf(steps[0] ? 0 : 1), 1.8);
     set(() => choosing = false);

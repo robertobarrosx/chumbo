@@ -30,6 +30,26 @@ mixin Letters on Core {
   /// Both have read it: it will not come sealed again.
   void Function(Gift gift)? onLetter;
 
+  /// What the plate on the ring has to say, once this bar has owners.
+  String? Function()? plate;
+
+  /// The same, while it is on its way there.
+  String? plating;
+
+  /// It falls into place in front of everybody, the only time it ever does,
+  /// after so many seconds of an empty table. Whether it did.
+  Future<bool> plateComes({double after = .35}) async {
+    final text = plate?.call();
+    if (text == null || text == stage.plate) return false;
+    await stage.wait(after);
+    set(() => plating = text);
+    // It falls by a clock of its own. This one is never ahead of it.
+    await stage.wait(OwnersArrival.length.inMilliseconds / 1000 + .06);
+    stage.plate = text;
+    set(() => plating = null);
+    return true;
+  }
+
   static const _writing = 'letter ink', _letterSeconds = .026;
 
   Future<void> openLetter(Gift gift) async {
@@ -80,6 +100,7 @@ mixin Letters on Core {
     await stage.run(.32, (x) => v.open.value = 1 - x, curve: Curves.easeInCubic);
     await show.letterLeaves();
     set(() => letter = null);
+    if (last) await plateComes();
     audio.still(false);
     cutIn(Dito(Fala.cartaChega, gift.carta.linhaDaMesa, null), hold: 2.4);
   }

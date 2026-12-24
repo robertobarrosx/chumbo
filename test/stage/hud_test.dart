@@ -194,7 +194,7 @@ void main() {
     expect((spins > 3, shots > 20), (true, true), reason: '$spins spins, $shots shots');
   });
 
-  testWidgets('no paper lies on what somebody has on the tray, unless a law is being read', (tester) async {
+  testWidgets('no paper lies on what somebody has on the tray, unless a law is being read or the round is over', (tester) async {
     var said = 0, tight = 0;
     for (final (mode, seed) in const [(GameMode.classic, 4), (GameMode.chaos, 3), (GameMode.chaos, 9), (GameMode.wager, 2)]) {
       final s = await table(tester, mode, seed: seed), d = s.d..play(first: 0);
@@ -203,7 +203,7 @@ void main() {
         for (var i = 0; i < 6; i++) {
           await s.step();
         }
-        if (d.caption == null || d.lawCard != null) continue;
+        if (d.caption == null || d.lawCard != null || d.roundWinner != null) continue;
         await tester.pump(const Duration(milliseconds: 200));
         final papers = tester.widgetList<NarratorCaption>(find.byType(NarratorCaption)).toList();
         for (final (i, side) in const [1, 0].indexed) {

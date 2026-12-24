@@ -6,6 +6,13 @@ enum RopeState { tying, grip, pull, luck, done }
 /// Tug of war by tapping, with the gun tied in the middle. [x] is where it
 /// points: 1 at the rival of [user], -1 at [user].
 ///
+/// It points where the knot lets it rest, plus what the two hands have pulled.
+/// Each strand that gives way makes the knot jump to another spot of the stock,
+/// and the gun lurches after it. That is all the chance there is, and everybody
+/// sees it; where the knot lands has nothing to do with who was ahead, so there
+/// is nothing to win by lagging behind on purpose. The numbers hold each other:
+/// see docs/ITENS_DUO.md, section 3, before touching one.
+///
 /// Pure logic, in fixed steps, so a phone at 120 Hz plays the same game as one
 /// at 60. Times of touches are [Duration]s on the clock of the pointer events.
 class RopeTug {
@@ -22,11 +29,9 @@ class RopeTug {
   /// Somebody pulled: person, whether it moved anything, and where they touched.
   void Function(int p, bool strong, Offset at)? onTug;
 
-  /// The rope slipped by itself, towards 1 or -1.
-  void Function(int way)? onSlip;
-
-  /// One of the three strands gave way, in everybody's sight.
-  void Function(int n)? onStrand;
+  /// Strand [n] of three gave way and the knot jumped. The gun goes [by] after
+  /// it, towards the rival of [user], or towards them when negative.
+  void Function(int n, double by)? onSlip;
 
   /// The gun swept past the middle.
   void Function()? onCross;
@@ -34,9 +39,26 @@ class RopeTug {
   RopeTug({required this.user, required Random rng, this.byLuck = false, this.tapHolds = false}) : _rng = Random(rng.nextInt(1 << 31));
 
   static const tying = .85, patience = 8.0, hold = .4;
-  static const step = 1 / 60, rate = 6.5, reserve = 2.0, kick = .55, despair = 1.6;
-  static const rest = .35, spring = 1.2, drag = 2.2, slip = 2.4, level = .025;
-  static const strandsAt = [1.3, 2.0, 2.6];
+  static const step = 1 / 60;
+
+  /// The hands: taps a second that count and how many can be saved up, the speed
+  /// a tap gives, and how that speed and the lead it builds die away.
+  static const rate = 6.5, reserve = 2.0, kick = 2.0, drag = 7.0, spring = 6.5;
+
+  /// The knot: it starts a little nearer to the rival, the edge of whoever
+  /// brought the rope. It lands up to [reach] from there and at least [least]
+  /// from where it was, and [keep] of the lead survives the jump.
+  static const edge = .03, reach = .52, least = .2, keep = .75;
+
+  /// The gun goes after the knot like a weight on a spring, and swings back once.
+  static const stiff = 200.0, damp = 12.7;
+
+  /// When the strands give way, more or less [stray]. After the third there is
+  /// always time to answer, and never much.
+  static const strandsAt = [1.2, 2.0, 2.7], stray = .12, lastMin = .3, lastMore = .6;
+
+  /// This close to level nobody has it, and the rope tears.
+  static const level = .018;
 
   /// How often the bottle ends on the rival, when nobody pulls.
   static const luckEdge = .55;
@@ -45,7 +67,12 @@ class RopeTug {
 
   /// Seconds in the current state.
   double t = 0;
-  double x = 1, v = 0;
+
+  /// Where the knot sits: the gun balances there while both pull the same.
+  double place = edge;
+  double _sit = edge, _sitV = 0, _lead = 1 - edge, _leadV = 0;
+  double get x => _sit + _lead;
+  double get v => _sitV + _leadV;
 
   /// When it lets go. Nobody is told.
   double end = 0;
@@ -65,8 +92,9 @@ class RopeTug {
 
   final _hands = <int, int>{};
   final _took = [false, false];
-  double _both = 0, _left = 0, _slipAt = 0;
+  double _both = 0, _left = 0;
   int _steps = 0;
+  final _snaps = [for (final _ in strandsAt) 0.0];
   final _tokens = [reserve, reserve];
   Duration _start = Duration.zero;
   final _pulls = <({double at, int p, Offset spot})>[];
@@ -85,12 +113,15 @@ class RopeTug {
     switch (s) {
       case RopeState.grip:
         _took.fillRange(0, 2, false);
-        x = 1;
-        v = 0;
+        place = _sit = edge;
+        _lead = 1 - edge;
+        _sitV = _leadV = 0;
         strands = 0;
       case RopeState.pull:
-        end = 2.6 + _rng.nextDouble() * 1.2;
-        _slipAt = .35 + _rng.nextDouble() * .3;
+        for (final (i, at) in strandsAt.indexed) {
+          _snaps[i] = at + stray * (_rng.nextDouble() * 2 - 1);
+        }
+        end = _snaps.last + lastMin + lastMore * _rng.nextDouble();
         _steps = 0;
         _left = 0;
         _pulls.clear();
@@ -178,34 +209,35 @@ class RopeTug {
       final strong = _tokens[p] >= 1;
       if (strong) {
         _tokens[p]--;
-        // Whoever has the barrel in the face pulls harder.
-        final way = p == user ? 1 : -1;
-        v += way * kick * (1 + despair * max(0, -x * way));
+        _leadV += p == user ? kick : -kick;
       }
       onTug?.call(p, strong, spot);
     }
-    if (now >= _slipAt) {
-      _slipAt = now + .35 + _rng.nextDouble() * .3;
-      final way = _rng.nextBool() ? 1 : -1;
-      v += way * slip * (.5 + _rng.nextDouble() * .5);
-      onSlip?.call(way);
-    }
-    // At rest the knot lies a little nearer to the rival: the edge of whoever
-    // brought the rope.
-    v += (-spring * (x - rest) - drag * v) * step;
-    x += v * step;
+    if (strands < _snaps.length && now >= _snaps[strands]) _slip();
+    _sitV += (stiff * (place - _sit) - damp * _sitV) * step;
+    _sit += _sitV * step;
+    _leadV += (-spring * _lead - drag * _leadV) * step;
+    _lead += _leadV * step;
     if (x.abs() > 1) {
-      x = x.sign;
-      v *= -.25;
+      _lead = x.sign - _sit;
+      _leadV *= -.25;
     }
     if (before.sign != x.sign) onCross?.call();
-    while (strands < strandsAt.length && now >= strandsAt[strands]) {
-      strands++;
-      onStrand?.call(strands);
-    }
     if (now < end) return;
     broke = x.abs() <= level;
     winner = broke ? null : (x > 0 ? user : 1 - user);
     _go(RopeState.done);
+  }
+
+  void _slip() {
+    final from = x, was = place;
+    strands++;
+    do {
+      place = edge + reach * (_rng.nextDouble() * 2 - 1);
+    } while ((place - was).abs() < least);
+    // What is lost leaves with the swing of the knot, not in one frame.
+    _sit += _lead * (1 - keep);
+    _lead *= keep;
+    onSlip?.call(strands, place + _lead - from);
   }
 }

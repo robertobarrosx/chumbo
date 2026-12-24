@@ -37,7 +37,7 @@ class GameAssets {
         for (final x in ['', '_spent']) 'shell_$k$x',
       'coin_lead', 'coin_skull', 'candle_a', 'candle_b', 'candle_c', 'cuffs_shut',
       'stick', 'stick_burnt', 'rope_knot', 'rope_end_a', 'rope_end_b',
-      'watch_dial', 'watch_hand', 'saint_up', 'cup', 'cup_broken',
+      'watch_dial', 'watch_hand', 'saint_up', 'cup', 'cup_broken', 'shell_stand',
     ])
       for (final x in ['', '_n', '_sh']) '$s$x.webp',
     for (final s in [

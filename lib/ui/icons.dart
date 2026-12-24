@@ -534,9 +534,9 @@ Path _draw(Glyph g) {
       }
     case Glyph.key:
       Path bar(double l, double t, double r, double b) => Path()..addRect(Rect.fromLTRB(l, t, r, b));
-      Path disc(double r) => Path()..addOval(Rect.fromCircle(center: const Offset(0, -34), radius: r));
+      Path disc(double r) => Path()..addOval(Rect.fromCircle(center: const Offset(0, -31), radius: r));
       Path less(Path a, Path b) => pathOp(PathOperation.difference, a, b);
-      var key = union(disc(27), bar(-6.5, -14, 6.5, 60));
+      var key = union(disc(25), bar(-6.5, -14, 6.5, 60));
       key = union(key, bar(-12, -9, 12, -1));
       key = union(key, bar(4, 25, 31, 55));
       key = less(less(key, bar(16, 38, 22, 58)), disc(13.5));

@@ -219,7 +219,9 @@ class Arena {
       final me = m.turn;
       if (me != first) acted = true;
       final judge = this.judge, left = m.chamber.length;
-      if (judge != null) _judge(judge, bots[me]);
+      // With the order in sight the search reads both trays to the end: asking
+      // about every move of a full one takes hours, and nothing there is a guess.
+      if (judge != null && !bots[me].belief.common) _judge(judge, bots[me]);
       if (hand < 0) hand = _atHand();
       final a = bots[me].act(m);
       actions++;

@@ -4,10 +4,12 @@ import 'package:chumbo/audio/audio.dart';
 import 'package:chumbo/audio/haptics.dart';
 import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
+import 'package:chumbo/stage/actors.dart';
 import 'package:chumbo/stage/assets.dart';
 import 'package:chumbo/stage/bot.dart';
 import 'package:chumbo/stage/choreography.dart';
 import 'package:chumbo/stage/director.dart';
+import 'package:chumbo/stage/layout.dart';
 import 'package:chumbo/stage/stage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -75,6 +77,29 @@ class Sim {
     expect(stage.gun.sawed, m.doubled, reason: 'barrel, ${d.phase}, law ${m.law}, $where');
     expect(stage.held, null, reason: 'an item was left in the air, $where');
     expect(stage.timeScale, closeTo(1, .9), reason: where);
+  }
+
+  /// Sits down for the round that decides, with so many candles left each.
+  Future<void> brink(int a, int b) async {
+    final last = m.mode.winsNeeded - 1;
+    m
+      ..round = last * 2
+      ..wins.fillRange(0, 2, last);
+    d.play(first: 0);
+    await until(() => m.maxLives > 0 && stage.litCount(0) == m.maxLives && stage.litCount(1) == m.maxLives);
+    // The last of them is still flaring up.
+    await run(.7);
+    for (final (p, n) in [a, b].indexed) {
+      m.lives[p] = n;
+      stage.candles[d.sideOf(p)].where((c) => c.index >= n).forEach(stage.snuff);
+    }
+  }
+
+  /// Puts [it] in front of [p].
+  void deal(int p, int slot, Item it) {
+    final side = d.sideOf(p);
+    m.items[p][slot] = it;
+    stage.items[side][slot] = ItemActor(it, slotPos(side, slot), angle: seatAngle(side));
   }
 
   Future<double> play({bool ritual = true, int seed = 0, Gift? sealed, GameMode? guise}) async {

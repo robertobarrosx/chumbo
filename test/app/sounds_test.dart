@@ -17,6 +17,7 @@ void main() {
     for (final t in GameAudio.takes.values) ...t,
     ...GameAudio.loops,
     for (final m in GameMode.values) ...['music_${m.name}_a', 'music_${m.name}_b', 'music_${m.name}_t'],
+    'music_last',
   };
 
   /// The names in the first argument of every call of one of [calls].

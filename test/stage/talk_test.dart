@@ -27,7 +27,7 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 2)));
   }
 
-  test('each law is read out beside its card, and the words are gone before it begins', () async {
+  test('each law is read out beside its card, unless it is the last candle, and the words are gone before it begins', () async {
     final read = <Law>{};
     for (var seed = 0; seed < 8; seed++) {
       final s = Sim(GameMode.chaos, seed), d = s.d..play(first: 0);
@@ -41,7 +41,7 @@ void main() {
           card = law;
           if (id > before) heard += dt;
         } else if (card != null) {
-          expect(heard, greaterThan(1.4), reason: '$card, seed $seed');
+          expect(heard, s.stage.vigil > 0 ? 0 : greaterThan(1.4), reason: '$card, seed $seed');
           read.add(card);
           card = null;
         }

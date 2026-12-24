@@ -181,6 +181,18 @@ void work(Canvas c, Rect area, Stamp stamp, Craft craft, {Color? color, double s
   }
 }
 
+/// What a line in capitals of the title face does outside of its box, in ems: how
+/// high it rises from its foot, how low a tail hangs, and how far the last letter
+/// runs past its own width.
+({double up, double down, double past}) reach(String caps) {
+  final all = caps.split('');
+  return (
+    up: caps.contains(RegExp(r"[^A-Z0-9 .'!?Ç-]")) ? .945 : .77,
+    down: all.fold(.1, (low, l) => math.max(low, const {'J': .256, 'Q': .246, 'L': .231, 'N': .209, 'Ñ': .209, 'Ç': .283}[l] ?? 0)),
+    past: const {'N': .445, 'Ñ': .445, 'L': .264}[all.lastOrNull] ?? .05,
+  );
+}
+
 /// One laid-out label that can be painted with any paint, shrunk to fit.
 class Label {
   /// As it was set: a small word or a number goes with the one after it, and

@@ -48,7 +48,7 @@ class SlateBoard extends StatefulWidget {
   final bool lit;
 
   /// A result as big as the slate allows, '6,41', with [line] under it, when
-  /// there is nothing left to touch.
+  /// there is nothing left to touch. With a [warning] it is the worse one.
   final String number;
   const SlateBoard({super.key, this.left = '', this.right = '', required this.line, this.warning = false, this.fingers = false, this.lit = false, this.number = ''});
 
@@ -363,10 +363,23 @@ class SlateBoard extends StatefulWidget {
     }
   }
 
-  static void _result(Canvas c, String number, String line, Color? color) {
-    final n = Label(number, Face.title(270), maxWidth: 800, jitter: .4, seed: 3), l = Label(line, Face.body(74, weight: 780), maxWidth: 800, jitter: .35);
-    n.paint(c, n.centredOn(Offset(field.center.dx, field.top + 158)), Craft.chalk, color: color);
-    l.paint(c, Offset(field.center.dx - l.width / 2, field.bottom - 74 - l.height / 2), Craft.chalk, color: color);
+  static void _result(Canvas c, String number, String line, {required bool pays}) {
+    final n = Label(number, Face.title(262), maxWidth: 800, jitter: .4, seed: 3), l = Label(line, Face.body(70, weight: 780), maxWidth: 800, jitter: .35);
+    final color = pays ? redChalk : null, at = Offset(field.center.dx - l.width / 2, field.bottom - 80 - l.height / 2);
+    // The tail of the comma hangs far below the figures: the line keeps clear of it.
+    n.paint(c, n.centredOn(Offset(field.center.dx, field.top + 131)), Craft.chalk, color: color);
+    l.paint(c, at, Craft.chalk, color: color);
+    if (pays) _underline(c, at.dx + 6, at.dx + l.width - 6, at.dy + l.height + 7, color);
+  }
+
+  /// Twice, by a hand that means it.
+  static void _underline(Canvas c, double a, double b, double y, Color? color) {
+    final p = Path()
+      ..moveTo(a, y)
+      ..quadraticBezierTo((a + b) / 2, y - 7, b, y - 1)
+      ..moveTo(b - 24, y + 11)
+      ..quadraticBezierTo((a + b) / 2, y + 5, a + 46, y + 13);
+    _chalk(c, Rect.fromLTRB(a, y - 12, b, y + 20), (cv, paint) => cv.drawPath(p, paint), 6, color: color);
   }
 
   static void _words(Canvas c, String left, String right, {required bool lit}) {
@@ -510,7 +523,7 @@ class _SlateBoardState extends State<SlateBoard> with SingleTickerProviderStateM
                         arrival: Arrival.drop,
                         child: Baked(
                           bakeKey: ('slate-result', w.number, w.line, w.warning),
-                          paint: (c, _) => SlateBoard._result(c, w.number, w.line, w.warning ? SlateBoard.redChalk : null),
+                          paint: (c, _) => SlateBoard._result(c, w.number, w.line, pays: w.warning),
                         ),
                       ),
                     ),
@@ -608,15 +621,7 @@ class _Line extends StatelessWidget {
       if (text.isEmpty) return;
       final l = set(text, low), mid = Offset(s.width / 2, low ? 378 : 104), at = mid - Offset(l.width / 2, l.height / 2), color = red ? SlateBoard.redChalk : null;
       l.paint(c, at, Craft.chalk, color: color);
-      if (!red) return;
-      // Underlined by a hand that means it.
-      final y = at.dy + l.height + (low ? 0 : 2), a = at.dx + 6, b = at.dx + l.width - 6;
-      final p = Path()
-        ..moveTo(a, y)
-        ..quadraticBezierTo((a + b) / 2, y - 7, b, y - 1)
-        ..moveTo(b - 24, y + 11)
-        ..quadraticBezierTo((a + b) / 2, y + 5, a + 46, y + 13);
-      SlateBoard._chalk(c, Rect.fromLTRB(a, y - 12, b, y + 20), (cv, paint) => cv.drawPath(p, paint), 6, color: color);
+      if (red) SlateBoard._underline(c, at.dx + 6, at.dx + l.width - 6, at.dy + l.height + (low ? 0 : 2), color);
     },
   );
 }

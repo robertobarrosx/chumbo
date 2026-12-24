@@ -132,8 +132,10 @@ class RopeActor {
   /// How far each half has flown off since it came loose, 0 while tied.
   final loose = [0.0, 0.0];
 
-  /// Strands that gave way, 0..3.
+  /// Strands that gave way, 0..3, and how far they let the knot slide along the
+  /// stock, in pixels of the gun.
   int frayed = 0;
+  double slide = 0;
   double knot = 0, alpha = 1;
 
   /// Where fingers have just pulled, newest last.
@@ -197,7 +199,7 @@ class Blast {
   Blast(this.pos, this.angle, this.size, this.life, this.seed);
 }
 
-enum Speck { spark, splinter, mote, ember, wax }
+enum Speck { spark, splinter, mote, ember, wax, fibre }
 
 class Particle {
   final Speck kind;

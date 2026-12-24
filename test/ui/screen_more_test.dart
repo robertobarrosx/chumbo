@@ -2,10 +2,12 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:chumbo/app/options.dart';
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/ui/deck.dart';
 import 'package:chumbo/ui/hud/round_banner.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
+import 'package:chumbo/ui/letters/envelope.dart';
 import 'package:chumbo/ui/screens/howto_screen.dart';
 import 'package:chumbo/ui/screens/options_screen.dart';
 import 'package:chumbo/ui/screens/seats_screen.dart';
@@ -93,6 +95,25 @@ void main() {
       await tester.tapAt(Offset(box.left + box.width / 2 + (page - 3) * step, box.center.dy));
       await settle(tester, 1500);
       await snap(tester, 'howto_short_${page + 1}');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('how to play: what the letters add', (tester) async {
+    await prepare(tester);
+    await loadHero(tester);
+    final sprites = <Item, ui.Image>{for (final i in Item.values) i: (await picture(tester, 'item_${i.name}'))!};
+    LetterArt.seal = await picture(tester, 'seal');
+    addTearDown(() => LetterArt.seal = null);
+    for (final (name, size) in const [('howto_gift', phone), ('howto_gift_short', short)]) {
+      tester.view.physicalSize = size;
+      await show(tester, Hero3(reading: true, child: HowToScreen(key: UniqueKey(), onBack: nop, sprite: (i) => sprites[i]!, gifts: Gift.values.toSet())));
+      await settle(tester, 1500);
+      for (final page in const [7, 8, 9]) {
+        await tester.tap(find.bySemanticsLabel('$page'));
+        await settle(tester, 1500);
+        await snap(tester, '${name}_$page');
+      }
     }
     expect(tester.takeException(), isNull);
   });

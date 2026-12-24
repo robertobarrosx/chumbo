@@ -1,5 +1,7 @@
 import 'package:chumbo/app/options.dart';
+import 'package:chumbo/content/itens.dart';
 import 'package:chumbo/content/rotulos.dart';
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/ui/controls.dart';
 import 'package:chumbo/ui/screens/howto_screen.dart';
@@ -117,5 +119,36 @@ void main() {
     // Only the card in the middle is read aloud.
     final card = find.bySemanticsLabel(RegExp('^${RegExp.escape(comoJogar[2].titulo)}'));
     expect(tester.getCenter(card).dx, closeTo(phone.width / 3 / 2, 2));
+  });
+
+  testWidgets('how to play tells only what this phone has already been given', (tester) async {
+    await prepare(tester, sharp: false);
+    Finder says(String words) => find.bySemanticsLabel(RegExp(RegExp.escape(words)));
+    Future<void> open(Set<Gift> gifts, int page) async {
+      await show(tester, HowToScreen(key: UniqueKey(), onBack: nop, gifts: gifts));
+      await run(tester, 1500);
+      await tester.tap(find.bySemanticsLabel('$page'));
+      await run(tester, 1500);
+    }
+
+    final saint = '${Item.saint.texto.nome}:', watch = '${Item.watch.texto.nome}:', blindfold = '${Item.blindfold.texto.nome}:';
+    await open(const {}, 7);
+    expect(find.bySemanticsLabel('8'), findsNothing);
+    expect(says(blindfold), findsOne);
+    expect(says(saint), findsNothing);
+    expect(says(watch), findsNothing);
+
+    // Ten do not fit on one sheet.
+    await open(const {Gift.saint}, 8);
+    expect(find.bySemanticsLabel('9'), findsNothing);
+    expect(says(saint), findsOne);
+    expect(says(watch), findsNothing);
+
+    await open(Gift.values.toSet(), 7);
+    expect(says(comoJogarNaCasa.titulo), findsOne);
+    await tester.tap(find.bySemanticsLabel('9'));
+    await run(tester, 1500);
+    expect(says(saint), findsOne);
+    expect(says(watch), findsOne);
   });
 }

@@ -8,9 +8,10 @@ import '../surfaces.dart';
 import '../theme.dart';
 import 'cast.dart' show gild;
 
-/// Letters with a window on one side only: a sprig in it would pass for one more
-/// arm, and make an E out of a C.
-const _open = {'C', 'G'};
+/// Letters that are all outline around their windows. A sprig in there would pass
+/// for a part of the letter, and make an E out of a C and a D out of an O: the
+/// ornament stays on the ground, behind them.
+const _clean = {'A', 'B', 'C', 'D', 'G', 'O', 'P', 'Q', 'R', 'U'};
 
 /// The first letter of a page, printed from a block of wood: whatever the graver
 /// took away, letter and vine, stays the colour of the paper. Bake-time only.
@@ -34,7 +35,7 @@ void paintInitial(Canvas c, Rect r, String letter, {int seed = 0, Color ink = To
   c.translate(r.center.dx, r.center.dy);
   c.scale((seed & 1) == 0 ? u : -u, u);
   c.rotate((seed ~/ 2) % 2 * math.pi);
-  _vine(c, seed, cut, Paint()..color = ink, sprig: !_open.contains(letter));
+  _vine(c, seed, cut, Paint()..color = ink, sprig: !_clean.contains(letter));
   c.restore();
 
   // Ink all around the letter first, so that it stands clear of the leaves.
