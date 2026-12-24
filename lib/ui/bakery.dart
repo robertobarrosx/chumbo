@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -11,20 +12,66 @@ typedef Painting = void Function(Canvas canvas);
 /// has no raster cache of its own, so blurs, layers and thousands of strokes
 /// are only affordable when they end up as a single textured quad per frame.
 abstract final class Bakery {
-  static final _shelf = <Object, ui.Image>{};
-  static int _bytes = 0;
+  /// The longest unused first, and what is not let go of.
+  static final _shelf = <Object, ui.Image>{}, _kept = <Object, ui.Image>{};
+  static int _loose = 0, _held = 0;
+  static bool _keeping = false;
 
-  /// About ten full card faces on a 1220-wide phone.
-  static int budget = 120 << 20;
+  /// About ten full card faces on a 1220-wide phone. What is kept counts too,
+  /// but never leaves less than [room] for all that comes and goes.
+  static int budget = 120 << 20, room = 48 << 20;
 
-  static int get bytes => _bytes;
+  static int get bytes => _loose + _held;
+
+  /// Whatever is painted or asked for from here until [kept] stays, however long
+  /// nobody looks at it: the cloth of the pause may wait for an hour, and has to
+  /// be there at once. Lets go of what was kept before.
+  static void keep() {
+    release();
+    _keeping = true;
+  }
+
+  static void kept() {
+    _keeping = false;
+    _tidy();
+  }
+
+  static void release() {
+    _shelf.addAll(_kept);
+    _kept.clear();
+    _loose += _held;
+    _held = 0;
+    _keeping = false;
+  }
+
+  static int _size(ui.Image i) => i.width * i.height * 4;
+
+  /// The phone is short of memory: all that can be painted again goes.
+  static void spare() => _tidy(0);
+
+  static void _tidy([int? limit]) {
+    final most = limit ?? math.max(room, budget - _held);
+    while (_loose > most && _shelf.length > 1) {
+      final old = _shelf.remove(_shelf.keys.first)!;
+      _loose -= _size(old);
+      // Pictures already recorded keep their own reference to the pixels.
+      old.dispose();
+    }
+  }
+
+  /// Hears of every painting as it is made, and its size in pixels: in the
+  /// middle of a match there should be none.
+  static void Function(Object key, int pixels)? onPaint;
 
   /// The image of [paint] over [bounds] (core pixels, bleed included).
   static ui.Image get(Object key, Rect bounds, double ratio, Painting paint) {
     if (!Grit.ready) Grit.load();
     final full = (key, bounds, (ratio * 1000).round(), Grit.epoch.value);
-    final hit = _shelf.remove(full);
-    if (hit != null) return _shelf[full] = hit;
+    if (_kept[full] case final hit?) return hit;
+    if (_shelf.remove(full) case final hit?) {
+      _loose -= _size(hit);
+      return _put(full, hit);
+    }
     final w = (bounds.width * ratio).ceil().clamp(1, 4096), h = (bounds.height * ratio).ceil().clamp(1, 4096);
     final recorder = ui.PictureRecorder(), canvas = Canvas(recorder);
     canvas.scale(w / bounds.width, h / bounds.height);
@@ -33,15 +80,19 @@ abstract final class Bakery {
     final picture = recorder.endRecording();
     final image = picture.toImageSync(w, h);
     picture.dispose();
-    _shelf[full] = image;
-    _bytes += w * h * 4;
-    while (_bytes > budget && _shelf.length > 1) {
-      final old = _shelf.remove(_shelf.keys.first)!;
-      _bytes -= old.width * old.height * 4;
-      // Pictures already recorded keep their own reference to the pixels.
-      old.dispose();
-    }
+    _put(full, image);
+    onPaint?.call(key, w * h);
+    _tidy();
     return image;
+  }
+
+  static ui.Image _put(Object full, ui.Image image) {
+    if (_keeping) {
+      _held += _size(image);
+      return _kept[full] = image;
+    }
+    _loose += _size(image);
+    return _shelf[full] = image;
   }
 
   static void draw(Canvas canvas, ui.Image image, Rect to, {double opacity = 1, Color light = const Color(0xFFFFFFFF), Color? wash}) {
@@ -57,11 +108,12 @@ abstract final class Bakery {
   }
 
   static void clear() {
+    release();
     for (final i in _shelf.values) {
       i.dispose();
     }
     _shelf.clear();
-    _bytes = 0;
+    _loose = 0;
   }
 }
 

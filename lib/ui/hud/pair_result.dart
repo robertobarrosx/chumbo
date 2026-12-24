@@ -94,16 +94,17 @@ class PairResult extends EndBill {
   @override
   double get lean => bill.won ? .03 : -.04;
 
+  /// The bill with nothing written on it, [EndBill.sheet] in size.
+  static PaperSheet blank(bool won, [Widget? child]) =>
+      PaperSheet(seed: won ? 73 : 74, torn: const {AxisDirection.down}, ring: won ? null : const Alignment(1, .34), foldsY: const [.5], child: child);
+
   @override
   Widget paper(double foot) {
     final (who, what) = _split(bill.won ? Rotulo.aDuplaVenceu : Rotulo.aCasaVenceu);
     final short = EndBill.length - foot;
-    return PaperSheet(
-      seed: bill.won ? 73 : 74,
-      torn: const {AxisDirection.down},
-      ring: bill.won ? null : const Alignment(1, .34),
-      foldsY: const [.5],
-      child: Stack(
+    return blank(
+      bill.won,
+      Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned(

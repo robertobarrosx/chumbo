@@ -80,18 +80,15 @@ class Hud extends StatelessWidget {
         ),
         for (final side in const [1, 0]) _turned(side, _Result(d, side)),
         Positioned.fill(
-          child: PauseCloth(
+          child: cloth(
             shown: d.paused,
             from: d.sideOf(d.pausedBy),
             held: [
               for (final side in const [0, 1]) d.pauseMarks.held(d.personAt(side)),
             ],
             progress: d.pauseMarks.progress,
-            title: Rotulo.pausa.toUpperCase(),
-            markLabel: Rotulo.segure,
             faceToFace: !d.setup.sideBySide,
-            leaveLabel: Rotulo.levantar.toUpperCase(),
-            leaveProgress: [
+            leaving: [
               for (final side in const [0, 1]) _leave(d.personAt(side)),
             ],
             onLeaveStart: (side) => d.leaveDown(d.personAt(side)),
@@ -101,6 +98,33 @@ class Hud extends StatelessWidget {
         ),
       ],
     ),
+  );
+
+  /// The cloth of the pause, with all that lies on it. It is painted before the
+  /// match, by whoever asks for it with the same words.
+  static PauseCloth cloth({
+    required bool shown,
+    int from = 0,
+    List<bool> held = const [false, false],
+    double progress = 0,
+    bool faceToFace = true,
+    List<double> leaving = const [0, 0],
+    void Function(int side)? onLeaveStart,
+    void Function(int side)? onLeaveCancel,
+    required List<PauseTool> tools,
+  }) => PauseCloth(
+    shown: shown,
+    from: from,
+    held: held,
+    progress: progress,
+    title: Rotulo.pausa.toUpperCase(),
+    markLabel: Rotulo.segure,
+    faceToFace: faceToFace,
+    leaveLabel: Rotulo.levantar.toUpperCase(),
+    leaveProgress: leaving,
+    onLeaveStart: onLeaveStart,
+    onLeaveCancel: onLeaveCancel,
+    tools: tools,
   );
 
   Widget _turned(int side, Widget child, {double floor = 0}) => Positioned.fill(
@@ -174,7 +198,7 @@ abstract final class Choices {
   /// The pairs that come up in [mode].
   static List<(Choice?, Choice?)> of(GameMode mode) => switch (mode) {
     GameMode.bluff => const [(full, empty), (giveBack, face)],
-    GameMode.wager => [(null, bid(1)), (doubt, bid(2)), (doubt, null), (null, pull(2)), (null, pull(1))],
+    GameMode.wager => [(null, bid(1)), (doubt, bid(2)), (doubt, bid(3)), (doubt, null), (null, pull(3)), (null, pull(2)), (null, pull(1))],
     GameMode.chaos => const [(rival, self), (spin, null)],
     GameMode.house => const [(house, self)],
     _ => const [(rival, self)],

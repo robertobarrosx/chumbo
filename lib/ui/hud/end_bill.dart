@@ -22,7 +22,7 @@ abstract class EndBill extends StatelessWidget {
   static const size = Size(1000, 940), origin = Offset(0, 1128);
 
   /// The paper just slips under the collar of the mark.
-  static const length = 500.0;
+  static const length = 500.0, sheet = Size(900, length);
 
   final ThumbState mark;
   final double markProgress;
@@ -81,7 +81,7 @@ abstract class EndBill extends StatelessWidget {
           Positioned(
             left: 50,
             top: 0,
-            width: 900,
+            width: sheet.width,
             height: foot,
             child: Entrance(distance: 260, lean: lean, child: RepaintBoundary(child: paper(foot))),
           ),

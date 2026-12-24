@@ -1,0 +1,159 @@
+import 'package:chumbo/content/roteiro.dart';
+import 'package:chumbo/game/rules.dart';
+import 'package:chumbo/stage/hud.dart';
+import 'package:chumbo/stage/layout.dart';
+import 'package:chumbo/stage/prebake.dart';
+import 'package:chumbo/ui/bakery.dart';
+import 'package:chumbo/ui/core_space.dart';
+import 'package:chumbo/ui/hud/pause.dart';
+import 'package:chumbo/ui/icons.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../ui/kit.dart';
+import 'sim.dart';
+
+const names = ['Brasa', 'Cinza'];
+final tools = [
+  for (final (glyph, label) in const [(Glyph.sound, Rotulo.efeitos), (Glyph.music, Rotulo.musica), (Glyph.vibration, Rotulo.vibracao)])
+    PauseTool(on: glyph, off: glyph, label: label, active: true, onTap: () {}),
+];
+
+/// Words of the moment have to be written when they are said. All the rest is
+/// painted behind the curtain.
+bool said(Object key) => switch (key) {
+  'caption-paper' || ('burnt', _, _) || ('mask', ('caption', _, _)) || ('rule-strip', _) || ('text', _, _) || ('text', _, _, _) => true,
+  ('question', _, _) || ('slate', _, _, _, _) || ('law', _, _, _, _) => true,
+  _ => '$key'.startsWith('(text,') || '$key'.startsWith('(glyph,'),
+};
+
+/// Pixels on the phone of a surface that these tests paint at a quarter.
+int onPhone(int pixels) => (pixels / (coarse * coarse)).round();
+
+Future<void> bake(WidgetTester tester, GameMode mode) async {
+  var done = false;
+  await show(tester, Prebake(mode: mode, names: names, tools: tools, onDone: () => done = true));
+  for (var i = 0; i < 100 && !done; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  expect(done, isTrue);
+}
+
+void main() {
+  tearDown(() {
+    Bakery.onPaint = null;
+    Bakery.clear();
+  });
+
+  for (final mode in GameMode.values) {
+    testWidgets('${mode.name}: the first turn and the first pause find everything painted', (tester) async {
+      await prepare(tester, sharp: false);
+      Bakery.clear();
+      await bake(tester, mode);
+      final ready = onPhone(Bakery.bytes) / 1048576;
+      expect(ready, lessThan(Bakery.budget / 1048576), reason: 'too much to keep on a phone');
+
+      final s = Sim(mode, 3), d = s.d, late = <String>{};
+      var when = 'on the way';
+      Bakery.onPaint = (key, pixels) {
+        if (onPhone(pixels) > 20000 && !said(key)) late.add('$key $when at ${s.t.toStringAsFixed(1)}: ${onPhone(pixels) ~/ 1000}k');
+      };
+      await show(
+        tester,
+        FittedBox(
+          child: SizedBox.fromSize(
+            size: coreSize,
+            child: CoreSpace(pixelRatio: tester.view.physicalSize.width / 1000, child: Hud(d, tools: tools)),
+          ),
+        ),
+      );
+      Future<void> run(double seconds) async {
+        for (final end = s.t + seconds; s.t < end;) {
+          for (var i = 0; i < 3; i++) {
+            await s.step();
+          }
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      d.play(first: null);
+      while (!d.open && s.t < 90) {
+        await run(.1);
+      }
+      expect(d.open, isTrue, reason: 'nobody was ever asked anything');
+      s.hands = false;
+      when = 'at the first turn';
+      await run(.6);
+      d.padDown(d.asked, 1);
+      when = 'under the first finger';
+      await run(.3);
+      d.padUp(d.asked);
+      await run(.3);
+      // Where a fuse is burning, the pause waits for the end of the move.
+      s.hands = true;
+      when = 'on the way to the first pause';
+      while (!d.paused && s.t < 200) {
+        if (!d.pausePending) d.askPause();
+        await run(.3);
+      }
+      expect(d.paused, isTrue, reason: 'the pause never came');
+      when = 'in the first pause';
+      await run(1.5);
+      expect(late, isEmpty, reason: 'painted while people play:\n${late.join('\n')}');
+
+      Bakery.onPaint = null;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 9));
+    });
+  }
+
+  testWidgets('what was painted for a match stays, whatever comes and goes', (tester) async {
+    await prepare(tester, sharp: false);
+    final budget = Bakery.budget, room = Bakery.room;
+    addTearDown(() {
+      Bakery.budget = budget;
+      Bakery.room = room;
+    });
+    Bakery.clear();
+    final painted = <Object>[];
+    Bakery.onPaint = (key, _) => painted.add(key);
+    void ask(Object key) => Bakery.get(key, const Rect.fromLTWH(0, 0, 64, 64), 1, (c) {});
+    const one = 64 * 64 * 4;
+    Bakery.budget = 10 * one;
+    Bakery.room = 4 * one;
+
+    ask('menu');
+    Bakery.keep();
+    for (var i = 0; i < 8; i++) {
+      ask(('kept', i));
+    }
+    Bakery.kept();
+    expect(Bakery.bytes, 9 * one);
+    for (var i = 0; i < 30; i++) {
+      ask(('passing', i));
+    }
+    expect(Bakery.bytes, 12 * one, reason: 'what comes and goes has its own room');
+    painted.clear();
+    for (var i = 0; i < 8; i++) {
+      ask(('kept', i));
+    }
+    ask(('passing', 29));
+    expect(painted, isEmpty);
+    ask('menu');
+    expect(painted, ['menu'], reason: 'nobody needed it any more');
+
+    // With the phone short of memory only the last one is left of the others.
+    Bakery.spare();
+    expect(Bakery.bytes, 9 * one);
+
+    // Away from the table it is like all the rest.
+    Bakery.release();
+    for (var i = 30; i < 60; i++) {
+      ask(('passing', i));
+    }
+    expect(Bakery.bytes, 10 * one);
+    painted.clear();
+    ask(('kept', 0));
+    expect(painted, [('kept', 0)]);
+  });
+}

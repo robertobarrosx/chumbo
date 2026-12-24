@@ -38,6 +38,18 @@ class _SpringyState extends State<Springy> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => AnimatedBuilder(animation: _c, child: widget.child, builder: (context, child) => widget.builder(context, _c.value, child));
 }
 
+/// An [Opacity] that never quite reaches zero. A surface is baked the first time
+/// it is painted, and at zero nothing is: a piece that fades in would stop to
+/// bake when it is already on its way. Like this it is ready before it sets off.
+class Faint extends StatelessWidget {
+  final double opacity;
+  final Widget child;
+  const Faint({super.key, required this.opacity, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Opacity(opacity: math.max(opacity, 1 / 255), child: child);
+}
+
 /// How a piece arrives. None of them needs a fade layer over a big area.
 enum Arrival {
   /// Slides in from below with a little lean, like a card pushed over wood.
@@ -131,7 +143,7 @@ class _EntranceState extends State<Entrance> with SingleTickerProviderStateMixin
           return Hinge(open: 1 - k, child: child!);
       }
       final moved = Transform(transform: m, alignment: Alignment.center, child: child);
-      return !widget.solid && (widget.arrival == Arrival.drop || widget.arrival == Arrival.slide) ? Opacity(opacity: math.min(1, t * 5), child: moved) : moved;
+      return !widget.solid && (widget.arrival == Arrival.drop || widget.arrival == Arrival.slide) ? Faint(opacity: math.min(1, t * 5), child: moved) : moved;
     },
   );
 }

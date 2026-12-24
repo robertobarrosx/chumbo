@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -8,6 +9,7 @@ import '../core_space.dart';
 import '../grit.dart';
 import '../law_emblems.dart';
 import '../lettering.dart';
+import '../motion.dart';
 import '../ornaments.dart';
 import '../sounds.dart';
 import '../surfaces.dart';
@@ -84,6 +86,9 @@ class LawCard extends StatefulWidget {
   final bool instant;
   const LawCard({super.key, required this.nome, required this.frase, required this.emblem, this.twoWays = true, this.instant = false});
 
+  /// The back, which all of them share.
+  static void prepare(double ratio) => _CardPainter._back(size, ratio);
+
   @override
   State<LawCard> createState() => _LawCardState();
 }
@@ -131,7 +136,7 @@ class _LawCardState extends State<LawCard> with SingleTickerProviderStateMixin {
               ..scaleByDouble(scale, scale, 1, 1)
               ..rotateZ(.22 * (1 - fall))
               ..rotateX(face ? angle : angle + math.pi);
-            return Opacity(
+            return Faint(
               opacity: (t * 9).clamp(0, 1),
               child: Transform(
                 alignment: Alignment.center,
@@ -159,11 +164,15 @@ class _CardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Both sides are ready before it flies: it turns over in the air.
     final r = Offset.zero & size, box = const EdgeInsets.fromLTRB(52, 26, 52, 86).inflateRect(r);
-    final image = face
-        ? Bakery.get(('law', nome, frase, emblem, twoWays), box, ratio, (c) => _paintFace(c, r))
-        : Bakery.get(('law-back', size), box, ratio * .7, (c) => paintCardBack(c, r));
-    Bakery.draw(canvas, image, box, light: light);
+    final front = Bakery.get(('law', nome, frase, emblem, twoWays), box, ratio, (c) => _paintFace(c, r));
+    Bakery.draw(canvas, face ? front : _back(size, ratio), box, light: light);
+  }
+
+  static ui.Image _back(Size size, double ratio) {
+    final r = Offset.zero & size;
+    return Bakery.get(('law-back', size), const EdgeInsets.fromLTRB(52, 26, 52, 86).inflateRect(r), ratio * .7, (c) => paintCardBack(c, r));
   }
 
   void _paintFace(Canvas c, Rect r) {
@@ -258,7 +267,7 @@ class _LawSealState extends State<LawSeal> with SingleTickerProviderStateMixin {
         animation: _c,
         builder: (context, child) {
           final t = _c.value, hit = Curves.easeInCubic.transform((t / .5).clamp(0, 1)), after = ((t - .5) / .5).clamp(0.0, 1.0);
-          return Opacity(
+          return Faint(
             opacity: (t * 5).clamp(0, 1),
             child: Transform.scale(scale: 1 + .9 * (1 - hit) + .07 * math.sin(after * math.pi) * (1 - after) - .05 * sink, child: child),
           );

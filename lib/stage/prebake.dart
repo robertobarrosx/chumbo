@@ -2,28 +2,40 @@ import 'package:flutter/widgets.dart';
 
 import '../content/roteiro.dart';
 import '../game/rules.dart';
+import '../ui/bakery.dart';
 import '../ui/core_space.dart';
 import '../ui/hud/bet.dart';
 import '../ui/hud/blind_cloth.dart';
+import '../ui/hud/bluff.dart';
+import '../ui/hud/end_bill.dart';
+import '../ui/hud/front_panel.dart';
 import '../ui/hud/item_card.dart';
 import '../ui/hud/law_card.dart';
 import '../ui/hud/moon_pads.dart';
+import '../ui/hud/pair_result.dart';
 import '../ui/hud/pause.dart';
 import '../ui/hud/peek_pad.dart';
 import '../ui/hud/seat_plate.dart';
+import '../ui/hud/seat_result.dart';
 import '../ui/hud/shell_count.dart';
 import '../ui/hud/slate.dart';
 import '../ui/hud/thumb_mark.dart';
+import '../ui/hud/wager.dart';
 import '../ui/letters/owners_plate.dart' show OwnersPlate;
-import 'hud.dart' show Choices;
+import 'hud.dart' show Choices, Hud;
 import 'layout.dart';
 
 /// Paints the plates, cards and pads a mode will need, a few per frame, behind
 /// the closed curtain: every surface is baked on its first paint, and that
-/// must not happen the moment somebody lifts a card.
+/// must not happen the moment somebody lifts a card. Each piece is here for one
+/// frame, so it has to paint all it will ever show on the very first. What is
+/// painted here stays until the next match.
 class Prebake extends StatefulWidget {
   final GameMode mode;
   final List<String> names;
+
+  /// The switches that lie on the cloth of the pause.
+  final List<PauseTool> tools;
 
   /// The count stays in sight, on the side that suits each person.
   final bool count;
@@ -32,7 +44,7 @@ class Prebake extends StatefulWidget {
   /// What the plate on the ring says, if there is one.
   final String? plate;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, this.count = false, this.leftHanded = const [false, false], this.plate, required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -46,12 +58,22 @@ class _PrebakeState extends State<Prebake> {
   @override
   void initState() {
     super.initState();
+    Bakery.keep();
     _next();
+  }
+
+  @override
+  void dispose() {
+    Bakery.kept();
+    super.dispose();
   }
 
   void _next() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
-    if ((_at += _batch) >= _pieces.length) return widget.onDone();
+    if ((_at += _batch) >= _pieces.length) {
+      Bakery.kept();
+      return widget.onDone();
+    }
     setState(() {});
     _next();
   });
@@ -59,7 +81,10 @@ class _PrebakeState extends State<Prebake> {
   List<(Offset, Size, Widget)> _list() {
     final m = widget.mode, items = m.rounds.any((r) => r.itemsPerLoad > 0);
     void none([Object? _]) {}
+    (Offset, Size, Widget) card(Item it) =>
+        (const Offset(40, 1240), ItemCard.size, ItemCard(name: it.texto.nome, effect: it.texto.efeito, flavour: it.texto.sabor, onUse: none, onClose: none));
     return [
+      (Offset.zero, coreSize, Hud.cloth(shown: true, tools: widget.tools)),
       for (final (i, n) in widget.names.indexed)
         for (final (state, mood) in [(Rotulo.suaVez, SeatMood.active), (Rotulo.vezDe(widget.names[1 - i]), SeatMood.waiting)])
           (const Offset(60, 2080), SeatPlate.size, SeatPlate(name: n, mood: mood, state: state)),
@@ -67,12 +92,12 @@ class _PrebakeState extends State<Prebake> {
       (PauseNail.origin, PauseNail.size, PauseNail(onStart: none, onCancel: none)),
       // The word on the ring changes on the very frame of the flash.
       for (final (at, r) in [(bigMark, bigMarkRadius), if (items) (midMark, midMarkRadius)])
-        for (final w in const [Rotulo.segure, Rotulo.solte]) (at - Offset(r, r), Size.square(r * 2), ThumbMark(radius: r, label: w)),
-      (PeekPad.origin, PeekPad.size, PeekPad(known: const [], open: false, canSwap: m == GameMode.bluff, onHold: none)),
+        for (final w in [Rotulo.segure, Rotulo.solte, if (items && r == bigMarkRadius) null]) (at - Offset(r, r), Size.square(r * 2), ThumbMark(radius: r, label: w)),
+      // Lit, as when there is something behind it.
+      (PeekPad.origin, PeekPad.size, PeekPad(known: const [(1, Shell.live)], open: false, canSwap: m == GameMode.bluff, boxed: true, onHold: none)),
+      if (m != GameMode.bluff) (const Offset(170, 1238), ShellCount.size, const ShellCount(live: 2, blank: 3)),
       if (items) ...[
-        (const Offset(170, 1238), ShellCount.size, const ShellCount(live: 2, blank: 3)),
-        for (final it in Item.values)
-          (const Offset(40, 1240), ItemCard.size, ItemCard(name: it.texto.nome, effect: it.texto.efeito, flavour: it.texto.sabor, onUse: none, onClose: none)),
+        for (final it in Item.values) card(it),
         for (final t in const [Rotulo.parEhSeu, Rotulo.imparEhSeu]) (BetPlaque.origin, BetPlaque.size, BetPlaque(text: t, seal: Rotulo.pronto)),
         (GoStamp.origin, GoStamp.size, const GoStamp(text: Rotulo.ja)),
         (SlateBoard.origin, SlateBoard.size, const SlateBoard(line: Rotulo.mostreDedos, fingers: true)),
@@ -83,8 +108,29 @@ class _PrebakeState extends State<Prebake> {
           for (final lefty in widget.leftHanded.toSet()) _ahead((ratio) => CountTag.prepare(ratio, leftHanded: lefty)),
       ],
       if (widget.plate case final text?) _ahead((ratio) => OwnersPlate.image(text, ratio)),
-      if (m.laws)
+      if (m.laws) ...[
+        _ahead(LawCard.prepare),
         for (final law in Law.values) (const Offset(0, 1122), LawSeal.size, LawSeal(emblem: law.index, nome: law.texto.nome, onTap: none)),
+      ],
+      if (m == GameMode.bluff) ...[
+        card(Item.saw),
+        (handMark - const Offset(handMarkRadius, handMarkRadius), const Size.square(handMarkRadius * 2), const ThumbMark(radius: handMarkRadius, label: Rotulo.segure)),
+        for (final n in widget.names)
+          for (final live in const [true, false])
+            (const Offset(100, 976), WordPlaque.size, WordPlaque(word: live, by: Rotulo.palavraDe(n), full: Rotulo.ehCheio, empty: Rotulo.ehVazio)),
+        for (final lied in const [true, false]) (const Offset(140, 1210), TruthStamp.size, TruthStamp(lied: lied, twoWays: false, lie: Rotulo.mentiu, truth: Rotulo.verdade)),
+      ],
+      if (m == GameMode.wager) ...[
+        (BidGrid.origin, BidGrid.size, const BidGrid(count: 8, chosen: 2, committed: 1)),
+        for (final n in widget.names)
+          for (final bid in const [1, 2, 3]) (const Offset(190, 930), BidPlaque.size, BidPlaque(n: bid, by: Rotulo.aguenta(n), unit: bid == 1 ? 'clique' : 'cliques')),
+        for (final left in const [1, 2]) (const Offset(265, 1250), PullCounter.size, PullCounter(left: left)),
+      ],
+      if (m == GameMode.house)
+        for (final (inFront, text) in [(true, Rotulo.entrou), (false, Rotulo.ficou), (null, '${Rotulo.soltaramCedo.$1} ${Rotulo.soltaramCedo.$2}')])
+          (FrontPlate.origin, FrontPlate.size, FrontPlate(inFront: inFront, text: text)),
+      // Last of all, what the last candle leaves in front of people.
+      for (final won in const [true, false]) (EndBill.origin, EndBill.sheet, m == GameMode.house ? PairResult.blank(won) : SeatResult.blank(won)),
     ];
   }
 

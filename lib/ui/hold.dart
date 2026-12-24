@@ -224,17 +224,21 @@ class _PadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty || w.opacity <= .01) return;
-    final sink = w.sink.clamp(-.4, 1.3), depth = w.depth, dy = sink * depth * .78;
-    final shadowBox = const EdgeInsets.fromLTRB(34, 10, 34, 54).inflateRect(Offset.zero & size);
+    if (size.isEmpty) return;
+    // Everything it may ever show is baked the first time, seen or not: a pad
+    // waits for its turn faded out, and must not stall when it comes in, nor
+    // under the finger that heats it up.
+    final sink = w.sink.clamp(-.4, 1.3), depth = w.depth, dy = sink * depth * .78, whole = w.shape(size).rect, glow = w.glow;
+    final shadowBox = const EdgeInsets.fromLTRB(34, 10, 34, 54).inflateRect(whole), box = EdgeInsets.fromLTRB(4, 4, 4, depth + 4).inflateRect(whole);
     final shadow = Bakery.get(('pad-shadow', w.id), shadowBox, ratio * .5, (c) => paintShadow(c, w.shape(size).at(), lift: w.lift));
-    Bakery.draw(canvas, shadow, shadowBox, opacity: (1 - .5 * sink).clamp(.3, 1) * w.opacity);
-
-    final box = EdgeInsets.fromLTRB(4, 4, 4, depth + 4).inflateRect(Offset.zero & size);
     final face = Bakery.get(('pad', w.id, w.metal, w.seed, depth), box, ratio, (c) {
       paintMetal(c, w.shape(size), metal: w.metal, seed: w.seed, depth: depth, groove: w.groove);
       w.marks?.call(c, size);
     });
+    final mask = glow == null ? null : maskOf(('pad', w.id), box, ratio, (c, p) => glow(c, size, p));
+    if (w.opacity <= .01) return;
+    Bakery.draw(canvas, shadow, shadowBox, opacity: (1 - .5 * sink).clamp(.3, 1) * w.opacity);
+
     canvas.save();
     // The top sinks; the foot of the plate stays where it was screwed.
     canvas.clipRect(Rect.fromLTRB(box.left - 20, box.top - 20, box.right + 20, box.bottom));
@@ -251,9 +255,7 @@ class _PadPainter extends CustomPainter {
       final (path, halves) = _rim(size);
       final hot = heatColor(heat);
       canvas.drawPath(path, Paint()..color = Tone.ember.withValues(alpha: .2 * heat)..blendMode = BlendMode.plus);
-      final glow = w.glow;
-      if (glow != null) {
-        final mask = maskOf(('pad', w.id), box, ratio, (c, p) => glow(c, size, p));
+      if (mask != null) {
         final ember = pale ? const Color(0xFFFFC98C) : const Color(0xFFFF9A4D);
         Bakery.draw(canvas, mask, box, opacity: (pale ? Curves.easeIn.transform(heat) : caught) * w.opacity, light: Color.lerp(ember, const Color(0xFFFFF2C8), heat)!);
       }

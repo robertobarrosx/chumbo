@@ -19,6 +19,7 @@ import '../stage/director.dart';
 import '../stage/game_screen.dart';
 import '../stage/prebake.dart';
 import '../stage/warmup.dart';
+import '../ui/bakery.dart';
 import '../ui/core_space.dart' show Flipped;
 import '../ui/grit.dart';
 import '../ui/hud/pause.dart';
@@ -228,7 +229,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       then?.call();
-      if (to == Place.table) _baking = Completer();
+      if (to == Place.table) {
+        _baking = Completer();
+      } else {
+        Bakery.release();
+      }
       if (to == Place.title) _opening = _greet();
       _place = to;
     });
@@ -370,6 +375,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final p = other[Random().nextInt(other.length)];
     setState(() => _names = [p.$1, p.$2]);
   }
+
+  @override
+  void didHaveMemoryPressure() => Bakery.spare();
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -525,7 +533,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 if (!_warm) Warmup(assets: a, onDone: _ready),
                 if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
                 if (_baking case final b?)
-                  Prebake(mode: _mode, names: _names, count: _options.alwaysCount, leftHanded: _options.leftHanded, plate: _plate, onDone: b.complete)
+                  Prebake(mode: _mode, names: _names, tools: _tools, count: _options.alwaysCount, leftHanded: _options.leftHanded, plate: _plate, onDone: b.complete)
                 else if (_warm)
                   KeyedSubtree(key: ValueKey(_place), child: _page(a)),
               ],

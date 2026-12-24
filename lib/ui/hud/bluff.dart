@@ -159,13 +159,13 @@ class _TruthStampState extends State<TruthStamp> with SingleTickerProviderStateM
                 angle: (w.lied ? -.035 : .025) + .1 * (1 - paper),
                 child: Transform.scale(
                   scale: (.8 + .2 * paper) * (1 - .03 * math.sin(after * math.pi) * (1 - after)),
-                  child: Opacity(
+                  child: Faint(
                     opacity: (t * 10).clamp(0, 1),
                     child: Baked(
                       bakeKey: const ('truth-paper',),
                       bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52),
                       paint: (c, s) => paintPaper(c, Offset.zero & s, seed: 63, torn: const {AxisDirection.left, AxisDirection.right}, foldsY: const [.5]),
-                      child: hit <= 0 ? null : Opacity(opacity: hit, child: Transform.scale(scale: 1.8 - .8 * Curves.easeInCubic.transform(hit), child: ink)),
+                      child: Faint(opacity: hit, child: Transform.scale(scale: 1.8 - .8 * Curves.easeInCubic.transform(hit), child: ink)),
                     ),
                   ),
                 ),

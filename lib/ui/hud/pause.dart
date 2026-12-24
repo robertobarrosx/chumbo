@@ -173,10 +173,8 @@ class PauseCloth extends StatefulWidget {
     this.tools = const [],
   });
 
-  /// Weaves the cloth ahead of time so the first pause does not hitch. Call it
-  /// once with the pixel ratio of the core while something else is loading.
-  static void prepare(double ratio, {String title = 'PAUSA', String hint = Rotulo.retomar, bool faceToFace = true}) => _weave(ratio, title, hint, faceToFace);
-
+  /// Weaving it takes long: build one with [shown] on while something else is
+  /// loading, and the first pause finds it ready.
   static ui.Image _weave(double ratio, String title, String hint, bool faceToFace) =>
       Bakery.get(('cloth', title, hint, faceToFace), _bounds, math.min(1.1, ratio), (c) => _paintCloth(c, title, hint, faceToFace));
 

@@ -88,9 +88,9 @@ class PeekPad extends StatelessWidget {
                         child: TweenAnimationBuilder<double>(
                           tween: Tween(begin: 0, end: up ? 1 : 0),
                           duration: up ? const Duration(milliseconds: 120) : const Duration(milliseconds: 80),
-                          builder: (context, v, child) => v <= 0
+                          builder: (context, v, child) => v <= 0 && !up
                               ? const SizedBox.shrink()
-                              : Opacity(
+                              : Faint(
                                   opacity: v,
                                   child: Transform.scale(scale: .9 + .1 * v, child: child),
                                 ),

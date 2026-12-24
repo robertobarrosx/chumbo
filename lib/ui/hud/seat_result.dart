@@ -76,13 +76,14 @@ class SeatResult extends EndBill {
   @override
   double get lean => won ? .03 : -.04;
 
+  /// The bill with nothing written on it, [EndBill.sheet] in size.
+  static PaperSheet blank(bool won, [Widget? child]) =>
+      PaperSheet(seed: won ? 71 : 72, torn: const {AxisDirection.down}, ring: won ? null : const Alignment(.72, -.1), foldsY: const [.5], child: child);
+
   @override
-  Widget paper(double foot) => PaperSheet(
-    seed: won ? 71 : 72,
-    torn: const {AxisDirection.down},
-    ring: won ? null : const Alignment(.72, -.1),
-    foldsY: const [.5],
-    child: Stack(
+  Widget paper(double foot) => blank(
+    won,
+    Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned(

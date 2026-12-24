@@ -171,7 +171,14 @@ class CaptionStrip extends StatefulWidget {
   static Duration timeFor(String text) => Pace.burnLetter * text.length + const Duration(milliseconds: 460);
 
   static Label _set(String text) => Label(text, Face.body(46, weight: 720, height: 1.16), maxWidth: maxText, maxLines: 2, align: TextAlign.center);
-  static Size sizeFor(String text) => switch (_set(text)) { final l => Size(l.width + 60, l.height + 40) };
+  static Size sizeFor(String text) => _cut(_set(text));
+
+  /// The paper comes in a few widths, so that most lines find theirs ready:
+  /// tearing a sheet is the longest part of saying something.
+  static Size _cut(Label l) {
+    const widest = maxText + 60, step = 50.0;
+    return Size(widest - math.max(0, ((widest - l.width - 60) / step).floor()) * step, l.height + 40);
+  }
 
   @override
   State<CaptionStrip> createState() => _CaptionStripState();
@@ -224,9 +231,8 @@ class _CaptionStripState extends State<CaptionStrip> with SingleTickerProviderSt
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     label: widget.text,
-    child: SizedBox(
-      width: _label.width + 60,
-      height: _label.height + 40,
+    child: SizedBox.fromSize(
+      size: CaptionStrip._cut(_label),
       child: RepaintBoundary(child: CustomPaint(painter: _BurnPainter(_c, _label, _boxes, CoreSpace.ratioOf(context), CoreSpace.lightOf(context)))),
     ),
   );
