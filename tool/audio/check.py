@@ -112,7 +112,7 @@ def seam(x):
     loc = near[:m * k].reshape(m, k).mean(1)
     jump = np.abs(x[:, 0] - x[:, -1]).max()
     step = np.abs(np.diff(w, axis=-1))
-    return dict(jump=todb(jump), pct=float((loc < here).mean() * 100), hf=10 * np.log10(here / (np.median(loc) + 1e-15)),
+    return dict(jump=todb(jump), pct=float((loc < here).mean() * 100), hf=10 * np.log10((here + 1e-15) / (np.median(loc) + 1e-15)),
                 step=todb(np.percentile(step, 99.5)))
 
 

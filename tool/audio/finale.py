@@ -1,4 +1,10 @@
-"""One candle each. The last shot, and the mouth organ that is heard nowhere else in the game."""
+"""CHUMBO: the last candle. A mouth organ that is heard nowhere else in the game, the shot or the breath that ends it, and the answer.
+
+Moments (seconds):
+  shot_last hits as the file begins, hangs at half speed, the room answers at .63 and there is one flame from 2.3 on (fireLast in lib/stage/scenes_finale.dart)
+  breath_last flame down .58, up 1.16, down 1.73, nearly up 2.31, gone 2.60 (lastBreath)
+  match_last the last note gets to A at 3.2, home at 4.1 | music_last draws breath as the file begins, first note at .90
+"""
 from sfx import *
 from music_modes import ease
 from sfx import _gunshot
@@ -8,7 +14,8 @@ from voices import tremor
 # A reed that air opens and its own spring shuts lets go and catches like a string under a bow, and is computed like one:
 # two waves run between a stop and a bridge, and meet at the point where something sticks and slips.
 OS = 2
-HARP = dict(force=.468, beta=.142, speed=.197, grit=.020, hiss=.016, size=.951, hill=2610, body=1.63, dry=.36, ring=1.28, air=.032, flat=7.3, hands=.85, open=1860, vib=0, leak=.097, sag=26)
+# With `beta` under .10 or so some notes jump an octave, and the tune is lost.
+HARP = dict(force=.622, beta=.162, speed=.133, grit=.147, hiss=.017, size=1.33, hill=1974, body=1.51, dry=.553, ring=1.60, air=.036, flat=21.7, hands=.73, open=1989, vib=.7, leak=.17, sag=26)
 PLATES = ((268, .085, .55), (392, .06, .7), (468, .065, 1.0), (552, .05, .9), (716, .04, .6), (905, .035, .65), (1180, .03, .6), (1530, .025, .5))
 
 
@@ -268,13 +275,14 @@ def gasp(r, dur, v=1.0):
 
 
 def music_last(r):
-    """The four notes of the menu, asked four times by one mouth organ and never answered. Bare. Over a held D, where the last note reaches for
+    """The four notes of the menu, asked four times by one mouth organ and never answered. Bare. With a D under it, where the last note reaches for
     the A above it and sinks back. Low. And high, where the last note does not come at all."""
     y = np.zeros((2, N_LAST))
     b = BEAT / SR
     phrases = (
         (0, [(0, 1.93, 62, .62, .28, .25), (2.03, 2.96, 69, .58, .16, .12), (3, 4.95, 70, .74, .20, .25), (5.06, 8.5, 68, .70, .24, 2.6)]),
-        (12, [(0, 9.4, 62, .42, .8, 2.8), (2.02, 2.95, 69, .54, .16, .12), (3.02, 4.92, 70, .72, .20, .25),
+        (12, [(0, 1.93, 62, .60, .28, .22), (3.02, 4.92, 62, .36, .20, .25), (5.9, 9.4, 62, .42, .5, 2.6),                 # the D breathes with the rest: nobody blows for 13 s
+              (2.02, 2.95, 69, .54, .16, .12), (3.02, 4.92, 70, .72, .20, .25),
               (5.05, 9.7, 68, .74, .24, 2.8, [(0, 0), (1.9, 0), (3.1, 57), (3.8, 50), (5.0, -8), (6.5, -16)])]),
         (24, [(0, 1.94, 57, .66, .30, .25), (2.03, 2.96, 64, .58, .16, .12), (3, 4.93, 65, .74, .20, .25), (5.06, 8.7, 63, .68, .24, 2.6), (6.3, 9.0, 57, .32, .9, 2.2)]),
         (36, [(0, 1.93, 74, .46, .30, .25), (2.03, 2.96, 81, .40, .18, .12), (3.02, 5.4, 82, .44, .22, 1.5)]))
@@ -290,26 +298,26 @@ def music_last(r):
 
 @sfx(-15.0, ceil=-3, out=1200, inn=5)
 def match_last(r):
-    """Asked once more, alone, and answered: G# goes to A, A goes home (4.1 s, as the bill comes), and the light of a major third comes in late.
-    No fanfare. Somebody breathes out."""
-    N = ns(8.8)
+    """Asked once more, without the note it always began on, and answered. All night the last note leaned towards the A and sank back; now it gets there
+    (3.2 s), and the table takes it home on its own piano to the D that was missing (4.1 s, as the bill comes), with the light of a major third coming
+    in late. Whoever was playing breathes out."""
+    N = ns(9.0)
     b = .45
-    y = np.zeros((2, N))
     A, D = 7.05 * b, 9.1 * b
-    h = harp(r, [(0, 1.9 * b, 62, .60, .13, .13), (2 * b, 2.94 * b, 69, .56, .08, .08), (3 * b, 4.9 * b, 70, .74, .11, .13), (5 * b, 6.95 * b, 68, .74, .13, .20),
-                 (A, D - .05, 69, .68, .12, .20), (D, D + 3.7, 62, .62, .18, 2.8), (D + .04, D + 3.6, 69, .40, .28, 2.8), (D + .75, D + 3.5, 66, .46, .60, 2.5)], 1.0, HARP | dict(sag=0))
-    add(y, h[:, ns(.5):], 0)
+    h = harp(r, [(0, 1.9 * b, 69, .50, .30, .20), (2.05 * b, 4.6 * b, 70, .70, .20, .25), (4.75 * b, A - .05, 68, .72, .20, .14), (A, D + .10, 69, .72, .10, .75)], 1.0, HARP | dict(sag=0))
     w = np.zeros((2, N))
-    for m, g in ((57, .8), (61, .6), (64, .6)):                                      # the room that was listening
+    for m, g in ((57, .8), (61, .5), (64, .6)):                                      # the room that was listening
         add(w, bowed(r, m, D - A, .6, .9, bright=.4, shimmer=.45), A - .10, g)
-    for m, g in ((50, .8), (57, .7), (62, .8), (66, .55), (74, .30)):
-        add(w, bowed(r, m, 2.6, 1.0, 1.9, bright=.4, shimmer=.45), D - .12, g)
+    for m, g, late in ((50, .8, -.12), (57, .7, -.12), (62, .8, -.12), (74, .25, -.12), (66, .55, .55)):
+        add(w, bowed(r, m, 2.6 - max(late, 0), 1.0, 1.9, bright=.4, shimmer=.45), D + late, g)
     p = np.zeros((2, N))
-    for m, at, v in ((45, A, .40), (33, A, .34), (38, D, .52), (26, D, .44), (54, D + .72, .20)):
-        add(p, piano(r, m, 3.2 if at >= D else 1.2, v, rot=6), at)
-    top = np.abs(h).max()
-    y = y / top + w / np.abs(w).max() * .30 + p / np.abs(p).max() * .42
-    return fit(verb(y, "dark", -12), N)
+    for m, at, v in ((57, A, .52), (45, A + .01, .46), (33, A, .42), (50, D, .56), (38, D + .012, .56), (26, D, .50), (57, D + .03, .30), (54, D + .90, .26)):
+        add(p, piano(r, m, 3.4 if at >= D else 1.2, v, rot=6.5, bright=.8), at)
+    top = lambda x: x / np.abs(x).max()
+    y = top(h)[:, ns(.5):]
+    y = add(np.zeros((2, N)), y) + top(w) * .70 + top(p) * 1.25
+    add(y, gasp(r, 1.7), D + .35, .12)
+    return fit(verb(y, "dark", -6), N)
 
 
 TRACKS = dict(music_last=music_last)
