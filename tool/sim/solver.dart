@@ -55,13 +55,15 @@ abstract final class Act {
 /// the shell to the rival, and that they lose it. What is left is a broken rope.
 typedef Tug = ({double won, double lost});
 
-/// Measured by `docs/ITENS_DUO.md`, by person who uses the rope. The gun rests a
-/// little towards the rival, so equals are not at 50%.
-const evenArms = [(won: .55, lost: .41), (won: .55, lost: .41)];
+/// By person who uses the rope, from 10,000 contests of the real one: see section
+/// 3 of `docs/ITENS_DUO.md`. The knot starts a little nearer to the rival, so
+/// equals are not at 50%.
+const evenArms = [(won: .52, lost: .45), (won: .52, lost: .45)];
 
-/// Person 0 taps 6.5 times a second against 4.5, and 6 against 3.
-const quickerArm = [(won: .67, lost: .30), (won: .40, lost: .57)];
-const doubleArm = [(won: .74, lost: .24), (won: .31, lost: .66)];
+/// Person 0 taps 5.5 times a second against 4.5, 6.5 against 4.5, and 6 against 3.
+const quickArm = [(won: .69, lost: .27), (won: .35, lost: .62)];
+const quickerArm = [(won: .87, lost: .10), (won: .16, lost: .80)];
+const doubleArm = [(won: .985, lost: .008), (won: .02, lost: .97)];
 
 /// Chance that who uses the watch counts better, by person: equals, and somebody
 /// with a clock in their head.

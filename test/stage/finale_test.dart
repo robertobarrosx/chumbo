@@ -115,6 +115,29 @@ void main() {
     });
   }
 
+  test('no paper lies on the table for a shot that may be the last, and what nobody could read comes back', () async {
+    for (final hasty in const [true, false]) {
+      final s = Sim(GameMode.classic, 3)..hands = false, d = s.d, rule = Dica.moeda;
+      d.hints
+        ..addAll([for (final h in Dica.values) h.name])
+        ..remove(rule.name);
+      await s.brink(1, 1);
+      s.deal(0, 0, Item.coin);
+      await s.until(() => d.open && d.phase == Phase.turn);
+      d
+        ..tapItem(0, 0)
+        ..useCard();
+      await s.until(() => d.caption?.text == rule.texto);
+      await s.until(() => d.open && d.phase == Phase.turn);
+      if (!hasty) await s.run(5);
+      expect(d.caption?.text, hasty ? rule.texto : null);
+      d.padDown(0, 0);
+      await s.until(() => s.m.log.last.deed == Deed.shot || s.m.matchOver);
+      expect(d.caption, isNull);
+      expect(d.hints.contains(rule.name), !hasty);
+    }
+  });
+
   test('an animation cut short still lets go of whoever waits for it, on time', () async {
     final s = Stage(GameAssets());
     var seen = 0.0, done = -1.0, t = 0.0;

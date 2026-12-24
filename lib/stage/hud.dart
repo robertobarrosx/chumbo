@@ -661,7 +661,7 @@ class _Seat extends _Side {
   }
 
   /// The lamps come up once nothing covers their place, and always with a beat.
-  bool _counting(StepIn f, bool papered) => f.state == StepState.asking && (f.beats > 0 || !papered);
+  bool _counting(StepIn f, bool papered) => f.state == StepState.asking && (f.beats > 0 || !papered && !d.murmuring);
 
   /// Who stepped in, and who has let go too soon.
   Widget? _step() {

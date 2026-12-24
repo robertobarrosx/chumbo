@@ -26,6 +26,10 @@ mixin House on Core, Duo, Turns {
   /// What the house whispers to each person, by person.
   List<Dito>? whispers;
 
+  /// It is about to whisper, or still does. That takes the place of whatever
+  /// else has something to say there.
+  bool murmuring = false;
+
   /// The shells that stand there, by who they are meant for, while the windows
   /// may show them.
   List<Shell>? _meant;
@@ -73,10 +77,14 @@ mixin House on Core, Duo, Turns {
         await _load();
       } else {
         if (match.items[_rival].any((it) => it != null)) hint(Dica.casaItens);
+        if (match.log.any(_given)) hint(Dica.casaVela);
         await _takeTurn();
       }
     }
   }
+
+  /// A candle put out by its own person, as one risks in a duel.
+  static bool _given(GameEvent e) => e.deed == Deed.shot && e.target == e.who && e.shell == Shell.live;
 
   @override
   void _mood() {
@@ -107,21 +115,11 @@ mixin House on Core, Duo, Turns {
 
   // ------------------------------------------------------------- the question
 
-  /// The rules of a turn leave with it. One that nobody had the time to read
-  /// comes back on another.
-  void _clearPaper() {
-    final text = Dica.casaItens.texto;
-    if (_rules.any((r) => r.$1 == text) || caption?.text == text && _captionAge < _captionNeeds) {
-      hints.remove(Dica.casaItens.name);
-      onHint?.call();
-    }
-    _dropRules();
-  }
-
   List<T> _bySide<T>(List<T> byPerson) => [for (final s in const [0, 1]) byPerson[personAt(s)]];
 
   Future<void> _question() async {
-    _clearPaper();
+    // The rules of a turn leave with it.
+    _dropRules(const [Dica.casaItens, Dica.casaVela]);
     // The very first one there is on this phone goes slowly, and shows it all.
     final lesson = !hints.contains(Dica.casa.name), torn = match.row > 0;
     set(() {
@@ -166,6 +164,7 @@ mixin House on Core, Duo, Turns {
             case StepState.invite:
               // Somebody left, or the app did: from the start, in the same light.
               whispers = null;
+              murmuring = false;
               show.houseWaits();
             case StepState.ready:
               break;
@@ -187,6 +186,7 @@ mixin House on Core, Duo, Turns {
       set(() {
         phase = Phase.busy;
         front = _meant = whispers = null;
+        murmuring = false;
       });
       show.houseShuts();
       if (f.valid) return List.of(f.steps);
@@ -203,11 +203,16 @@ mixin House on Core, Duo, Turns {
   Future<void> _murmur(StepIn f) async {
     if (!setup.voiceOn) return;
     final words = voice.cochichos();
+    murmuring = true;
     await stage.wait(.3);
     if (front != f || f.state != StepState.asking || f.beats > 0) return;
     set(() => whispers = words);
     await stage.wait(2.2);
-    if (whispers == words) set(() => whispers = null);
+    if (whispers != words) return;
+    set(() {
+      whispers = null;
+      murmuring = false;
+    });
   }
 
   /// Nobody holds anything: the gun goes round and stops on who steps in.

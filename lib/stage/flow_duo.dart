@@ -43,6 +43,7 @@ mixin Duo on Core {
   /// [fate]: a live one would have ended the match, and people knew.
   Future<void> _bang(ShotResult r, {bool? killed, bool fate = false}) {
     final side = sideOf(r.target), saint = r.saint != null, over = killed ?? r.killed;
+    if (fate) _dropRules(Dica.values);
     return r.shell == Shell.live
         ? show.fireLive(side, heavy: r.wasSawed, damage: r.damage, killed: over, keepCut: _staysCut, saint: saint, fate: fate, last: over && _ends(r))
         : show.fireBlank(side, keepCut: _staysCut, saint: saint, fate: fate);

@@ -287,6 +287,7 @@ Future<void> arms(Job job) async {
   final w = await job.weights, table = job.table, each = job.n ~/ lanes, n = each * lanes;
   for (final (name, tugs) in const [
     ('no mesmo ritmo', evenArms),
+    ('com 5,5 toques por segundo contra 4,5', quickArm),
     ('com 6,5 toques por segundo contra 4,5', quickerArm),
     ('com o dobro do ritmo', doubleArm),
   ]) {

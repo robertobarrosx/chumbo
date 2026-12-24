@@ -64,34 +64,58 @@ Santinho de São Nunca, padroeiro de quem deve.
 **Sete segundos de cabeça. Quem errar por mais perde a próxima vez.**
 
 - Os dois seguram o polegar. No sinal, cada pessoa conta sete segundos em silêncio e solta. Ganha quem chegar mais perto.
-- O relógio não tem ponteiros. O tique-taque é irregular de propósito, e a Mesa conta em voz alta, tudo errado.
+- **Soltar não muda nada na mesa**, nem luz nem som: quem soltasse depois só precisaria esperar um pouco mais que a outra pessoa.
+- O relógio não tem ponteiros. O tique-taque corre ou se arrasta, quase nunca perto de um segundo, e a Mesa conta em voz alta uma ou duas vezes, tudo errado. As duas coisas param cedo: o final é de quem conta. A música some, porque dois compassos do Duelo dão quase os sete segundos.
 - No fim, dois ponteiros correm até o tempo de cada pessoa, com o número: 6,41 e 8,02.
-- Quem ainda segurar aos 14 s perdeu. Diferença de até 0,05 s é empate e ninguém perde a vez.
+- Quem ainda segurar aos 14 s perdeu. Se os dois erros ficarem a até 0,05 s um do outro, é empate e ninguém perde a vez. Pela conta, um relógio em cada dez.
 - Quem perde fica como quem foi algemado: a mesma regra, a mesma peça na mesa.
 - Com as disputas na sorte, a Mesa sorteia.
 
+Os tempos e os casos de borda estão no `ITENS_DUO.md`, seção 10.
+
 ### Chumbo trocado (lei)
 
-**Quem leva cheio devolve na hora.** Depois de um cheio no rival, a arma gira sozinha e dispara o cartucho seguinte em quem atirou. Se não houver cartucho ou se alguém ficou sem velas, acabou ali. Uma devolução por tiro: a devolução não se devolve.
+**Quem leva cheio devolve na hora.** Depois de um cheio no rival, a arma gira sozinha e dispara o cartucho seguinte em quem atirou, que pode perder ali a última vela.
+
+- Só o tiro escolhido tem volta: vazio, tiro em si, pavio estourado e Corda não têm.
+- Uma devolução por tiro: a devolução não se devolve. Sem cartucho, ou se alguém ficou sem velas, acabou ali.
+- A Serra vale só no tiro dado. Na madrugada e na Dose dupla, a volta também vale por dois.
+- O Santinho de quem levou queima e a arma devolve assim mesmo: o tiro foi dado.
 
 ### Silêncio (lei)
 
 **Quem falar perde a vez.** Quem espera pode acusar uma vez por carga: segura **FALOU** e a vez passa. A Mesa acredita em quem acusa, e reclamar é falar. Enquanto a lei vale, ela faz perguntas para os dois.
+
+Não há juiz, e nem precisa: quem acusa à toa põe a outra pessoa para esperar, e é quem espera que pode acusar. Ela toma a vez de volta na mesma hora, as duas acusações falsas se gastam, e sobra a verdadeira. Com algemas em quem acusa, elas se abrem e a vez não muda.
 
 ### A Casa Joga (mesa nova, os dois do mesmo lado)
 
 O par contra a Mesa. Couro preto, chamas azuis.
 
 - Cada pessoa tem 3 velas. A Casa tem oito chamas azuis em taças de latão **sobre o anel**, quatro de cada lado da arma. Quando as oito apagam, ela acende mais uma fileira de oito.
-- Se uma pessoa ficar sem velas, os dois perdem. Se as duas fileiras apagarem, os dois ganham.
+- Se uma pessoa ficar sem velas, a dupla perde. Se as duas fileiras apagarem, a dupla vence.
 - **Vez de uma pessoa:** itens das duas bandejas, e **NA CASA** (cheio apaga uma chama, a vez passa) ou **EM VOCÊ** (vazio joga de novo).
-- **Vez da Casa**, depois de cada pessoa: ela põe um cartucho em pé diante de cada uma e pergunta **Quem entra na frente?** As duas seguram o olho, tapam com a mão, e cada uma vê só o cartucho **da outra**. São três batidas. Na terceira, quem ainda segura entrou, quem soltou ficou de fora. Ninguém combina em voz alta: olha-se para a pessoa.
+- **Vez da Casa**, depois de cada pessoa: ela põe um cartucho em pé diante de cada uma e pergunta **Quem entra na frente?** As duas seguram o olho, tapam com a mão, e cada uma vê só o cartucho **da outra**. São três batidas. Na terceira, quem ainda segura entrou, quem soltou ficou de fora. Vale olhar para a pessoa. Não vale falar nem combinar sinal.
   - **uma pessoa entrou:** ela leva o próprio cartucho, e o de quem ficou volta nas chamas. Cheio nela apaga uma vela, cheio na Casa apaga uma chama.
   - **as duas entraram, ou ninguém:** cada pessoa leva o seu, e a Casa reacende uma chama.
-- Quem solta antes da hora ainda pode voltar. Se não voltar, a Casa recolhe os dois cartuchos e dá outros, uma vez por partida. Depois disso, conta como se ninguém tivesse entrado.
+- Quem solta antes da hora ainda pode voltar. Se não voltar, a Casa recolhe os dois cartuchos e dá outros, uma vez por partida. Depois disso, conta como se ninguém tivesse entrado. Na primeira pergunta de todas, errar não custa a vez.
+- Os cartuchos da pergunta saem da gaveta da Casa, não da arma: metade cheios na primeira fileira, dois em cada três na segunda. Não há o que contar.
 - No fim, uma conta só, para as duas pessoas: a **sintonia**, quantas vezes entrou exatamente a pessoa certa, ao lado do que duas moedas teriam feito.
 
-**Por que mudou.** Na primeira versão desta página tudo ficava à vista, e o par só decidia quem ia na frente. O simulador mostrou que bastava combinar uma vez, "eu sempre entro", e nunca mais olhar para a outra pessoa. Com cada uma vendo só o cartucho da outra, não há combinação que sirva: é preciso ler a cara de quem está na frente, toda vez.
+**Por que a pergunta é assim.** Na primeira versão desta página tudo ficava à vista, e o par só decidia quem ia na frente. Bastava combinar uma vez, "entra quem tem mais velas", e nunca mais olhar para a outra pessoa. Quantas partidas vence cada par:
+
+| Par | Tudo à vista | Como ficou, itens ao acaso | Como ficou, itens bem usados |
+| --- | --- | --- | --- |
+| ninguém entra, ou entram sempre | 16% e 34% | 0% | 0% |
+| revezam | 62% | 9% | 22% |
+| entra quem tem mais velas | **71%** | 16% | 31% |
+| olham um para o outro e acertam 85% | não havia o que ler | **42%** | **59%** |
+
+A escolha é na terceira batida, para as duas ao mesmo tempo, porque quem soltasse antes já estaria dizendo à outra o que fazer.
+
+**O costume que mais custa é o do Duelo.** Atirar em si com metade de chance, ali, é bom negócio. Aqui, errar na Casa não custa vela nenhuma: a mesma dupla vence 42% atirando sempre na Casa, 50% atirando em si só com vazio certo, e 6% com o hábito do Duelo. A Mesa agradece a primeira vela dada, e na vez seguinte um papel diz a regra: *Vazio na casa não custa vela.*
+
+**O que falta saber.** Os 85% são suposição: ninguém mediu quanto um par de verdade acerta lendo a cara do outro. A sintonia é que vai dizer. Se ficar perto de 80%, a segunda fileira passa de 2 cheios em 3 para 3 em 5 (`houseDrawer`).
 
 ### Com leis (chave)
 

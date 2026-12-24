@@ -146,7 +146,7 @@ class _TurnedPosterState extends State<TurnedPoster> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Cartaz virado para a parede, com um lacre',
+    label: Rotulo.cartazVirado,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) {

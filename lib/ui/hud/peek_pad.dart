@@ -121,7 +121,7 @@ class PeepDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Espiar',
+    label: Rotulo.espiar,
     child: Springy(
       target: held ? 1 : 0,
       builder: (context, sink, _) => Breath(

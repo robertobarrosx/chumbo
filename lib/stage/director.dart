@@ -450,22 +450,33 @@ abstract class Core extends ChangeNotifier {
   void hint(Dica d, [int? person, int? about]) {
     if (!hints.add(d.name)) return;
     onHint?.call();
-    _rules.add((about == null ? d.texto : d.para(names[about]), person));
+    _rules.add((about == null ? d.texto : d.para(names[about]), person, d));
     _print();
   }
 
-  final _rules = <(String, int?)>[];
+  final _rules = <(String, int?, Dica)>[];
+  Dica? _printed;
 
   /// The next rule goes on paper, as soon as the last one could be read.
   void _print() {
     if (_rules.isEmpty || caption != null && _captionWeight == _heard && _captionAge < _captionNeeds) return;
-    final (text, to) = _rules.removeAt(0);
+    final (text, to, d) = _rules.removeAt(0);
+    _printed = d;
     final needs = 1 + text.length / 18;
     _put(text, to, weight: _heard, needs: needs, hold: needs + .8, rule: true);
   }
 
-  /// What was to be learnt from something leaves with it.
-  void _dropRules() {
+  /// What was to be learnt from something leaves with it. Of [again], what nobody
+  /// had the time to read comes back another time.
+  void _dropRules([List<Dica> again = const []]) {
+    final unread = [
+      if (caption?.rule == true && _captionAge < _captionNeeds) _printed!,
+      for (final (_, _, d) in _rules) d,
+    ].where(again.contains);
+    if (unread.isNotEmpty) {
+      hints.removeAll([for (final d in unread) d.name]);
+      onHint?.call();
+    }
     _rules.clear();
     if (caption?.rule != true) return;
     _captionId++;
@@ -622,7 +633,7 @@ abstract class Core extends ChangeNotifier {
       if (!_patient || !reading) return false;
       _spared[asked] = 0;
       if (hints.add(Dica.pavioEspera.name)) onHint?.call();
-      _rules.add((Dica.pavioEspera.texto, asked));
+      _rules.add((Dica.pavioEspera.texto, asked, Dica.pavioEspera));
       _print();
       audio.fuse(false);
       return true;

@@ -92,6 +92,9 @@ abstract final class Rotulo {
   static const fiadoFaltaVoce = 'O outro lado já marcou';
   static const fiadoSemAcordo = 'Ainda não combinaram';
 
+  /// O carimbo que cai na folha quando as duas pessoas marcam a mesma linha.
+  static const combinado = 'Combinado';
+
   /// Na linha em branco, e a regra dela.
   static const fiadoEscrever = 'Escrevam outra coisa';
   static const fiadoEscreverDetalhe = 'Nada de dinheiro, bebida ou castigo';
@@ -437,6 +440,9 @@ abstract final class Rotulo {
   // Pausa
   static const pausa = 'Pausa';
 
+  /// Só para quem ouve a tela: o cartaz de A Casa Joga antes da carta que o vira.
+  static const cartazVirado = 'Cartaz virado para a parede, com um lacre';
+
   /// Nos dois lados, assim que alguém segura o prego com o pavio aceso. Nem sempre
   /// sai tiro: item, palavra e lance também são jogada.
   static const pausaDepoisDoTiro = 'A pausa vem depois da jogada';
@@ -634,7 +640,11 @@ enum Dica {
   casa('Segurou, entrou. Só um lado deve entrar.'),
 
   /// Nos dois lados, na primeira vez em que há item na bandeja da outra pessoa.
-  casaItens('Na sua vez, valem as duas bandejas.');
+  casaItens('Na sua vez, valem as duas bandejas.'),
+
+  /// Nos dois lados, na vez seguinte à primeira vela que alguém entregou com a própria
+  /// mão. Atirar em si com metade de chance é bom negócio no Duelo, e aqui quase nunca.
+  casaVela('Vazio na casa não custa vela.');
 
   const Dica(this.texto, [this._comNome]);
 

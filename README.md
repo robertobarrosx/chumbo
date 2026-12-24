@@ -2,7 +2,7 @@
 
 Um duelo de azar e blefe para duas pessoas no mesmo celular. O aparelho fica deitado entre elas e vira a mesa: cada pessoa senta numa ponta, a escopeta gira no centro e aponta para quem está ali de verdade. As vidas são velas, e são elas que iluminam a mesa. Quem narra é a própria Mesa.
 
-![Abertura, mira, Palitinho, Corda e a conta no fim da partida](docs/img/mesa.jpg)
+![Abertura com uma carta à espera, a última vela, a Corda, o tiro que decide a partida e a conta](docs/img/mesa.jpg)
 
 ## Instalar no Android
 
@@ -24,7 +24,9 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 
 Na parede há ainda um sexto cartaz, lacrado. Ele se abre com o tempo.
 
-Cada modo tem a sua mesa e a sua música. As mesas, na mesma ordem da tabela:
+Cada modo tem a sua mesa e a sua música. Quando o próximo cheio pode decidir a partida, a luminária se apaga e sobra a luz das velas.
+
+As mesas, na mesma ordem da tabela:
 
 ![As cinco mesas: Duelo, Pavio Curto, Olho no Olho, Lei da Casa e Duvido](docs/img/modos.jpg)
 

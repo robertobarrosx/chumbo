@@ -10,10 +10,10 @@ abstract final class Pace {
   static double think(GameMode m) => m.fuse.isEmpty ? 4.8 : 2.5;
   static const item = 1.7, blank = 2.0, live = 3.7, load = 4.9, law = 3.0, draw = 4.0;
 
-  /// Items for two, as planned in `docs/ITENS_DUO.md`: nobody has timed them on
-  /// the stage yet. Choosing among the spoils comes on top of the sticks, and
-  /// the shot on top of the rope: 9 s in all.
-  static const sticks = 5.5, spoils = 2.5, rope = 6.2, blindfold = 6.0, watch = 13.0;
+  /// Items for two, from the moment they are used to the next decision, with
+  /// quick fingers. Choosing among the spoils comes on top of the sticks, and
+  /// the shot on top of the rope: 8 and 9 s in all.
+  static const sticks = 5.5, spoils = 2.5, rope = 6.2, blindfold = 7.4, watch = 17.3;
   static double use(Item it) => switch (it) {
     Item.sticks => sticks,
     Item.rope => rope,
@@ -27,7 +27,7 @@ abstract final class Pace {
 
   /// `house`: a whole question. The shells come, thumbs down, the clock of the
   /// question, then two shots.
-  static const front = 14.7;
+  static const front = 15.6;
 
   /// Between two rounds, and around the match: the opening ritual and the end.
   static const round = 3.9, match = 8.0;

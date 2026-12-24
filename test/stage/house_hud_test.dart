@@ -22,9 +22,9 @@ import '../ui/kit.dart';
 /// The question of the house as each person has it on the glass.
 void main() {
   /// Sits down and plays by hand until the house asks for the first time.
-  Future<Night> asked(WidgetTester tester) async {
+  Future<Night> asked(WidgetTester tester, {bool learnt = false, bool voice = false}) async {
     await prepare(tester, physical: const Size(500, 1111), dpr: .5);
-    final n = Night(tester);
+    final n = Night(tester, learnt: learnt, voice: voice);
     await show(tester, SizedBox.fromSize(size: coreSize, child: Hud(n.d)));
     n.d.play(first: 0);
     await n.until(() => n.d.open && n.d.phase == Phase.turn);
@@ -99,6 +99,26 @@ void main() {
     await n.leave();
   });
 
+  testWidgets('the lamps wait for what the house whispers, and come up once', (tester) async {
+    for (final voice in const [true, false]) {
+      final n = await asked(tester, learnt: true, voice: voice), d = n.d, f = d.front!;
+      d
+        ..eyeDown(0)
+        ..eyeDown(1);
+      await n.until(() => f.state == StepState.asking);
+      await n.frame();
+      final seen = <(bool, bool)>[];
+      while (f.state == StepState.asking) {
+        final now = (d.whispers != null, find.byType(BeatMarks).evaluate().isNotEmpty);
+        if (seen.isEmpty || seen.last != now) seen.add(now);
+        await n.frame();
+      }
+      expect(seen, voice ? const [(false, false), (true, false), (false, true)] : const [(false, true)]);
+      expect(d.murmuring, isFalse);
+      await n.leave();
+    }
+  });
+
   testWidgets('who lets go too soon gets two other shells, once', (tester) async {
     final n = await asked(tester), d = n.d, f = d.front!;
     d
@@ -131,7 +151,7 @@ class Night {
   final Stage stage = Stage(GameAssets(), rng: Random(5));
   late final Director d;
   Duration now = const Duration(seconds: 50);
-  Night(this.tester) {
+  Night(this.tester, {bool learnt = false, bool voice = false}) {
     final audio = GameAudio(), hap = Haptics();
     d = Director(
       stage: stage,
@@ -141,8 +161,10 @@ class Night {
       match: Match(GameMode.house, rng: Random(5)),
       names: const ['Brasa', 'Cinza'],
       rng: Random(5),
+      // The first question there is on a phone is slower, and has no whispers.
+      hints: {if (learnt) Dica.casa.name},
       // What the house whispers is never the same twice.
-      setup: const TableSetup(voiceOn: false),
+      setup: TableSetup(voiceOn: voice),
     )..now = () => now;
   }
 

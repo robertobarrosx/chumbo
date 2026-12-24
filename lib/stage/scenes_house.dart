@@ -244,7 +244,8 @@ extension HouseScenes on Choreography {
     });
   }
 
-  /// Whatever still stands there falls over: this is what it was.
+  /// Whatever still stands there falls over: this is what it was. It lands on
+  /// the slap of its sound.
   Future<void> houseShows(List<Shell> shells) async {
     audio.play('house_open', jitter: 0);
     lampTo(t: .2, k: .7);
@@ -254,14 +255,14 @@ extension HouseScenes on Choreography {
       sh
         ..up = false
         ..kind = shells[side];
-      s.run(.14, (v) {
+      s.run(.1, (v) {
         sh
           ..tumble = .25 * (1 - v)
           ..lift = .001 + .3 * sin(v * pi)
           ..scale = _lerp(StandingShell.size, 1.3, v);
       }, curve: Curves.easeInCubic).then((_) => sh.tumble = null);
     }
-    await s.wait(.14);
+    await s.wait(.1);
     hap.clunk();
     s.trauma = max(s.trauma, .22);
     await s.wait(1.1);

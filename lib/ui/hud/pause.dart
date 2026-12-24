@@ -36,7 +36,7 @@ class PauseNail extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Pausa',
+    label: Rotulo.pausa,
     child: SizedBox.fromSize(
       size: size,
       child: HoldArea(

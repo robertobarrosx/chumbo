@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../content/rotulos.dart';
 import '../bakery.dart';
 import '../core_space.dart';
 import '../grit.dart';
@@ -45,7 +46,7 @@ class StakeSheet extends StatefulWidget {
     this.theirs,
     this.agreed = 0,
     this.badge,
-    this.stamp = 'Combinado',
+    this.stamp = Rotulo.combinado,
     required this.onPick,
   });
 

@@ -4,17 +4,33 @@ Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra l�
 
 ## Resumo
 
+**Sem carta nenhuma aberta**, a mesa é a da v6, partida por partida com a mesma semente:
+
 | Modo | Quem começa vence a partida | Metade acaba em até | 95% em até | A mais longa | Quem vence o round esteve atrás | 2ª pessoa age antes do fim do round |
 |---|---|---|---|---|---|---|
 | `classic` | 51,4% (52,7%) | 7,0 min (6,5) | 11,0 min | 18 min | 49% das vezes (46%) | 99,7% |
-| `quick` | 52,0% (51,8%) | 4,3 min (4,0) | 6,0 min | 9,5 min | 53% (48%) | 99,5% |
+| `quick` | 52,1% (52,4%) | 4,3 min (4,0) | 6,0 min | 10 min | 53% (48%) | 99,3% |
 | `chaos` | 51,0% (50,9%) | 5,0 min (5,3) | 7,5 min | 14 min | 76% (71%) | 100% |
 | `bluff` | 52,4% (53,0%) | 3,6 min (3,1) | 5,7 min | 11 min | 45% (41%) | sempre |
 | `wager` | 51,5% (52,6%) | 3,0 min em média (2,9) | sempre de 3 a 5 cargas | 7 min | 38% (37%) | sempre |
 
-Fora dos parênteses, duas pessoas igualmente **fortes**: contam tudo e escolhem bem. Dentro, duas pessoas **comuns**: erram a conta em um de cada dez tiros, têm medo de mirar em si, escolhem por impulso e às vezes deixam o pavio acabar. Margem de erro para quem começa: 0,6 ponto em `classic` e `chaos`, 0,4 em `quick`, 0,3 em `bluff` e `wager`. "A mais longa" é a pior de 48 mil partidas ou mais; em `wager`, o máximo que as regras permitem.
+**Com Santinho, Relógio e as duas leis novas**, e depois com a chave *Com leis* também ligada:
 
-Metas: de 49% a 53% para quem começa, 2ª pessoa agindo em pelo menos 97% dos rounds, e a duração do `MODOS.md` (Duelo de 4 a 8 minutos, Pavio Curto de 2 a 4, Lei da Casa de 3 a 7). Na partida típica todas batem, com o Pavio Curto no limite: cerca de metade passa dos 4 minutos.
+| Modo | Quem começa vence a partida | Metade acaba em até | 95% em até | A mais longa | Quem vence o round esteve atrás | 2ª pessoa age antes do fim do round |
+|---|---|---|---|---|---|---|
+| `classic` | 52,1% (52,6%) | 7,5 min (7,3) | 12,5 min | 24 min | 47% (45%) | 99,9% |
+| `quick` | 52,0% (51,9%) | 4,8 min (4,5) | 6,8 min | 11 min | 52% (48%) | 99,8% |
+| `chaos` | 51,5% (50,9%) | 5,3 min (5,5) | 8,3 min | 15 min | 74% (69%) | 100% |
+| `classic` com leis | 51,0% (51,6%) | 7,8 min (7,8) | 14 min | 27 min | 53% (50%) | 99,3% |
+| `quick` com leis | 50,3% (50,7%) | 5,3 min (5,3) | 8,3 min | 16 min | 58% (53%) | 98,9% |
+
+Fora dos parênteses, duas pessoas igualmente **fortes**: contam tudo e escolhem bem. Dentro, duas pessoas **comuns**: erram a conta em um de cada dez tiros, têm medo de mirar em si, escolhem por impulso e às vezes deixam o pavio acabar. Margem de erro para quem começa: 0,3 ponto em `bluff` e `wager`, 0,4 a 0,6 nos outros, 0,9 em `classic` com leis. "A mais longa" é a pior de todas as partidas medidas, 12 mil ou mais; em `wager`, o máximo que as regras permitem.
+
+**O que é de antes da Corda nova.** Em 24/12/2026 a Corda foi refeita, e as cenas do Relógio, da Venda e da Casa foram cronometradas. Foram medidos de novo o `quick` (equilíbrio, duração, itens e leis), a duração da Casa e o peso da mão nas três mesas; o resto é de antes. Em `quick`, quem começa, Santinho, Relógio e o valor de cada item mudaram menos de um ponto, e a partida ganhou uns 6 segundos. Espere o mesmo em `classic` e `chaos`, com até 10 segundos a mais. O que mudou de verdade foi o peso da mão: está em *Corda e Relógio*.
+
+**Contra a Casa**, um par atento vence de 42% a 59% das partidas, conforme gaste os itens ao acaso ou bem. Um par que só alterna fica 33 pontos abaixo ou mais, e quem entra sempre ou nunca não vence nenhuma. A tabela está em *A Casa Joga*.
+
+Metas: de 49% a 53% para quem começa, 2ª pessoa agindo em pelo menos 97% dos rounds, e a duração do `MODOS.md` (Duelo de 4 a 8 minutos, Pavio Curto de 2 a 4, Lei da Casa de 3 a 7). As duas primeiras batem em todas as linhas. A duração típica também, menos no Pavio Curto, que passa dos 4 minutos: 4,3 sem cartas, 4,8 com elas e 5,3 com leis, que são uma escolha do par.
 
 ## Como o palco usa
 
@@ -220,6 +236,8 @@ m.finishRound(); m.summary();
 
 ### Fim de partida
 
+`m.deciding` diz se quem vencer este round vence a partida. `m.finale` diz se o próximo CHEIO pode ser o último: olhe depois de cada `load`, `use`, tiro e disputa, porque ela entra, sai quando alguém reacende uma vela e pode voltar. É `false` com o round acabado e em `house`. Os números estão em *A última vela*.
+
 `MatchSummary`: `mode`, `winner`, `rounds`, `wins`, `blow` (`self`, `rival`, `fear`, `silence`, `rope`, `timeout`), `lies`, `stuckLies` e `stats`.
 `stats[p]`: `shots`, `hits` (CHEIO no outro lado), `selfHits`, `selfBlanks`, `damage` (velas que o outro lado perdeu por sua causa, contando corda, medo e lances duvidados), `duelsWon` (palitinhos, cordas e relógios vencidos, não importa quem usou), `saintsHeld` e `saintsFell` (santinhos que seguraram um CHEIO e que caíram à toa), `closestCount` (menor erro no Relógio, em milissegundos), `items` (por tipo) e `itemsUsed`, `bestStreak` (tiros seguidos que saíram como a pessoa queria), `comebacks` e `widestComeback` (rounds vencidos depois de estar 2 ou mais velas atrás), `closestCall` (maior risco, de 0 a 1, de perder o round num tiro que saiu VAZIO), `longestThought`, `timeouts`, `lies`, `stuckLies`.
 O tiro da Corda e a devolução do Chumbo trocado não entram em `shots`, `hits`, `selfHits` nem `bestStreak`: ninguém escolheu o alvo. As velas que eles tiram contam em `damage`.
@@ -244,7 +262,7 @@ caderneta[Option.music] = false;                     // já grava
 
 ## O que mudou em relação aos documentos
 
-`MODOS.md` e `ITENS_DUO.md` estão fechados: onde um deles discordar daqui, vale esta lista. Cada mudança é a menor que resolve o que a medição mostrou. Nenhuma engana quem joga: a contagem mostrada é sempre a verdadeira e ninguém tem sorte melhor em segredo.
+`MODOS.md`, `ITENS_DUO.md` e `CARTAS.md` estão fechados: onde um deles discordar daqui, vale esta lista. Cada mudança é a menor que resolve o que a medição mostrou. Nenhuma engana quem joga: a contagem mostrada é sempre a verdadeira e ninguém tem sorte melhor em segredo.
 
 | Regra | No documento | Nas regras | Por quê |
 |---|---|---|---|
@@ -253,11 +271,18 @@ caderneta[Option.music] = false;                     // já grava
 | Serra na madrugada | sem regra | a casa não entrega Serra de madrugada | Todo CHEIO já vale dois: ela só ocuparia lugar na bandeja |
 | Tamanho da carga (1.2) | sorteado por igual | metade das cargas ímpares ganha um cartucho (ou perde, se já for o máximo) | Sem itens, estar na vez quando chega uma carga ímpar vale 59% a 61%; numa par, 50% a 59%. Na conta exata, quem abre o round 1 do Duelo caiu de 56,0% para 54,6% |
 | *Dose dupla* (3.4) | saía a qualquer hora | não sai na madrugada | Ali não mudaria nada |
-| Fim do baralho (3.4) | não repete lei até acabar | se nenhuma carta que sobrou pode sair, entra um baralho novo | Só acontece da 8ª carga em diante |
+| Fim do baralho (3.4) | não repete lei até acabar | se nenhuma carta que sobrou pode sair, entra um baralho novo | Em `chaos`, só acontece da 8ª carga em diante |
 | *Saque* com as duas pessoas algemadas (3.4) | sem regra | as duas se soltam e o saque vale | `LoadInfo.freed` traz as duas |
-| Limites da bandeja (`ITENS_DUO.md` 6) | 1 de cada item para dois; em `quick`, 1 dos três | iguais, e valem só para a entrega | Item ganho no Palitinho pode repetir um que a pessoa já tem |
+| Limites da bandeja (`ITENS_DUO.md` 6) | 1 de cada item para dois; em `quick`, 1 dos três | iguais, valem só para a entrega e incluem o Relógio | Item ganho no Palitinho pode repetir um que a pessoa já tem |
+| Santinho em *Vira a mesa* (`CARTAS.md` 3) | sem regra | troca de pessoa junto com as velas | Está encostado nelas, e é a mesa que gira |
+| *Chumbo trocado* e Santinho | sem regra | quem levou devolve mesmo que o santinho tenha segurado | "Quem leva cheio devolve": o tiro foi dado |
+| *Chumbo trocado* fora do tiro escolhido | "depois de um cheio no rival" | Corda, pavio estourado e tiro em si não têm devolução | Ninguém mirou em ninguém |
+| *Silêncio* com algemas | "a vez passa" | se quem acusa está nas algemas, elas quebram e a vez não muda | É a regra de toda passagem de vez |
+| *Com leis*: que leis entram (`CARTAS.md` 3) | "leis que matariam de cara ficam de fora" | a lista está em *Leis em Duelo e Pavio Curto* | Em placar curto, quatro delas decidiam o round para quem estava na vez |
 
-Antes e depois, com pessoas fortes:
+As regras completas do Relógio estão no `ITENS_DUO.md`, seção 10.
+
+Antes e depois das primeiras oito linhas, com pessoas fortes e sem cartas, medido na v6:
 
 | | Quem abre vence: partida | round 2 | round 3 | Metade / 95% acaba em até |
 |---|---|---|---|---|
@@ -268,70 +293,165 @@ Antes e depois, com pessoas fortes:
 | `chaos` como nos documentos | 50,8% | | | 5,5 / 8,5 min |
 | `chaos` agora | 51,0% | | | 5,0 / 7,5 min |
 
-A v1, com Seringa, Remédio e Carta, tinha 52,5% e 4,0 min em `quick`, 51,9% e 6,8 min em `classic`, 51,7% e 5,0 min em `chaos`. Os itens novos tomam mais tempo de cena, mas a partida continua do mesmo tamanho.
-
 Medido e deixado como está:
 
 - **`quick` no limite dos 4 minutos.** Dois jeitos de encurtar, e o que cada um custa. Madrugada já na 2ª carga: metade acaba em até 3,8 min (3,5 entre pessoas comuns), mas 9 de cada 10 rounds acabam de madrugada e a Serra só viria na 1ª carga. Um item por carga em vez de dois: o mesmo tempo, mas as decisões apertadas caem de 47% para 36% e os rounds virados de 2 velas atrás, de 12% para 6%.
+- **Santinho na madrugada.** Sem ele ali, 95% das partidas do Duelo acabariam em até 12,3 minutos em vez de 12,5, com a mesma duração típica. Não vale mais uma exceção para explicar.
+- **O Relógio é o item que menos rende.** Quem usa pode perder a própria vez: é uma aposta, que compensa para quem conta melhor ou quando a vez do outro lado assusta mais que a própria. Trocar o castigo para pesar só em rival mudaria a graça da disputa.
 - **Venda com 2 cartuchos.** Com 3 ela passaria de 12 para 14 pontos em `quick` e de 11 para 14 no round 2 do Duelo, entre os itens mais fortes, sem mudar quem vence nem a duração.
 - **Limites da bandeja.** Sem eles, `quick` teria uma cena para dois a mais por partida (5,5 em vez de 4,5), com o mesmo equilíbrio.
-- **O Alicate da casa pesa mais para quem joga bem.** Com ele, a pessoa forte que abre vai de 54,3% para 61,4% em `quick` e de 54,7% para 58,7% no round 2 do Duelo; entre pessoas comuns, em `quick`, são uns 2 pontos. É o item mais fraco dos nove: um sorteado daria 12 e 11 pontos, em vez de 7 e 4.
+- **O Alicate da casa pesa mais para quem joga bem.** Com ele, a pessoa forte que abre vai de 54,3% para 61,4% em `quick` e de 54,7% para 58,7% no round 2 do Duelo; entre pessoas comuns, em `quick`, são uns 2 pontos. É um dos itens mais fracos: um sorteado daria 12 e 11 pontos, em vez de 7 e 4.
 - **Primeira carga de 3 ou 4 cartuchos.** Sempre com 4, quem começa o Duelo cairia de 52,7% para 51,4% entre pessoas comuns e quase nada entre as fortes. Não foi preciso.
-- ***De cor* favorece quem está na vez**: 59% a 62% nas cargas de 7 e 8 cartuchos, que em `chaos` só existem nessa lei. Cai para um lado ou para o outro por acaso, e a vez não mudar na carga é decisão fechada.
+- ***De cor* favorece quem está na vez**: 59% a 60% nas cargas de 7 e 8 cartuchos, que em `chaos` só existem nessa lei. Cai para um lado ou para o outro por acaso, e a vez não mudar na carga é decisão fechada.
 - **`bluff` com 1 vela de cada lado**: quem carrega vence 62%. É o ponto mais desigual do modo e dura uma ou duas trocas.
 - **As contas do documento conferem**: em `bluff`, sem serras e sem calmaria, CHEIO de 28% a 38% e encarar de 62% a 72%; em `wager`, abrir vence 54%, 53% e 53% das cargas de 6, 7 e 8.
 
 ## Quanto vale cada item
 
-Pontos percentuais a mais de chance de vencer o round, por ter o item na primeira carga em vez de um espaço vazio.
+Pontos percentuais a mais de chance de vencer o round, por ter o item na primeira carga em vez de um espaço vazio. Fora dos parênteses, com todas as cartas abertas; dentro, sem nenhuma.
 
 | Item | `quick` | Duelo, round 2 | Duelo, round 3 | `chaos` |
 |---|---|---|---|---|
-| Cachaça | 15,3 | 16,9 | 11,6 | 5,5 |
-| Algemas | 16,6 | 12,6 | 7,8 | 4,0 |
-| Serra | 14,2 | 15,2 | 9,7 | 4,3 |
-| **Palitinho** | 13,3 | 12,5 | 9,0 | 4,3 |
-| **Venda** | 12,5 | 11,4 | 8,1 | 3,8 |
-| **Corda** | 9,2 | 7,6 | 5,5 | 3,9 |
-| Moeda | 8,9 | 6,0 | 5,6 | 3,5 |
-| Lupa | 8,6 | 7,1 | 5,6 | 3,4 |
-| Alicate | 7,4 | 4,1 | 4,5 | 2,8 |
-| *sorteado* | 12,0 | 11,0 | 8,2 | 4,3 |
-| *margem* | ±0,6 | ±0,9 | ±1,1 | ±1,1 |
+| Cachaça | 15,8 (15,3) | 14,6 (16,9) | 11,5 (11,6) | 5,6 (5,5) |
+| Algemas | 15,0 (16,6) | 12,7 (12,6) | 6,6 (7,8) | 4,1 (4,0) |
+| Serra | 13,5 (14,2) | 12,8 (15,2) | 9,8 (9,7) | 4,5 (4,3) |
+| **Venda** | 13,3 (12,5) | 11,0 (11,4) | 8,1 (8,1) | 3,9 (3,8) |
+| **Palitinho** | 12,6 (13,3) | 12,0 (12,5) | 9,1 (9,0) | 4,6 (4,3) |
+| **Santinho** | 12,0 | 7,9 | 7,3 | 5,0 |
+| **Corda** | 9,1 (9,2) | 6,8 (7,6) | 4,7 (5,5) | 3,4 (3,9) |
+| Lupa | 8,7 (8,6) | 7,4 (7,1) | 5,2 (5,6) | 3,2 (3,4) |
+| Moeda | 7,5 (8,9) | 7,0 (6,0) | 3,0 (5,6) | 4,0 (3,5) |
+| Alicate | 6,5 (7,4) | 3,2 (4,1) | 4,0 (4,5) | 1,3 (2,8) |
+| **Relógio** | 4,0 | 3,0 | 2,1 | 1,3 |
+| *sorteado* | 10,5 (12,0) | 7,7 (11,0) | 7,4 (8,2) | 3,3 (4,3) |
+| *margem* | ±0,6 | ±1,4 | ±1,4 | ±1,5 |
 
-Todos ajudam, acima da margem, e nenhum decide sozinho: o melhor vale cerca de uma vez e meia o sorteado. Quanto mais velas e itens no round, menos pesa cada um.
+Nenhum decide sozinho: o melhor vale cerca de uma vez e meia o sorteado. Quanto mais velas e itens no round, menos pesa cada um. Só os números de `quick` fora dos parênteses já são com a Corda nova: ali ela caiu de 9,9 para 9,1. Nos outros, espere até um ponto a menos na linha dela.
 
-**É uma escolha usar?** De cada 100 cartuchos encarados com o item à mão, em quantos ele foi usado, por pessoas fortes (e comuns):
+**Santinho e Relógio, em partidas inteiras.** Quem pode receber o item contra quem recebe qualquer outro no lugar dele, as duas pessoas sabendo usar tudo. A meta é ficar entre 45% e 55%:
+
+| Quem recebe vence | `quick` | `classic` | `chaos` |
+|---|---|---|---|
+| Santinho | 50,3% ±0,5 | 48,3% ±0,4 | 51,4% ±0,9 |
+| Relógio | 47,2% ±0,5 | 45,5% ±0,4 | 48,9% ±0,9 |
+
+O Santinho está no meio dos outros. O Relógio fica abaixo porque ocupa o lugar de algo mais forte: quem usa pode perder a própria vez.
+
+**É uma escolha usar?** De cada 100 cartuchos encarados com o item à mão, em quantos ele foi usado, por pessoas fortes (e comuns), com todas as cartas:
 
 | Item | `quick` | `classic` | `chaos` | Usos por partida |
 |---|---|---|---|---|
-| Cachaça | 100 (65) | 100 (58) | 94 (54) | 2,4 / 2,8 / 2,3 |
-| Palitinho | 78 (67) | 74 (63) | 59 (56) | 1,7 / 2,4 / 1,8 |
-| Venda | 49 (50) | 46 (48) | 29 (48) | 1,5 / 2,2 / 1,5 |
-| Serra | 43 (46) | 36 (41) | 36 (44) | 1,7 / 2,2 / 1,5 |
-| Lupa | 38 (45) | 36 (45) | 25 (47) | 2,1 / 2,4 / 1,7 |
-| Algemas | 34 (37) | 25 (31) | 24 (35) | 1,8 / 1,8 / 1,4 |
-| Corda | 34 (36) | 23 (35) | 26 (40) | 1,3 / 1,6 / 1,5 |
-| Moeda | 27 (32) | 24 (34) | 25 (38) | 1,6 / 2,0 / 1,7 |
-| Alicate | 24 (31) | 26 (38) | 28 (43) | 2,2 / 2,7 / 1,7 |
+| Cachaça | 100 (63) | 100 (55) | 96 (52) | 2,3 / 2,6 / 2,0 |
+| Palitinho | 78 (65) | 76 (65) | 44 (52) | 1,4 / 2,2 / 1,5 |
+| Serra | 50 (50) | 37 (42) | 33 (44) | 1,5 / 1,9 / 1,3 |
+| Venda | 42 (47) | 64 (55) | 33 (50) | 1,3 / 2,2 / 1,5 |
+| Lupa | 42 (46) | 35 (45) | 24 (45) | 2,1 / 2,2 / 1,5 |
+| Algemas | 38 (42) | 34 (40) | 32 (39) | 1,6 / 1,7 / 1,4 |
+| Relógio | 37 (41) | 37 (46) | 21 (39) | 1,0 / 1,5 / 0,9 |
+| Moeda | 34 (39) | 27 (37) | 26 (39) | 1,8 / 1,9 / 1,5 |
+| Corda | 26 (30) | 25 (37) | 27 (40) | 1,0 / 1,6 / 1,3 |
+| Alicate | 24 (31) | 35 (43) | 28 (40) | 2,1 / 2,8 / 1,5 |
+| Santinho | 24 (36) | 18 (40) | 24 (42) | 1,6 / 1,6 / 1,5 |
 
-Sete dos nove são escolha de verdade: entre pessoas fortes, ficam na bandeja mais da metade das vezes, à espera da hora certa. O Palitinho sai cedo, porque não tem custo: a única dúvida é esperar a bandeja rival encher. A **Cachaça é automática**: com vela apagada, beber já nunca é pior do que beber depois. É assim também no jogo que inspirou este; se um dia incomodar, precisa de um custo, não de outro número.
+Oito dos onze são escolha de verdade em todas as mesas: entre pessoas fortes, ficam na bandeja cerca de metade das vezes ou mais, à espera da hora certa. O Santinho é o que mais se guarda, para o tiro que mais assusta. O Palitinho sai cedo no Duelo e no Pavio Curto, e a Venda no Duelo, porque não têm custo. A **Cachaça é automática**: com vela apagada, beber já nunca é pior do que beber depois. É assim também no jogo que inspirou este; se um dia incomodar, precisa de um custo, não de outro número.
 
-## Corda: quanto vale bater mais rápido
+## Leis em Duelo e Pavio Curto
 
-Quantas partidas vence a pessoa mais rápida, entre duas que no resto jogam igual e sabem quem é a mais rápida. As chances de cada disputa são as da tabela do `ITENS_DUO.md`.
+Com a chave *Com leis*, cada carga traz uma. São as mesmas da Lei da Casa, com estes limites, porque aqui há poucas velas:
 
-| Toques por segundo | Cordas que ela vence | `quick` | `classic` | `chaos` |
+- **Primeira carga da partida**: Garrafa, Indenização ou Apagão, que se entendem na hora.
+- **A casa paga**: só com vela para reacender, então nunca na primeira carga de um round. Com todas acesas, ela só armava quem estava na vez: no Duelo, respondia por dois de cada três rounds em que a 2ª pessoa não chegava a agir.
+- **Dose dupla**: só com 4 velas ou mais de cada lado, então nunca no Pavio Curto. Na primeira carga, ela sozinha acabava ali com 1 em cada 90 rounds antes de a 2ª pessoa agir.
+- **De cor**: só se um CHEIO não acabar o round, e com 4 CHEIOS só se dois não acabarem. Com a ordem à vista, as duas pessoas apenas passam os CHEIOS uma para a outra.
+- **Vira a mesa**: da 3ª carga em diante, com velas diferentes, e só se um CHEIO não acabar o round. Também não sai no Pavio Curto: ali terminava o round na mesma carga em 82% das vezes, e quem estava na vez vencia 79%.
+- **Mão trocada**: só em round com itens. O primeiro do Duelo não tem.
+
+| Lei | `quick`: rounds em que sai | quem está na vez vence | `classic`: rounds em que sai | quem está na vez vence |
 |---|---|---|---|---|
-| no mesmo ritmo | 48% (4% arrebentam) | 50% | 50% | 50% |
-| 6,5 contra 4,5 | 62% | 52% | 54% | 53% |
-| 6 contra 3 | 70% | 53% | 56% | 56% |
+| Garrafa | 34% | 49,1% | 34% | 47,2% |
+| Indenização | 34% | 53,3% | 35% | 52,2% |
+| Chumbo trocado | 26% | 57,1% | 27% | 52,5% |
+| Silêncio | 26% | 57,1% | 27% | 52,8% |
+| Apagão | 34% | 57,3% | 35% | 54,7% |
+| Mão firme | 25% | 59,0% | 26% | 55,4% |
+| Mão trocada | 27% | 59,2% | 24% | 56,9% |
+| A casa paga | 18% | 61,4% | 21% | 56,2% |
+| De cor | 15% | 65,7% | 19% | 63,1% |
+| Saque | 25% | 66,5% | 26% | 62,8% |
+| Dose dupla | não sai |  | 9% | 58,9% |
+| Vira a mesa | não sai |  | 6% | 64,3% |
 
-São 1 a 2 cordas por partida. Dois toques a mais por segundo, uma diferença que se nota na mesa, rendem de 2 a 4 pontos por partida; o dobro da velocidade, de 3 a 6. A mão ajuda, mas não decide.
+Pessoas fortes, com todas as cartas. Sem lei nenhuma, quem está na vez quando chega uma carga vence de 56% a 58% dos rounds em `quick`. No *Saque*, "quem está na vez" é quem soltou primeiro. *De cor* premia a memória: em `quick`, entre pessoas comuns são 59%.
+
+## A Casa Joga
+
+Quantas partidas vence cada par, em 4 mil partidas de cada (±1,5). Sem itens, a mesa foi resolvida por inteiro.
+
+| Par | Sem itens, na conta exata | Itens bem usados | Itens ao acaso |
+|---|---|---|---|
+| entram sempre, ou nunca | 0% | 0% | 0% |
+| cada pessoa joga uma moeda | 0% | 0,1% | 0% |
+| alternam | 2,8% | 22,1% | 9,2% |
+| entra quem tem mais velas | 4,9% | 31,4% | 15,9% |
+| "entro se o seu é CHEIO", as duas | 4,5% | 8,0% | 5,4% |
+| o melhor combinado possível, sem se olhar | 13,0% | 41,4% | 23,2% |
+| atento, acerta 70% | 8,9% | 27,8% | 15,8% |
+| atento, acerta 80% | 18,9% | 47,5% | 31,6% |
+| **atento, acerta 85%** | 26,8% | **59,0%** | **42,3%** |
+| atento, acerta 90% | 37,2% | 72,5% | 54,9% |
+| atento, acerta tudo | 66,2% | 93,3% | 83,7% |
+| disputas na sorte | 29,1% | 70,7% | 48,8% |
+
+- **Acertar** é a pessoa certa entrar, sozinha, quando os dois cartuchos são diferentes. Um par de verdade usa os itens melhor que o acaso e pior que o simulador, então fica entre as duas colunas.
+- **Ninguém de carne e osso foi medido.** Os 85% são suposição: na primeira noite de teste, é o número a conferir. Se os pares acertarem 80%, a Casa vence mais do que devia, e o jeito de ajustar é `houseDrawer`, a parte de CHEIOS na gaveta de cada fileira.
+- Metade das partidas acaba em até 5,7 minutos e 95% em até 7,3. São umas 11 perguntas e 5 itens.
+- **Quem traz o costume do Duelo perde.** Ali é bom atirar em si no meio a meio; na Casa, não. O par que acerta 85% e gasta os itens ao acaso vence 42% se atira sempre na Casa, 50% se atira em si só com VAZIO certo, 29% se arrisca com VAZIO mais provável, e 6% se arrisca também no meio a meio. A mesa avisa na vez seguinte à primeira vela que alguém entrega assim: "Vazio na casa não custa vela." (`Dica.casaVela`).
+- Um item a mais na primeira carga, para esse par: Cachaça 13 pontos, Santinho e Serra 6, Lupa e Moeda 3, Alicate 1.
+
+## A última vela
+
+`m.finale` diz quando o próximo CHEIO pode ser o último da partida: no round que decide, as duas pessoas só têm as velas que um CHEIO leva (uma; de madrugada, até duas). No Duelo basta uma das duas: aquele round começa com 5 velas de cada lado, e exigir as duas daria 6 ou 7 em cada 100 partidas.
+
+| Modo | Partidas em que acontece | A partida acaba dentro dela | Decisões até acabar: metade, 90% | Segundos: metade, 90% |
+|---|---|---|---|---|
+| `classic` | 40% (41%) | 38% (39%) | 3, 9 (4, 11) | 25, 77 (35, 91) |
+| `quick` | 29% (22%) | 24% (19%) | 3, 5 (3, 6) | 15, 30 (15, 33) |
+| `chaos`, com todas as cartas | 28% (27%) | 25% (24%) | 3, 6 (3, 7) | 23, 60 (26, 63) |
+| `bluff` | 10% (24%) | sempre | 2, 6 (2, 6) | 26, 77 (26, 77) |
+| `wager` | 39% (41%) | sempre | 6, 8 (6, 7) | 43, 48 (41, 46) |
+
+Pessoas fortes, e comuns entre parênteses: 16 mil partidas em `classic` e `quick`, 12 mil em `chaos`, 40 mil nas outras. Com todas as cartas, `classic` vai a 46% (44%).
+
+- **Pode sair e voltar.** Em `classic` e `quick`, uma em cada quatro ou cinco se desfaz porque alguém bebe uma *Cachaça*; em `chaos`, uma em sete. O Alicate não reacende nada: só apressa a carga seguinte.
+- **Um CHEIO pode não acabar com ela**: em 6 a 10 de cada 100, um santinho segura o tiro.
+- **Em `bluff`, uma em cada três partidas acaba sem tiro**: 41% (34%) terminam no medo, com um VAZIO devolvido, e a maioria fora da última vela, com 2 a 4 velas acesas do outro lado.
+
+## Corda e Relógio: quanto pesa a habilidade
+
+**Corda.** Quantas partidas vence a pessoa mais rápida, entre duas que no resto jogam igual, com todas as cartas, e sabem quem é a mais rápida. Medido com a Corda refeita em 24/12/2026.
+
+| Toques por segundo | Cordas que ela vence, se usou e se não usou | `quick` | `classic` | `chaos` |
+|---|---|---|---|---|
+| no mesmo ritmo | 52%, 45% | 50% | 50% | 50% |
+| 5,5 contra 4,5 | 69%, 62% | 52% | 53% | 54% |
+| 6,5 contra 4,5 | 87%, 80% | 55% | 57% | 57% |
+| 6 contra 3 | 99%, 97% | 57% | 61% | 61% |
+| *margem* | | ±0,5 | ±1,1 | ±1,1 |
+
+É cerca de uma corda por partida em `quick` e uma e meia nas outras. A mão agora decide a corda, e pesa na partida: um toque a mais por segundo rende de 2 a 4 pontos, dois rendem de 5 a 7 (eram de 2 a 4), e o dobro da velocidade, de 7 a 11. Mesmo assim a pessoa lenta ainda leva 4 partidas em cada 10, e contar bem os cartuchos rende muito mais: de 16 a 26 pontos contra uma pessoa comum.
+
+**Relógio.** O mesmo, para quem vence 65% das disputas: é quem erra 0,6 segundo contra quem erra 1 segundo.
+
+| | `quick` | `classic` | `chaos` |
+|---|---|---|---|
+| contam igual | 50,0% ±0,5 | 50,2% ±0,8 | 49,8% ±0,8 |
+| uma conta melhor | 51,7% ±0,5 | 51,5% ±0,8 | 52,0% ±0,8 |
+
+Contar bem rende menos que bater rápido: cerca de um relógio por partida, e ele tira uma vez, não uma vela.
 
 ## Jogar bem compensa
 
-Quanto a pessoa forte vence de cada adversário, revezando lugar e abertura (margem de 1,5 ponto):
+Quanto a pessoa forte vence de cada adversário, revezando lugar e abertura, sem cartas (margem de 1,5 ponto):
 
 | Adversário | `quick` | `classic` | `chaos` |
 |---|---|---|---|
@@ -339,30 +459,37 @@ Quanto a pessoa forte vence de cada adversário, revezando lugar e abertura (mar
 | só conta cartuchos, sem planejar | 72% | 72% | 63% |
 | pessoa comum | 74% | 71% | 66% |
 
-Contar e planejar rende, e quem joga pior ainda leva uma partida em cada três ou quatro: há sempre motivo para a revanche.
+Com todas as cartas abertas, nenhuma dessas mudou mais que 2 pontos. Contar e planejar rende, e quem joga pior ainda leva uma partida em cada três ou quatro: há sempre motivo para a revanche.
 
 ## Como foi medido
 
 - **As regras são as do jogo.** O simulador (`tool/sim`) joga com o próprio `Match`, sem copiar regra nenhuma.
 - **Pessoa forte**: examina toda sequência de itens da vez e todo cartucho possível, e avalia a mesa com o que aprendeu jogando contra si mesma. Mudou uma regra, ela treina de novo.
 - **Sem trapaça**: cada lado só recebe o que alguém sentado ali veria. `test/game/sim_test.dart` embaralha o que está escondido e confere que nenhuma decisão muda.
-- **As disputas entram pela chance**: Palitinho 50 a 50; Corda 55% rival leva, 41% quem usou leva, 4% arrebenta. Ninguém simulado lê a mão do outro lado.
+- **As disputas entram pela chance**: Palitinho 50 a 50; Relógio 50 a 50, sem contar o empate, que pela conta do `CARTAS.md` sai em um de cada dez; na Corda, quem usou vence 52%, rival vence 45% e 3% arrebentam, medido em 10 mil disputas da própria `RopeTug`. Ninguém simulado lê a mão do outro lado. Em *Silêncio*, quem espera acusa quando a vez lhe interessa, porque a Mesa acredita.
+- **Sem cartas é a v6.** `test/game/v6_test.dart` joga 600 partidas com as sementes da v6 e compara cada uma. Os números dessas linhas são os que foram medidos lá.
 - **Não depende de quão longe a pessoa pensa**: entre pessoas que olham 2 cartuchos à frente, quem começa vence 52,3% ±0,3 em `quick`, 51,4% ±1,3 em `classic` e 51,7% ±1,3 em `chaos`, com a mesma duração. Em `quick`, elas vencem a pessoa forte em 51% das partidas: pensar mais fundo quase não rende.
-- **Conferido com conta exata**: no round sem itens, o melhor jogo possível dá 54,6% a quem abre; os robôs, 54,7% ±0,5. `bluff` e `wager` são resolvidos por inteiro (equilíbrio de soma zero) e o resultado bate com milhares de partidas nas regras reais.
-- **Tempo** (`tool/sim/pace.dart`): as cenas da v1 foram cronometradas no palco de verdade. As três novas usam o previsto no `ITENS_DUO.md`: 5,5 s mais 2,5 s de escolha, 9 s com o tiro e 6 s. O tempo de pensar é suposição: 4,8 s por jogada, 2,5 s em `quick`, 18 s de conversa e decisão por troca em `bluff`, 5 s por lance em `wager`.
+- **Conferido com conta exata**: no round sem itens, o melhor jogo possível dá 54,6% a quem abre; os robôs, 54,7% ±0,5. `bluff` e `wager` são resolvidos por inteiro (equilíbrio de soma zero) e o resultado bate com milhares de partidas nas regras reais. Na Casa sem itens, a conta exata e 4 mil partidas de cada par diferem em 1 ponto no máximo.
+- **A Casa com itens**: as duas pessoas contam em voz alta, dividem as bandejas e, antes de cada tiro, comparam todas as formas de gastar o que têm.
+- **Tempo** (`tool/sim/pace.dart`): as cenas foram cronometradas no palco de verdade, em relógio acelerado e com dedos rápidos: Palitinho 8 s com a escolha, Corda 9 s com o tiro, Venda 7,4 s, Relógio 17,3 s e uma pergunta da Casa 15,6 s. O tempo de pensar é suposição: 4,8 s por jogada, 2,5 s em `quick`, 18 s de conversa e decisão por troca em `bluff`, 5 s por lance em `wager`.
 
-**O que isto não diz.** Ninguém de carne e osso foi medido. "Gente comum" é um modelo, a duração depende do tempo de pensar suposto e das cenas novas saírem como previsto, e a conversa não entra na conta: em `bluff`, em `wager` e no Palitinho é justamente ela que deve desequilibrar a mesa entre duas pessoas que se conhecem.
+**O que isto não diz.** Ninguém de carne e osso foi medido. "Gente comum" é um modelo, a duração depende do tempo de pensar suposto, e a conversa não entra na conta: em `bluff`, em `wager`, no Palitinho e diante da Casa é justamente ela que deve desequilibrar a mesa entre duas pessoas que se conhecem.
 
 ## Como medir de novo
 
 ```
-dart tool/sim/sim.dart                        # os cinco modos, em menos de um minuto
+dart tool/sim/sim.dart                        # as seis mesas, sem cartas
 dart tool/sim/sim.dart base classic --n=32000 --train=60000
-dart tool/sim/sim.dart itens quick --n=60000
+dart tool/sim/sim.dart base quick --cartas=todas --leis --n=32000 --train=60000
+dart tool/sim/sim.dart itens quick --cartas=todas --n=60000 --train=60000
+dart tool/sim/sim.dart presente classic --n=48000 --train=60000   # Santinho e Relógio
+dart tool/sim/sim.dart relogio quick --cartas=todas --n=40000 --train=60000
 dart tool/sim/sim.dart abertura classic --round=2 --n=24000 --train=60000
 dart tool/sim/sim.dart corda classic --n=24000 --train=60000
+dart tool/sim/sim.dart base house --n=4000
+dart tool/sim/sim.dart itens house --n=12000
 dart tool/sim/sim.dart bots chaos
 dart tool/sim/sim.dart ajuda                  # todas as opções
 ```
 
-Use `dart` puro, não `dart run`. Os números deste documento usaram `--train=60000` (`chaos`: 40000), que deixa as pessoas mais fortes. Usa 4 núcleos.
+Use `dart` puro, não `dart run`. `--cartas` diz que presentes já foram abertos (`todas`, ou nomes de `Gift` separados por vírgula) e `--leis` liga a chave. Os números deste documento usaram `--train=60000` (`chaos`: 40000; `classic` com leis: 20000), que deixa as pessoas mais fortes. Usa 4 núcleos. O treino leva segundos em `quick`, um minuto em `classic`, três em `chaos` e bem mais em `classic` com leis.
