@@ -1,11 +1,11 @@
-"""The seven letters: the envelope with its two flaps (env, env_open_00..07), the wax seal whole and broken (seal, seal_l, seal_r, seal_cracks),
-the letter paper (letter_paper, letter_fold) and the holy card of Sao Nunca (item_saint, saint_up).
+"""The seven letters: the envelope with its two flaps (env, env_open_00..07), the wax seal whole and broken (seal, seal_l, seal_r, seal_cracks)
+and the letter paper (letter_paper, letter_fold).
 
-    blender -b --factory-startup -t 4 -P tool/blender/props_letters.py -- only=env,env_open,seal,seal_l,seal_r,letter_paper,letter_fold,item_saint,saint_up [draft|fast|spp=N]
+    blender -b --factory-startup -t 4 -P tool/blender/props_letters.py -- only=env,env_open,seal,seal_l,seal_r,letter_paper,letter_fold [draft|fast|spp=N]
 
 Two people read the envelope at once, one at each long edge, so everything built here survives half a turn: two equal flaps meet under the seal, each with
 a clean strip for an address, and both sheets come out at the same time, one per person. Drafts (draft, fast) go to build/raw/v7, finals to build/raw.
-The card needs build/props_tex/saint.png (letters_art.py); the sun of the seal and of the lining is stamp_live.png, the one printed on the live shell."""
+The sun of the seal and of the lining is stamp_live.png, the one printed on the live shell."""
 import sys, os, time; sys.path.insert(0, os.path.dirname(__file__))
 from props_rope import *
 import lib, props_lib
@@ -376,33 +376,6 @@ def letter_fold():
     mid = arc(-b + r1, .008 + r1, r1, -math.pi / 2, -3 * math.pi / 2) + [(y, .008 + 2 * r1 + .012 * math.sin((y + b) / H * math.pi)) for y in np.linspace(-b + r1 + .02, b - .07, 70)]; leaf('inner', mid, F2 - np.linspace(0, H, len(mid)), 2)
     top = arc(b - r2, .008 + r2, r2, -math.pi / 2, math.pi / 2) + [(y, .008 + 2 * r2 + .034 * math.sin((b - y) / H * math.pi * .55) + .030 * max(0, (b - y) / H - .72) / .28) for y in np.linspace(b - r2 - .02, -b + .075, 110)]; leaf('outer', top, F1 + np.linspace(0, H, len(top)), 3); view(9.2, 248 / 130, 130, (0, 0), 0.)
 
-# ---------------------------------------------------------------- the card of Sao Nunca
-def m_card():
-    s = PM('saint'); uv = s.n('UVMap', uv_map='uv').outputs[0]; c = image(s, os.path.join(TEX, 'saint.png'), uv).outputs[0]; q = s.n('TexCoord').outputs['Object']; fine = s.noise(q, 60, 4, .66); big = s.noise(q, 3.2, 5, .6); lum = s.n('RGBToBW', i_0=c).outputs[0]
-    k = s.mix(s.mul(s.cavity(.05, .30, .90), .5), c, (.10, .055, .025)); return s.fin(k, s.sat(s.add(.50, s.mul(fine, .14), s.mul(big, .10))), 0., s.bump(s.add(s.mul(fine, .20), s.mul(big, .5), s.mul(lum, .30)), .16, .010), coat=.03, coat_rough=.4, spec=.25)
-
-def holy_card(w, h, bend, curl, seed, twist=0., res=(150, 220)):
-    """Thick old card, slightly bowed, corners lifted and bald. Lies in the xy plane, centred, face up. Returns its object."""
-    nx, ny = res; g = gnoise(ny, nx, nx / w, .5, seed, 2.8, 1., 1., .03); U, V = np.meshgrid(np.linspace(-1, 1, nx), np.linspace(-1, 1, ny)); r = .055; X, Y = U * w / 2, V * h / 2
-    ex, ey = np.maximum(np.abs(X) - w / 2 + r, 0), np.maximum(np.abs(Y) - h / 2 + r, 0); q = np.hypot(ex, ey); m = q > r; k = np.where(m, r / np.maximum(q, 1e-6), 1.); X = np.sign(X) * (np.abs(X) - ex * (1 - k)); Y = np.sign(Y) * (np.abs(Y) - ey * (1 - k)); wob = gnoise(ny, nx, nx / w, .10, seed + 1, 1.8, 1., 1., .01) * .0035; edge_ = np.maximum(np.abs(U), np.abs(V)) > .985; X = X - np.sign(X) * np.where(edge_, np.abs(wob), 0); Y = Y - np.sign(Y) * np.where(edge_, np.abs(wob), 0)
-    c = lambda a, b: np.clip((a * U + b * V) / 2 ** .5 - .74, 0, 1) ** 1.6; Z = bend * (1 - U ** 2) + twist * U * V + .008 * g + curl * (1.5 * c(1, 1) + .8 * c(-1, -1) + .5 * c(-1, 1) + .7 * c(1, -1)) * 4
-    uv = np.stack([X / w + .5, Y / h + .5], -1); T = .020; o = nmesh('card', np.stack([X, Y, Z + T], -1), quads(ny, nx), m_card(), uv); i = lambda A: np.concatenate([A[0], A[1:, -1], A[-1, ::-1][1:], A[::-1, 0][1:]]); P = np.stack([X, Y, Z], -1); a = i(P + (0, 0, T)); b = i(P)
-    rim = nmesh('card_rim', np.stack([a, (a + b) / 2 + (0, 0, 0), b], 1), quads(len(a), 3), m_flat('card_edge', (.560, .440, .290), .85, bump=.5, scale=70, var=.6)); back = nmesh('card_back', P[:, ::-1], quads(ny, nx), m_flat('card_backf', (.520, .410, .270), .8, bump=.3)); return [o, rim, back]
-
-def item_saint():
-    stage(28.); obs = holy_card(1.12, 1.68, .070, .085, 5)
-    for o in obs: o.rotation_euler = (0, 0, rad(11)); o.location = (0, 0, .004)
-    view(2.3 / .912, 2.3 / .912, 512 / 2.3 * .912, (.0, .0795), 28., aim_z=.05)
-
-SAINT = (1.16, 1.74, 27.)              # width, height of the card, degrees it leans back
-def saint_up():
-    """Leaning back against the candles, seen by its owner with the candles' own camera."""
-    sc = stage(38., fill=.6, fill_col=HONEY); w, h, lean = SAINT; [bpy.data.objects.remove(q) for q in list(bpy.data.objects) if q.type == 'LIGHT' and q.location.y > 0]
-    for loc, size, pw, c in (((.9, -3.4, 7.4), 3.4, 640, (1, .925, .82)), ((-2.6, 4.6, 4.2), 2.0, 260, (1, .80, .56))): q = area(loc, size, pw, c, target=(0, .4, .7)); q.visible_glossy = False
-    obs = holy_card(w, h, .050, .045, 9, twist=.02)
-    for o in obs: o.rotation_euler = (rad(90 - lean), 0, rad(-3)); o.location = (0, h / 2 * math.sin(rad(lean)), h / 2 * math.cos(rad(lean)))
-    top = (0, h * math.sin(rad(lean)), h * math.cos(rad(lean))); a = rad(38.); mid = (top[1] * math.cos(a) + top[2] * math.sin(a)) / 2; view(1.5, 1.9, 240, (0, 0), 38., aim_z=mid / math.sin(a))
-
 if __name__ == '__main__':
     t0 = time.time()
     if want('env'): envelope(0); passes('env', 256); env_note('env')
@@ -414,6 +387,4 @@ if __name__ == '__main__':
     if want('seal') or want('seal_cracks'): cracks()
     if want('letter_paper'): letter_paper(); passes('letter_paper', 256, shadow=False); note('letter_paper', sheet=[*project((-LW / 2, LH / 2, 0)), *project((LW / 2, -LH / 2, 0))], folds=[project((0, F1, 0))[1], project((0, F2, 0))[1]])
     if want('letter_fold'): letter_fold(); passes('letter_fold', 256); note('letter_fold', sheet=[*project((-LW / 2, LH / 6, 0)), *project((LW / 2, -LH / 6, 0))])
-    if want('item_saint'): item_saint(); passes('item_saint', 320); note('item_saint')
-    if want('saint_up'): saint_up(); passes('saint_up', 320); note('saint_up', base=project((0, 0, 0)), flame=project((0, SAINT[1] * .81 * math.sin(rad(SAINT[2])), SAINT[1] * .81 * math.cos(rad(SAINT[2])))))
     print('TIME %.0f s' % (time.time() - t0), flush=True)

@@ -205,7 +205,7 @@ extension ItemScenes on Choreography {
     await s.wait(.3);
   }
 
-  static const _vestGlow = .55;
+  static const _vestGlow = .95;
 
   /// Every flame of [side] stands up for a moment.
   void _flare(int side) {
@@ -221,22 +221,37 @@ extension ItemScenes on Choreography {
   }
 
   /// What a shell does to it, before anybody can hear again: the iron caves in
-  /// and the whole thing is thrown back.
+  /// and the whole thing jumps off the wood, out of the darkest corner there is
+  /// and towards whoever looks from above.
   void _vestStruck(int side) {
     final it = s.vests[side];
     if (it == null) return;
     audio.play('vest_hit');
     final at = it.pos, a = it.angle, lid = at + _rot(vestLid, a);
-    it.sprite = 'vest_shot';
+    it
+      ..sprite = 'vest_shot'
+      ..above = true;
     s
       ..sparks(lid, seatAngle(side) - pi / 2, 30, spread: 2.6, speed: 820)
       ..puff(lid, size: 230, life: 1.6, density: .4);
     s.run(.5, (v) {
       it
-        ..pos = at + _rot(const Offset(-10, 26), a) * v
+        ..pos = at + _rot(const Offset(48, -26), a) * v
         ..angle = a - .16 * v
-        ..glow = 1.7 - .9 * v;
+        ..scale = 1 + .32 * v
+        ..lift = .9 * v
+        ..glow = 1.8 - .8 * v;
     }, curve: Curves.easeOutCubic);
+    // The rims of the holes go on burning in the dark, less and less, and there
+    // is no other light in that corner.
+    s.run(1.9, (v) {
+      final left = (1 - v) * (1 - v);
+      it.embers = 2.8 * left;
+      s
+        ..spot = it.pos
+        ..spotColor = const Color(0xFFFF7A2E)
+        ..spotPower = .9 * left;
+    });
   }
 
   /// It got the shell in the place of a candle. One look at the holes, with every
@@ -292,7 +307,7 @@ extension ItemScenes on Choreography {
   /// Nobody needs it any more: off the table, at the corner.
   Future<void> _overTheEdge(PropActor it, int side, {double delay = 0}) async {
     _move(it, .2, alpha: 0, delay: delay + .24);
-    await _move(it, .44, to: it.pos + _rot(const Offset(-200, 90), seatAngle(side)), angle: it.angle - .9, curve: Curves.easeInCubic, delay: delay);
+    await _move(it, .44, to: vestPos(side) + _rot(const Offset(-200, 100), seatAngle(side)), angle: it.angle - .9, scale: .9, lift: 0, curve: Curves.easeInCubic, delay: delay);
     s.props.remove(it);
   }
 

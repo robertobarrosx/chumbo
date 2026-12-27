@@ -1,9 +1,10 @@
-"""CHUMBO: the letters that live in the drawer, and the saint who minds the candles. Same materials and same room as sfx.py.
+"""CHUMBO: the letters that live in the drawer, and the gunman's vest. Same materials and same room as sfx.py.
 
 Moments (seconds), set against lib/stage/scenes_letter.dart, flow_letter.dart and scenes_items.dart:
   drawer_open gives way .100, stops .520, its envelope slides from .300 to 1.100 | wax_break halves land .440 and .500
   paper_open flap stands .150 | paper_unfold folds .200 and .420 | paper_turn lands .430 | drawer_shut hits .500
-  gift keeps three beats of .345 | pen_sign last stroke .430 to .740 | saint_up touches wood .150 | saint_fall hits .109, .218, .273
+  gift keeps three beats of .345 | pen_sign last stroke .430 to .740 | vest_up touches wood .150, knuckles .300 and .420
+  vest_hit strikes iron .045 (starts with the shot), and off it whistles | vest_drop lands .335 | vest_fall hits .109 and .218, turns from .285, flat .950
 """
 from sfx import *
 from sfx_modes import OAK
@@ -342,62 +343,190 @@ def gift(r):
     return fit(mono(y + wet), N)
 
 
-# ---------------------------------------------------------------- the saint
-@sfx(-19.0, ceil=-6, out=130)
-def saint_up(r):
-    """A little printed saint leaned up on the wood. Something very thin rings, once."""
+# ---------------------------------------------------------------- the vest
+# A gunman's vest: thick hide, two straps with brass buckles, and over the heart the lid of a wood stove: grey iron, 20 cm across and 5 mm thick, a good
+# kilo of it. Its notes are all those a free disc of that size has up to 14 kHz, and each comes in two, a little apart, because the slot for the lifter
+# spoils the round. The graphite in the iron eats the high ones first: it says tonk where a pot would ring. One iron for all of these sounds, so that the
+# ear knows it again when it takes the shot.
+IRON = 89.3 * np.array([5.25, 9.08, 12.23, 20.5, 21.6, 33.1, 35.3, 38.6, 46.2, 52.9, 59.9, 61.0, 73.1, 78.1, 83.9, 87.8, 95.8, 97.0, 111.3, 117.9, 119.0, 121.0, 142.8, 148.6, 154.0, 157.0])
+IRON_A = 1 / (1 + (IRON / 2500) ** 1.2)
+IRON_N = np.array([2, 0, 3, 1, 4, 5, 2, 0, 6, 3, 1, 7, 4, 8, 2, 0, 5, 9, 3, 10, 1, 6, 4, 7, 2, 0])           # how many times each one waves around the rim
+
+
+def iron(r, N, ring=1.0, contact=.35, off=.015, noise=.4, slope=.9, tilt=0.0, spot=.30, chat=2, low=1.0):
+    """Something hits the stove lid. ring 1 hangs free: hide behind it leaves a tenth of that. off is how far apart its pairs are, noise how rough
+    the blow is (rust, lead), tilt how much of it goes to the high notes, low how much more its two lowest ones give."""
+    n = len(IRON)
+    f = np.concatenate([IRON * (1 - off * r.uniform(.4, 1, n)), IRON * (1 + off * r.uniform(.4, 1, n))])
+    a = np.tile(IRON_A, 2) * r.uniform(1 - spot, 1 + spot, 2 * n) * (f / 1000) ** tilt * np.where(f < 900, low, 1)
+    e = signal.fftconvolve(chatter(r, N, chat, 1.6), hertz(contact))[:N]
+    k = min(N, ns(.020))
+    e[:k] += r.standard_normal(k) * exp_env(k, .0016) * .08 * noise
+    y = modal(e, f, decay_law(f, 1.15 * ring, 500, slope), a, N)
+    return y / np.abs(y).max()
+
+
+def buckle(r, z=1.0, ring=1.0, v=1.0):
+    """The prong falls back on its brass frame, more than once."""
+    N = ns(.20)
+    y = np.zeros(N)
+    f = np.array([1870, 2790, 4410, 6020, 8630, 11200]) * z * (1 + .012 * r.standard_normal(6))
+    at, g = 0.0, 1.0
+    for _ in range(4):
+        add(y, hit(r, f, decay_law(f, .085 * ring, 3000, .6), np.array([.6, 1, .85, .7, .4, .25]) * r.uniform(.5, 1.3, 6), ns(.14), contact=.07, noise=.35, noise_ms=.3), at, g)
+        at += r.uniform(.007, .019)
+        g *= r.uniform(.35, .65)
+    return y / np.abs(y).max() * v
+
+
+def hide(r, N, tau=.016, lo=140, hi=1500):
+    """Thick leather coming down flat: weight, a slap without an edge."""
+    a = bp(r.standard_normal(N), lo, hi, 1) * exp_env(N, tau, .0015)
+    b = bp(r.standard_normal(N), 900, 5200, 1) * exp_env(N, tau * .45, .0008)
+    return a / np.abs(a).max() + b / np.abs(b).max() * .30
+
+
+KNOCK = dict(ring=.32, contact=.60, off=.030, noise=.15, slope=.60, tilt=.25, chest=-9.0, L=(-19.0, -17.8))
+
+
+@sfx(-18.0, ceil=-5, out=50)
+def vest_up(r):
+    """Hide that creaks as it is pulled straight, down it sits with its iron, a buckle chinks, and two knuckles ask the lid whether it will hold."""
     N = ns(.62)
     y = np.zeros(N)
-    k = ns(.15)
-    air = sweep_bp(r.standard_normal(k), [0, .09, .15], [900, 2200, 1500], 1.6, 512, 128) * curve(k, [(0, .35), (.09, 1), (.15, .2)])
-    add(y, at_level(air, -29))
-    add(y, at_level(crinkle(r, curve(k, [(0, .8), (.03, .5), (.15, .3)]), 500, .7), -31))
+    k = ns(.150)
+    e = curve(k, [(0, .35), (.034, 1), (.066, .45), (.116, 1), (.138, .7), (.150, .1)])
+    add(y, at_level(leather(r, .150, (24, 58, 112, 70), 1.25, e), -20.5))
+    add(y, at_level(scrape(r, e, 420, 3600, 1300, .6), -28))
     T = .150
-    add(y, fade(at_level(flap(r, .06, .62, .2), -23), 1.5), T)                                  # stiff card on its edge
-    add(y, at_level(hp(wood(r, ns(.12), size=.46, vel=.6, hard=.55, ring=.8), 240, 2), -20.5), T + .0003)
-    add(y, at_level(hp(wood(r, ns(.10), size=.42, vel=.3, hard=.5, ring=.6), 240, 2), -28), T + .026)
-    k = ns(.07)
-    add(y, at_level(scrape(r, curve(k, [(0, .4), (.02, 1), (.07, 0)]), 700, 4200, 1300, .6), -31), T + .026)                 # and it leans
-    b = chime(r, 93, .38)                                                            # a thread of bell
-    add(y, fade(at_level(b, -28), 9), T + .020)
-    return small_room(y, -16, .45)[:N]
+    add(y, at_level(wood(r, ns(.22), size=1.0, vel=1, hard=.40, ring=.7), -23), T)
+    add(y, at_level(hide(r, ns(.12)), -21.5), T)
+    add(y, at_level(iron(r, ns(.16), .09, 1.1), -25), T + .0008)                     # the lid shifts inside its straps
+    for d, L, z in ((.016, -25, 1.0), (.058, -30, 1.03), (.096, -35, .99)):
+        add(y, at_level(buckle(r, z), L), T + d)
+    s = KNOCK
+    for at, L, c in zip((.300, .420), s["L"], (1.06, .94)):
+        add(y, at_level(iron(r, ns(.19), s["ring"], s["contact"] * c, s["off"], s["noise"], s["slope"], s["tilt"]), L), at)
+        add(y, at_level(hit(r, [148, 213, 305, 452], [.060, .052, .040, .028], [.8, 1, .9, .6], ns(.12), contact=1.6, noise=.4, noise_ms=2), L + s["chest"]), at)     # and the hide behind it
+    return small_room(y, -17, .3)[:N]
 
 
-@sfx(-17.5, ceil=-6, out=160)
-def saint_burn(r):
-    """Dry card catches at the foot, the flame runs up it, and what is left cannot hold itself."""
-    N = ns(1.42)
+CLANG = dict(ring=3.8, contact=.117, slope=1.05, tilt=.72, low=1.8, noise=2.0, off=.0141, free=.22, hold=.10, L=-12.0, thump=-15.9)
+RICO = dict(hi=3860, lo=900, fall=.64, bend=1.0, air=.61, wob=.52, fast=127, slow=42, h2=.96, h3=.13, h4=.17, late=.12, up=.0265, die=.405, wind=-14.4, L=-13.2, wet=-16.0)
+
+
+def whine(r, N):
+    """The ball goes off flattened, end over end. Its note is how fast it turns: never steady, never clean, and down it goes, as the air slows it
+    and distance takes it."""
+    s = RICO
     t = tt(N)
-    e = curve(N, [(0, .10), (.05, .45), (.12, .85), (.42, 1), (.72, .55), (.98, .12), (1.15, 0), (1.42, 0)])
-    lick = np.clip(1 + wander(r, N, 13, .42) + wander(r, N, 5, .2), .1, 2.4)
+    f = (s["lo"] + (s["hi"] - s["lo"]) * np.exp(-(t / s["fall"]) ** s["bend"])) * 2 ** (wander(r, N, 16, .035) + wander(r, N, 75, .018))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    roll = 2 * np.pi * np.cumsum(np.geomspace(s["fast"], s["slow"], N)) / SR         # and it staggers as it goes
     y = np.zeros(N)
-    fl = sweep_bp(r.standard_normal(N), [0, .10, .45, .95, 1.42], [700, 1500, 1900, 900, 500], 2.2) * e * lick
-    y += at_level(fl, -20)
-    low = bp(r.standard_normal(N), 90, 420) * e * lick * (1 + 1.6 * np.exp(-((t - .10) / .06) ** 2))    # the air it pulls in
-    y += at_level(low, -22)
-    g = grains(r, N, 150 * e ** 1.3 * lick, heavy=1.0) * np.sqrt(e)
-    y += at_level(modal(g, [620, 1050, 1750, 2900, 4600, 7000], [.010, .009, .007, .005, .0035, .0025], [.6, .9, 1, .85, .6, .35], N), -20)
-    y += at_level(crinkle(r, e * np.clip(1.2 - t, 0, 1), 420, .85), -26)             # it curls as it goes
-    k = ns(.30)                                                                      # ash: no weight, no pitch
-    ash = curve(k, [(0, 0), (.05, 1), (.14, .5), (.30, 0)])
-    add(y, at_level(modal(grains(r, k, 260 * ash, heavy=.6), [1700, 2700, 4200, 6400], [.004, .0035, .003, .002], [.6, 1, .9, .6], k), -32), 1.02)
-    add(y, at_level(bp(r.standard_normal(k), 400, 2600) * ash, -34), 1.02)
-    add(y, at_level(flap(r, .08, .9, .3), -32), 1.085)
-    return small_room(y, -16, .4)[:N]
+    for k, h in enumerate((1, s["h2"], s["h3"], s["h4"]), 1):
+        b = lp(r.standard_normal((2, N)), 55 * k, 2)
+        b = (b[0] + 1j * b[1]) / b.std() / np.sqrt(2)
+        y += h * np.real((1 - s["air"] + s["air"] * b) * np.exp(1j * (k * ph + .5 * k * np.sin(roll))))
+    y *= 1 - s["wob"] * (.5 + .5 * np.cos(roll))
+    w = stft_mask(r.standard_normal(N), lambda q, u: np.exp(-.5 * (np.log2(np.maximum(q, 30) / np.interp(u[0], t, f)[None]) / .45) ** 2), 512, 128)
+    y = y / y.std() + w / w.std() * db(s["wind"] + 6)
+    y *= (1 - np.exp(-t / s["up"])) * np.exp(-t / s["die"])
+    return stft_mask(y, lambda q, u: 1 / np.sqrt(1 + (q / np.interp(u[0], [0, .25, N / SR], [12000, 7000, 1900])[None]) ** 4), 512, 128)      # far away already
 
 
-@sfx(-19.0, ceil=-6, out=60)
-def saint_fall(r):
-    """Tips over, slaps flat, bounces twice as a card does, and slides a little."""
-    N = ns(.44)
+@sfx(-10.0, ceil=-5.6, out=160)
+def vest_hit(r):
+    """Goes under the shot, and is what is left when it clears: lead on thick iron, and the ball that whistles off into the dark. Any child who saw a
+    western knows what that means: nobody was hit."""
+    N = ns(1.20)
     y = np.zeros(N)
-    k = ns(.110)
-    add(y, at_level(scrape(r, curve(k, [(0, .5), (.03, .3), (.11, 1)]), 700, 4200, 1400, .6), -29))      # its foot turns on the wood
-    for at, L, s in ((.109, -19, 1.0), (.218, -24, .9), (.273, -28, .85)):
-        z = fade(flap(r, .09, .62 * s, .12), 2.5)
-        z = z + .35 * np.abs(z).max() * fit(plastic(r, ns(.05), size=1.5 * s, vel=1.0, hard=.35), len(z))                    # stiff little sheet, flat on oak
-        add(y, at_level(hp(z, 420, 2), L), at)
-        add(y, at_level(hp(wood(r, ns(.09), size=.42, vel=.5, hard=.45, ring=.6), 300, 2), L - 4), at + .0006)
-    k = ns(.20)
-    add(y, at_level(slide(r, curve(k, [(0, .2), (.05, 1), (.20, 0)]), 800, 5600, 1700, .8), -27), .125)
-    return small_room(y, -18, .25)[:N]
+    s = CLANG
+    add(y, at_level(scrape(r, curve(ns(.044), [(0, .6), (.006, 1), (.044, .1)]), 300, 2600, 900, .5), -36))                              # into the hide
+    T = .045
+    k = N - ns(T)
+    a = iron(r, k, s["ring"], s["contact"], s["off"], s["noise"], s["slope"], s["tilt"], chat=5, low=s["low"])
+    add(y, at_level(a * np.exp(-np.clip(tt(k) - s["free"], 0, None) / s["hold"]), s["L"]), T)       # it jumps and rings, and falls back on the hide, which shuts it up
+    add(y, at_level(hit(r, [96, 151, 224, 331], [.13, .11, .08, .06], [.9, 1, .8, .5], ns(.3), contact=2.2, noise=.5, noise_ms=4), s["thump"]), T + .0008)     # and the chest behind it
+    q = RICO
+    k = N - ns(T + q["late"])
+    w = at_level(whine(r, k), q["L"])
+    add(y, w, T + q["late"])
+    add(y, mono(verb(w, "room", wet_db=q["wet"], dry_db=None, tail=.6))[:k], T + q["late"])
+    return small_room(y, -18, .4)[:N]
+
+
+DROP = dict(rub=-25.0, low=290, high=4200, creak=-26.0, rate=125, rim=-29.0, dull=.035, chink=-30.0, edge=-27.5, boom=-22.0, size=2.1, flop=-21.0, slack=.013, clank=-17.0, ring=.15, cut=1600, wet=-7.0, far=-21.5)
+
+
+@sfx(-19.5, ceil=-6, out=80)
+def vest_drop(r):
+    """It slides over the edge of the table, hide and iron, and lands a long way down."""
+    N = ns(.50)
+    s = DROP
+    y = np.zeros(N)
+    k = ns(.27)
+    e = curve(k, [(0, .2), (.050, .8), (.150, 1), (.225, .7), (.270, 0)])
+    add(y, at_level(scrape(r, e, s["low"], s["high"], (s["low"] * s["high"]) ** .5, .6), s["rub"]))                                      # hide on wood
+    add(y, at_level(leather(r, .27, (s["rate"] * .65, s["rate"] * 1.4, s["rate"]), 1.4, e), s["creak"]))
+    add(y, at_level(modal(scrape(r, e, 200, 3000, 500, .8), IRON[:9], decay_law(IRON[:9], s["dull"], 500, .9), IRON_A[:9], k), s["rim"]))      # and the lid scrapes on it
+    add(y, at_level(buckle(r, 1.02), s["chink"]), .038)
+    add(y, at_level(iron(r, ns(.12), s["dull"], .6), s["edge"]), .205)               # its rim goes over the edge
+    add(y, at_level(wood(r, ns(.10), size=1.0, vel=1, hard=.5, ring=.6), s["edge"] - 2), .205)
+    add(y, at_level(buckle(r, .97), s["chink"] - 2), .232)
+    a = np.zeros(ns(.30))
+    add(a, at_level(wood(r, ns(.25), size=s["size"], vel=1, hard=.30, ring=1.0), s["boom"]))
+    add(a, at_level(hide(r, ns(.15), s["slack"], 110, 1000), s["flop"]))
+    add(a, at_level(iron(r, ns(.25), s["ring"], 1.0), s["clank"]), .003)
+    add(a, at_level(iron(r, ns(.15), s["ring"] * .7, .8), s["clank"] - 6), .062)
+    a = lp(a, s["cut"], 1)
+    far = mono(verb(a, "room", wet_db=s["wet"], dry_db=0, tail=.5))
+    add(y, at_level(far, s["far"])[: N - ns(.335)], .335)
+    return small_room(y, -17, .3)[:N]
+
+
+SPIN = dict(start=8.6, bend=.50, top=42, t60=.24, slope=.20, click=.17, roll=.72, deep=.80, wood=-22.9, lo=3200, hi=600, wide=1.74, floor=.10, wave=.79, free=.70, oak=-12.0, wow=.39,
+            soft=-10.0, L=-18.0)
+
+
+@sfx(-17.5, ceil=-5, out=35)
+def vest_fall(r):
+    """Nothing hit it. The fright was enough: a buckle gives, the iron drops out, and there it stays, turning on its rim, faster and faster, lower and
+    lower, as stove lids do."""
+    N = ns(1.00)
+    t = tt(N)
+    y = np.zeros(N)
+    s = SPIN
+    add(y, at_level(buckle(r, 1.0, .8), -21))
+    add(y, at_level(leather(r, .085, (60, 150, 240), .9, exp_env(ns(.085), .030)), -27), .002)                                           # the strap runs out of it
+    for at, L, q in ((.109, -16.5, 1.0), (.218, -19.5, .85)):
+        add(y, at_level(iron(r, ns(.40), s["free"] * q, .50, noise=.6), L), at)
+        add(y, at_level(wood(r, ns(.22), size=1.0, vel=1, hard=.55, ring=.8), L + s["oak"]), at)
+    # then it rolls on its rim. The point where it touches runs around it, closer and closer to a hum, and every note is louder or softer as that
+    # point passes one of its waves: that, and the side that is still in the air, is what makes a lid say wom, wom
+    t0, T = .285, .950
+    left = np.clip(T - t, .0008, None)
+    rate = np.where(t < t0, 0, np.minimum(s["start"] * ((T - t0) / left) ** s["bend"], s["top"])) * (t < T)
+    ph = np.cumsum(rate) / SR
+    on = (t >= t0) * (t < T) * np.clip((t - t0) / .02, 0, 1)
+    x = np.zeros(N)
+    k = np.concatenate([[ns(t0)], np.flatnonzero(np.diff(np.floor(ph)) > 0)])
+    x[k] = 1 + .12 * r.standard_normal(len(k))                                       # where the casting has a lump it knocks, once a turn
+    x = signal.fftconvolve(x, hertz(1.1))[:N]
+    x = x / x.std()
+    wob = (.5 + .5 * np.cos(2 * np.pi * ph)) ** 1.5
+    n = bp(r.standard_normal(N), 180, 4500, 1) * ((1 - s["deep"]) + s["deep"] * wob) * on
+    ex = x * s["click"] + n / n.std() * s["roll"]
+    turn = 2 * np.pi * ph
+    m = np.zeros(N)
+    for f, a, w in zip(IRON, IRON_A, IRON_N):
+        for q in (.987, 1.012):
+            m += modal(ex * (1 - s["wave"] + s["wave"] * np.cos(w * turn + r.uniform(0, 6.28))), [f * q], decay_law(f, s["t60"], 500, s["slope"]), a, N)
+    mouth = np.interp(t, [t0, .6, .85, T], [s["lo"], (s["lo"] * s["hi"]) ** .5 * 1.15, s["hi"] * 1.15, s["hi"]]) * 2 ** (s["wow"] * np.cos(turn))          # it opens to one side, and closes
+    m = stft_mask(m, lambda q, u: s["floor"] + np.exp(-.5 * (np.log2(np.maximum(q, 30) / np.interp(u[0], t, mouth)[None]) / s["wide"]) ** 2), 512, 128)
+    calm = db(np.interp(t, [t0, T], [0, s["soft"]]))                                 # it has less and less to fall
+    add(y, at_level(m * calm, s["L"]))
+    add(y, at_level(modal((x * .7 + n / n.std() * .3) * on * calm, OAK[1:9], .060, [.8, 1, 1, 1, .9, .7, .5, .3], N), s["wood"]))
+    add(y, at_level(iron(r, ns(.05), .06, .9), -23), T - .003)                       # flat at last
+    add(y, at_level(wood(r, ns(.05), size=.9, vel=1, hard=.45, ring=.5), -22), T - .003)
+    return small_room(y, -17, .25)[:N]

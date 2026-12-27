@@ -382,11 +382,11 @@
    "pxPerUnit": 222.61,
    "tilt": 28.0,
    "anchor": "frame centre",
+   "fit": 0.895,
    "lid": [
-    252.9,
-    264.7
+    232.1,
+    225.4
    ],
-   "fit": 0.95,
    "k": 1.0
   },
   "item_watch": {
@@ -702,7 +702,7 @@
     96.0,
     96.0
    ],
-   "radius": 84.5,
+   "radius": 87.1,
    "k": 1.0
   },
   "vest_limp": {
@@ -717,8 +717,8 @@
    "pxPerUnit": 240,
    "tilt": 38.0,
    "base": [
-    174.9,
-    414.4
+    174.6,
+    402.2
    ],
    "k": 1.0
   },
@@ -734,15 +734,35 @@
    "pxPerUnit": 240,
    "tilt": 38.0,
    "lid": [
-    175.5,
-    265.8
+    177.8,
+    222.2
    ],
-   "lid_r": 84.5,
+   "lid_r": 87.1,
    "base": [
-    174.9,
-    414.4
+    174.6,
+    402.2
    ],
    "k": 1.0
+  },
+  "vest_shot_glow": {
+   "size": [
+    360,
+    456
+   ],
+   "units": [
+    1.5,
+    1.9
+   ],
+   "pxPerUnit": 240,
+   "tilt": 38.0,
+   "blend": "additive over vest_shot",
+   "light": "white, as its colour is in it: 2.2 to 2.5 at the shot, down to 0 as it cools",
+   "k": 1.0,
+   "grade": [
+    1.0,
+    0.47,
+    0.14
+   ]
   },
   "vest_up": {
    "size": [
@@ -756,13 +776,13 @@
    "pxPerUnit": 240,
    "tilt": 38.0,
    "lid": [
-    175.5,
-    265.8
+    177.8,
+    222.2
    ],
-   "lid_r": 84.5,
+   "lid_r": 87.1,
    "base": [
-    174.9,
-    414.4
+    174.6,
+    402.2
    ],
    "k": 1.0
   },

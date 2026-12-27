@@ -3,7 +3,7 @@
 Moments (seconds from the start of the file), set against the animations in lib/stage:
   rack_back stop .100 | rack_fwd lock .090 | aim_swing seats .300 | spin_ring stops .480 | gun_down barrel .078
   use_pliers gives way .320 | use_saw cuts through .943, barrel lands 1.200 (played at 1.15x) | use_cuffs iron lands .180, bows lock .345
-  use_coin lands .860 | use_drink gulps .290 .500, glass down .710 | candle_lit flares .200
+  use_coin lands .860 | use_aspirin shaken .240 .350, a tablet out .460, into the wax .740 | candle_lit flares .200
 """
 from instruments import *
 
@@ -573,42 +573,124 @@ def bubble(r, f0, rise, tau, vel=1.0):
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / tau) * (1 - np.exp(-t / .0012)) * vel
 
 
-def gulp(r, vel=1.0, pitch=1.0):
-    """Swallow: larynx drops, throat closes, liquid rushes past. Resonant noise, hardly any pure tone."""
-    N = ns(.24)
-    y = np.zeros(ns(.34))
-
-    def throat(path, bw):
-        c = np.log(np.array(path) * pitch)
-        z = stft_mask(r.standard_normal(N), lambda f, t: np.exp(
-            -.5 * (np.log2(np.maximum(f, 30) / np.exp(np.interp(t[0], [0, .03, .078, .24], c))[None]) / bw) ** 2), 512, 64)
-        return z / np.abs(z).max()
-
-    y[:N] += throat((190, 240, 620, 480), .24) * curve(N, [(0, 0), (.012, 1), (.05, .55), (.075, .9), (.12, .15), (.24, 0)]) * 1.2
-    y[:N] += throat((900, 1100, 2100, 1500), .30) * curve(N, [(0, 0), (.010, .7), (.045, .2), (.072, 1), (.10, .1), (.24, 0)]) * .42
-    add(y, bubble(r, 205 * pitch, .55, .026, .14), .004)
-    add(y, bubble(r, 340 * pitch, .60, .014, .10), .050)
-    add(y, thump(r, ns(.16), 150, 86, .02, .035), .002, .5)
-    k = ns(.012)
-    add(y, bp(r.standard_normal(k), 700, 3200) * exp_env(k, .002), .070, .5)
-    return y * vel
+# A chemist's bottle, small, of brown glass, with some twenty tablets in it that nearly fill it. The wall would sing, but there is a hand round it;
+# the tablets are pressed powder, 11 mm across: they have no note at all, only a very short tick. n is how many times they touch in one stroke.
+FLASK = np.array([3420, 3466, 4310, 4374, 6150, 6242, 9700, 9850])
+PILLS = dict(z=1.33, ring=.014, hard=1.35, air=.053, chalk=.76, tab=1.35, n=36, pre=.13, rush=.036, dull=.35, first=.44, spread=.005, post=1.26, back=.0066, fall=.059, big=.74, slide=.80, hand=.126, home=.75, lead=.90)
+LOOSE = dict(z=.86, ring=.030, hard=1.3, air=.30, chalk=.43, tab=1.0)                # and with no hand round it
 
 
-@sfx(-17.0, ceil=-4, out=120)
-def use_drink(r):
-    y = np.zeros(ns(1.56))
-    add(y, glass(r, ns(.25), f0=1530, vel=.14, ring=.12), 0)
-    add(y, wood(r, ns(.15), size=.6, vel=.45, hard=.6), .001)
-    for _ in range(16):                                                              # liquid shifts in the glass
-        add(y, bubble(r, r.uniform(600, 2100), .30, r.uniform(.003, .008), r.uniform(.03, .11)), .05 + .20 * r.random())
-    add(y, breath(r, .26, [(0, 0), (.14, 1), (.26, 0)], [(480, 1500, 3100), (380, 1900, 3300)], tilt=-1.5), .06, .06)  # lips on the rim
-    add(y, gulp(r, 1.0, 1.0), .290)
-    add(y, gulp(r, .9, .92), .500)
-    add(y, wood(r, ns(.35), size=.80, vel=1.25, hard=.6), .710)                     # glass comes down hard
-    add(y, glass(r, ns(.3), f0=1410, vel=.26, ring=.13), .711)
-    add(y, glass(r, ns(.2), f0=1410, vel=.06, ring=.12), .764)
-    add(y, breath(r, .62, [(0, 0), (.05, 1), (.16, .62), (.62, 0)], [(760, 1250, 2700), (690, 1180, 2550), (560, 1100, 2450)], tilt=-2.0), .83, .12)  # burning exhale
-    return small_room(y, -16, .5)[: ns(1.50)]
+def flask(r, N, vel=1.0, ring=1.0, hard=1.0, air=1.0, z=1.0, s=PILLS):
+    """A tablet against the glass, from the inside: chalk, so never quite a clink."""
+    f = FLASK * z * s["z"] * (1 + .006 * r.standard_normal(8))
+    y = hit(r, f, decay_law(f, s["ring"] * ring, 3500, .5), np.array([1, .85, .75, .6, .55, .45, .3, .25]) * r.uniform(.5, 1.3, 8), N, contact=.25 - .17 * s["hard"] * hard, noise=.5, noise_ms=.35)
+    y += hit(r, np.array([1850, 2700, 3900, 5500]) * s["tab"] * r.uniform(.9, 1.1, 4), np.array([.007, .006, .005, .004]) / s["tab"], [.8, 1, .8, .5], N, contact=.16, noise=.8, noise_ms=.5) * s["chalk"]
+    return vel * (y + hit(r, np.array([560, 1390, 2120]) * z * s["z"], [.024, .014, .010], [1, .6, .5], N, contact=.45) * s["air"] * air)
+
+
+def shake(r, y, at, v):
+    """The whole load slides up the glass, stops together against the shoulder, and lies down."""
+    s = PILLS
+    n = int(s["n"])
+    k = ns(s["rush"] + .012)
+    add(y, bp(r.standard_normal(k), 1900, 7500, 1) * curve(k, [(0, 0), (s["rush"], 1), (s["rush"] + .012, .1)]), at - s["rush"], s["slide"] * v)
+    for d in -s["rush"] * r.random(int(n * s["pre"])) ** 1.5:                        # tablet on tablet, on the way
+        add(y, flask(r, ns(.05), s["dull"] * .5 * v * r.uniform(.2, 1) ** s["big"] * (1 + d / s["rush"] * .8), .4, .8, .5, r.uniform(.98, 1.02)), at + d)
+    late = np.concatenate([[0], np.abs(r.normal(0, s["spread"], n)), .006 + r.gamma(1.6, s["back"], int(n * s["post"]))])
+    for i, d in enumerate(late):
+        g = s["first"] if i == 0 else r.uniform(.12, 1) ** s["big"] * np.exp(-d / s["fall"])
+        add(y, flask(r, ns(.10), .50 * g * v, r.uniform(.8, 1.1), r.uniform(.7, 1.1), 1, r.uniform(.985, 1.015)), at + d)
+    k = ns(.05)
+    add(y, bp(r.standard_normal(k), 170, 640, 1) * exp_env(k, .008, .001), at, s["hand"] * v)                                             # and the hand that stops it
+
+
+WAX = dict(tic=-23.0, wet=.25, fizz=-22.5, rise=.07, low=1.0, rate=950, hiss=.3, pop=.0011)
+CAP = dict(turn=.046, slow=95, quick=230, grate=-27.0, pop=-22.0, hollow=2.0, lip=.80)
+
+
+def cap(r, y, at):
+    """A ribbed screw cap: it grates over its thread, a few teeth, and lets go at `at`."""
+    s = CAP
+    k = ns(s["turn"])
+    p = pulses(r, k, np.geomspace(s["slow"], s["quick"], k), .15, .5) * curve(k, [(0, .35), (s["turn"] * .8, 1), (s["turn"], .3)])
+    a = np.zeros(ns(.10))
+    add(a, modal(p, [1180, 1760, 2540, 3650, 5200, 7400], [.006, .005, .0045, .004, .003, .002], [.6, 1, 1, .8, .6, .4], k) + modal(p, FLASK[:4] * PILLS["z"], .010, [.3, .3, .2, .2], k))
+    add(y, at_level(a, s["grate"]), at - s["turn"] - .004)
+    b = hit(r, [940, 1720, 2870, 4300, 6500], [.014, .011, .008, .005, .003], [.8 * s["hollow"], 1, .9, .6, .4], ns(.10), contact=.12, noise=.6, noise_ms=.5)
+    b = b / np.abs(b).max()
+    add(b, flask(r, ns(.08), s["lip"], .8, 1, .3, 1.1), .0012)                       # and a tablet comes out past the lip
+    add(y, at_level(b, s["pop"]), at)
+
+
+def fizz_out(r, dur, rate, dark=1.0, pop=.0011):
+    """A tablet giving up its gas: bubbles smaller than a pinhead, each one a click with a pitch. `rate` is an envelope, bursts a second."""
+    N = ns(dur)
+    y = np.zeros(N + ns(.02))
+    crowd = np.exp(np.clip(wander(r, N, 30, .5), -1.5, 1.2))
+    for i in np.flatnonzero(r.random(N) < rate * crowd / SR):
+        f = 2300 * dark * 4.2 ** r.beta(1.3, 1.5)
+        d = pop * (4000 / f) ** .5 * r.uniform(.7, 1.6)
+        k = ns(7 * d)
+        q = tt(k)
+        y[i:i + k] += np.sin(2 * np.pi * f * (q + .10 * q * q / d)) * np.exp(-q / d) * np.minimum(q / .00008, 1) * min(r.random() ** -.55, 5) * .2
+    return y[:N]
+
+
+@sfx(-17.0, ceil=-4, out=40)
+def use_aspirin(r):
+    """A bottle of tablets: off the tray, shaken twice, the cap comes off and one tablet with it, and the candle's wax takes it. The match is struck
+    on top of the end."""
+    N = ns(1.30)
+    w = WAX
+    y = np.zeros(N)
+    a = wood(r, ns(.24), size=.50, vel=.20, hard=.6, ring=.6)                        # a heavy little foot leaves the tray
+    add(a, flask(r, ns(.12), .20, 1.1, .8), .001)
+    for d in np.sort(r.uniform(.020, .150, 11)):                                     # and what is in it slides over
+        add(a, flask(r, ns(.10), .13 * r.uniform(.3, 1), .8, .6, .8), d)
+    add(y, at_level(a, -27))
+    a = np.zeros(ns(.50))
+    h, q = PILLS["home"], PILLS["lead"]
+    for at, v in ((.076, q * .55), (.128, q * .75), (.183, q), (.240, .92), (.295, .92 * h), (.350, 1.0), (.402, h)):       # carried, then up against the shoulder and back, twice
+        shake(r, a, at, v)
+    add(y, at_level(a, -15))
+    cap(r, y, .460)
+    T = .460
+    for d, g in ((.055, .10), (.081, .07), (.120, .045)):                            # the others fall back
+        add(y, flask(r, ns(.10), g, .8, .6), T + d)
+    T = .740                                                                         # soft wax, and it starts to give up its gas
+    a = hit(r, [1040, 1710, 2580, 4100], [.013, .010, .007, .005], [1, .9, .7, .5], ns(.10), contact=.30, noise=.7, noise_ms=.8)
+    a = a / np.abs(a).max() * (1 - w["wet"])
+    add(a, bubble(r, 760, .9, .0065, w["wet"]), .002)
+    add(y, at_level(a, w["tic"]), T)
+    k = N - ns(T)
+    e = curve(k, [(0, 0), (.3 * w["rise"], .2), (w["rise"], 1), (.24, .85), (.38, .40), (.505, .04), (.56, 0)])
+    a = fizz_out(r, k / SR, w["rate"] * e, w["low"], w["pop"]) * (.35 + .65 * e)
+    h = bp(r.standard_normal(k), 4200, 11000, 1) * e * np.clip(1 + wander(r, k, 45, .4), 0, 2.2)
+    add(y, at_level(a + h / h.std() * a.std() * w["hiss"], w["fizz"]), T)
+    return small_room(y, -18, .3)[:N]
+
+
+FOOT = dict(ring=1.65, wood=.60, hop=.75, n=32, first=.042, shrink=.69, calm=.815, soft=.40, z=1.0, late=.048)
+
+
+@sfx(-21.0, ceil=-8, out=60)
+def pill_rattle(r):
+    """The same bottle when somebody hits the table: its foot chatters on the wood, faster and faster, and the tablets hop. No hand is on it now:
+    it rings longer."""
+    N = ns(.28)
+    s = FOOT
+    y = np.zeros(N)
+    at = 0.0
+    for i in range(8):
+        v = s["calm"] ** i
+        f = FLASK[:6] * LOOSE["z"] * s["z"] * (1 + .008 * r.standard_normal(6))      # it stands on another point of its foot each time
+        add(y, hit(r, f, decay_law(f, LOOSE["ring"] * s["ring"], 3500, .5), np.array([1, .8, .7, .6, .4, .3]) * r.uniform(.4, 1.3, 6), ns(.10), contact=s["soft"], noise=.6, noise_ms=.5), at, .42 * v)
+        add(y, hp(wood(r, ns(.04), size=.36, vel=v, hard=.85, ring=.4), 420, 2), at, s["wood"])
+        at += s["first"] * s["shrink"] ** i * r.uniform(.85, 1.15)
+    for d in np.sort(r.gamma(1.7, s["late"], int(s["n"]))):
+        if d < .20:
+            add(y, flask(r, ns(.09), s["hop"] * r.uniform(.15, 1) ** 1.3 * np.exp(-d / .080), s["ring"], r.uniform(.6, 1), .12, r.uniform(.98, 1.02), LOOSE), .003 + d)
+    return small_room(y, -18, .2)[:N]
 
 
 @sfx(-16.5, ceil=-4, out=60)

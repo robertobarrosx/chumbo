@@ -50,7 +50,7 @@ const vestSize = Size(150, 190);
 
 /// The stove lid on its chest: where, from the middle of the picture, and how
 /// big when it comes off. And what jumps out of a bottle.
-const vestLid = Offset(0, 14), lidSize = Size(80, 80), pillSize = Size(64, 64);
+const vestLid = Offset(-1, -2), lidSize = Size(80, 80), pillSize = Size(64, 64);
 
 /// The mouth of the bottle, from the middle of the item.
 const bottleMouth = Offset(34, 4);

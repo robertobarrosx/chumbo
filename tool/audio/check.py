@@ -11,7 +11,7 @@ from dsp import _kfilt
 
 GUNS = "shot shot_sawed shot_last".split()
 DUEL = """click_empty rack_back rack_fwd shell_insert shell_drop shells_reveal gun_lift gun_down aim_swing
-heartbeat tension_riser ear_ring candle_out candle_lit item_pick item_deal use_magnifier use_drink use_pliers use_saw
+heartbeat tension_riser ear_ring candle_out candle_lit item_pick item_deal use_magnifier use_aspirin pill_rattle use_pliers use_saw
 use_cuffs use_coin good bad turn_change round_start round_win match_win match_last breath_last
 peek_open ritual_hold draw_signal spin_ring""".split()
 MODES = """fuse_lit fuse_loop fuse_snap whip bottle_spin shell_swap word_slam stamp fear_blow law_card wax_seal table_creak
@@ -20,7 +20,7 @@ UI = "ui_tap ui_back ui_press ui_tick ui_bolt ui_card ui_burn ui_chain ui_blocke
 ITEMS = """use_sticks sticks_wait sticks_show sticks_win use_rope rope_creak rope_go rope_tug_1 rope_tug_2 rope_tug_3 rope_slip rope_snap rope_break
 use_blindfold blind_hush blind_open knock_1 knock_2 knock_3""".split()
 LETTERS = """drawer_knock drawer_open drawer_shut wax_tick wax_break paper_open paper_unfold paper_turn pen_write pen_sign gift
-saint_up saint_burn saint_fall""".split()
+vest_up vest_hit vest_drop vest_fall""".split()
 HOUSE = """house_breath house_beat_1 house_beat_2 house_beat_3 house_open blue_out blue_lit blue_row cup_break pair_win house_win
 use_watch watch_go watch_tick watch_run watch_stop""".split()
 # one music for each table: seconds in one bar (the engine changes parts at a barline) and bars in one lap
@@ -41,14 +41,14 @@ SAMPLES = dict(music_menu=2116800, amb_room=882000, music_last=2963520, pen_writ
                ritual_hold=88200, sticks_wait=88200, rope_creak=88200, blind_hush=88200,
                use_sticks=35280, sticks_show=77175, sticks_win=35280, use_rope=52920, rope_tug_1=5292, rope_tug_2=5292, rope_tug_3=5292,
                rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435,
-               house_breath=132300)
+               house_breath=132300, use_aspirin=57330, pill_rattle=12348, vest_up=27342, vest_hit=52920, vest_drop=22050, vest_fall=44100)
 LOUD = {f"music_{m}_{p}": (-16.5, -4.0) if p == "t" else (-18.5, -4.5) for m in TABLES for p in "abt"}      # LUFS, and the peak nobody goes over
 # moments the animations wait for, seconds: something has to start there, within 6 ms
 CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert=[.118, .158], heartbeat=[.292],
             use_sticks=[.430, .560, .605, .650, .695], sticks_show=[.600, 1.200], use_rope=[.850], rope_snap=[.050, .250], rope_break=[.050, .250],
             use_blindfold=[.860], blind_open=[.230],
             drawer_open=[.100, .520], drawer_shut=[.500], wax_break=[.440, .500], paper_open=[.150], paper_unfold=[.200, .420], paper_turn=[.430],
-            gift=[.690], saint_up=[.150], saint_fall=[.109, .218],
+            gift=[.690], use_aspirin=[.460, .740], vest_up=[.150, .300, .420], vest_hit=[.045], vest_fall=[.109, .218, .948],
             house_open=[.100], blue_lit=[.100], use_watch=[.250, .660])
 CUES |= {k: CUES[of] for k, of in TAKES.items() if of in CUES}
 SLACK = dict(rack_back=.014, rack_fwd=.014)                                          # their first steel touches 13 ms before the big one
@@ -220,14 +220,15 @@ def table(m):
     return m, fail, "; ".join(said)
 
 
+def asset(n):
+    with open(os.path.join(OUT, n + ".ogg"), "rb") as f:
+        ch = f.read(64)[39]
+    return stereo(ffdecode(os.path.join(OUT, n + ".ogg"), ch))                       # ffmpeg would take 3 dB off a mono file it had to spread
+
+
 def aim():
     """The last second before the trigger answers, as the game mixes it, under every blast it may have. The loudest tenth of a second of
     each, K-weighted: how far the shot stands above everything before it, in dB, worst first."""
-    def get(n):
-        with open(os.path.join(OUT, n + ".ogg"), "rb") as f:
-            ch = f.read(64)[39]
-        return stereo(ffdecode(os.path.join(OUT, n + ".ogg"), ch))                   # ffmpeg would take 3 dB off a mono file it had to spread
-
     def at_rate(x, q):
         return np.stack([np.interp(np.arange(int(x.shape[-1] / q)) * q, np.arange(x.shape[-1]), c) for c in x])
 
@@ -238,13 +239,33 @@ def aim():
     hold, out = .9, []
     for h in [k for k in ["heartbeat", *TAKES] if TAKES.get(k, k) == "heartbeat"]:
         y = np.zeros((2, ns(hold + .1)))
-        add(y, get("music_classic_a")[:, ns(6):ns(7)], 0, .10)
-        add(y, get("amb_room")[:, ns(3):ns(4)], 0, .35)
-        add(y, fade(at_rate(get("tension_riser"), 1.4 / hold)[:, : ns(hold + .03)], 0, 30), 0, .9)
+        add(y, asset("music_classic_a")[:, ns(6):ns(7)], 0, .10)
+        add(y, asset("amb_room")[:, ns(3):ns(4)], 0, .35)
+        add(y, fade(at_rate(asset("tension_riser"), 1.4 / hold)[:, : ns(hold + .03)], 0, 30), 0, .9)
         for i, v in enumerate(HEARTS):
-            add(y, at_rate(get(h), 1 + .08 * i), (.12 + .34 * i) * hold, v)
+            add(y, at_rate(asset(h), 1 + .08 * i), (.12 + .34 * i) * hold, v)
         before = loudest(y)
-        out += [(loudest(get(s)[:, : ns(.5)]) + float(todb(TRIM.get(s, 1))) - before, s, h) for s in GUNS + [k for k, of in TAKES.items() if of in GUNS]]
+        out += [(loudest(asset(s)[:, : ns(.5)]) + float(todb(TRIM.get(s, 1))) - before, s, h) for s in GUNS + [k for k, of in TAKES.items() if of in GUNS]]
+    return sorted(out)
+
+
+def saved():
+    """The vest under every gun, started with it: what is left to hear once the blast lets go is iron, and the ball that whistles off it. Thirds of
+    an octave from 630 Hz to 8 kHz, from .15 to .30 s and from .30 to .50: how far the vest stands above the gun and the ringing ears in its third
+    best one, dB, and the peak of all three together in the middle of the pan. Worst gun first."""
+    def thirds(x, a, b):
+        P = (np.abs(sfft.rfft(x[:, ns(a):ns(b)] * np.hanning(ns(b) - ns(a)))) ** 2).sum(0)
+        f = np.arange(len(P)) / (b - a)
+        return np.array([10 * np.log10(P[(f >= c * 2 ** (-1 / 6)) & (f < c * 2 ** (1 / 6))].sum() + 1e-12) for c in 630 * 2 ** (np.arange(12) / 3)])
+
+    vest, ears, out = asset("vest_hit"), asset("ear_ring"), []
+    for s in GUNS[:2] + [k for k, of in TAKES.items() if of in GUNS]:
+        y = np.zeros((2, ns(1.5)))
+        add(y, asset(s)[:, : ns(1.5)], 0, TRIM.get(s, 1))
+        add(y, ears[:, : ns(1.5)], 0, .5)
+        over = min(np.sort(thirds(vest, a, b) - thirds(y, a, b))[-3] for a, b in ((.15, .30), (.30, .50)))
+        add(y, vest)
+        out.append((float(over), s, float(todb(np.abs(y).max() * .7071))))
     return sorted(out)
 
 
@@ -293,6 +314,9 @@ def main(names):
         gap = aim()
         print(f"the shot over the last second of the aim: {gap[0][0]:.1f} dB at worst ({gap[0][1]} after {gap[0][2]}), {np.mean([g[0] for g in gap]):.1f} dB on average")
         bad += gap[0][0] < 9
+        vest = saved()
+        print(f"the vest over the shot it stops: {vest[0][0]:.1f} dB at worst ({vest[0][1]}), {np.mean([v[0] for v in vest]):.1f} dB on average, together {max(v[2] for v in vest):.1f} dBFS")
+        bad += vest[0][0] < 3 or max(v[2] for v in vest) > -1
         print(f"quietest gunshot {guns[0][1]} {guns[0][0]:.1f} | loudest other {rest[-1][1]} {rest[-1][0]:.1f} | "
               f"loudest interface {ui[-1][1]} {ui[-1][0]:.1f}, quietest {ui[0][1]} {ui[0][0]:.1f}")
         bad += guns[0][0] < rest[-1][0] + 3

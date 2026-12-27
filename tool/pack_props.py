@@ -21,12 +21,15 @@ assert not (TMP + os.sep).startswith(os.path.join(ROOT, 'assets') + os.sep), 'PR
 K = 1.0                 # shared exposure (linear multiplier)
 KS = {}                 # name -> own exposure, only when a prop cannot live with K
 GRADE = dict.fromkeys(('candle_a', 'candle_b', 'candle_c'), (1.26, 1.09, .92))      # linear RGB gain: keeps cold wax cream, not green, under the teal fill light
+GRADE['vest_shot_glow'] = (1., .47, .14)      # the colour of the candles, so that plain white light on the layer gives fire and not brass
 SHOULDER = .80          # linear up to here, then a soft roll-off so metal highlights do not clip into flat patches
-EDGE = dict(rope_strand=(0, 0, 3, 3), rope_end_a=(0, 6, 4, 4), rope_end_b=(0, 6, 4, 4), blind_cloth=(0, 0, 0, 3))      # shadow fade in pixels (left, right, top, bottom) where a piece goes on past its frame; everything else: 6
+EDGE = dict(rope_strand=(0, 0, 3, 3), rope_end_a=(0, 6, 4, 4), rope_end_b=(0, 6, 4, 4), blind_cloth=(0, 0, 0, 3),
+            vest_up=(12, 12, 6, 15), vest_shot=(12, 12, 6, 15), vest_limp=(16, 12, 6, 15))      # shadow fade in pixels (left, right, top, bottom) where a piece or its shadow goes on past the frame; everything else: 6
 JOINS = dict(rope_end_a='rope_strand', rope_end_b='rope_strand')      # the shadow starts on the left exactly as the tile's does
 GRAIN = dict(blind_cloth=(.055, .55))      # woven grain: share of the local brightness, plus 8-bit levels. Without it the slow near-black gradients turn into visible steps on an OLED screen
+BLOOM = dict(vest_shot_glow=((.16, 5), (.07, 16)))      # share and radius in pixels of the haze round something red-hot, as the flames of the game have it
 TILES = ('rope_strand',)          # repeats along x: blurs wrap round
-GLASS = ('item_magnifier', 'item_drink', 'item_syringe', 'item_pill')   # see-through parts: solved against dark velvet
+GLASS = ('item_magnifier', 'item_aspirin', 'item_syringe', 'item_pill')   # see-through parts: solved against dark velvet
 BACKDROP = np.array([.012, .036, .036], np.float32)
 TEX = os.path.join(ROOT, 'build', 'props_tex')
 FLAT = ('decal_crack_1', 'decal_crack_2', 'decal_blood_1', 'decal_blood_2', 'decal_blood_3')     # drawn by props_art.py, no 3D
@@ -34,7 +37,7 @@ SHEETS = dict(shell_live_tumble=16, shell_blank_tumble=16, shell_live_spent_tumb
 
 GRIDS = dict(env_open=(8, 4, 2))      # lit sheets: frames, columns, rows. They get _n (half size) and _sh sheets too
 MASKS = ('seal_cracks',)          # plain numbers, not a picture: opaque, lossless, one meaning per channel
-SOFT = ('letter_paper', 'letter_fold')      # wide, almost flat paper: half the normals are enough
+SOFT = ('letter_paper', 'letter_fold', 'vest_up', 'vest_shot', 'vest_limp')      # half the normals are enough: wide, almost flat paper, and vests drawn at 150 px from a picture of 360
 
 def srgb(x):
     x = np.clip(x, 0, 1); return np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
@@ -127,7 +130,7 @@ def pack(name):
     if has(name + '_b'):
         a = load(name + '_b'); a[..., :3] *= GRADE.get(name, (1, 1, 1))
         if name.endswith('_glow'):          # additive: colour carries its own coverage
-            S = srgb(shoulder(np.maximum(a[..., :3], 0) * k)); al = S.max(-1); al = np.where(al < 1.5 / 255, 0, al)
+            c = np.maximum(a[..., :3], 0) * k; S = srgb(shoulder(sum((q * blur(c, r) for q, r in BLOOM.get(name, ())), c))); al = S.max(-1); al = np.where(al < 1.5 / 255, 0, al)
             put(name, rgba(dilate(S / np.maximum(al, 1e-3)[..., None], al * 40), al), quality=90, alpha_quality=100, exact=True)
         else:
             rgb, al = beauty(a, k, name in GLASS)
@@ -164,7 +167,7 @@ def names():
     for p in glob.glob(os.path.join(RAW, '*_b.npy')):
         n = os.path.basename(p)[:-6]
         if n[-3:-2] == '_' and n[-2:].isdigit(): n = n[:-3]
-        if n.split('_')[0] in ('item', 'shell', 'coin', 'card', 'candle', 'decal', 'cuffs', 'stick', 'rope', 'blind', 'env', 'seal', 'letter', 'saint', 'watch', 'cup'): r.add(n)
+        if n.split('_')[0] in ('item', 'shell', 'coin', 'card', 'candle', 'decal', 'cuffs', 'stick', 'rope', 'blind', 'env', 'seal', 'letter', 'vest', 'pill', 'watch', 'cup'): r.add(n)
     r |= {n for n in MASKS if has(n)}
     return sorted(r) + [n for n in FLAT if os.path.exists(os.path.join(TEX, n + '.png'))]
 

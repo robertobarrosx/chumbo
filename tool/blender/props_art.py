@@ -368,20 +368,22 @@ def tarot_skull(seed=71):
     frame(b, 1., 1.6, .085); a = paper(CW, CH, seed, (212, 188, 146)); a = ink(a, c.plate(), RED, seed, .9, .5, (4, 3)); return rub(ink(a, b.plate(), INK, seed + 1), seed, .022)
 
 def label(seed=81):
-    """Pharmacy label: skull, crossed bones, red band. 900 x 700."""
-    W, H, K = 900, 700, 350; b = Block(W, H, K, (W / 2, H / 2)); c = Block(W, H, K, (W / 2, H / 2)); X, Y = W / 2 / K, H / 2 / K; b.rng = RNG(seed)
-    for sgn in (1, -1):
-        p, q = np.array((-.80 * sgn, .52)), np.array((.80 * sgn, -.52)); b.line([tuple(p), tuple((p + q) / 2), tuple(q)], .17, 255, False); b.line([tuple(p), tuple((p + q) / 2), tuple(q)], .110, 0, False)
-        for e in (p, q):
-            u = (e - (p + q) / 2); u /= np.linalg.norm(u); v = np.array((-u[1], u[0]))
-            for s in (1, -1): b.disc(tuple(e + u * .035 + v * s * .075), .100); b.disc(tuple(e + u * .035 + v * s * .075), .068, 0)
-        for i in range(9):
-            t = .16 + .08 * i; m = p + (q - p) * t; b.gouge(tuple(m + (0, -.045)), tuple(m + (0.03, -.005)), .022)
-    m = Block(W, H, K, (W / 2, H / 2)); sil = skull(m, (0, .03), .80); b.poly([(x * 1.06, .03 + (y - .03) * 1.05) for x, y in sil], 0); b.im = ImageChops.lighter(b.im, m.im); b.d = ImageDraw.Draw(b.im)
-    frame(b, X, Y, .075, .012, False)
-    for s in (1, -1): c.poly([(-X + .13, s * (Y - .15)), (X - .13, s * (Y - .15)), (X - .13, s * (Y - .215)), (-X + .13, s * (Y - .215))])
-    a = paper(W, H, seed, (216, 196, 154), 1.3); a = ink(a, c.plate(), RED, seed, .9, .6, (2, 2)); a = ink(a, b.plate(1.2), INK, seed + 1)
-    return rub(crease(a, (W * .1, H * .9), (W * .85, H * .72), .5, 2.5, seed), seed, .016)
+    """Label of the aspirin bottle: the house sun for a trademark, ASPIRINA in red, small print cut as dashes. 1200 x 800, kept for years."""
+    W, H, K = 1200, 800, 400; B = lambda: Block(W, H, K, (W / 2, H / 2)); b, r, o = B(), B(), B(); X, Y = W / 2 / K, H / 2 / K; b.rng = r.rng = RNG(seed); c = (0, .50)
+    frame(r, X, Y, .085, .013, False)
+    for sx in (1, -1):                                             # quarter suns bite the corners of the frame
+        for sy in (1, -1): r.disc((sx * (X - .085), sy * (Y - .085)), .115, 0); r.ringd((sx * (X - .085), sy * (Y - .085)), .115, .022); r.disc((sx * (X - .085), sy * (Y - .085)), .040)
+    o.disc(c, .300); rays(b, c, .185, .375, 16, .066, 255, 0, .74); b.disc(c, .168); b.disc(c, .128, 0); b.disc(c, .078)
+    for sx in (1, -1):                                             # a tapered flourish on either side of the sun
+        for i, (y, l, w) in enumerate(((.565, .58, .030), (.50, .74, .042), (.435, .58, .030))): b.gouge((sx * .46, y), (sx * (.46 + l), y + (y - .50) * .5), w, 255, head=.22)
+    word(b, 'ASPIRINA', 0, -.155, 2.46, .60, grow=.012, dx=.016, dy=-.020); word(r, 'ASPIRINA', 0, -.155, 2.46, .60, grow=.010)
+    for sx in (1, -1): b.gouge((sx * .07, -.555), (sx * 1.18, -.555), .034, 255, head=.10)
+    b.poly([(-.05, -.555), (0, -.515), (.05, -.555), (0, -.595)])
+    for y, l in ((-.665, 1.02), (-.755, .78)):                     # small print nobody can read: words as dashes
+        x = -l
+        while x < l - .03: w = min(b.rng.uniform(.05, .19), l - x); b.line([(x, y), (x + w / 2, y + .003), (x + w, y)], .026, 255, False); x += w + .035
+    a = paper(W, H, seed, (232, 214, 172), 1.05); a = ink(a, o.plate(), OCHRE, seed + 2, .80, .5, (3, 2)); a = ink(a, b.plate(1.2), INK, seed + 1, .92); a = ink(a, r.plate(1.2), (168, 26, 18), seed, .96, .45, (-1, 1))
+    return rub(crease(a, (W * .06, H * .92), (W * .90, H * .70), .5, 2.5, seed), seed, .014)
 
 def scrap(seed=91):
     """Torn page of a gunsmith's catalogue: a cartridge in a sunburst and, below it, a chart of buckshot sizes. RGBA 960 x 1200."""
@@ -448,18 +450,6 @@ def striker(seed=111):
 def stamp_live(seed=95):
     """Small sunburst printed on the live hull (white on black, 400 x 400)."""
     W = 400; b = Block(W, W, W / 2, (W / 2, W / 2)); b.rng = RNG(seed); rays(b, (0, 0), .50, .96, 16, .17, 255, 0, .72); b.disc((0, 0), .42); b.disc((0, 0), .31, 0); b.disc((0, 0), .19); return b.plate(1.0)
-
-def lime(seed=5):
-    """Cut face of a lime, 700 x 700 RGBA."""
-    W = 700; y, x = np.mgrid[0:W, 0:W]; u, v = (x / W * 2 - 1), (1 - y / W * 2); r = np.hypot(u, v); t = np.arctan2(v, u); n = 10
-    t2 = t + (fbm(W, W, 200, 3, seed) - .5) * .22; s = np.abs(((t2 / tau * n) % 1) - .5) * 2          # 1 at membranes
-    mem = smooth(s * r, r - .075 - .012, r - .035 - .012 * r); pulp = fbm(W, W, 26, 4, seed + 1)
-    ang = ((t2 / tau * n) % 1 - .5); cells = np.sin((r * 26 + np.abs(ang) * 9 + pulp * 7)) * .5 + .5; ray = np.sin(ang * 70 + pulp * 9) * .5 + .5
-    c = np.zeros((W, W, 3), np.float32) + np.array((.56, .70, .22)); c *= (.62 + .38 * (cells * .5 + ray * .5))[..., None]; c = c * (1 - .28 * smooth(pulp, .5, .8)[..., None]) + np.array((.10, .12, .02)) * (.5 * smooth(pulp, .55, .75))[..., None]
-    w = np.array((.84, .88, .62)); k = np.clip(mem + smooth(r, .82, .86) + smooth(.10 - r, 0, .05), 0, 1)[..., None]; c = c * (1 - k) + w * k
-    k = smooth(r, .925, .955)[..., None]; c = c * (1 - k) + np.array((.16, .36, .05)) * k
-    h = (1 - k[..., 0]) * (.5 + .3 * cells * (1 - mem) - .15 * mem)
-    return np.dstack([c, smooth(1. - r, 0, .01)]), h
 
 # ---------------------------------------------------------------- coin relief (height maps, 0..1)
 def smax(a, b, k): h = np.clip(.5 + .5 * (a - b) / k, 0, 1); return b * (1 - h) + a * h + k * h * (1 - h)
@@ -593,7 +583,7 @@ def blood(seed, N=512):
 
 JOBS = dict(matchbox=lambda: save('matchbox', matchbox()), striker=lambda: save('striker', striker()), card_live=lambda: save('card_live', card_face('live', 11)), card_blank=lambda: save('card_blank', card_face('blank', 21)), card_back=lambda: save('card_back', card_back()),
             tarot_eye=lambda: save('tarot_eye', tarot_eye()), tarot_moon=lambda: save('tarot_moon', tarot_moon()), tarot_skull=lambda: save('tarot_skull', tarot_skull()),
-            label=lambda: save('label', label()), stamp_live=lambda: save('stamp_live', stamp_live()), scrap=lambda: save('scrap', scrap()), lime=lambda: (save('lime', lime()[0]), save16('lime_h', lime()[1])),
+            label=lambda: save('label', label()), stamp_live=lambda: save('stamp_live', stamp_live()), scrap=lambda: save('scrap', scrap()),
             coin=lambda: (save16('coin_skull_h', coin_skull()), save16('coin_lead_h', coin_lead())),
             crack_1=lambda: save('decal_crack_1', crack(4, spokes=15)), crack_2=lambda: save('decal_crack_2', crack(12, spokes=19)),
             blood_1=lambda: save('decal_blood_1', blood(3)), blood_2=lambda: save('decal_blood_2', blood(8)), blood_3=lambda: save('decal_blood_3', blood(14)))

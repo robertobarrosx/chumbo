@@ -46,7 +46,7 @@ class GameAssets {
       'coin_spin', 'coin_spin_back', 'cuffs_snap',
       'card_back', 'card_live', 'card_blank',
       'candle_a_glow', 'candle_b_glow', 'candle_c_glow',
-      'rope_strand', 'blind_cloth', 'cup_glow',
+      'rope_strand', 'blind_cloth', 'cup_glow', 'vest_shot_glow',
       for (var i = 1; i <= 4; i++) 'decal_hole_$i',
       for (var i = 1; i <= 2; i++) 'decal_crack_$i',
       for (var i = 1; i <= 3; i++) 'decal_blood_$i',

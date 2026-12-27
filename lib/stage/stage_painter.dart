@@ -493,6 +493,8 @@ class StagePainter extends CustomPainter {
       _plain(p.sprite, p.pos, p.angle, scale, p.size, cols: p.cols, rows: p.rows, frame: p.frame, alpha: p.alpha, light: light);
     } else {
       _lit(p.sprite, p.pos, p.angle, scale, p.size, sx: p.squash, alpha: p.alpha, glow: p.glow, boost: 1.1 + p.lift * .25);
+      final hot = p.embers, burns = '${p.sprite}_glow';
+      if (hot > 0 && a.has(burns)) _plain(burns, p.pos, p.angle, scale, p.size, sx: p.squash, alpha: p.alpha, add: true, light: (hot, hot, hot));
     }
   }
 
@@ -754,7 +756,8 @@ class StagePainter extends CustomPainter {
           final l = (p.life / p.maxLife).clamp(0.0, 1.0);
           tf.add(RSTransform.fromComponents(rotation: 0, scale: p.size / 9, anchorX: 32, anchorY: 32, translateX: p.pos.dx, translateY: p.pos.dy));
           rects.add(src);
-          cols.add(Color.fromRGBO(255, (90 + 120 * l).round(), 30, l * (.6 + .4 * noise1(s.time * 9 + p.spin, 41))));
+          // Never as far as yellow: in a dark corner that comes out green.
+          cols.add(Color.fromRGBO(255, (64 + 96 * l).round(), 22, l * (.6 + .4 * noise1(s.time * 9 + p.spin, 41))));
         case Speck.spark:
           final l = (p.life / p.maxLife).clamp(0.0, 1.0), mid = (120 + 120 * l).round(), low = (40 + 150 * l * l).round();
           add

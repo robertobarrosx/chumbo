@@ -1,4 +1,5 @@
-"""The nine table items. Frame 2.3 x 2.3 units, 512 px, camera tilted 28 degrees towards the owner, light from the top."""
+"""The table items, one function each, and the single tablet that jumps out of the bottle (pill). Frame 2.3 x 2.3 units, 512 px, camera tilted 28 degrees
+towards the owner, light from the top. The vest has a script of its own (props_vest.py), and so do the rope, the matchsticks and the blindfold (props_rope.py)."""
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from props_lib import *
 rad = math.radians
@@ -38,69 +39,9 @@ def magnifier():
     o = grid('scrap', 1.28, 1.60, 60, 70, m, lambda x, y: (x, y, .012 + .040 * max(0, (x * x + y * y) - .22) ** 1.2 + .010 * math.sin(x * 5 + y * 3))); o.location = (-.372, .228, 0); o.rotation_euler = (0, 0, rad(9))
     pellet((.50, .52, .066), .066, 2); pellet((.70, .36, .058), .058, 5); pellet((.72, .60, .050), .050, 9)
 
-# ---------------------------------------------------------------- cachaca
-def drink():
-    gl = m_glass('glass_cup', (.965, .99, .975), ior=1.48, dirt=.20, scratch=.35, shine=1.9)
-    n, rb, rt, h, tb, w = 14, .375, .515, 1.05, .15, .034
-    def outer(a, z):
-        r = rb + (rt - rb) * (z / h) ** .92; q = smooth(z, .05, .13) * (1 - smooth(z, .66, .76)); f = abs(math.cos(a * n / 2)); return r * (1 - .060 * q * (1 - f ** .55)) - .014 * (1 - smooth(z, 0, .035)) + .010 * math.exp(-((z - h) / .03) ** 2)
-    nt = 280; rows = [[(0.0008, .018)] * nt, [(rb * .55, .014)] * nt] + [[(outer(2 * math.pi * k / nt, z), z) for k in range(nt)] for z in np.r_[.0, .004, .012, np.linspace(.024, h - .012, 60), h - .004, h]]
-    inn = lambda z: rb + (rt - rb) * (z / h) ** .92 - w - .030 * (1 - smooth(z, tb, tb + .12))
-    rows += [[(inn(z) + d, z)] * nt for z, d in ((h + .004, .014), (h - .004, .003))] + [[(inn(z), z)] * nt for z in np.linspace(h - .02, tb + .02, 40)] + [[(inn(tb) * q, tb + .012 * (q ** 4))] * nt for q in np.linspace(.97, .002, 14)]
-    revolve('cup', rows, gl); lv = .76
-    # Aged cachaca. Walls and floor of the liquid glow the way backlit spirit does (light enters from behind and focuses on the
-    # owner's side); the open surface stays clear, so one looks down into it.
-    s = PM('glass_liquid'); o = s.n('SeparateXYZ', i_0=s.n('TexCoord').outputs['Object']); x, y, z = o.outputs
-    zz = s.mul(z, 1 / lv); front = s.ramp(s.add(s.mul(y, -.95), .5), [(.02, 0.), (.95, 1.)]); ang = s.math('ARCTAN2', y, x)
-    fl = s.math('POWER', s.math('ABSOLUTE', s.n('Math', operation='COSINE', i_0=s.mul(ang, n / 2)).outputs[0]), 5.)
-    lum = s.add(s.mul(front, s.ramp(zz, [(.10, 1.), (.55, .55), (1., .22)])), s.mul(fl, s.ramp(zz, [(.18, .75), (.60, 0.)]), front), .06, s.mul(s.noise(s.co(), 6, 4, .6, 1.5), .10))
-    col = s.ramp(lum, [(.04, (.060, .008, .001)), (.34, (.330, .070, .004)), (.66, (.860, .290, .020)), (.98, (1., .640, .160))])
-    em = s.n('Emission', i_0=col); em.inputs[1].default_value = .74; g = s.n('BsdfGlass', i_0=(.98, .72, .30), i_Roughness=.0, i_IOR=1.22)
-    nz = s.n('SeparateXYZ', i_0=s.n('NewGeometry').outputs['True Normal']).outputs[2]; top = s.ramp(s.math('ABSOLUTE', nz), [(.60, 0.), (.80, 1.)]); top = s.mul(top, s.math('GREATER_THAN', z, lv - .05))
-    clear = gloss(s, s.n('BsdfTransparent', i_0=(.93, .66, .30)), .55, .02); ad = s.n('MixShader', i_0=top, i_1=s.n('MixShader', i_0=.80, i_1=g, i_2=em), i_2=clear)
-    t = s.n('BsdfTransparent', i_0=(1., .72, .32)); b = s.n('MixShader', i_0=s.n('LightPath').outputs['Is Shadow Ray'], i_1=ad, i_2=t); b.name = 'BEAUTY'; helper(s, (.8, .4, .08), .05, 0.)
-    lrow = [[(.001, tb + .006)] * nt, [(inn(tb) * .6, tb + .006)] * nt] + [[(inn(zz) + .003, zz)] * nt for zz in np.linspace(tb + .012, lv, 40)] + [[(inn(lv) + .003 - .035 * q, lv + .018 * (1 - q) ** 2)] * nt for q in np.linspace(0, 1, 8)] + [[(inn(lv) * q, lv - .001)] * nt for q in np.linspace(.9, .002, 12)]
-    cx, cy = -.26, .02; revolve('liquid', lrow, s.m)
-    for o in ('cup', 'liquid'): bpy.data.objects[o].location = (cx, cy, 0); bpy.data.objects[o].rotation_euler = (0, 0, .13)
-    bub = m_glass('glass_bub', (1, .93, .78), ior=1.2, dirt=0, scratch=0, shine=4.); rnd = random.Random(4)
-    for i in range(15): a, q = rnd.uniform(2.6, 5.2), rnd.uniform(.33, .415) if i < 10 else rnd.uniform(.0, .25); ball('bub', rnd.uniform(.009, .019), bub, (cx + q * math.cos(a), cy + q * math.sin(a), lv + .002), seg=16)
-    lime_half((.68, -.26, 0), .335, 0); lime_slice((.66, .50, 0), .27)
-
+# ---------------------------------------------------------------- alicate
 def smooth(x, a, b): t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 
-def revolve(name, rows, mat):
-    """rows[i][k] = (radius, height) at angle k: allows fluted or uneven bodies of revolution. Closed at both ends."""
-    nt = len(rows[0]); vs = [(r * math.cos(2 * math.pi * k / nt), r * math.sin(2 * math.pi * k / nt), z) for row in rows for k, (r, z) in enumerate(row)]
-    fs = [(i * nt + k, i * nt + (k + 1) % nt, (i + 1) * nt + (k + 1) % nt, (i + 1) * nt + k) for i in range(len(rows) - 1) for k in range(nt)]; L = (len(rows) - 1) * nt
-    fs += [tuple(range(nt))[::-1], tuple(L + k for k in range(nt))]; o = mesh(name, vs, fs, mat); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
-
-def m_lime(cut_=True):
-    s = PM('limecut' if cut_ else 'limepeel'); c = s.co(); n = s.noise(c, 26, 5, .7)
-    if cut_:
-        im = image(s, os.path.join(TEX, 'lime.png'), s.n('UVMap').outputs[0]); return s.fin(im.outputs[0], .22, 0., s.bump(s.add(im.outputs[0], s.mul(n, .3)), .35, .02), coat=.9, coat_rough=.10, sss=.5, sss_r=(.6, 1., .2), sss_scale=.05)
-    v = s.n('TexVoronoi', feature='F1', i_Vector=c, i_Scale=34.).outputs[0]; big = s.noise(c, 3, 4, .6); col = s.ramp(big, [(.34, (.050, .150, .018)), (.55, (.110, .270, .030)), (.75, (.270, .400, .060))])
-    return s.fin(s.mix(s.ramp(v, [(.0, .5), (.35, 0.)]), col, (.03, .09, .01)), .32, 0., s.bump(s.math('SUBTRACT', 1., v), .30, .02), coat=.4, coat_rough=.2)
-
-def lime_face(r, z0, mat):
-    """Cut face as a polar sheet, planar UV, membranes and pulp from the height map."""
-    H = np.load(os.path.join(TEX, 'lime_h.npy')); nr, nt = 70, 160; vs, uv = [(0, 0, z0 + .018)], [(.5, .5)]
-    for i in range(1, nr):
-        q = i / (nr - 1)
-        for k in range(nt):
-            t = 2 * math.pi * k / nt; u, v = q * math.cos(t), q * math.sin(t); hh = float(H[min(699, int((1 - (v * .99 + 1) / 2) * 699)), min(699, int((u * .99 + 1) / 2 * 699))]); vs.append((u * r, v * r, z0 + (.030 * hh + .006) * (1 - smooth(q, .93, 1.)))); uv.append(((u * .99 + 1) / 2, (v * .99 + 1) / 2))
-    fs = [(0, 1 + k, 1 + (k + 1) % nt) for k in range(nt)] + [(1 + (i - 1) * nt + k, 1 + i * nt + k, 1 + i * nt + (k + 1) % nt, 1 + (i - 1) * nt + (k + 1) % nt) for i in range(1, nr - 1) for k in range(nt)]
-    o = mesh('limef', vs, fs, mat); add_uv(o, uv); return o
-
-def lime_half(loc, r, seed):
-    with Group(loc=(loc[0], loc[1], r * .78), rot=(rad(30), rad(7), rad(-24))):
-        lathe('limeb', [(r * math.cos(t) * (1 + .02 * math.sin(t * 3)), r * .92 * math.sin(t)) for t in np.linspace(-math.pi / 2, 0, 24)] + [(r * .995, .006)], m_lime(False), seg=96)
-        lime_face(r * .995, .004, m_lime(True))
-
-def lime_slice(loc, r):
-    with Group(loc=(loc[0], loc[1], .034), rot=(rad(2), rad(-3), rad(40))):
-        lathe('limer', [(r * .99, -.030), (r * 1.005, -.018), (r * 1.005, .012), (r * .99, .022)], m_lime(False), seg=96); lime_face(r * .992, .018, m_lime(True))
-
-# ---------------------------------------------------------------- alicate
 def pliers():
     iron = m_iron('iron', rust=.62, point=True, pit=.5); grip = m_paint('dip', (.135, .011, .008), .80, .46, .03, .15, (.17, .155, .145), .9, .5)
     def half(sg):
@@ -253,50 +194,97 @@ def syringe():
         for i in range(15): a = -.36 + i * .058; w = .34 if i % 5 == 0 else .20; tk = .0075 if i % 5 == 0 else .005; ts = np.linspace(math.pi / 2 - .15 - w * 1.6, math.pi / 2 - .15, 10); sweep('tick', [(a, (r + .0015) * math.cos(t), (r + .0015) * math.sin(t)) for t in ts], (tk, .0018), blk, seg=8, up=(0, 0, 1))
         m = PM('glass_drop'); serum(m, (.520, .480, .040), (.090, .130, .008), .60, .55, 3.2); ball('drop', .030, m.m, (L1 + .786, 0, -.012), (1.25, 1, 1.05), 28)
 
-# ---------------------------------------------------------------- frasco
-def pill():
-    gl = m_glass('glass_amber', (.86, .60, .30), ior=1.48, dirt=.30, scratch=.35, shadow=(.80, .55, .28), shine=1.6); white = m_flat('tablet', (.74, .71, .64), .5, bump=.35, scale=40, var=.3); red = m_flat('capr', (.36, .030, .022), .28, coat=.8); bone = m_flat('capb', (.70, .62, .46), .30, coat=.8); cap = m_flat('bakelite', (.020, .014, .012), .30, coat=.6, bump=.1)
-    with Group(loc=(-.36, .16, .385), rot=(0, rad(90), rad(-27))):                        # lies on its side; local Z runs towards the mouth
-        prof = [(-.62, .0), (-.60, .22), (-.622, .315), (-.612, .358), (-.575, .380), (-.50, .383), (.16, .383), (.235, .372), (.300, .322), (.345, .245), (.375, .205), (.41, .195), (.52, .195), (.535, .215), (.560, .226), (.590, .226), (.610, .212)]
-        q = spline([(h, r, 0) for h, r in prof], 120); outer = [(max(r, 0), h) for h, r, _ in q]; inner = [(max(0, r - .030), min(h, .612) if h > -.5 else h + .045) for h, r, _ in q][::-1]; lathe('bottle', outer + inner, gl, seg=128)
-        for i in range(2): a = 0; sweep('thread', [(.200 * math.cos(t), .200 * math.sin(t), .425 + .045 * i + t * .004) for t in np.linspace(0, 6.1, 80)], (.010, .010), gl, seg=10)
-        label_patch(.386, -.47, .12)
-        rnd = random.Random(12)
-        for i in range(26): a = rnd.uniform(2.3, 4.0); d = rnd.uniform(.12, .30); z = rnd.uniform(-.50, .22); tablet(white if i % 3 else red, (d * math.cos(a) * -1 * -1, d * math.sin(a), z), (rnd.random() * 3, rnd.random() * 3, 0), .082) if False else None
-    rnd = random.Random(3)
-    with Group(loc=(-.36, .16, .385), rot=(0, rad(90), rad(-27))):
-        for i in range(30):
-            y, z = rnd.uniform(-.24, .24), rnd.uniform(-.48, .40); lim = .33 if z < .22 else .15; x = math.sqrt(max(0, lim ** 2 - (y * (lim / .33)) ** 2)) - rnd.uniform(.03, .12); tablet(white, (x, y * (lim / .33), z), (rnd.uniform(0, 3), rad(90) + rnd.uniform(-.6, .6), 0), .078)
-    for x, y, rz, tl in ((.36, -.22, .4, 0), (.56, -.10, 1.2, 0), (.50, -.38, 2.2, .35), (.74, -.30, .9, 0), (.30, -.46, 1.9, 0), (.83, -.05, 2.6, 0)): tablet(white, (x, y, .034 + tl * .12), (tl, 0, rz), .100)
-    capsule(red, bone, (.66, -.55, .062), rad(28)); capsule(red, bone, (.10, -.60, .062), rad(-52)); capsule(red, bone, (.93, -.44, .062), rad(100))
-    with Group(loc=(.52, .47, .0), rot=(rad(0), 0, .4)):
-        cyl('cap', .225, .0, .20, cap, ch=.03, seg=96); lathe('capin', [(0, .206), (.12, .206), (.17, .203), (.185, .198)], cap, seg=64)
-        for i in range(40): t = 2 * math.pi * i / 40; box('rib', (.014, .016, .14), (.226 * math.cos(t), .226 * math.sin(t), .095), cap, .005, (0, 0, t), 2)
+# ---------------------------------------------------------------- aspirina
+TR = .145                               # radius of a tablet
+BOTTLE = dict(loc=(-.33, .17, .418), rot=(0, rad(90), rad(-21)), scale=1.085)      # lies on its side; local Z runs towards the mouth
+PROF = [(-.62, .0), (-.60, .22), (-.622, .315), (-.612, .358), (-.575, .380), (-.50, .383), (.16, .383), (.235, .372), (.300, .322), (.345, .245), (.375, .205), (.41, .195), (.52, .195), (.535, .215), (.560, .226), (.590, .226), (.610, .212)]
 
-def tablet(mat, loc, rot, r):
-    h = r * .30; o = lathe('tab', [(0, h * 1.25), (r * .5, h * 1.18), (r * .88, h * .85), (r * .97, h * .72), (r, h * .4), (r, -h * .4), (r * .97, -h * .72), (r * .88, -h * .85), (r * .5, -h * 1.18), (0, -h * 1.25)], mat, loc, rot, seg=40)
-    g = box('score', (r * 1.7, r * .10, h * .5), (0, 0, h * 1.18), m_flat('scoreg', (.30, .25, .18), .8), .002); g.parent = o; return o
+def glass_wall():
+    q = spline([(h, r, 0) for h, r in PROF], 120); outer = [(max(r, 0), h) for h, r, _ in q]; return outer + [(max(0, r - .030), min(h, .612) if h > -.5 else h + .045) for h, r, _ in q][::-1]
 
-def capsule(a, b, loc, rz, r=.060, L=.075):
-    with Group(loc=loc, rot=(0, 0, rz)):
-        lathe('ca', [(r * 1.05 * math.sin(t), -L - r * 1.05 * math.cos(t)) for t in np.linspace(0, math.pi / 2, 12)] + [(r * 1.05, .012), (r * 1.0, .016)], a, rot=XR, seg=40); lathe('cb', [(r * .99, -.02), (r * .99, L)] + [(r * .99 * math.cos(t), L + r * .99 * math.sin(t)) for t in np.linspace(.1, math.pi / 2, 12)], b, rot=XR, seg=40)
+def m_chalk(name='tablet'):
+    """Pressed powder: matt, a little translucent, specked, dirty where fingers cannot reach."""
+    s = PM(name); c = s.co(); big = s.noise(c, 6, 5, .6); mid = s.noise(c, 34, 4, .65); fine = s.noise(c, 120, 3, .7); pit = s.ramp(s.noise(c, 62, 2, .5), [(.24, 1.), (.33, 0.)])
+    k = s.mix(s.mul(s.ramp(big, [(.40, 0.), (.70, 1.)]), .55), (.810, .790, .725), (.700, .655, .550)); k = s.mix(s.mul(s.ramp(mid, [(.56, 0.), (.72, 1.)]), .35), k, (.560, .490, .370)); k = s.mix(s.mul(pit, .5), k, (.420, .350, .250)); k = s.mix(s.mul(s.cavity(.045, .35, .92), .75), k, (.270, .205, .125))
+    return s.fin(k, .82, 0., s.bump(s.add(s.mul(mid, .5), s.mul(fine, .5), s.mul(pit, -1.6)), .30, .006), sss=.12, sss_r=(1, .8, .55), sss_scale=.02, spec=.3)
+
+def tablet(mat, loc, rot, r=TR, seed=1, wear=1.):
+    """Bevelled tablet with a carved score line; the edge is chipped the way they arrive from the bottom of the jar."""
+    h = r * .36; nt = 200; t = np.linspace(0, 2 * math.pi, nt, endpoint=False); g = np.random.default_rng(seed); w = lambda n, k: sum(g.normal() * np.cos(i * t + g.uniform(0, 6.3)) for i in range(n, n + k)) / k ** .5
+    edge = 1 - wear * (.0022 * w(3, 6) + .0022 * w(14, 14)); nick = np.zeros(nt)
+    for _ in range(3): a, d, z = g.uniform(0, 6.3), g.uniform(.015, .060), g.uniform(.05, .13); nick = np.maximum(nick, d * wear * np.exp(-((np.angle(np.exp(1j * (t - a)))) / z) ** 4))
+    P = [(q, h * (1 - .10 * q ** 2.4), 1) for q in np.r_[1e-3, np.linspace(.02, .84, 52)]] + [(.84 + .16 * u, h * (.934 - .33 * u ** 1.25), 1) for u in np.linspace(.08, 1, 14)]; P += [(1 + .010 * math.sin(math.pi * u), h * (.60 - 1.20 * u), 0) for u in np.linspace(.08, .92, 10)]; P += [(q, -z, 0) for q, z, top in P[::-1] if top]
+    V = np.empty((len(P), nt, 3))
+    for j, (q, z, top) in enumerate(P):
+        k = q * edge * (1 - nick * sm(.80, 1., q) * (.55 if top else .8 if z > 0 else .35)); x, y = r * k * np.cos(t), r * k * np.sin(t); zz = np.full(nt, z)
+        if top: zz = zz - nick * h * 1.1 * sm(.78, 1., q); v = np.abs(y) / (r * .105); zz = zz - h * .36 * np.clip(1 - v, 0, 1) ** .8 * (1 + .06 * np.sin(x / r * 5 + seed)); zz = zz + h * .035 * np.exp(-((v - 1.12) / .16) ** 2)
+        V[j] = np.stack([x, y, zz], -1)
+    i, j = np.meshgrid(np.arange(nt), np.arange(len(P) - 1)); k = (i + 1) % nt; F = np.stack([(j + 1) * nt + i, (j + 1) * nt + k, j * nt + k, j * nt + i], -1).reshape(-1, 4); o = mesh('tab', V.reshape(-1, 3), F.tolist(), mat); o.location = loc; o.rotation_euler = rot; return o
+
+def broken(mat, loc, rz, gap, r=TR, seed=5):
+    """A tablet snapped along its score: two halves with rough faces, and crumbs."""
+    for sg in (1, -1):
+        o = tablet(mat, (0, 0, 0), (0, 0, 0), r, seed); n = 40; xs = np.linspace(-r * 1.3, r * 1.3, n); zs = np.linspace(-r, r, n); f = lambda x, z: .010 * mnoise.fractal(Vector((x * 26, z * 26, seed * 1.7)), 1., 2., 4) + .010 * math.sin(x * 21 + 1) - .004
+        vs = [(x, f(x, z), z) for z in zs for x in xs] + [(x, -sg * r * 2, z) for z in zs for x in xs]; m = n * n; q = [(b * n + a, b * n + a + 1, (b + 1) * n + a + 1, (b + 1) * n + a) for b in range(n - 1) for a in range(n - 1)]; fs = q + [tuple(m + i for i in p[::-1]) for p in q]
+        rim = [i for i in range(n)] + [n * (b + 1) - 1 for b in range(1, n)] + [n * (n - 1) + i for i in range(n - 2, -1, -1)] + [n * b for b in range(n - 2, 0, -1)]; fs += [(a, m + a, m + b, b) for a, b in zip(rim, rim[1:] + rim[:1])]
+        c = mesh('cut', vs, fs, mat, smooth=False); bm = bmesh.new(); bm.from_mesh(c.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(c.data); bm.free(); cut(o, c); es = o.modifiers.new('es', 'EDGE_SPLIT'); es.split_angle = rad(32)
+        u = np.array((-math.sin(rz), math.cos(rz))) * sg * gap; o.location = (loc[0] + u[0], loc[1] + u[1], loc[2] + (.012 if sg > 0 else 0)); o.rotation_euler = (rad(5 * sg), 0, rz + (.20 if sg > 0 else -.13))
+    g = random.Random(seed)
+    for i in range(26): a, d = g.uniform(0, 6.3), min(abs(g.gauss(0, 1)), 1.25) * r * .75; q = r * g.uniform(.025, .095) * (.6 if i > 8 else 1); o = ball('crumb', q, mat, (loc[0] + d * math.cos(a) * 1.3, loc[1] + d * math.sin(a), q * .55), (1, g.uniform(.6, 1), g.uniform(.5, .9)), 14); rough_up(o, q * .5, 2.2 / q * .5, 2, i)
+
+def pour(n=17, frames=110):
+    """Rigid bodies, once: tablets settle inside the lying bottle. Kept in build/props_tex; returns their matrices in the bottle's own axes."""
+    path = os.path.join(TEX, 'aspirin_pour.npy')
+    if os.path.exists(path): return np.load(path)
+    from mathutils import Euler; sc = reset(); Z = 10.; bpy.ops.rigidbody.world_add(); w = sc.rigidbody_world; w.substeps_per_frame = 12; w.solver_iterations = 20; w.point_cache.frame_end = frames; sc.gravity = (0, 0, -9.8 * 3); g = random.Random(4)
+    def body(o, kind, shape):
+        bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.rigidbody.object_add(type=kind); b = o.rigid_body; b.collision_shape = shape; b.use_margin = True; b.collision_margin = .012; b.friction = .5; b.restitution = .05; b.linear_damping = .08; b.angular_damping = .25; o.select_set(False)
+    G = Matrix.LocRotScale(Vector(BOTTLE['loc']) * Z, Euler((0, BOTTLE['rot'][1] + rad(1.2), BOTTLE['rot'][2])), Vector((1, 1, 1)))
+    wall = lathe('wall', [(max(r, 0) * Z * 1.085, h * Z * 1.085) for r, h in [(0, -.555), (.20, -.555), (.33, -.53), (.353, -.48), (.353, .16), (.341, .235), (.292, .30), (.215, .345), (.175, .375), (.165, .41), (.165, .612)]], None, seg=40); bake(wall); wall.matrix_world = G; body(wall, 'PASSIVE', 'MESH'); T = []
+    for i in range(n): o = cyl('t', TR * Z, -TR * .36 * Z, TR * .36 * Z, None, ch=TR * .1 * Z, seg=28); bake(o); z = -.42 + .60 * (i % 6) / 5; o.matrix_world = G @ Matrix.LocRotScale(Vector((-.17 + .17 * (i // 6), g.uniform(-.10, .10), z)) * Z, Euler((g.uniform(0, 6), g.uniform(0, 6), 0)), Vector((.98, .98, .98))); body(o, 'ACTIVE', 'CONVEX_HULL'); T.append(o)
+    for f in range(1, frames + 1): sc.frame_set(f)
+    d = bpy.context.evaluated_depsgraph_get(); M = np.array([np.array(o.evaluated_get(d).matrix_world) for o in T]); M[:, :3, 3] /= Z; M[:, :3, :3] /= np.linalg.norm(M[:, :3, :3], axis=1, keepdims=True); np.save(path, M); print('POUR', M[:, :3, 3].round(2).tolist()); return M
+
+def m_bakelite():
+    """Marbled phenolic: dark brown with red swirls, polished by thumbs."""
+    s = PM('bakelite'); c = s.co(); sw = s.noise(c, 2.6, 3, .45, 1.5); big = s.noise(c, 5, 5, .6); fine = s.noise(c, 60, 4, .7); k = s.ramp(sw, [(.34, (.050, .010, .006)), (.47, (.105, .018, .009)), (.55, (.165, .036, .013)), (.63, (.095, .016, .008)), (.76, (.046, .009, .006))]); k = s.mix(s.mul(s.cavity(.05, .30, .88), .8), k, (.012, .006, .004)); k = s.mix(s.mul(s.convex(.010), s.ramp(fine, [(.36, .1), (.60, 1.)]), .35), k, (.420, .190, .085))
+    sun = image(s, os.path.join(TEX, 'stamp_live.png'), s.n('Mapping', i_Vector=s.n('TexCoord').outputs['Object'], i_Location=(.5, .5, 0), i_Scale=(1 / .30, 1 / .30, 1)).outputs[0], True); up = s.ramp(s.n('SeparateXYZ', i_0=s.n('TexCoord').outputs['Object']).outputs[2], [(.190, 0.), (.196, 1.)]); e = s.mul(sun.outputs[0], up); k = s.mix(s.mul(e, .55), k, (.330, .125, .045))
+    return s.fin(k, s.sat(s.add(.22, s.mul(big, .14), s.mul(s.scratches(12, .014, .4, .5), .16))), 0., s.bump(s.add(s.mul(e, 1.), s.mul(fine, .05)), .8, .010), coat=.55, coat_rough=.12)
+
+def aspirin():
+    M = pour(); sc = stage()
+    gl = m_glass('glass_amber', (.918, .706, .430), ior=1.45, dirt=.26, scratch=.35, shadow=(.970, .893, .775), shine=1.7); white = m_chalk(); cap = m_bakelite()
+    with Group(**BOTTLE): lathe('bottle', glass_wall(), gl, seg=160); label_patch(.387, -.475, .145); [sweep('thread', [(.200 * math.cos(t), .200 * math.sin(t), .425 + .045 * i + t * .004) for t in np.linspace(0, 6.1, 80)], (.010, .010), gl, seg=10) for i in range(2)]
+    for i, m in enumerate(M): o = tablet(white, (0, 0, 0), (0, 0, 0), TR, 30 + i); o.matrix_world = Matrix(m.tolist())
+    with Group(**BOTTLE): tablet(white, (.062, .03, .535), (0, rad(-84), rad(12)), TR / 1.085, 51)      # the next one is already in the neck
+    h = TR * .36
+    for i, (x, y, z, rx, ry, rz) in enumerate(((.555, -.215, h, 0, 0, .5), (.150, -.520, h, 0, 0, 2.0), (.455, -.525, h, 0, 0, 2.75), (.790, -.060, h, 0, 0, 1.15))): tablet(white, (x, y, z), (rx, ry, rz), TR, 60 + i)
+    broken(white, (.780, -.440, h), rad(28), .040)
+    with Group(loc=(.52, .46, .0), rot=(0, 0, .4)):
+        n = 36; nt = n * 10; t = np.linspace(0, 2 * math.pi, nt, endpoint=False); fl = np.clip(np.cos(t * n) * .9 + .45, 0, 1); P = [(.0005, .200, 0), (.150, .200, 0), (.168, .197, 0), (.176, .190, 0), (.186, .190, 0), (.196, .201, 0), (.214, .200, 0), (.228, .188, 0), (.234, .172, .4), (.236, .155, 1), (.238, .030, 1), (.236, .014, .5), (.228, .0, 0), (.200, .0, 0)]
+        V = [[((r - .013 * k * fl[i]) * math.cos(t[i]), (r - .013 * k * fl[i]) * math.sin(t[i]), z) for i in range(nt)] for r, z, k in P]; mesh('cap', [v for q in V for v in q], [(j * nt + i, j * nt + (i + 1) % nt, (j + 1) * nt + (i + 1) % nt, (j + 1) * nt + i)[::-1] for j in range(len(P) - 1) for i in range(nt)], cap).modifiers.new('es', 'EDGE_SPLIT').split_angle = rad(50)
+
+def mouth():
+    """Centre of the bottle's mouth in the picture."""
+    b = BOTTLE; k = .612 * b['scale']; a = b['rot'][2]; return project((b['loc'][0] + k * math.cos(a), b['loc'][1] + k * math.sin(a), b['loc'][2]))
 
 def label_patch(r, z0, z1):
-    """Curved paper label facing the camera, one corner peeling away."""
+    """Curved paper label, rolled a little to the far side so that the tablets show through the glass below it; one corner peeling away."""
     s = PM('label'); im = image(s, os.path.join(TEX, 'label.png'), s.n('UVMap').outputs[0]); n = s.noise(s.co(), 60, 4, .7); m = s.fin(s.mix(s.n('NewGeometry').outputs['Backfacing'], im.outputs[0], (.45, .36, .22)), .72, 0., s.bump(n, .12, .02))
-    w = (z1 - z0); h = w * 700 / 900 * 1.02
+    w = (z1 - z0); h = w * 800 / 1200
     def f(x, y):
-        p = max(0., (x / w * .8 + y / h) - .56); a = math.pi + .40 - y / r; q = r + .003 + .85 * p ** 1.6; return (q * math.cos(a), q * math.sin(a), (z0 + z1) / 2 + x - p * .10)
+        p = max(0., (x / w * .8 + y / h) - .60); a = math.pi + .22 - y / r; q = r + .003 + .85 * p ** 1.6; return (q * math.cos(a), q * math.sin(a), (z0 + z1) / 2 + x - p * .10)
     o = grid('label', w, h, 90, 70, m, f); so = o.modifiers.new('s', 'SOLIDIFY'); so.thickness = .005
 
-ITEMS = dict(magnifier=(magnifier, (0.022, 0.105), .12), drink=(drink, (0.113, 0.091), .40), pliers=(pliers, (0.029, 0.069), .12), saw=(saw, (0.005, -0.073), .1), cuffs=(cuffs, (0.075, 0.053), .08), coin=(coin_item, (-0.002, -0.008), .2),
-             card=(cards, (-0.016, 0.005), .08), syringe=(syringe, (-0.018, -0.01), .2), pill=(pill, (-0.032, 0.046), .22))
+ITEMS = dict(magnifier=(magnifier, (0.022, 0.105), .12), pliers=(pliers, (0.029, 0.069), .12), saw=(saw, (0.005, -0.073), .1), cuffs=(cuffs, (0.075, 0.053), .08), coin=(coin_item, (-0.002, -0.008), .2),
+             card=(cards, (-0.016, 0.005), .08), syringe=(syringe, (-0.018, -0.01), .2), aspirin=(aspirin, (-.063, .095), .20))
 
 # The velvet of a tray cell is about 214 logical px wide and the 512 px frame is drawn 230 wide, so nothing may span more than
 # ~448 px of the frame. FIT > 1 shows a wider piece of the world in the same frame: the object gets that much smaller.
-FIT = dict(magnifier=1.092, pliers=1.065, saw=1.06, cuffs=1.075, syringe=1.036, pill=1.034)
+FIT = dict(magnifier=1.092, pliers=1.065, saw=1.06, cuffs=1.075, syringe=1.036, aspirin=1.032)
 
 if __name__ == '__main__':
     for n, (fn, c, z) in ITEMS.items():
         name = 'item_' + n; w = 2.3 * FIT.get(n, 1.)
-        if want(name): stage(); fn(); view(w, w, 512 / w, c, 28., z); passes(name, 320); note(name, anchor='frame centre', units=[2.3, 2.3], pxPerUnit=222.61, fit=FIT.get(n, 1.))
+        if want(name): stage(); fn(); view(w, w, 512 / w, c, 28., z); passes(name, 320); note(name, anchor='frame centre', units=[2.3, 2.3], pxPerUnit=222.61, fit=FIT.get(n, 1.), **(dict(mouth=mouth()) if n == 'aspirin' else {}))
+    if want('pill'): stage(); tablet(m_chalk(), (0, 0, .24 * .36), (0, 0, rad(24)), .24, 71); view(.64, .64, 250, (0, 0), 28., .24 * .36); passes('pill', 320); note('pill', anchor='frame centre')

@@ -51,6 +51,9 @@ class PropActor extends Actor {
   final Size size;
   double glow = 0;
 
+  /// How hot what burns in it still is: its `_glow`, laid over the picture.
+  double embers = 0;
+
   /// How wide it looks along its own x: a disc that leans is seen flatter.
   double squash = 1;
 

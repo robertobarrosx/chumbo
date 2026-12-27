@@ -392,13 +392,14 @@ class Choreography {
     s.impact(target, heavy: heavy, blood: !vest);
     if (vest) _vestStruck(target);
     if (!vest) s.blood[target] = 1;
-    s.dark[target] = .55;
+    // Who wears a vest keeps their eyes open, and there is something to see.
+    final dark = s.dark[target] = vest ? .12 : .55;
     s.sway = 1;
     s.timeScale = .16;
     // The world hangs for a moment, then catches up.
     s.run(.075, (_) {}).then((_) => s.run(.5, (v) => s.timeScale = _lerp(.16, 1, v)));
     if (!vest) s.run(killed ? 4.2 : 2.6, (v) => s.blood[target] = 1 - v, curve: Curves.easeInCubic);
-    if (!killed) s.run(2.4, (v) => s.dark[target] = .55 * (1 - v), delay: .7, tag: 'shade');
+    if (!killed) s.run(2.4, (v) => s.dark[target] = dark * (1 - v), delay: .7, tag: 'shade');
     s.run(3, (v) => s.sway = 1 - v);
     s.panTo = Offset.zero;
     await s.wait(.30);
