@@ -45,8 +45,8 @@ void main() {
     }
   });
 
-  test('entra com um tiro, sai com uma cachaça e volta com outro tiro', () {
-    final m = last(GameMode.quick, [1, 2], shells: [C, V, C, V], his: [Item.drink]);
+  test('entra com um tiro, sai com uma aspirina e volta com outro tiro', () {
+    final m = last(GameMode.quick, [1, 2], shells: [C, V, C, V], his: [Item.aspirin]);
     expect(m.finale, false);
     m.shoot(1);
     expect([m.lives, m.finale], [[1, 1], true]);
@@ -118,9 +118,9 @@ void main() {
     }
   });
 
-  test('um santinho segura o cheio, e ela continua', () {
-    final m = last(GameMode.quick, [1, 1], shells: [C, V, C])..saints[1] = true;
-    expect((m.shoot(1).saint, m.finale), (Saint.held, true));
+  test('um colete segura o cheio, e ela continua', () {
+    final m = last(GameMode.quick, [1, 1], shells: [C, V, C])..vests[1] = true;
+    expect((m.shoot(1).vest, m.finale), (Vest.held, true));
   });
 
   test('acaba junto com a partida, com tiro ou sem', () {

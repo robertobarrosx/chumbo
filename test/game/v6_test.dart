@@ -57,11 +57,11 @@ String _play(GameMode mode, int seed) {
   return '$h';
 }
 
-/// FNV-1a, 32 bits.
+/// FNV-1a, 32 bits. One item has another name since v6, and only the name.
 class _Hash {
   int _h = 0x811c9dc5;
   void add(String s) {
-    for (final c in s.codeUnits) {
+    for (final c in s.replaceAll(Item.aspirin.name, 'drink').codeUnits) {
       _h = (_h ^ c) * 0x01000193 & 0xffffffff;
     }
   }

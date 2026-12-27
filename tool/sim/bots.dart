@@ -76,7 +76,7 @@ class GreedyBot extends Bot {
       return null;
     }
 
-    final free = find(Item.drink) ?? find(Item.saint) ?? find(Item.sticks) ?? find(Item.watch);
+    final free = find(Item.aspirin) ?? find(Item.vest) ?? find(Item.sticks) ?? find(Item.watch);
     if (free != null) return free;
     if (m.law == Law.garrafa) return Act.spin;
     if (p > 0 && p < 1 && !belief.flipped) {
@@ -96,7 +96,7 @@ class GreedyBot extends Bot {
   bool accuses(Match m) => belief.pLive >= .5;
 
   /// What everybody wants, best first.
-  static const _wanted = [Item.drink, Item.saint, Item.cuffs, Item.saw, Item.magnifier, Item.blindfold];
+  static const _wanted = [Item.aspirin, Item.vest, Item.cuffs, Item.saw, Item.magnifier, Item.blindfold];
 
   @override
   int spoils(Match m) {

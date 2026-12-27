@@ -14,7 +14,7 @@ Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra l�
 | `bluff` | 52,4% (53,0%) | 3,6 min (3,1) | 5,7 min | 11 min | 45% (41%) | sempre |
 | `wager` | 51,5% (52,6%) | 3,0 min em média (2,9) | sempre de 3 a 5 cargas | 7 min | 38% (37%) | sempre |
 
-**Com Santinho, Relógio e as duas leis novas**, e depois com a chave *Com leis* também ligada:
+**Com Colete, Relógio e as duas leis novas**, e depois com a chave *Com leis* também ligada:
 
 | Modo | Quem começa vence a partida | Metade acaba em até | 95% em até | A mais longa | Quem vence o round esteve atrás | 2ª pessoa age antes do fim do round |
 |---|---|---|---|---|---|---|
@@ -79,16 +79,16 @@ if (caderneta.due case final carta?) {          // uma por partida, antes do saq
 
 | Carta aberta agora | `receive` devolve `true` em | Nesta partida |
 |---|---|---|
-| Santinho | `quick`, `classic`, `chaos`, `house` | um em cada bandeja já na primeira carga, mesmo no round sem itens: `LoadInfo.gift` |
+| Colete caseiro | `quick`, `classic`, `chaos`, `house` | um em cada bandeja já na primeira carga, mesmo no round sem itens: `LoadInfo.gift` |
 | Relógio | `quick`, `classic`, `chaos` | o mesmo |
 | Chumbo trocado e Silêncio | `quick`, `classic`, `chaos` | uma em cada uma das duas primeiras cargas, nessa ordem. Depois a mesa volta ao normal: em `chaos`, o primeiro baralho não repete as duas |
 | A Casa Joga | `house` | é outra mesa: vale na partida que for jogada nela |
 | Com leis | `quick`, `classic` | uma lei por carga |
 | Fiado, O bar é de vocês | todas | as regras não mudam |
 
-#### Santinho e Relógio
+#### Colete caseiro e Relógio
 
-- **Santinho**: age no `use`. `m.saints[p]` diz quem tem um em pé. O próximo tiro em `p`, venha de onde vier, traz `saint` no resultado: `held` (era CHEIO, queimou no lugar da vela, `damage` 0) ou `fell` (era VAZIO, caiu à toa).
+- **Colete caseiro**: age no `use`. `m.vests[p]` diz quem está de colete. O próximo tiro em `p`, venha de onde vier, traz `vest` no resultado: `held` (era CHEIO, a chapa levou no lugar da vela, `damage` 0) ou `fell` (era VAZIO, desmontou à toa).
 - **Relógio**: `use` deixa `m.phase == MatchPhase.watch` e `m.duel` em `true`. O palco mede e chama `final w = m.settleWatch(ms0, ms1)`, em milissegundos desde o sinal, `null` para quem ainda segurava. `w.times` volta arredondado em centésimos: é o que a mesa mostra e o que as regras comparam. `w.loser` já está com as algemas (`m.cuffed`), com a mesma cena delas; `null` é empate. Os números são `watchGoal`, `watchTie` e `watchLimit`.
 - Nenhum dos dois passa a vez: a pessoa continua com a arma.
 
@@ -124,7 +124,7 @@ switch (m.phase) {
 |---|---|
 | `mended` | o cano serrado sem uso é consertado (a serra se perdeu). `m.sawed` continua `true` até o `load()`, então o cano segue cortado enquanto a câmara está vazia |
 | `law` | carta da lei (`null` quando a carga não tem) |
-| `turned` | *Vira a mesa*: velas, itens, algemas e santinhos trocaram de pessoa. Tudo o que vem depois já está no novo dono |
+| `turned` | *Vira a mesa*: velas, itens, algemas e coletes trocaram de pessoa. Tudo o que vem depois já está no novo dono |
 | `lateStarted` | começa a madrugada: a casa serra o cano até o fim do round (`m.late` continua `true`) |
 | `shown` | cartuchos. CHEIOS primeiro, ou a ordem real se `ordered` (*De cor*). Se `hidden` (*Apagão*), mostre só `shown.length` |
 | `live`, `blank` | contagem (não mostrar se `hidden`) |
@@ -144,7 +144,7 @@ switch (m.phase) {
 | `skipped` | VAZIOS cuspidos antes do tiro (só no troco de `wager`) |
 | `shell`, `shooter`, `target`, `damage` | o tiro. `damage` é 0, 1 ou 2, já limitado às velas que restavam |
 | `wasSawed` | o CHEIO valia dois (serra, madrugada ou *Dose dupla*). Depois do tiro use `m.sawed` para o sprite; em madrugada e *Dose dupla* o visual serrado fica (`m.doubled`) |
-| `saint` | o que houve com o santinho de `target`: `held`, `fell` ou `null` se não havia |
+| `vest` | o que houve com o colete de `target`: `held`, `fell` ou `null` se não havia |
 | `back` | *Chumbo trocado*: a arma gira na hora e dispara outro `ShotResult`, de quem levou em quem atirou. Mostre inteiro antes dos campos abaixo |
 | `killed` | última vela de `target`: o round acabou e o resto da câmara foi descartado. Se houver `back`, olhe também `back.killed`: a devolução pode ter apagado a última de `shooter` |
 | `cuffsBroke` | as algemas de `1 - shooter` quebram e `shooter` segue na vez |
@@ -152,7 +152,7 @@ switch (m.phase) {
 | `dealt` | *Indenização*: itens entregues a `target` |
 | `draw` | *Saque*: faça o saque curto e chame `takeTurn(p)` |
 
-`ItemResult`: `seen` (lupa e venda: lista de `(posição a partir de 1, tipo)`, só para quem usou), `shell` (alicate: o que saiu, à vista de todos) e `delta` (cachaça: velas reacesas).
+`ItemResult`: `seen` (lupa e venda: lista de `(posição a partir de 1, tipo)`, só para quem usou), `shell` (alicate: o que saiu, à vista de todos) e `delta` (aspirina: velas reacesas).
 
 #### Leis: o que muda nas chamadas
 
@@ -231,7 +231,7 @@ m.finishRound(); m.summary();
 - Alguém soltou cedo demais: `m.houseTakesBack()` recolhe os dois cartuchos, e a Casa pergunta de novo com outros. Só uma vez por partida: depois devolve `false`, e vale o que cada pessoa fez.
 - `m.flames` são as chamas acesas da fileira `m.row` (0 ou 1); `m.flamesLeft` soma a que ainda vem.
 - Depois do tiro de uma pessoa a vez já é da outra. `m.houseTurn` diz se antes disso vem a pergunta: não vem depois de um VAZIO em si, que mantém a vez, nem depois do tiro que apaga a primeira fileira (`m.relit`).
-- `HouseResult`: `stepped` e `shells` por pessoa; `alone` (quem entrou sem companhia, ou `null`); `damage` e `saints` por pessoa; `back` (o cartucho que voltou nas chamas) e `flames` (quantas ele apagou, 0 ou 1); `lit` (chama que a Casa reacendeu porque não entrou exatamente uma pessoa); `inTune` (entrou só a pessoa certa); `relit` (acabou a primeira fileira, a segunda está acesa); `killed`.
+- `HouseResult`: `stepped` e `shells` por pessoa; `alone` (quem entrou sem companhia, ou `null`); `damage` e `vests` por pessoa; `back` (o cartucho que voltou nas chamas) e `flames` (quantas ele apagou, 0 ou 1); `lit` (chama que a Casa reacendeu porque não entrou exatamente uma pessoa); `inTune` (entrou só a pessoa certa); `relit` (acabou a primeira fileira, a segunda está acesa); `killed`.
 - `m.summary().house` é a conta única. `won`; `row` e `flames` (onde parou); `asked`, `inTune` e `strangers` (o que duas moedas teriam feito com os mesmos cartuchos); `stepped`, `crashes` e `blanks` (quantas vezes cada pessoa entrou, entraram as duas, ninguém entrou); `tune` (o jeito da dupla); `missed` (quem devia ter entrado na última pergunta). `winner` 0 são as duas pessoas, 1 é a Casa.
 
 ### Fim de partida
@@ -239,7 +239,7 @@ m.finishRound(); m.summary();
 `m.deciding` diz se quem vencer este round vence a partida. `m.finale` diz se o próximo CHEIO pode ser o último: olhe depois de cada `load`, `use`, tiro e disputa, porque ela entra, sai quando alguém reacende uma vela e pode voltar. É `false` com o round acabado e em `house`. Os números estão em *A última vela*.
 
 `MatchSummary`: `mode`, `winner`, `rounds`, `wins`, `blow` (`self`, `rival`, `fear`, `silence`, `rope`, `timeout`), `lies`, `stuckLies` e `stats`.
-`stats[p]`: `shots`, `hits` (CHEIO no outro lado), `selfHits`, `selfBlanks`, `damage` (velas que o outro lado perdeu por sua causa, contando corda, medo e lances duvidados), `duelsWon` (palitinhos, cordas e relógios vencidos, não importa quem usou), `saintsHeld` e `saintsFell` (santinhos que seguraram um CHEIO e que caíram à toa), `closestCount` (menor erro no Relógio, em milissegundos), `items` (por tipo) e `itemsUsed`, `bestStreak` (tiros seguidos que saíram como a pessoa queria), `comebacks` e `widestComeback` (rounds vencidos depois de estar 2 ou mais velas atrás), `closestCall` (maior risco, de 0 a 1, de perder o round num tiro que saiu VAZIO), `longestThought`, `timeouts`, `lies`, `stuckLies`.
+`stats[p]`: `shots`, `hits` (CHEIO no outro lado), `selfHits`, `selfBlanks`, `damage` (velas que o outro lado perdeu por sua causa, contando corda, medo e lances duvidados), `duelsWon` (palitinhos, cordas e relógios vencidos, não importa quem usou), `vestsHeld` e `vestsFell` (coletes que seguraram um CHEIO e que desmontaram à toa), `closestCount` (menor erro no Relógio, em milissegundos), `items` (por tipo) e `itemsUsed`, `bestStreak` (tiros seguidos que saíram como a pessoa queria), `comebacks` e `widestComeback` (rounds vencidos depois de estar 2 ou mais velas atrás), `closestCall` (maior risco, de 0 a 1, de perder o round num tiro que saiu VAZIO), `longestThought`, `timeouts`, `lies`, `stuckLies`.
 O tiro da Corda e a devolução do Chumbo trocado não entram em `shots`, `hits`, `selfHits` nem `bestStreak`: ninguém escolheu o alvo. As velas que eles tiram contam em `damage`.
 `m.log` é o registro completo, só cresce e vira JSON (`GameEvent.toJson`).
 
@@ -274,8 +274,8 @@ caderneta[Option.music] = false;                     // já grava
 | Fim do baralho (3.4) | não repete lei até acabar | se nenhuma carta que sobrou pode sair, entra um baralho novo | Em `chaos`, só acontece da 8ª carga em diante |
 | *Saque* com as duas pessoas algemadas (3.4) | sem regra | as duas se soltam e o saque vale | `LoadInfo.freed` traz as duas |
 | Limites da bandeja (`ITENS_DUO.md` 6) | 1 de cada item para dois; em `quick`, 1 dos três | iguais, valem só para a entrega e incluem o Relógio | Item ganho no Palitinho pode repetir um que a pessoa já tem |
-| Santinho em *Vira a mesa* (`CARTAS.md` 3) | sem regra | troca de pessoa junto com as velas | Está encostado nelas, e é a mesa que gira |
-| *Chumbo trocado* e Santinho | sem regra | quem levou devolve mesmo que o santinho tenha segurado | "Quem leva cheio devolve": o tiro foi dado |
+| Colete em *Vira a mesa* (`CARTAS.md` 3) | sem regra | troca de pessoa junto com as velas | Está encostado nelas, e é a mesa que gira |
+| *Chumbo trocado* e Colete | sem regra | quem levou devolve mesmo que o colete tenha segurado | "Quem leva cheio devolve": o tiro foi dado |
 | *Chumbo trocado* fora do tiro escolhido | "depois de um cheio no rival" | Corda, pavio estourado e tiro em si não têm devolução | Ninguém mirou em ninguém |
 | *Silêncio* com algemas | "a vez passa" | se quem acusa está nas algemas, elas quebram e a vez não muda | É a regra de toda passagem de vez |
 | *Com leis*: que leis entram (`CARTAS.md` 3) | "leis que matariam de cara ficam de fora" | a lista está em *Leis em Duelo e Pavio Curto* | Em placar curto, quatro delas decidiam o round para quem estava na vez |
@@ -296,7 +296,7 @@ Antes e depois das primeiras oito linhas, com pessoas fortes e sem cartas, medid
 Medido e deixado como está:
 
 - **`quick` no limite dos 4 minutos.** Dois jeitos de encurtar, e o que cada um custa. Madrugada já na 2ª carga: metade acaba em até 3,8 min (3,5 entre pessoas comuns), mas 9 de cada 10 rounds acabam de madrugada e a Serra só viria na 1ª carga. Um item por carga em vez de dois: o mesmo tempo, mas as decisões apertadas caem de 47% para 36% e os rounds virados de 2 velas atrás, de 12% para 6%.
-- **Santinho na madrugada.** Sem ele ali, 95% das partidas do Duelo acabariam só uns 15 segundos mais cedo, com a mesma duração típica. Não vale mais uma exceção para explicar.
+- **Colete na madrugada.** Sem ele ali, 95% das partidas do Duelo acabariam só uns 15 segundos mais cedo, com a mesma duração típica. Não vale mais uma exceção para explicar.
 - **O Relógio é o item que menos rende.** Quem usa pode perder a própria vez: é uma aposta, que compensa para quem conta melhor ou quando a vez do outro lado assusta mais que a própria. Trocar o castigo para pesar só em rival mudaria a graça da disputa, e dar o empate a quem usou renderia só 0,4 ponto no Duelo: não vale uma regra a mais.
 - **Venda com 2 cartuchos.** Com 3 ela passaria de 12 para 14 pontos em `quick` e de 11 para 14 no round 2 do Duelo, entre os itens mais fortes, sem mudar quem vence nem a duração.
 - **Limites da bandeja.** Sem eles, `quick` teria uma cena para dois a mais por partida (5,5 em vez de 4,5), com o mesmo equilíbrio.
@@ -312,12 +312,12 @@ Pontos percentuais a mais de chance de vencer o round, por ter o item na primeir
 
 | Item | `quick` | Duelo, round 2 | Duelo, round 3 | `chaos` |
 |---|---|---|---|---|
-| Cachaça | 15,8 (15,3) | 16,0 (16,9) | 11,3 (11,6) | 6,8 (5,5) |
+| Aspirina | 15,8 (15,3) | 16,0 (16,9) | 11,3 (11,6) | 6,8 (5,5) |
 | Algemas | 15,0 (16,6) | 12,1 (12,6) | 6,9 (7,8) | 5,2 (4,0) |
 | Serra | 13,5 (14,2) | 14,1 (15,2) | 9,7 (9,7) | 4,2 (4,3) |
 | **Venda** | 13,3 (12,5) | 10,9 (11,4) | 7,9 (8,1) | 4,9 (3,8) |
 | **Palitinho** | 12,6 (13,3) | 9,5 (12,5) | 8,8 (9,0) | 3,9 (4,3) |
-| **Santinho** | 12,0 | 8,7 | 7,4 | 5,1 |
+| **Colete** | 12,0 | 8,7 | 7,4 | 5,1 |
 | **Corda** | 9,1 (9,2) | 7,0 (7,6) | 3,7 (5,5) | 2,6 (3,9) |
 | Lupa | 8,7 (8,6) | 8,1 (7,1) | 4,7 (5,6) | 3,9 (3,4) |
 | Moeda | 7,5 (8,9) | 6,6 (6,0) | 3,9 (5,6) | 2,3 (3,5) |
@@ -328,20 +328,20 @@ Pontos percentuais a mais de chance de vencer o round, por ter o item na primeir
 
 Nenhum decide sozinho: o melhor vale de uma vez e meia a duas vezes o sorteado. Quanto mais velas e itens no round, menos pesa cada um. Fora dos parênteses já é a Corda nova, que rende até um ponto a menos que a antiga; dentro, ainda é a antiga.
 
-**Santinho e Relógio, em partidas inteiras.** Quem pode receber o item contra quem recebe qualquer outro no lugar dele, as duas pessoas sabendo usar tudo. A meta é ficar entre 45% e 55%:
+**Colete e Relógio, em partidas inteiras.** Quem pode receber o item contra quem recebe qualquer outro no lugar dele, as duas pessoas sabendo usar tudo. A meta é ficar entre 45% e 55%:
 
 | Quem recebe vence | `quick` | `classic` | `chaos` |
 |---|---|---|---|
-| Santinho | 50,3% ±0,5 | 48,5% ±0,4 | 49,6% ±0,9 |
+| Colete | 50,3% ±0,5 | 48,5% ±0,4 | 49,6% ±0,9 |
 | Relógio | 47,2% ±0,5 | 45,0% ±0,2 | 48,5% ±0,9 |
 
-O Santinho está no meio dos outros. O Relógio fica abaixo porque ocupa o lugar de algo mais forte: quem usa pode perder a própria vez. No Duelo ele está bem no limite da meta: 45,0% em 240 mil partidas, com dois treinos (44,9% e 45,2%).
+O Colete está no meio dos outros. O Relógio fica abaixo porque ocupa o lugar de algo mais forte: quem usa pode perder a própria vez. No Duelo ele está bem no limite da meta: 45,0% em 240 mil partidas, com dois treinos (44,9% e 45,2%).
 
 **É uma escolha usar?** De cada 100 cartuchos encarados com o item à mão, em quantos ele foi usado, por pessoas fortes (e comuns), com todas as cartas:
 
 | Item | `quick` | `classic` | `chaos` | Usos por partida |
 |---|---|---|---|---|
-| Cachaça | 100 (63) | 100 (55) | 96 (52) | 2,3 / 2,5 / 2,0 |
+| Aspirina | 100 (63) | 100 (55) | 96 (52) | 2,3 / 2,5 / 2,0 |
 | Palitinho | 78 (65) | 65 (61) | 63 (58) | 1,4 / 2,1 / 1,6 |
 | Serra | 50 (50) | 39 (43) | 32 (43) | 1,5 / 1,9 / 1,2 |
 | Venda | 42 (47) | 63 (55) | 42 (55) | 1,3 / 2,2 / 1,6 |
@@ -351,9 +351,9 @@ O Santinho está no meio dos outros. O Relógio fica abaixo porque ocupa o lugar
 | Moeda | 34 (39) | 28 (37) | 27 (40) | 1,8 / 1,9 / 1,6 |
 | Corda | 26 (30) | 23 (36) | 28 (42) | 1,0 / 1,5 / 1,3 |
 | Alicate | 24 (31) | 29 (40) | 30 (42) | 2,1 / 2,7 / 1,6 |
-| Santinho | 24 (36) | 18 (39) | 39 (50) | 1,6 / 1,6 / 1,7 |
+| Colete | 24 (36) | 18 (39) | 39 (50) | 1,6 / 1,6 / 1,7 |
 
-Oito dos onze são escolha de verdade em todas as mesas: entre pessoas fortes, ficam na bandeja cerca de metade das vezes ou mais, à espera da hora certa. No Duelo, o Santinho é o que mais se guarda, para o tiro que mais assusta. O Palitinho sai cedo em todas as mesas, e a Venda no Duelo, porque não têm custo. Estas taxas mudam de um treino para outro (em `chaos`, o Palitinho das pessoas fortes já deu 44 e 63): mostram o que fica na bandeja, não servem para comparar itens próximos. A **Cachaça é automática**: com vela apagada, beber já nunca é pior do que beber depois. É assim também no jogo que inspirou este; se um dia incomodar, precisa de um custo, não de outro número.
+Oito dos onze são escolha de verdade em todas as mesas: entre pessoas fortes, ficam na bandeja cerca de metade das vezes ou mais, à espera da hora certa. No Duelo, o Colete é o que mais se guarda, para o tiro que mais assusta. O Palitinho sai cedo em todas as mesas, e a Venda no Duelo, porque não têm custo. Estas taxas mudam de um treino para outro (em `chaos`, o Palitinho das pessoas fortes já deu 44 e 63): mostram o que fica na bandeja, não servem para comparar itens próximos. A **Aspirina é automática**: com vela apagada, tomar já nunca é pior do que tomar depois. É assim também no jogo que inspirou este; se um dia incomodar, precisa de um custo, não de outro número.
 
 ## Leis em Duelo e Pavio Curto
 
@@ -406,7 +406,7 @@ Quantas partidas vence cada par, em 4 mil partidas de cada (±1,5). Sem itens, a
 - **Ninguém de carne e osso foi medido.** Os 85% são suposição: na primeira noite de teste, é o número a conferir. Se os pares acertarem 80%, a Casa vence mais do que devia, e o jeito de ajustar é `houseDrawer`, a parte de CHEIOS na gaveta de cada fileira.
 - Metade das partidas acaba em até 5,7 minutos e 95% em até 7,3. São umas 11 perguntas e 5 itens.
 - **Quem traz o costume do Duelo perde.** Ali é bom atirar em si no meio a meio; na Casa, não. O par que acerta 85% e gasta os itens ao acaso vence 42% se atira sempre na Casa, 50% se atira em si só com VAZIO certo, 29% se arrisca com VAZIO mais provável, e 6% se arrisca também no meio a meio. A mesa avisa na vez seguinte à primeira vela que alguém entrega assim: "Vazio na casa não custa vela." (`Dica.casaVela`).
-- Um item a mais na primeira carga, para esse par: Cachaça 13 pontos, Santinho e Serra 6, Lupa e Moeda 3, Alicate 1.
+- Um item a mais na primeira carga, para esse par: Aspirina 13 pontos, Colete e Serra 6, Lupa e Moeda 3, Alicate 1.
 
 ## A última vela
 
@@ -422,8 +422,8 @@ Quantas partidas vence cada par, em 4 mil partidas de cada (±1,5). Sem itens, a
 
 Pessoas fortes, e comuns entre parênteses: 16 mil partidas em `classic` e `quick`, 12 mil em `chaos`, 40 mil nas outras. Com todas as cartas, `classic` vai a 46% (44%).
 
-- **Pode sair e voltar.** Em `classic` e `quick`, uma em cada quatro ou cinco se desfaz porque alguém bebe uma *Cachaça*; em `chaos`, uma em sete. O Alicate não reacende nada: só apressa a carga seguinte.
-- **Um CHEIO pode não acabar com ela**: em 6 a 10 de cada 100, um santinho segura o tiro.
+- **Pode sair e voltar.** Em `classic` e `quick`, uma em cada quatro ou cinco se desfaz porque alguém toma uma *Aspirina*; em `chaos`, uma em sete. O Alicate não reacende nada: só apressa a carga seguinte.
+- **Um CHEIO pode não acabar com ela**: em 6 a 10 de cada 100, um colete segura o tiro.
 - **Em `bluff`, uma em cada três partidas acaba sem tiro**: 41% (34%) terminam no medo, com um VAZIO devolvido, e a maioria fora da última vela, com 2 a 4 velas acesas do outro lado.
 
 ## Corda e Relógio: quanto pesa a habilidade
@@ -482,7 +482,7 @@ dart tool/sim/sim.dart                        # as seis mesas, sem cartas
 dart tool/sim/sim.dart base classic --n=32000 --train=60000
 dart tool/sim/sim.dart base quick --cartas=todas --leis --n=32000 --train=60000
 dart tool/sim/sim.dart itens quick --cartas=todas --n=60000 --train=60000
-dart tool/sim/sim.dart presente classic --n=48000 --train=60000   # Santinho e Relógio
+dart tool/sim/sim.dart presente classic --n=48000 --train=60000   # Colete e Relógio
 dart tool/sim/sim.dart relogio quick --cartas=todas --n=40000 --train=60000
 dart tool/sim/sim.dart abertura classic --round=2 --n=24000 --train=60000
 dart tool/sim/sim.dart corda classic --n=24000 --train=60000

@@ -91,11 +91,11 @@ void main() {
       expect(m.use(0, 1).shell, C);
       expect((m.chamber.length, m.flipped), (2, false));
     });
-    test('cachaça precisa de vela apagada', () {
-      final m = duel([C], mine: [Item.drink]);
-      expect(m.blocked(Item.drink), isNotNull);
+    test('aspirina precisa de vela apagada', () {
+      final m = duel([C], mine: [Item.aspirin]);
+      expect(m.blocked(Item.aspirin), isNotNull);
       m.lives[0] = 1;
-      expect(m.blocked(Item.drink), isNull);
+      expect(m.blocked(Item.aspirin), isNull);
       expect((m.use(0, 0).delta, m.lives[0]), (1, 2));
     });
   });
@@ -151,7 +151,7 @@ void main() {
     test('não sai com a bandeja do outro lado vazia', () {
       final m = duel([V, C], mine: [Item.sticks]);
       expect(m.blocked(Item.sticks), 'Nada para ganhar do outro lado');
-      m.items[1][5] = Item.drink;
+      m.items[1][5] = Item.aspirin;
       expect(m.blocked(Item.sticks), isNull);
     });
     test('enquanto a disputa não acaba, nada mais vale', () {

@@ -6,7 +6,7 @@ Este documento manda nas regras. Quem implementa `lib/game` segue as seções 1,
 >
 > **Depois do parecer da v1 (24/12/2026), mudou isto:** (7) saem *seringa*, *comprimido* e *carta*; entram *palitinho*, *corda* e *venda*, com regras e cenas em `ITENS_DUO.md`, que manda nos três. (8) `quick` usa os nove itens. (9) A ajuda a quem perdeu o round é um *alicate* (1.8). (10) Em `wager`, a posição espiada nunca fica marcada (3.5). (11) Em `bluff`, a pergunta fica diante de quem recebe até a decisão, e o histórico mostra 3 cartuchos por bandeja (3.3). (12) Quem espera pode ler os próprios itens e bater na mesa (1.6).
 
-> **Depois da v6, mudou isto:** a sexta mesa (`house`), as leis *Chumbo trocado* e *Silêncio*, o *Santinho*, o *Relógio* e o fiado estão em `CARTAS.md`, que manda neles e conta o segredo das cartas. As durações medidas de cada modo estão em `BALANCO.md`.
+> **Depois da v6, mudou isto:** a sexta mesa (`house`), as leis *Chumbo trocado* e *Silêncio*, o *Colete caseiro*, o *Relógio* e o fiado estão em `CARTAS.md`, que manda neles e conta o segredo das cartas. As durações medidas de cada modo estão em `BALANCO.md`.
 
 **Princípio.** Cada modo tem uma mecânica própria, e só uma. O que torna o jogo único são duas pessoas presentes: olhar nos olhos, mentir em voz alta, tapar a tela com a mão, tocar ao mesmo tempo, ver a arma girar até apontar para alguém de verdade.
 

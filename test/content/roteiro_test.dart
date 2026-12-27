@@ -20,7 +20,7 @@ const frequentes = {
   Fala.abertura, Fala.inicioPartida, Fala.passaVez, Fala.vazioNoRival, Fala.vazioEmSi, Fala.vazioEmSiSeguido, //
   Fala.cheioNoRival, Fala.cheioEmSi, Fala.troco, Fala.ultimaVela, Fala.ultimoCartucho, Fala.cargaCheia,
   Fala.cargaVazia, Fala.cargaEquilibrada, Fala.cargaUmCheio, Fala.serra, Fala.algema, Fala.algemaQuebrada,
-  Fala.moeda, Fala.lupa, Fala.bebida, Fala.hesitacao, Fala.carregar, Fala.pergunta,
+  Fala.moeda, Fala.lupa, Fala.aspirina, Fala.hesitacao, Fala.carregar, Fala.pergunta,
   Fala.sustente, Fala.mentiraEncarada, Fala.confianca, Fala.espiaDupla, Fala.lanceBaixo, Fala.lanceAlto, Fala.duvido,
   Fala.fimRodada, Fala.fimPartida, Fala.revanche, Fala.saqueDemora, Fala.puxaConversa, Fala.relogioConta, Fala.casaCochicho,
 };
@@ -39,7 +39,7 @@ const deRelance = {...deCena, Fala.lei, Fala.saqueDemora, Fala.cartaChega, Fala.
 
 /// O que só existe depois de alguma carta.
 const dasCartas = {
-  Fala.santinhoDePe, Fala.santinhoQueimou, Fala.santinhoAToa, Fala.relogioConta, Fala.devolveuCheio, Fala.devolveuVazio, //
+  Fala.coleteVestido, Fala.coleteSegurou, Fala.coleteAToa, Fala.relogioConta, Fala.devolveuCheio, Fala.devolveuVazio, //
   Fala.puxaConversa, Fala.falou, Fala.casaChama, Fala.casaFileira, Fala.casaUltimaChama, Fala.casaVazio, Fala.casaSorte, Fala.casaAgradece,
   Fala.casaItem, Fala.casaCochicho, Fala.casaPagou, Fala.casaDevolvido, Fala.casaTrombada, Fala.casaNinguem, Fala.casaAcendeu, Fala.casaPerdeu,
   Fala.casaVenceu,
@@ -65,7 +65,7 @@ Set<String> ditosDe(Fala f) {
     Fala.relogioSegurou || Fala.relogioFaltou => const [{'caso': 'ambos'}, <String, String>{}],
     Fala.falou => const [{'caso': 'algema'}, <String, String>{}],
     Fala.casaChama => const [{'humor': 'calma'}, {'humor': 'aflita'}, {'caso': 'duas'}, <String, String>{}],
-    Fala.casaItem => const [{'item': 'saw'}, {'item': 'magnifier'}, {'item': 'drink'}, {'item': 'coin'}],
+    Fala.casaItem => const [{'item': 'saw'}, {'item': 'magnifier'}, {'item': 'aspirin'}, {'item': 'coin'}],
     Fala.casaPagou => const [{'caso': 'troca'}, {'caso': 'errada'}, <String, String>{}],
     Fala.finale => const [{'caso': 'volta'}, <String, String>{}],
     Fala.finaleAdiado => const [{'caso': 'lei'}, <String, String>{}],
@@ -501,9 +501,9 @@ void main() {
             if (modo == GameMode.house) expect(d.texto.toLowerCase(), isNot(contains('rival')), reason: onde);
             late final fim = m.log.last;
             switch (d.fala) {
-              case Fala.santinhoQueimou || Fala.santinhoAToa:
-                final e = m.log.lastWhere((e) => e.saint != null);
-                expect(e.saint, d.fala == Fala.santinhoQueimou ? Saint.held : Saint.fell, reason: onde);
+              case Fala.coleteSegurou || Fala.coleteAToa:
+                final e = m.log.lastWhere((e) => e.vest != null);
+                expect(e.vest, d.fala == Fala.coleteSegurou ? Vest.held : Vest.fell, reason: onde);
                 expect(d.texto, isNot(contains(longos[1 - e.target!])), reason: onde);
               case Fala.relogioPerto || Fala.relogioLonge || Fala.relogioSorte:
                 final perdeu = 1 - fim.credit!;
@@ -549,8 +549,8 @@ void main() {
               case Fala.finaleAdiado:
                 final lei = fim.deed == Deed.load;
                 expect((m.finale, m.roundOver, promessas > 0), (false, false, true), reason: onde);
-                expect((lei, lei ? m.law == Law.fartura : fim.item == Item.drink), (soEm(d.fala, 'lei').contains(d.texto), true), reason: onde);
-                expect(d.texto, isNot(contains(longos[1 - fim.who])), reason: 'o nome é de quem bebeu: $onde');
+                expect((lei, lei ? m.law == Law.fartura : fim.item == Item.aspirin), (soEm(d.fala, 'lei').contains(d.texto), true), reason: onde);
+                expect(d.texto, isNot(contains(longos[1 - fim.who])), reason: 'o nome é de quem tomou: $onde');
               case Fala.finaleFim:
                 expect((m.matchOver, promessas > 0), (true, true), reason: onde);
                 expect(soEm(d.fala, 'calou').contains(d.texto), m.summary().blow == FinalBlow.silence, reason: onde);
@@ -795,10 +795,10 @@ void main() {
       expect(ditosDe(Fala.finaleFim).join(' '), isNot(matches(RegExp(r'\buma (luz|vela|chama)\b'))));
     });
 
-    test('a última vela: promete, é interrompida pela cachaça, e promete de novo', () {
+    test('a última vela: promete, é interrompida pela aspirina, e promete de novo', () {
       final ditas = <Fala, Set<String>>{};
       for (var i = 0; i < 60; i++) {
-        final m = table(GameMode.quick, const [C, V, C, V], his: const [Item.drink]), v = VozDaMesa(longos, rng: Random(i));
+        final m = table(GameMode.quick, const [C, V, C, V], his: const [Item.aspirin]), v = VozDaMesa(longos, rng: Random(i));
         m.wins.setAll(0, [1, 1]);
         v.rodada(m);
         m.lives.setAll(0, [1, 2]);
@@ -1090,7 +1090,7 @@ void main() {
       int? chamas,
       int fileira = 0,
       List<int>? velas,
-      List<bool>? santos,
+      List<bool>? coletes,
       int semente = 0,
     }) {
       for (var i = semente;; i++) {
@@ -1100,7 +1100,7 @@ void main() {
           ..flames = chamas ?? m.flames
           ..row = fileira;
         if (velas != null) m.lives.setAll(0, velas);
-        if (santos != null) m.saints.setAll(0, santos);
+        if (coletes != null) m.vests.setAll(0, coletes);
         final v = VozDaMesa(longos, rng: Random(i))..rodada(m);
         if ('${m.houseAsks()}' != '$querem') continue;
         final r = m.houseFront(a, b);
@@ -1109,8 +1109,8 @@ void main() {
     }
 
     test('cada resposta tem a sua fala', () {
-      Fala de(List<Shell> c, bool a, bool b, {int? chamas, int fileira = 0, List<int>? velas, List<bool>? santos}) =>
-          pergunta(c, a, b, chamas: chamas, fileira: fileira, velas: velas, santos: santos).$1.fala;
+      Fala de(List<Shell> c, bool a, bool b, {int? chamas, int fileira = 0, List<int>? velas, List<bool>? coletes}) =>
+          pergunta(c, a, b, chamas: chamas, fileira: fileira, velas: velas, coletes: coletes).$1.fala;
       expect(de(const [V, C], true, false), Fala.casaDevolvido);
       expect(de(const [V, V], false, true), Fala.casaDevolvido);
       expect(de(const [C, V], true, false), Fala.casaPagou);
@@ -1122,8 +1122,8 @@ void main() {
       expect(de(const [V, C], true, false, chamas: 2), Fala.casaDevolvido, reason: 'ainda vem outra fileira');
       expect(de(const [V, C], true, false, chamas: 2, fileira: 1), Fala.casaUltimaChama);
       expect(de(const [C, V], true, false, velas: const [2, 3]), Fala.ultimaVela);
-      expect(de(const [C, V], true, false, santos: const [true, false]), Fala.santinhoQueimou);
-      expect(de(const [V, V], true, false, santos: const [true, false]), Fala.santinhoAToa);
+      expect(de(const [C, V], true, false, coletes: const [true, false]), Fala.coleteSegurou);
+      expect(de(const [V, V], true, false, coletes: const [true, false]), Fala.coleteAToa);
     });
 
     test('quem entrou errado ouve que era a vez da outra pessoa', () {
@@ -1295,7 +1295,7 @@ void main() {
     });
 
     test('o presente tem o mesmo nome em toda parte', () {
-      expect(Gift.saint.carta.presente, Item.saint.texto.nome);
+      expect(Gift.vest.carta.presente, Item.vest.texto.nome);
       expect(Gift.watch.carta.presente, Item.watch.texto.nome);
       expect(Gift.house.carta.presente, GameMode.house.texto.nome);
       expect(Gift.lawful.carta.presente, Rotulo.comLeis);
@@ -1308,25 +1308,25 @@ void main() {
   });
 
   group('o que veio com as cartas', () {
-    test('santinho: segura, cai à toa, e não deixa troco para cobrar', () {
+    test('colete: segura, desmonta à toa, e não deixa troco para cobrar', () {
       final m = table(GameMode.classic, const [C, V, C, V, V]);
       m
         ..maxLives = 4
         ..lives.setAll(0, [4, 4])
-        ..saints.setAll(0, [true, true]);
+        ..vests.setAll(0, [true, true]);
       final v = VozDaMesa(longos, rng: Random(1));
-      expect(v.tiro(m, m.shoot(1))!.fala, Fala.santinhoQueimou);
-      expect(v.tiro(m, m.shoot(0))!.fala, Fala.santinhoAToa);
+      expect(v.tiro(m, m.shoot(1))!.fala, Fala.coleteSegurou);
+      expect(v.tiro(m, m.shoot(0))!.fala, Fala.coleteAToa);
       expect(v.tiro(m, m.shoot(1))!.fala, Fala.cheioNoRival, reason: 'ninguém tinha apagado vela de ninguém');
     });
 
     test('chumbo trocado: quem fala é a devolução', () {
-      Fala? de(List<Shell> carga, {List<int> velas = const [4, 4], bool santo = false}) {
+      Fala? de(List<Shell> carga, {List<int> velas = const [4, 4], bool colete = false}) {
         final m = table(GameMode.chaos, carga, law: Law.troco, gifts: all);
         m
           ..maxLives = 4
           ..lives.setAll(0, velas);
-        m.saints[0] = santo;
+        m.vests[0] = colete;
         final r = m.shoot(1);
         expect(r.back, isNotNull);
         return VozDaMesa(longos, rng: Random(1)).tiro(m, r)?.fala;
@@ -1334,7 +1334,7 @@ void main() {
 
       expect(de(const [C, C, V]), Fala.devolveuCheio);
       expect(de(const [C, V, V]), Fala.devolveuVazio);
-      expect(de(const [C, C, V], santo: true), Fala.santinhoQueimou);
+      expect(de(const [C, C, V], colete: true), Fala.coleteSegurou);
       expect(de(const [C, C, V], velas: [2, 4]), Fala.ultimaVela);
       expect(de(const [C, C, V], velas: [1, 4]), isNull, reason: 'a rodada acabou na volta');
     });
@@ -1454,7 +1454,7 @@ void main() {
       final placa = [
         Rotulo.fazMarca, Rotulo.fazEsperarMarca, Rotulo.fazSoltar, Rotulo.fazSoltarJa, Rotulo.fazAtirar, Rotulo.fazSoAtirar, //
         Rotulo.fazAtirarToque, Rotulo.fazSoAtirarToque, Rotulo.fazGirar, Rotulo.fazSoGirar, Rotulo.fazGirarToque, Rotulo.fazSoGirarToque, Rotulo.fazConfirmar, Rotulo.fazGuardar, Rotulo.fazEsperar,
-        Rotulo.fazVer, Rotulo.fazTrocar, Rotulo.fazDizer, Rotulo.fazSegurar, Rotulo.fazCobrar, Rotulo.fazCobrarToque, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar,
+        Rotulo.fazVer, Rotulo.fazTrocar, Rotulo.fazDizer, Rotulo.fazSegurar, Rotulo.fazPausar, Rotulo.fazCobrar, Rotulo.fazCobrarToque, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar,
         Rotulo.fazAguardar, Rotulo.fazLance, Rotulo.fazPuxar, Rotulo.fazContar, Rotulo.fazLevar, Rotulo.fazPerder,
         Rotulo.pausaDepoisDoTiro, Rotulo.pausaDepoisDaDisputa, Rotulo.toqueCortado, Rotulo.toqueCortadoSorte,
         Rotulo.cartaDoisPolegares, Rotulo.cartaFaltaVoce, Rotulo.cartaFaltaRival, Rotulo.cartaVirar, Rotulo.cartaGuardar, Rotulo.cartaAssinar,

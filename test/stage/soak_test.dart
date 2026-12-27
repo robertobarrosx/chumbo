@@ -41,7 +41,7 @@ void main() {
         }
       }
       expect(seen, containsAll([Law.troco, Law.silencio]));
-      expect(used, containsAll([Item.saint, Item.watch]));
+      expect(used, containsAll([Item.vest, Item.watch]));
     }, timeout: const Timeout(Duration(minutes: 3)));
   }
 

@@ -76,7 +76,7 @@ mixin _House on _Board {
     final me = turn, self = target == me, strong = doubled, risk = self ? _risk(me) : 0.0;
     assert(self || target == Match.house);
     relit = false;
-    final (:shell, :damage, :saint) = self
+    final (:shell, :damage, :vest) = self
         ? _discharge(me, forced ? FinalBlow.timeout : FinalBlow.self)
         : _atFlames();
     shotsFired[me]++;
@@ -90,7 +90,7 @@ mixin _House on _Board {
       credit: self ? null : me,
       risk: risk,
       forced: forced,
-      saint: saint,
+      vest: vest,
     );
     final keeps = self && shell == Shell.blank && !forced;
     if (keeps) selfBlanks[me]++;
@@ -110,7 +110,7 @@ mixin _House on _Board {
       turnPassed: passes,
       cuffsBroke: false,
       forced: forced,
-      saint: saint,
+      vest: vest,
     );
   }
 
@@ -173,13 +173,13 @@ mixin _House on _Board {
     }
     alone ? _alone.add(front) : (step0 ? crashes++ : blanks++);
 
-    final saved = <Saint?>[null, null], lost = [0, 0];
+    final saved = <Vest?>[null, null], lost = [0, 0];
     for (final p in alone ? [front] : const [0, 1]) {
       final live = shells[p] == Shell.live;
-      if (saints[p]) saved[p] = live ? Saint.held : Saint.fell;
-      saints[p] = false;
+      if (vests[p]) saved[p] = live ? Vest.held : Vest.fell;
+      vests[p] = false;
       if (live && saved[p] == null) lost[p] = _hurt(p, 1, FinalBlow.rival);
-      _note(Deed.house, turn, target: p, shell: shells[p], amount: lost[p], fingers: _bits(steps), saint: saved[p]);
+      _note(Deed.house, turn, target: p, shell: shells[p], amount: lost[p], fingers: _bits(steps), vest: saved[p]);
     }
     var out = 0, lit = 0;
     if (alone && !roundOver) {
@@ -194,7 +194,7 @@ mixin _House on _Board {
       stepped: steps,
       shells: shells,
       damage: lost,
-      saints: saved,
+      vests: saved,
       flames: out,
       lit: lit,
       inTune: tuned,
@@ -206,12 +206,12 @@ mixin _House on _Board {
   static List<int> _bits(List<bool> steps) => [for (final s in steps) s ? 1 : 0];
 
   /// The shell in the gun, fired at the flames.
-  ({Shell shell, int damage, Saint? saint}) _atFlames() {
+  ({Shell shell, int damage, Vest? vest}) _atFlames() {
     final strong = doubled, shell = _eject();
     sawed = false;
     final damage = shell == Shell.live ? min(strong ? 2 : 1, flames) : 0;
     if (damage > 0) _douse(damage, FinalBlow.rival);
-    return (shell: shell, damage: damage, saint: null);
+    return (shell: shell, damage: damage, vest: null);
   }
 
   /// Puts out [n] flames. After the last one of a row the house lights the next,

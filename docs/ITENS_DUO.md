@@ -243,7 +243,7 @@ Rival fecha os olhos de verdade. **Quem usou decide a hora**: só abre a caixa q
 A disputa é do palco. As regras só recebem o placar.
 
 ```dart
-enum Item { magnifier, drink, pliers, saw, cuffs, coin, sticks, rope, blindfold }
+enum Item { magnifier, aspirin, pliers, saw, cuffs, coin, sticks, rope, blindfold }
 
 // MatchPhase ganha: sticks(0), rope(0), take(8)
 

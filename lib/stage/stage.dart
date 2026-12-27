@@ -74,7 +74,7 @@ class Stage extends ChangeNotifier {
   WatchActor? watch;
   final cloth = [0.0, 0.0];
 
-  /// What does not belong to a turn: letters, saints, cups.
+  /// What does not belong to a turn: letters, vests, cups.
   final props = <PropActor>[];
   SealActor? seal;
 
@@ -82,7 +82,7 @@ class Stage extends ChangeNotifier {
   final cups = <CupActor>[];
 
   /// The one of the [props] that stands before the candles of each side.
-  final saints = <PropActor?>[null, null];
+  final vests = <PropActor?>[null, null];
 
   /// The sawn-off end of the barrel, falling away.
   Actor? barrel;
@@ -370,6 +370,12 @@ class Stage extends ChangeNotifier {
   CandleActor? lastLit(int p) => candles[p].where((c) => c.power > .5).lastOrNull;
   CandleActor? firstOut(int p) => candles[p].where((c) => c.power <= .5).firstOrNull;
 
+  Offset wickOf(CandleActor k) {
+    final m = assets.candle('candle_${'abc'[k.variant]}');
+    final up = Offset((m.wick.dx - m.base.dx) * candleSize.width, (m.wick.dy - m.base.dy) * candleSize.height);
+    return k.base + (k.player == 0 ? up : -up);
+  }
+
   /// Flames lean away from [from]; positive [force] blows, negative pulls.
   void gust(Offset from, double force) {
     for (final side in candles) {
@@ -561,7 +567,7 @@ class Stage extends ChangeNotifier {
     props.clear();
     cups.clear();
     seal = null;
-    saints[0] = saints[1] = null;
+    vests[0] = vests[1] = null;
     sticks.clear();
     rope = null;
     watch = null;

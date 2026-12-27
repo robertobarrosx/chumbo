@@ -35,7 +35,7 @@ abstract final class Limite {
   /// a carta da lei e o saque que ninguém solta. Dá para ler num relance.
   static const falaCena = 30;
 
-  static const itemNome = 12, itemEfeito = 60, itemSabor = 60;
+  static const itemNome = 14, itemEfeito = 60, itemSabor = 60;
   static const cartaoTitulo = 22, cartaoCorpo = 120;
 
   /// Uma dica tem, além disso, no máximo oito palavras, como toda ordem.

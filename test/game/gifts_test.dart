@@ -11,103 +11,103 @@ Match open(List<Shell> shells, {Law? law, List<Item> mine = const [], List<Item>
     table(GameMode.chaos, shells, law: law, mine: mine, his: his, seed: seed, gifts: all);
 
 void main() {
-  group('santinho', () {
+  group('colete caseiro', () {
     test('segura um cheio de rival, e a vez passa como sempre', () {
-      final m = open([C, V, C])..saints[1] = true;
+      final m = open([C, V, C])..vests[1] = true;
       final r = m.shoot(1);
-      expect((r.shell, r.damage, r.saint, r.killed, r.turnPassed), (C, 0, Saint.held, false, true));
-      expect([m.lives, m.saints, m.turn], [[6, 6], [false, false], 1]);
+      expect((r.shell, r.damage, r.vest, r.killed, r.turnPassed), (C, 0, Vest.held, false, true));
+      expect([m.lives, m.vests, m.turn], [[6, 6], [false, false], 1]);
       expect(m.damageDealt, [0, 0]);
     });
 
-    test('um vazio também gasta, e rival pode queimar o seu de propósito', () {
-      final m = open([V, C, V])..saints[1] = true;
-      expect((m.shoot(1).saint, m.saints[1]), (Saint.fell, false));
+    test('um vazio também gasta, e rival pode desmontar o seu de propósito', () {
+      final m = open([V, C, V])..vests[1] = true;
+      expect((m.shoot(1).vest, m.vests[1]), (Vest.fell, false));
       m.turn = 0;
-      expect((m.shoot(1).damage, m.lives[1]), (1, 5), reason: 'o seguinte já não acha santinho');
+      expect((m.shoot(1).damage, m.lives[1]), (1, 5), reason: 'o seguinte já não acha colete');
     });
 
     test('vale para o tiro em si: o cheio não apaga vela mas passa a vez; o vazio joga de novo', () {
-      final live = open([C, V], mine: [Item.saint])..use(0, 0);
-      expect(live.saints, [true, false]);
+      final live = open([C, V], mine: [Item.vest])..use(0, 0);
+      expect(live.vests, [true, false]);
       final a = live.shoot(0);
-      expect((a.damage, a.saint, a.turnPassed, live.lives[0]), (0, Saint.held, true, 6));
-      final blank = open([V, C], mine: [Item.saint])..use(0, 0);
+      expect((a.damage, a.vest, a.turnPassed, live.lives[0]), (0, Vest.held, true, 6));
+      final blank = open([V, C], mine: [Item.vest])..use(0, 0);
       final b = blank.shoot(0);
-      expect((b.saint, b.turnPassed, blank.turn, blank.saints[0]), (Saint.fell, false, 0, false));
+      expect((b.vest, b.turnPassed, blank.turn, blank.vests[0]), (Vest.fell, false, 0, false));
     });
 
     test('segura também a corda, a garrafa, o pavio estourado e o troco', () {
       final rope = open([C, V], mine: [Item.rope])
-        ..saints[1] = true
+        ..vests[1] = true
         ..use(0, 0);
-      expect((rope.settleRope(0)!.saint, rope.lives[1]), (Saint.held, 6));
+      expect((rope.settleRope(0)!.vest, rope.lives[1]), (Vest.held, 6));
 
-      final bottle = open([C, V], law: Law.garrafa)..saints.setAll(0, [true, true]);
+      final bottle = open([C, V], law: Law.garrafa)..vests.setAll(0, [true, true]);
       final at = bottle.spin(), b = bottle.shoot(at);
-      expect((b.saint, b.damage, bottle.saints[at], bottle.saints[1 - at]), (Saint.held, 0, false, true));
+      expect((b.vest, b.damage, bottle.vests[at], bottle.vests[1 - at]), (Vest.held, 0, false, true));
 
-      final fuse = open([C, V])..saints[0] = true;
+      final fuse = open([C, V])..vests[0] = true;
       final f = fuse.timeout();
-      expect((f.saint, f.damage, f.turnPassed), (Saint.held, 0, true));
+      expect((f.vest, f.damage, f.turnPassed), (Vest.held, 0, true));
 
-      final troco = open([C, C, V], law: Law.troco)..saints[0] = true;
+      final troco = open([C, C, V], law: Law.troco)..vests[0] = true;
       final t = troco.shoot(1);
-      expect((t.damage, t.back!.saint, t.back!.damage), (1, Saint.held, 0));
-      expect([troco.lives, troco.saints], [[6, 5], [false, false]]);
+      expect((t.damage, t.back!.vest, t.back!.damage), (1, Vest.held, 0));
+      expect([troco.lives, troco.vests], [[6, 5], [false, false]]);
     });
 
     test('segura o cano serrado inteiro, e a serra se gasta com ele', () {
       final m = open([C, V], mine: [Item.saw])
-        ..saints[1] = true
+        ..vests[1] = true
         ..use(0, 0);
       final r = m.shoot(1);
-      expect((r.wasSawed, r.damage, r.saint, m.lives[1], m.sawed), (true, 0, Saint.held, 6, false));
+      expect((r.wasSawed, r.damage, r.vest, m.lives[1], m.sawed), (true, 0, Vest.held, 6, false));
     });
 
     test('salva a última vela', () {
       final m = open([C, V])
-        ..saints[1] = true
+        ..vests[1] = true
         ..lives[1] = 1;
       final r = m.shoot(1);
       expect((r.killed, m.roundOver, m.lives[1], m.chamber.length), (false, false, 1, 1));
     });
 
-    test('um em pé por pessoa, e o segundo espera na bandeja', () {
-      final m = open([V, V, C], mine: [Item.saint, Item.saint])..use(0, 0);
-      expect(m.blocked(Item.saint), 'Você já tem um santinho em pé');
+    test('um por pessoa, e o segundo espera na bandeja', () {
+      final m = open([V, V, C], mine: [Item.vest, Item.vest])..use(0, 0);
+      expect(m.blocked(Item.vest), 'Você já está de colete');
       m.shoot(0);
-      expect(m.blocked(Item.saint), null);
+      expect(m.blocked(Item.vest), null);
     });
 
     test('o que não é tiro não gasta: alicate, tremida na Mão firme, medo de perder a vez', () {
       final m = open([C, V, V], law: Law.firme, mine: [Item.pliers, Item.cuffs])
-        ..saints.setAll(0, [true, true])
+        ..vests.setAll(0, [true, true])
         ..use(0, 0)
         ..use(0, 1);
       expect(m.flinch(0), 1);
-      expect([m.saints, m.lives], [[true, true], [5, 6]]);
+      expect([m.vests, m.lives], [[true, true], [5, 6]]);
     });
 
-    test('perder vela é o que paga Indenização: com santinho, nada', () {
-      final m = open([C, V], law: Law.indenizacao)..saints[1] = true;
+    test('perder vela é o que paga Indenização: com colete, nada', () {
+      final m = open([C, V], law: Law.indenizacao)..vests[1] = true;
       expect([m.shoot(1).dealt, held(m, 1)], [isEmpty, 0]);
     });
 
-    test('Mão trocada: o santinho do outro lado protege quem usou', () {
-      final m = open([C, V], law: Law.trocada, his: [Item.saint])..use(1, 0);
-      expect(m.saints, [true, false]);
+    test('Mão trocada: o colete do outro lado protege quem usou', () {
+      final m = open([C, V], law: Law.trocada, his: [Item.vest])..use(1, 0);
+      expect(m.vests, [true, false]);
     });
 
-    test('Vira a mesa leva o santinho junto com as velas', () {
+    test('Vira a mesa leva o colete junto com as velas', () {
       for (var seed = 0; seed < 400; seed++) {
         final m = Match(GameMode.chaos, rng: Random(seed), gifts: all)..startRound(first: 0);
         for (var i = 0; i < 8; i++) {
           m.chamber.clear();
           m.lives.setAll(0, [3, 5]);
-          m.saints.setAll(0, [true, false]);
+          m.vests.setAll(0, [true, false]);
           if (m.load().law != Law.vira) continue;
-          expect([m.lives, m.saints], [[5, 3], [false, true]]);
+          expect([m.lives, m.vests], [[5, 3], [false, true]]);
           return;
         }
       }
@@ -115,27 +115,27 @@ void main() {
     });
 
     test('atravessa a carga, mas não a rodada', () {
-      final m = open([C])..saints[0] = true;
+      final m = open([C])..vests[0] = true;
       m.shoot(1);
       m.load();
-      expect(m.saints[0], true);
+      expect(m.vests[0], true);
       m.startRound(first: 0);
-      expect(m.saints, [false, false]);
+      expect(m.vests, [false, false]);
     });
 
     test('a conta final sabe quantos seguraram e quantos caíram, e ninguém escapou por sorte atrás de um', () {
       final m = open([C, V, V])
         ..lives[1] = 1
-        ..saints[1] = true;
+        ..vests[1] = true;
       m.shoot(1);
       m
         ..turn = 0
-        ..saints[1] = true
+        ..vests[1] = true
         ..shoot(1)
         ..lives[1] = 0;
       final s = MatchStats.of(m.log)[1];
-      expect((s.saintsHeld, s.saintsFell, s.closestCall), (1, 1, 0));
-      expect(s.toJson(), containsPair('saintsHeld', 1));
+      expect((s.vestsHeld, s.vestsFell, s.closestCall), (1, 1, 0));
+      expect(s.toJson(), containsPair('vestsHeld', 1));
     });
   });
 
@@ -288,10 +288,10 @@ void main() {
       expect([r.back!.damage, m.lives], [2, [4, 4]]);
     });
 
-    test('cheio que o santinho de rival segurou também volta', () {
-      final m = troco([C, C, V])..saints[1] = true;
+    test('cheio que o colete de rival segurou também volta', () {
+      final m = troco([C, C, V])..vests[1] = true;
       final r = m.shoot(1);
-      expect((r.saint, r.back!.damage, m.lives[0]), (Saint.held, 1, 5));
+      expect((r.vest, r.back!.damage, m.lives[0]), (Vest.held, 1, 5));
     });
 
     test('as algemas só decidem a vez depois da volta', () {

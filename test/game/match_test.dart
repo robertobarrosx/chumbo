@@ -125,7 +125,7 @@ void main() {
   test('os itens da vez saem em todo modo de câmara, com chance parecida, e os lacrados nunca', () {
     for (final (mode, gifts, sealed) in [
       for (final mode in [GameMode.quick, GameMode.classic, GameMode.chaos]) ...[
-        (mode, const <Gift>{}, const {Item.saint, Item.watch}),
+        (mode, const <Gift>{}, const {Item.vest, Item.watch}),
         (mode, all, const <Item>{}),
       ],
     ]) {
@@ -265,7 +265,7 @@ void main() {
           if (m.flames < 0 || m.flames > mode.flames) fail('flames ${m.flames}');
           // Only the house may take the last candle of both at once.
           if (m.lives[0] == 0 && m.lives[1] == 0 && mode != GameMode.house) fail('both out');
-          if (!open && (m.saints.contains(true) || m.law == Law.troco || m.law == Law.silencio)) fail('sealed');
+          if (!open && (m.vests.contains(true) || m.law == Law.troco || m.law == Law.silencio)) fail('sealed');
           if (m.law != null && !m.lawful) fail('law ${m.law} in ${mode.name}');
         });
         expect(m.wins[m.matchWinner], mode.winsNeeded);

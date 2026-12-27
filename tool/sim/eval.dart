@@ -34,11 +34,11 @@ final class Eval {
   static const _oppMood = _ownMood + _types * _moods;
   static const _flags = _oppMood + _types * _moods;
 
-  /// Who has a saint up, by kind of chamber and by candles.
-  static const _saints = _flags + 4;
+  /// Who has a vest up, by kind of chamber and by candles.
+  static const _vests = _flags + 4;
 
   /// Who wears cuffs on their own turn, and `silencio`: who may still tell.
-  static const _held = _saints + 4 * 8 * 5 * 5, _words = _held + 8;
+  static const _held = _vests + 4 * 8 * 5 * 5, _words = _held + 8;
   static const size = _words + 4 * 8;
 
   /// No law, each of the twelve laws, and the small hours.
@@ -102,8 +102,8 @@ final class Eval {
     if (m.immune[me]) idx[k++] = _flags;
     if (m.immune[o]) idx[k++] = _flags + 1;
     if (m.sawed) idx[k++] = _flags + 2;
-    final up = (m.saints[me] ? 1 : 0) + (m.saints[o] ? 2 : 0);
-    if (up != 0) idx[k++] = _saints + (up * 8 + odds) * 25 + pair;
+    final up = (m.vests[me] ? 1 : 0) + (m.vests[o] ? 2 : 0);
+    if (up != 0) idx[k++] = _vests + (up * 8 + odds) * 25 + pair;
     if (m.cuffed[me]) idx[k++] = _held + odds;
     if (m.law == Law.silencio && b.n > 0) {
       idx[k++] = _words + ((m.accused[me] ? 1 : 0) + (m.accused[o] ? 2 : 0)) * 8 + odds;

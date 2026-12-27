@@ -20,7 +20,7 @@ void main() {
   }
 
   test('one thumb warms the wax, and only two break it', () async {
-    final read = <Gift>[], s = sit(Gift.saint, read: read), d = s.d;
+    final read = <Gift>[], s = sit(Gift.vest, read: read), d = s.d;
     await s.until(() => d.letter?.step == LetterStep.sealed);
     d.thumbDown(0, s.now);
     await s.run(6);
@@ -45,7 +45,7 @@ void main() {
   });
 
   test('a thumb brings all the ink at once, and two turn the page', () async {
-    final read = <Gift>[], s = sit(Gift.saint, read: read), d = s.d;
+    final read = <Gift>[], s = sit(Gift.vest, read: read), d = s.d;
     Future<void> both(bool Function() then) async {
       await s.until(() => d.marks != null);
       d
@@ -66,7 +66,7 @@ void main() {
     expect(d.letter!.written, isTrue);
     d.thumbUp(1, s.now);
     await both(() => d.letter!.step == LetterStep.gift);
-    expect(read, [Gift.saint], reason: 'both have seen what came with it');
+    expect(read, [Gift.vest], reason: 'both have seen what came with it');
     await both(() => d.letter == null);
     expect(s.t - from, lessThan(6), reason: 'whoever wants to play passes by in five seconds');
     expect(s.stage.props, isEmpty);
@@ -75,9 +75,9 @@ void main() {
     s.hands = true;
     await s.until(() => s.m.loads == 1 && d.phase == Phase.turn && d.open);
     for (final p in const [0, 1]) {
-      expect(s.m.items[p], contains(Item.saint));
+      expect(s.m.items[p], contains(Item.vest));
     }
-    expect(read, [Gift.saint]);
+    expect(read, [Gift.vest]);
   });
 
   test('getting up before the page is turned leaves the letter for another night', () async {

@@ -183,7 +183,7 @@ final class Solver {
     final k = Act.legal(m, moves);
     // Healing at once is never worse than healing later: the rival may steal it.
     for (var i = 1; i < k; i++) {
-      if (moves[i] == Act.use(Item.drink)) return (moves[i], _q(m, b, moves[i], d, lvl, phase));
+      if (moves[i] == Act.use(Item.aspirin)) return (moves[i], _q(m, b, moves[i], d, lvl, phase));
     }
     var act = moves[0], v = -1.0;
     for (var i = 0; i < k; i++) {
@@ -302,7 +302,7 @@ final class Solver {
         final (c, cb) = _branch(m, b, lvl);
         Act.apply(c, a);
         return _value(c, cb, d, lvl + 1, it == Item.saw ? _sawed : _cuffed);
-      case Item.drink || Item.saint:
+      case Item.aspirin || Item.vest:
         final (c, cb) = _branch(m, b, lvl);
         Act.apply(c, a);
         return _value(c, cb, d, lvl + 1, phase);
@@ -389,8 +389,8 @@ final class Solver {
     if (m.immune[1]) a |= 1 << 13;
     if (m.sawed) a |= 1 << 14;
     a |= phase << 15 | (m.law == null ? 0 : 1 + m.law!.index) << 17 | min(m.loads, 15) << 21 | d << 25;
-    if (m.saints[0]) a |= 1 << 28;
-    if (m.saints[1]) a |= 1 << 29;
+    if (m.vests[0]) a |= 1 << 28;
+    if (m.vests[1]) a |= 1 << 29;
     if (m.accused[0]) a |= 1 << 30;
     if (m.accused[1]) a |= 1 << 31;
     final c =

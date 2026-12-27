@@ -252,9 +252,9 @@ class StagePainter extends CustomPainter {
     }
     for (final k in s.candles.expand((side) => side)) {
       final name = 'candle_${'abc'[k.variant]}';
-      _throw(from, name, k.base, seatAngle(k.player), 1, const Size(96, 160), 2.6, pivot: a.candle(name).base);
+      _throw(from, name, k.base, seatAngle(k.player), 1, candleSize, 2.6, pivot: a.candle(name).base);
     }
-    for (final p in s.saints.nonNulls) {
+    for (final p in s.vests.nonNulls) {
       _throw(from, p.sprite, p.pos, p.angle, p.scale, p.size, 2.2);
     }
   }
@@ -298,7 +298,6 @@ class StagePainter extends CustomPainter {
     (double, double, double) heat = (0, 1, 0),
     double boost = 1,
     (double, double) crop = (0, 1),
-    double burn = 0,
   }) {
     _at(pos, angle, scale, size, pivot, sx: sx, () {
       _begin(a.lit(name), size);
@@ -310,7 +309,6 @@ class StagePainter extends CustomPainter {
       _f(heat.$1);
       _f(heat.$2);
       _f(heat.$3);
-      _f(burn);
       _f(alpha.clamp(0, 1));
       _f(glow);
       _quad(size);
@@ -488,13 +486,13 @@ class StagePainter extends CustomPainter {
   void _prop(PropActor p) {
     if (p.alpha <= 0 || !a.has(p.sprite)) return;
     final hop = s.hop(p.pos), scale = p.scale * (1 + hop * .05), sheet = p.cols * p.rows > 1;
-    if (a.has('${p.sprite}_sh')) _shadow(p.sprite, p.pos, p.angle, scale, p.size, p.lift + hop * .4, p.alpha * (1 - p.burn), cols: p.cols, rows: p.rows, frame: p.frame);
+    if (a.has('${p.sprite}_sh')) _shadow(p.sprite, p.pos, p.angle, scale, p.size, p.lift + hop * .4, p.alpha, cols: p.cols, rows: p.rows, frame: p.frame);
     if (sheet) {
       // As bright as `_lit` would have it: a sheet takes the place of a sprite.
       final light = _add(_mul(_ambient(p.pos), 1.1 + p.lift * .25), _mul(_candleAt(p.pos).$2, .7));
       _plain(p.sprite, p.pos, p.angle, scale, p.size, cols: p.cols, rows: p.rows, frame: p.frame, alpha: p.alpha, light: light);
     } else {
-      _lit(p.sprite, p.pos, p.angle, scale, p.size, alpha: p.alpha, glow: p.glow, boost: 1.1 + p.lift * .25, burn: p.burn);
+      _lit(p.sprite, p.pos, p.angle, scale, p.size, sx: p.squash, alpha: p.alpha, glow: p.glow, boost: 1.1 + p.lift * .25);
     }
   }
 
@@ -621,7 +619,7 @@ class StagePainter extends CustomPainter {
   }
 
   void _candles() {
-    const size = Size(96, 160);
+    const size = candleSize;
     for (final side in s.candles) {
       for (final k in side) {
         final name = 'candle_${'abc'[k.variant]}', m = a.candle(name), rot = seatAngle(k.player);
@@ -634,9 +632,7 @@ class StagePainter extends CustomPainter {
     }
     for (final side in s.candles) {
       for (final k in side) {
-        final m = a.candle('candle_${'abc'[k.variant]}'), rot = seatAngle(k.player);
-        final local = Offset((m.wick.dx - m.base.dx) * size.width, (m.wick.dy - m.base.dy) * size.height);
-        final wick = k.base + (k.player == 0 ? local : -local);
+        final rot = seatAngle(k.player), wick = s.wickOf(k);
         final tall = 1 + .1 * s.vigil * _stature[k.player];
         if (k.power > .01) _flame(wick, rot, .86 * tall, k.index * .37 + k.player * .5 + .1, _burning(k) * (.93 + .12 * noise1(s.time * 5 + k.index * 9, 33)), wind: k.wind);
         if (k.smoke > 0) _wisp(wick, rot, 1 - k.smoke, k.index * .23 + k.player * .4);

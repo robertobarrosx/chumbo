@@ -317,7 +317,7 @@ abstract class Core extends ChangeNotifier {
   bool _hangs(int p) => match.mode != GameMode.house && match.wins[1 - p] == match.mode.winsNeeded - 1;
 
   /// A live shell at [target] would end the match right there.
-  bool decides(int target) => _hangs(target) && match.lives[target] <= (match.doubled ? 2 : 1) && !match.saints[target];
+  bool decides(int target) => _hangs(target) && match.lives[target] <= (match.doubled ? 2 : 1) && !match.vests[target];
 
   /// Whether [r] did.
   bool _ends(ShotResult r) => r.killed && _hangs(r.target);
@@ -1059,11 +1059,31 @@ abstract class Core extends ChangeNotifier {
   final nails = <double?>[null, null];
   static const nailSeconds = .6;
 
-  void nailDown(int p) => set(() => nails[p] = 0);
-  void nailUp(int p) => set(() => nails[p] = null);
+  /// Seconds for which each is still told that a touch is not enough, on the
+  /// nail and on LEAVE.
+  final nailShort = <double>[0, 0], leaveShort = <double>[0, 0];
+  static const shortSeconds = 1.8;
+
+  /// Whether what was said to [p] has just run out.
+  static bool _forgets(List<double> short, int p, double dt) {
+    if (short[p] <= 0) return false;
+    short[p] -= dt;
+    return short[p] <= 0;
+  }
+
+  void nailDown(int p) => set(() {
+    nails[p] = 0;
+    nailShort[p] = 0;
+  });
+
+  void nailUp(int p) => set(() {
+    if (nails[p] != null) nailShort[p] = shortSeconds;
+    nails[p] = null;
+  });
 
   void _nailing(double dt) {
     for (final p in [0, 1]) {
+      if (_forgets(nailShort, p, dt)) notifyListeners();
       final t = nails[p];
       if (t == null) continue;
       set(() => nails[p] = t + dt);
@@ -1102,6 +1122,9 @@ abstract class Core extends ChangeNotifier {
     marks?.fingers.fillRange(0, 2, 0);
     set(() {
       holds[0] = holds[1] = _armed = null;
+      nails.fillRange(0, 2, null);
+      nailShort.fillRange(0, 2, 0);
+      leaveShort.fillRange(0, 2, 0);
       pauseMarks
         ..fingers.fillRange(0, 2, 0)
         ..together = 0;
@@ -1121,13 +1144,20 @@ abstract class Core extends ChangeNotifier {
 
   void leaveDown(int p) {
     if (!paused && phase != Phase.over) return;
-    set(() => leaving[p] = 0);
+    set(() {
+      leaving[p] = 0;
+      leaveShort[p] = 0;
+    });
   }
 
-  void leaveUp(int p) => set(() => leaving[p] = null);
+  void leaveUp(int p) => set(() {
+    if (leaving[p] != null) leaveShort[p] = shortSeconds;
+    leaving[p] = null;
+  });
 
   void _getUp(double dt) {
     for (final p in [0, 1]) {
+      if (_forgets(leaveShort, p, dt)) notifyListeners();
       final t = leaving[p];
       if (t == null) continue;
       set(() => leaving[p] = t + dt);
@@ -1145,7 +1175,10 @@ abstract class Core extends ChangeNotifier {
     if (!paused) return;
     audio.play('cloth', rate: 1.15);
     if (_burning) audio.fuse(true);
-    set(() => paused = stage.paused = false);
+    set(() {
+      paused = stage.paused = false;
+      leaving.fillRange(0, 2, null);
+    });
     say(Fala.voltaDaPausa);
   }
 

@@ -26,7 +26,7 @@ class LoadInfo {
   /// Candles relit per person (`fartura`).
   final List<int> relit;
 
-  /// Candles, items, cuffs and saints have just changed owners (`vira`).
+  /// Candles, items, cuffs and vests have just changed owners (`vira`).
   final bool turned;
 
   /// A cut barrel whose shot never came was mended.
@@ -73,7 +73,7 @@ class ShotResult {
   /// People, or [Match.house] when it was the house's flames.
   final int shooter, target;
 
-  /// Candles lost by [target]. None when a [saint] held the shell.
+  /// Candles lost by [target]. None when a [vest] held the shell.
   final int damage;
 
   /// A live shell was worth two candles, whatever the reason.
@@ -96,8 +96,8 @@ class ShotResult {
   /// Blanks spat out before this shot (`wager`, payback).
   final int skipped;
 
-  /// The saint [target] had up, if any, is gone, and this is how.
-  final Saint? saint;
+  /// The vest [target] had up, if any, is gone, and this is how.
+  final Vest? vest;
 
   /// `troco`: the gun turned at once and gave [shooter] the next shell. What
   /// [turnPassed] and [cuffsBroke] tell happened after it.
@@ -117,7 +117,7 @@ class ShotResult {
     this.dealt = const [],
     this.draw = false,
     this.skipped = 0,
-    this.saint,
+    this.vest,
     this.back,
   });
 }
@@ -134,7 +134,7 @@ class ItemResult {
   /// Shell thrown out for all to see (pliers).
   final Shell? shell;
 
-  /// Candles relit (drink).
+  /// Candles relit (aspirin).
   final int delta;
   const ItemResult(this.item, {this.seen = const [], this.shell, this.delta = 0});
 }
@@ -229,9 +229,9 @@ class HouseResult {
   final List<bool> stepped;
   final List<Shell> shells;
 
-  /// Candles each person lost, and what became of their saints.
+  /// Candles each person lost, and what became of their vests.
   final List<int> damage;
-  final List<Saint?> saints;
+  final List<Vest?> vests;
 
   /// Flames put out by the shell sent back, and flames the house lit again
   /// because it was not exactly one person.
@@ -248,7 +248,7 @@ class HouseResult {
     required this.stepped,
     required this.shells,
     this.damage = const [0, 0],
-    this.saints = const [null, null],
+    this.vests = const [null, null],
     this.flames = 0,
     this.lit = 0,
     this.inTune = false,

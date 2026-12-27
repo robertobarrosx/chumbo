@@ -39,11 +39,21 @@ Offset hullRest(int n, Random r) {
   return s + Offset(r.nextDouble() * 18 - 9, r.nextDouble() * 14 - 7);
 }
 
+/// Of the whole picture of a candle.
+const candleSize = Size(96, 160);
+
 /// The capsule stands at the end of the candle rail of whoever holds it, and a
-/// saint at the other end, beside the candles it minds.
+/// vest at the other end, beside the candles it minds.
 Offset capsulePos(int side) => seat(side, const Offset(930, 2000));
-Offset saintPos(int side) => seat(side, const Offset(82, 1972));
-const saintSize = Size(150, 190);
+Offset vestPos(int side) => seat(side, const Offset(82, 1972));
+const vestSize = Size(150, 190);
+
+/// The stove lid on its chest: where, from the middle of the picture, and how
+/// big when it comes off. And what jumps out of a bottle.
+const vestLid = Offset(0, 14), lidSize = Size(80, 80), pillSize = Size(64, 64);
+
+/// The mouth of the bottle, from the middle of the item.
+const bottleMouth = Offset(34, 4);
 
 // Interface geometry, seat-local.
 const bigMark = Offset(500, 1745), midMark = Offset(500, 1345), handMark = Offset(92, 1466);

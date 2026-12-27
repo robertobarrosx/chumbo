@@ -368,10 +368,10 @@ class Choreography {
     s.run(.4, (v) => s.cower = c * (1 - v), tag: _hush);
   }
 
-  /// [keepCut]: the barrel stays sawn after this shot. [saint]: one of those got
+  /// [keepCut]: the barrel stays sawn after this shot. [vest]: one of those takes
   /// it in the place of the candles. [fate]: it may end the match, and [last]: it
   /// does.
-  Future<void> fireLive(int target, {required bool heavy, required int damage, required bool killed, bool keepCut = false, bool breath = true, bool saint = false, bool fate = false, bool last = false}) async {
+  Future<void> fireLive(int target, {required bool heavy, required int damage, required bool killed, bool keepCut = false, bool breath = true, bool vest = false, bool fate = false, bool last = false}) async {
     if (breath) await _breath(fate);
     s.stop(_hush);
     if (last) return fireLast(target, damage: damage);
@@ -389,19 +389,20 @@ class Choreography {
       ..zoom = 1.13
       ..zoomTo = 1;
     s.fire(angle: aim, heavy: heavy);
-    s.impact(target, heavy: heavy, blood: !saint);
-    if (!saint) s.blood[target] = 1;
+    s.impact(target, heavy: heavy, blood: !vest);
+    if (vest) _vestStruck(target);
+    if (!vest) s.blood[target] = 1;
     s.dark[target] = .55;
     s.sway = 1;
     s.timeScale = .16;
     // The world hangs for a moment, then catches up.
     s.run(.075, (_) {}).then((_) => s.run(.5, (v) => s.timeScale = _lerp(.16, 1, v)));
-    if (!saint) s.run(killed ? 4.2 : 2.6, (v) => s.blood[target] = 1 - v, curve: Curves.easeInCubic);
+    if (!vest) s.run(killed ? 4.2 : 2.6, (v) => s.blood[target] = 1 - v, curve: Curves.easeInCubic);
     if (!killed) s.run(2.4, (v) => s.dark[target] = .55 * (1 - v), delay: .7, tag: 'shade');
     s.run(3, (v) => s.sway = 1 - v);
     s.panTo = Offset.zero;
     await s.wait(.30);
-    await (saint ? saintBurns(target) : loseCandles(target, damage));
+    await (vest ? vestHolds(target) : loseCandles(target, damage));
     if (killed) return;
     s.fill = _fill;
     lampOn(t: 1);
@@ -412,7 +413,7 @@ class Choreography {
   }
 
   /// [snap]: the short version, for many triggers in a row.
-  Future<void> fireBlank(int target, {bool keepCut = false, bool snap = false, double pitch = 1, bool saint = false, bool fate = false}) async {
+  Future<void> fireBlank(int target, {bool keepCut = false, bool snap = false, double pitch = 1, bool vest = false, bool fate = false}) async {
     await _breath(fate);
     audio.play('click_empty', vol: 1.1, jitter: .02, rate: pitch);
     hap.dryClick();
@@ -427,7 +428,8 @@ class Choreography {
     s.run(.4, (v) => s.focus = f * (1 - v));
     audio.hush(false);
     _breathe();
-    if (saint) s.wait(.12).then((_) => saintFalls(target));
+    // Not in the dark: the corner it stands in gets its light back first.
+    if (vest) s.wait(.3).then((_) => vestFalls(target));
     await s.wait(snap ? .3 : .55);
     if (s.gun.sawed && !keepCut) mend();
   }
@@ -551,8 +553,8 @@ class Choreography {
   /// jumps, and the flames of [felt], who is deciding, cower.
   void rap(Offset at, int felt) {
     audio.play('knock', vol: 1.15, pan: _pan(at), jitter: .06);
-    // A glass on the table has something to say as well.
-    if (s.items.any((side) => side.any((it) => it?.item == Item.drink))) audio.play('lure', vol: .22, rate: 1.25);
+    // A bottle of tablets has something to say as well.
+    if (s.items.any((side) => side.any((it) => it?.item == Item.aspirin))) audio.play('pill_rattle', vol: .5);
     hap.clunk();
     s.trauma = max(s.trauma, .36);
     s.knock(at, 1);
@@ -573,7 +575,7 @@ class Choreography {
       for (final side in s.slips) ...side,
       for (final side in s.files) ...side,
       ...s.shells,
-      ...s.saints.nonNulls,
+      ...s.vests.nonNulls,
     ];
     for (final (i, a) in gone.indexed) {
       _move(a, .34, to: a.pos + Offset(a.pos.dx < 500 ? -520 : 520, 0), alpha: 0, curve: Curves.easeInCubic, delay: i * .014);

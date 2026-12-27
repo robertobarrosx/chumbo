@@ -460,7 +460,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       ledger: _ledger,
       tapToPay: _options.tapToArm,
       picture: (g) => switch (g) {
-        Gift.saint => a.image('item_saint'),
+        Gift.vest => a.image('item_vest'),
         Gift.watch => a.image('item_watch'),
         _ => null,
       },

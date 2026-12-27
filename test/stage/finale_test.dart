@@ -53,7 +53,7 @@ void main() {
   test('a candle lit again brings the lamp back', () async {
     final s = Sim(GameMode.classic, 3)..hands = false, d = s.d;
     await s.brink(1, 3);
-    s.deal(0, 0, Item.drink);
+    s.deal(0, 0, Item.aspirin);
     await s.until(() => d.open && d.phase == Phase.turn);
     expect((s.stage.vigil, s.stage.lampBase), (1, .05));
     d

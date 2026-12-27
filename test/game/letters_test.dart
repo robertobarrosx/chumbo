@@ -72,17 +72,17 @@ void main() {
     test('carta que ninguém terminou de ler continua lacrada, e nada se perde ao salvar', () {
       final l = Ledger()..record(won(0), const ['', '']);
       final again = reopened(l);
-      expect((again.due, again.opened), (Gift.saint, 0));
+      expect((again.due, again.opened), (Gift.vest, 0));
       again.openLetter();
       final later = reopened(again);
-      expect([later.due, later.opened, later.matchesToNext, later.gifts], [null, 1, 1, {Gift.saint}]);
+      expect([later.due, later.opened, later.matchesToNext, later.gifts], [null, 1, 1, {Gift.vest}]);
     });
 
     test('abrir a gaveta libera tudo, e as cartas continuam no seu tempo', () {
       final l = Ledger()..[Option.openDrawer] = true;
       expect([l.gifts, l.opened, l.due], [{...Gift.values}, 0, null]);
       l.record(won(0), const ['', '']);
-      expect(l.due, Gift.saint);
+      expect(l.due, Gift.vest);
       l[Option.openDrawer] = false;
       expect(l.gifts, isEmpty);
     });
@@ -258,7 +258,7 @@ void main() {
           },
       };
       expect(now, {
-        Gift.saint: {...turns, GameMode.house},
+        Gift.vest: {...turns, GameMode.house},
         Gift.tab: {...GameMode.values},
         Gift.watch: turns,
         Gift.laws: turns,
@@ -270,7 +270,7 @@ void main() {
 
     test('item novo vai para as duas bandejas na primeira carga, e só nela', () {
       for (final mode in turns) {
-        for (final (gift, item) in [(Gift.saint, Item.saint), (Gift.watch, Item.watch)]) {
+        for (final (gift, item) in [(Gift.vest, Item.vest), (Gift.watch, Item.watch)]) {
           final m = Match(mode, rng: Random(2))
             ..receive(gift)
             ..startRound(first: 0);
@@ -314,9 +314,9 @@ void main() {
     });
 
     test('a partida não mexe no conjunto que recebeu', () {
-      final given = {Gift.saint};
+      final given = {Gift.vest};
       Match(GameMode.classic, gifts: given).receive(Gift.watch);
-      expect(given, {Gift.saint});
+      expect(given, {Gift.vest});
     });
   });
 }

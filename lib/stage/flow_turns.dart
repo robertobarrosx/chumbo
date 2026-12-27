@@ -231,7 +231,7 @@ mixin Turns on Core, Duo {
     final alone = !last && match.chamber.length == 1 && match.law != Law.apagao && (line?.fala.peso ?? 0) < 3;
     if (back == null && (!match.finale || _vigil)) speak(alone ? voice.dizer(Fala.ultimoCartucho) : line, hold: 1.9);
     if (r.shell == Shell.live) {
-      hint(Dica.cheio);
+      if (r.damage > 0) hint(Dica.cheio);
     } else if (!forced) {
       target == shooter ? hint(Dica.vazioEmSi) : hint(Dica.vazioNoRival, null, target);
     }
@@ -310,8 +310,8 @@ mixin Turns on Core, Duo {
       case Item.magnifier:
         await show.useMagnifier(it, side);
         hint(Dica.espiada, me);
-      case Item.drink:
-        await show.useDrink(it, side);
+      case Item.aspirin:
+        await show.useAspirin(it, side);
       case Item.pliers:
         await show.usePliers(it, r.shell!);
       case Item.saw:
@@ -329,9 +329,9 @@ mixin Turns on Core, Duo {
         await _playRope(it);
       case Item.blindfold:
         await _playBlind(it, r);
-      case Item.saint:
-        await show.useSaint(it, side);
-        hint(Dica.santinho);
+      case Item.vest:
+        await show.useVest(it, side);
+        hint(Dica.colete);
       case Item.watch:
         await _playWatch(it);
     }

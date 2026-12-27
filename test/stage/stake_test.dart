@@ -15,7 +15,7 @@ void main() {
   StakeView view({bool again = false}) => StakeView([coffee, bread, Rotulo.fiadoNada], again: again);
 
   Future<Sim> sit({bool again = false}) async {
-    final s = Sim(GameMode.quick, 3, gifts: {Gift.saint, Gift.tab})..hands = false;
+    final s = Sim(GameMode.quick, 3, gifts: {Gift.vest, Gift.tab})..hands = false;
     s.d.play(stakes: view(again: again));
     await s.until(() => s.d.staking != null, within: 5);
     return s;
@@ -83,7 +83,7 @@ void main() {
 
   test('the bots agree on something, right after the letter that brings it', () async {
     for (var seed = 0; seed < 6; seed++) {
-      final s = Sim(GameMode.quick, seed, gifts: {Gift.saint}), read = <Gift>[];
+      final s = Sim(GameMode.quick, seed, gifts: {Gift.vest}), read = <Gift>[];
       s.d.onLetter = read.add;
       s.d.play(sealed: Gift.tab, guise: GameMode.quick, stakes: view());
       await s.until(() => s.d.staking != null, within: 60);

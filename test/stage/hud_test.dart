@@ -16,7 +16,9 @@ import 'package:chumbo/stage/sticks_duel.dart';
 import 'package:chumbo/stage/stage.dart';
 import 'package:chumbo/ui/hud/bluff.dart';
 import 'package:chumbo/ui/hud/caption.dart';
+import 'package:chumbo/ui/hold.dart';
 import 'package:chumbo/ui/hud/moon_pads.dart';
+import 'package:chumbo/ui/hud/pause.dart';
 import 'package:chumbo/ui/hud/question_card.dart';
 import 'package:chumbo/ui/hud/rule_strip.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
@@ -342,6 +344,47 @@ void main() {
     d.set(() => s.m.law = Law.garrafa);
     await tester.pump();
     expect(order(), isIn([Rotulo.fazGirar, Rotulo.fazSoGirar]));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a touch on the nail, or on leaving the table, is told that it takes more', (tester) async {
+    final s = await table(tester, GameMode.classic), d = s.d..play(first: 0);
+    await s.until(() => d.phase == Phase.turn && d.open);
+    await s.run(6);
+    int shown() => tester.widgetList<PauseNail>(find.byType(PauseNail)).where((w) => w.short).length;
+    for (final p in [0, 1]) {
+      d.nailDown(p);
+      await s.run(.1);
+      d.nailUp(p);
+      await tester.pump();
+      expect(d.paused, isFalse);
+      expect(orders(tester, d)[p], Rotulo.fazPausar);
+      expect(orders(tester, d)[1 - p], isNot(Rotulo.fazPausar));
+      expect(shown(), 1);
+      await s.run(Core.shortSeconds + .2);
+      await tester.pump();
+      expect(orders(tester, d)[p], isNot(Rotulo.fazPausar));
+      expect(shown(), 0);
+    }
+    d.nailDown(0);
+    await s.run(Core.nailSeconds + .1);
+    expect(d.paused, isTrue);
+    // The finger that opened it leaves: that was no touch.
+    d.nailUp(0);
+    expect(d.nailShort, [0, 0]);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    List<String> pads() => [for (final w in tester.widgetList<HoldPad>(find.byType(HoldPad))) w.label];
+    final leave = Rotulo.levantar.toUpperCase(), more = Rotulo.fazSegurar.toUpperCase();
+    expect(pads(), [leave, leave]);
+    d.leaveDown(0);
+    await s.run(.1);
+    d.leaveUp(0);
+    await tester.pump();
+    expect(pads(), unorderedEquals([leave, more]));
+    await s.run(Core.shortSeconds + .2);
+    await tester.pump();
+    expect(pads(), [leave, leave]);
     await tester.pump(const Duration(seconds: 1));
   });
 

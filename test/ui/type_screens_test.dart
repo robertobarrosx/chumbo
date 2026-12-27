@@ -53,7 +53,7 @@ void main() {
       }
       // The maker's name on the pencil is an ornament; the pads and the card in
       // the figures are smaller than the real ones, but never too small.
-      final figures = [Rotulo.emRivalDetalhe, Rotulo.emVoceDetalhe, Item.drink.texto.efeito];
+      final figures = [Rotulo.emRivalDetalhe, Rotulo.emVoceDetalhe, Item.aspirin.texto.efeito];
       bool fine(String s) => s.endsWith(Rotulo.jogo) || figures.any(s.endsWith) && double.parse(s.split(' ').first) >= least - .4 || s.contains('scaled');
       expect(type.under(onTable).where((s) => !fine(s)), isEmpty);
     });

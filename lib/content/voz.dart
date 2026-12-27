@@ -190,14 +190,14 @@ class VozDaMesa {
     if (m.roundOver || m.finale) return null;
     if (volta != null) {
       final fala = switch (volta.shell) {
-        _ when volta.saint != null => null,
+        _ when volta.vest != null => null,
         _ when marco != null => marco.$1,
         Shell.live => volta.damage > 1 ? Fala.serradoAcertou : Fala.devolveuCheio,
         Shell.blank => Fala.devolveuVazio,
       };
-      return fala == null ? _santinho(volta) : dizer(fala, vez: r.shooter, alvo: marco?.$2 ?? r.shooter);
+      return fala == null ? _colete(volta) : dizer(fala, vez: r.shooter, alvo: marco?.$2 ?? r.shooter);
     }
-    if (r.saint != null) return _santinho(r);
+    if (r.vest != null) return _colete(r);
     final porPouco = _porPouco(m, r);
     final garrafa = m.law == Law.garrafa, casaSerrou = m.late || m.law == Law.dobro;
     return dizer(
@@ -220,9 +220,9 @@ class VozDaMesa {
     );
   }
 
-  /// O santinho de quem levou o tiro queimou com um cheio ou caiu com um vazio.
-  Dito _santinho(ShotResult r) =>
-      dizer(r.saint == Saint.held ? Fala.santinhoQueimou : Fala.santinhoAToa, vez: r.shooter, alvo: r.target);
+  /// O colete de quem levou o tiro segurou um cheio ou se desmontou com um vazio.
+  Dito _colete(ShotResult r) =>
+      dizer(r.vest == Vest.held ? Fala.coleteSegurou : Fala.coleteAToa, vez: r.shooter, alvo: r.target);
 
   /// Lei Silêncio: de vez em quando, com a mesa calada, uma pergunta para os dois.
   Dito conversa() => dizer(Fala.puxaConversa);
@@ -236,10 +236,10 @@ class VozDaMesa {
   /// um piscar de olhos: null, e quem fala é o resultado.
   Dito? item(Match m, ItemResult r, {bool sorte = false}) {
     final fala = switch (r.item) {
-      Item.saint => Fala.santinhoDePe,
+      Item.vest => Fala.coleteVestido,
       _ when _casa => Fala.casaItem,
       Item.magnifier => Fala.lupa,
-      Item.drink => Fala.bebida,
+      Item.aspirin => Fala.aspirina,
       Item.pliers => r.shell == Shell.live ? Fala.alicateCheio : Fala.alicateVazio,
       Item.saw => Fala.serra,
       Item.cuffs => Fala.algema,
@@ -271,7 +271,7 @@ class VozDaMesa {
 
   /// Logo depois de `take`.
   Dito? levou(Match m, Taken t) =>
-      dizer(Fala.palitinhoLevou, vez: m.turn, vars: {'item': t.item.texto.nome.toLowerCase()});
+      dizer(Fala.palitinhoLevou, vez: m.turn, vars: {'item': t.item.texto.dito});
 
   /// Só depois do disparo, com o que `settleRope` devolveu: entre a arma travar
   /// e o tiro, a Mesa também prende o ar.
@@ -286,7 +286,7 @@ class VozDaMesa {
     if (feriu) _credor = alvo;
     final marco = _marco(m, [if (feriu) alvo]);
     if (m.roundOver || m.finale) return null;
-    if (r.saint != null) return _santinho(r);
+    if (r.vest != null) return _colete(r);
     final porPouco = _porPouco(m, r);
     return dizer(
       switch (cheio) {
@@ -342,8 +342,8 @@ class VozDaMesa {
       _prometeu = true;
       return dizer(Fala.finale, vars: {if (volta) 'caso': 'volta'});
     }
-    // No meio da rodada, só duas coisas acendem vela: a cachaça e a lei A casa paga.
-    final acendeu = m.log.lastWhere((e) => e.deed == Deed.load || e.deed == Deed.item && e.item == Item.drink);
+    // No meio da rodada, só duas coisas acendem vela: a aspirina e a lei A casa paga.
+    final acendeu = m.log.lastWhere((e) => e.deed == Deed.load || e.deed == Deed.item && e.item == Item.aspirin);
     return dizer(Fala.finaleAdiado, vez: acendeu.who, vars: {if (acendeu.deed == Deed.load) 'caso': 'lei'});
   }
 
@@ -423,7 +423,7 @@ class VozDaMesa {
     final marco = _marco(m, [if (r.target == eu && r.damage > 0) eu]);
     if (m.roundOver) return null;
     if (r.target != eu) return cheio ? _apagou(m, r.damage, vez: eu) : dizer(Fala.casaVazio, vez: eu);
-    if (r.saint != null) return _santinho(r);
+    if (r.vest != null) return _colete(r);
     return dizer(marco?.$1 ?? (cheio ? Fala.casaAgradece : Fala.casaSorte), vez: eu, alvo: eu);
   }
 
@@ -455,8 +455,8 @@ class VozDaMesa {
     if (r.flames > 0) {
       if (_escureceu(m) case final d?) return d;
     }
-    for (final (fim, fala) in const [(Saint.held, Fala.santinhoQueimou), (Saint.fell, Fala.santinhoAToa)]) {
-      final p = r.saints.indexOf(fim);
+    for (final (fim, fala) in const [(Vest.held, Fala.coleteSegurou), (Vest.fell, Fala.coleteAToa)]) {
+      final p = r.vests.indexOf(fim);
       if (p >= 0) return dizer(fala, alvo: p);
     }
     if (marco case (final fala, final p)?) return dizer(fala, alvo: p);

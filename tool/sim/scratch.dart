@@ -35,7 +35,7 @@ final class Scratch extends Match {
       lives[p] = o.lives[p];
       cuffed[p] = o.cuffed[p];
       immune[p] = o.immune[p];
-      saints[p] = o.saints[p];
+      vests[p] = o.vests[p];
       accused[p] = o.accused[p];
       final to = items[p], from = o.items[p];
       for (var i = 0; i < Match.slots; i++) {

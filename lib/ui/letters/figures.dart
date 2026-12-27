@@ -22,8 +22,8 @@ void paintGift(Canvas c, Rect r, Gift gift) {
   c.translate(r.center.dx, r.center.dy);
   c.scale(k);
   switch (gift) {
-    case Gift.saint:
-      _saint(c);
+    case Gift.vest:
+      _vest(c);
     case Gift.tab:
       _tab(c);
     case Gift.watch:
@@ -119,56 +119,55 @@ void _pencil(Canvas c, double long) {
   c.drawRect(Rect.fromLTRB(-10.5, ring.bottom, 10.5, y0 + long), across(const [Color(0xFF8E4A45), Color(0xFFBF6F68), Color(0xFFD98C84), Color(0xFFCB7A72), Color(0xFFA85C55), Color(0xFF7A3B37)]));
 }
 
-/// A holy card, for as long as the real one is not there.
-void _saint(Canvas c) {
+/// A leather vest with iron on its chest, for as long as the real one is not there.
+void _vest(Canvas c) {
   c.save();
   c.rotate(-.07);
-  const r = Rect.fromLTRB(-62, -94, 62, 94);
-  paintPaper(c, r, seed: 71, age: .5, thickness: 3, foldsX: const [.5], foldsY: const [.5]);
-  final arch = Path()
-    ..moveTo(-46, 76)
-    ..lineTo(-46, -28)
-    ..arcToPoint(const Offset(46, -28), radius: const Radius.circular(46))
-    ..lineTo(46, 76)
+  const r = Rect.fromLTRB(-78, -94, 78, 94);
+  final body = Path()
+    ..moveTo(-52, -88)
+    ..lineTo(-26, -92)
+    ..lineTo(0, -44)
+    ..lineTo(26, -92)
+    ..lineTo(52, -88)
+    ..quadraticBezierTo(44, -40, 70, -14)
+    ..lineTo(66, 74)
+    ..lineTo(30, 92)
+    ..lineTo(0, 72)
+    ..lineTo(-30, 92)
+    ..lineTo(-66, 74)
+    ..lineTo(-70, -14)
+    ..quadraticBezierTo(-44, -40, -52, -88)
     ..close();
-  work(c, r, (cv, p) => cv.drawPath(arch, p), Craft.letterpress, color: const Color(0xFF274A66), size: 60);
-  final rays = Path();
-  for (var i = 0; i < 18; i++) {
-    final a = i * math.pi / 9, d = Offset(math.cos(a), math.sin(a)), e = Offset(-d.dy, d.dx);
-    rays.addPolygon([const Offset(0, -24) + d * 25 + e * 2.2, const Offset(0, -24) + d * (i.isEven ? 42 : 34), const Offset(0, -24) + d * 25 - e * 2.2], true);
-  }
+  paintShadow(c, body, lift: 8);
+  c.drawPath(body, Paint()..color = const Color(0xFF8A4E24));
   c.save();
-  c.clipPath(arch);
-  gild(c, r, (cv, p) => cv.drawPath(rays..addOval(Rect.fromCircle(center: const Offset(0, -24), radius: 22)), p), size: 24);
-  final robe = Path()
-    ..moveTo(-34, 78)
-    ..quadraticBezierTo(-32, 16, -14, 0)
-    ..quadraticBezierTo(-19, -40, 0, -42)
-    ..quadraticBezierTo(19, -40, 14, 0)
-    ..quadraticBezierTo(32, 16, 34, 78)
-    ..close();
-  work(c, r, (cv, p) => cv.drawPath(robe, p), Craft.letterpress, color: const Color(0xFF5E2A1C), size: 50);
-  // The folds, the cord and two hands put together. No face: he never was.
-  final folds = Path();
-  void fold(double x0, double y0, double x1, double y1, double w) => folds.addPolygon([Offset(x0, y0), Offset(x1 + w, y1), Offset(x1 - w, y1)], true);
-  fold(-15, 2, -25, 76, 2.6);
-  fold(-8, 30, -11, 76, 2.2);
-  fold(9, 30, 10, 76, 2.2);
-  fold(15, 2, 25, 76, 2.6);
-  folds.addOval(Rect.fromCenter(center: const Offset(0, -20), width: 27, height: 35));
-  work(c, r, (cv, p) => cv.drawPath(folds, p), Craft.letterpress, color: const Color(0xFF2B100A), size: 40);
-  work(c, r, (cv, p) => cv.drawOval(Rect.fromCenter(center: const Offset(0, -18), width: 19, height: 27), p), Craft.letterpress, color: const Color(0xFFD9A77B), size: 30);
-  final hands = Path()
-    ..moveTo(0, 2)
-    ..quadraticBezierTo(8, 12, 7, 27)
-    ..lineTo(-7, 27)
-    ..quadraticBezierTo(-8, 12, 0, 2)
-    ..close();
-  work(c, r, (cv, p) => cv.drawPath(hands, p), Craft.letterpress, color: const Color(0xFFD9A77B), size: 30);
-  c.drawLine(const Offset(0, 5), const Offset(0, 26), Paint()..strokeWidth = 1.3..color = const Color(0xCC4A2413));
-  final cord = Path()..addPolygon(const [Offset(-20, 33), Offset(20, 33), Offset(20, 37.5), Offset(-20, 37.5)], true)..addPolygon(const [Offset(-3, 36), Offset(1.4, 36), Offset(-2, 62), Offset(-6, 62)], true);
-  work(c, r, (cv, p) => cv.drawPath(cord, p), Craft.letterpress, color: const Color(0xFFD8B26A), size: 30);
+  c.clipPath(body);
+  // Lapels, and the lining between the two fronts.
+  for (final x in const [-1.0, 1.0]) {
+    c.drawPath(Path()..addPolygon([Offset(26 * x, -92), Offset(46 * x, -52), Offset(30 * x, -46), Offset(0, 6), const Offset(0, -44)], true), Paint()..color = const Color(0xFF5E3014));
+  }
+  c.drawRect(const Rect.fromLTRB(-3, -44, 3, 94), Paint()..color = const Color(0xFF3A1512));
+  c.drawRect(r, grit(Grit.grain, BlendMode.overlay, .8, sx: .5));
+  // Two belts that hold the iron.
+  for (final y in const [-2.0, 40.0]) {
+    c.drawRect(Rect.fromLTRB(-78, y, 78, y + 13), Paint()..color = const Color(0xFF3B1E0E));
+  }
   c.restore();
+  const plate = Offset(0, 25);
+  c.drawCircle(plate, 41, Paint()..shader = ui.Gradient.radial(plate + const Offset(-14, -18), 72, const [Color(0xFF9C9891), Color(0xFF55524E), Color(0xFF23211F)], const [0, .5, 1]));
+  for (final q in const [38.0, 27.0, 16.0]) {
+    c.drawCircle(plate, q, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = const Color(0x8A141210));
+  }
+  for (final at in const [Offset(-54, 4.5), Offset(54, 4.5), Offset(-54, 46.5), Offset(54, 46.5)]) {
+    c.drawRect(Rect.fromCenter(center: at, width: 13, height: 18), Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.4
+      ..color = const Color(0xFFC99A45));
+  }
   c.restore();
 }
 

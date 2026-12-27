@@ -91,8 +91,8 @@ void main() {
     await loadHero(tester);
     await loadCapsule(tester);
     await loadLetters(tester);
-    final saint = await picture(tester, 'item_saint'), watch = await picture(tester, 'item_watch');
-    ui.Image? sprite(Gift g) => switch (g) { Gift.saint => saint, Gift.watch => watch, _ => null };
+    final vest = await picture(tester, 'item_vest'), watch = await picture(tester, 'item_watch');
+    ui.Image? sprite(Gift g) => switch (g) { Gift.vest => vest, Gift.watch => watch, _ => null };
     Future<void> shot(String name, Ledger l, {bool open = true, Gift? read, int more = 0}) async {
       await show(tester, Hero3(reading: true, child: Shelf(key: ValueKey(name), l, picture: sprite)));
       await settle(tester, 1800);
@@ -116,7 +116,7 @@ void main() {
     await shot('v7_drawer_5', drawer(5, after: 5));
     await shot('v7_drawer_6', drawer(6, after: 2));
     await shot('v7_drawer_7', drawer(7), more: 4200);
-    await shot('v7_drawer_read', drawer(3), read: Gift.saint);
+    await shot('v7_drawer_read', drawer(3), read: Gift.vest);
     tester.view.physicalSize = short;
     await shot('v7_drawer_5_short', drawer(5, after: 5));
     await shot('v7_drawer_6_short', drawer(6, after: 2));

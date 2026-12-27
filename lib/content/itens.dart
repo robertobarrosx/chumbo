@@ -1,9 +1,13 @@
 import '../game/rules.dart';
 
 class TextoItem {
-  const TextoItem(this.nome, this.efeito, this.sabor, {String? naSorte}) : efeitoNaSorte = naSorte ?? efeito;
+  const TextoItem(this.nome, this.efeito, this.sabor, {String? naSorte, this._dito}) : efeitoNaSorte = naSorte ?? efeito;
 
   final String nome;
+
+  /// Como a Mesa chama o item no meio de uma frase.
+  String get dito => _dito ?? nome.toLowerCase();
+  final String? _dito;
 
   /// O que faz, sem poesia. Tem de bater com `Match.use`.
   final String efeito;
@@ -27,10 +31,10 @@ const textosItem = <Item, TextoItem>{
     'Mostra só a você o cartucho que está no cano.',
     'De perto, todo mundo é culpado.',
   ),
-  Item.drink: TextoItem(
-    'Cachaça',
+  Item.aspirin: TextoItem(
+    'Aspirina',
     'Reacende uma das suas velas.',
-    'O primeiro gole é do santo. O segundo também.',
+    'Para dor de cabeça, de cotovelo e de chumbo.',
   ),
   Item.pliers: TextoItem(
     'Alicate',
@@ -69,10 +73,11 @@ const textosItem = <Item, TextoItem>{
     'Era pano de prato. Já viu de tudo.',
     naSorte: 'O outro lado não olha. Você vê os próximos $blindfoldShells cartuchos.',
   ),
-  Item.saint: TextoItem(
-    'Santinho',
+  Item.vest: TextoItem(
+    'Colete caseiro',
     'O próximo tiro em você não apaga vela. Vazio também gasta.',
-    'São Nunca atende. Uma vez.',
+    'Couro bom e uma tampa de fogão no peito.',
+    dito: 'colete',
   ),
   Item.watch: TextoItem(
     'Relógio',
@@ -102,5 +107,5 @@ const vozDoMotivo = <String, String>{
 /// Os mesmos motivos, lidos do outro lado da mesa.
 const motivoDeOutro = <String, String>{
   'Suas velas já estão acesas': 'As velas de {nome} já estão acesas',
-  'Você já tem um santinho em pé': '{nome} já tem um santinho em pé',
+  'Você já está de colete': '{nome} já está de colete',
 };

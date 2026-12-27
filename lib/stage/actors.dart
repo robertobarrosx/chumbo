@@ -42,17 +42,17 @@ class ItemActor extends Actor {
   ItemActor(this.item, super.pos, {super.angle, super.scale, super.alpha, super.lift});
 }
 
-/// Anything else that lies on the table for a while: a letter, a saint by the
+/// Anything else that lies on the table for a while: a letter, a vest by the
 /// candles, a cup of the house.
 class PropActor extends Actor {
-  final String sprite;
+  String sprite;
 
   /// Of the whole picture, in table px.
   final Size size;
   double glow = 0;
 
-  /// How much of the paper is gone, from its near edge up.
-  double burn = 0;
+  /// How wide it looks along its own x: a disc that leans is seen flatter.
+  double squash = 1;
 
   /// When the picture is a sheet of [cols] by [rows]: which one, from 0.
   final int cols, rows;

@@ -252,13 +252,13 @@ mixin House on Core, Duo, Turns {
 
   /// [p] takes the shell that was meant for them.
   Future<void> _takes(int p, HouseResult r, {bool over = false}) async {
-    final side = sideOf(p), saint = r.saints[p] != null;
+    final side = sideOf(p), vest = r.vests[p] != null;
     await show.houseLoads(side, spent: _last);
     await show.houseSeeks(side);
     _last = r.shells[p];
     await (_last == Shell.live
-        ? show.fireLive(side, heavy: false, damage: r.damage[p], killed: over, saint: saint)
-        : show.fireBlank(side, saint: saint));
+        ? show.fireLive(side, heavy: false, damage: r.damage[p], killed: over, vest: vest)
+        : show.fireBlank(side, vest: vest));
   }
 
   // ------------------------------------------------------------- hands and eyes

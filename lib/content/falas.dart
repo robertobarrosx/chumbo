@@ -187,8 +187,8 @@ enum Fala {
   finale(Olhar.ambos, 3),
 
   /// Uma vela reacendeu, e a lâmpada voltou. A promessa era para o escuro, então a Mesa
-  /// volta a falar, como quem foi interrompida. `{vez}` é quem bebeu; `{'caso': 'lei'}`
-  /// quando ninguém bebeu, e foi a própria casa que pagou.
+  /// volta a falar, como quem foi interrompida. `{vez}` é quem tomou a
+  /// aspirina; `{'caso': 'lei'}` quando ninguém tomou nada, e foi a própria casa que pagou.
   finaleAdiado(Olhar.ambos, 3),
 
   /// As primeiras palavras depois daquele silêncio, ainda no escuro, com luz de um lado
@@ -213,7 +213,7 @@ enum Fala {
 
   /// `{vez}` viu o cartucho do cano. A Mesa provoca quem não viu.
   lupa(Olhar.rival, 2),
-  bebida(Olhar.ambos, 2),
+  aspirina(Olhar.ambos, 2),
 
   /// O alicate tirou um cheio.
   alicateCheio(Olhar.ambos, 2),
@@ -221,14 +221,14 @@ enum Fala {
   /// O alicate tirou um vazio.
   alicateVazio(Olhar.ambos, 2),
 
-  /// `{vez}` pôs um santinho em pé diante das próprias velas.
-  santinhoDePe(Olhar.ambos, 2),
+  /// `{vez}` vestiu um colete, que fica à vista ao lado das próprias velas.
+  coleteVestido(Olhar.ambos, 2),
 
-  /// Um cheio em `{alvo}`, e quem queimou foi o santinho: nenhuma vela se apagou.
-  santinhoQueimou(Olhar.ambos, 3),
+  /// Um cheio em `{alvo}`, e quem levou foi o colete: nenhuma vela se apagou.
+  coleteSegurou(Olhar.ambos, 3),
 
-  /// Um vazio em `{alvo}` derrubou o santinho.
-  santinhoAToa(Olhar.ambos, 3),
+  /// Um vazio em `{alvo}` desmontou o colete.
+  coleteAToa(Olhar.ambos, 3),
 
   // ----------------------------------------------- itens de duas pessoas
   // `{vez}` é quem usou o item. A cena já é longa: aqui a Mesa fala em segundo e

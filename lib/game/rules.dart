@@ -57,8 +57,8 @@ abstract class _Board {
   /// Player just missed a turn, and cannot be cuffed until they play.
   final immune = [false, false];
 
-  /// Player has a saint up, which takes the next shot at them.
-  final saints = [false, false];
+  /// Player has a vest up, which takes the next shot at them.
+  final vests = [false, false];
 
   /// `house`: blue flames still lit.
   int flames = 0;
@@ -185,14 +185,14 @@ abstract class _Board {
     return lost;
   }
 
-  /// Sends the current shell through the barrel at [target], whose saint, if one
+  /// Sends the current shell through the barrel at [target], whose vest, if one
   /// is up, takes it. Returns what it was and what it cost.
-  ({Shell shell, int damage, Saint? saint}) _discharge(int target, FinalBlow how) {
+  ({Shell shell, int damage, Vest? vest}) _discharge(int target, FinalBlow how) {
     final strong = doubled, shell = _eject(), live = shell == Shell.live;
-    final saint = !saints[target] ? null : (live ? Saint.held : Saint.fell);
-    sawed = saints[target] = false;
+    final vest = !vests[target] ? null : (live ? Vest.held : Vest.fell);
+    sawed = vests[target] = false;
     spun = null;
-    return (shell: shell, damage: live && saint == null ? _hurt(target, strong ? 2 : 1, how) : 0, saint: saint);
+    return (shell: shell, damage: live && vest == null ? _hurt(target, strong ? 2 : 1, how) : 0, vest: vest);
   }
 
   void _note(
@@ -208,7 +208,7 @@ abstract class _Board {
     bool lied = false,
     bool stuck = false,
     List<int>? fingers,
-    Saint? saint,
+    Vest? vest,
   }) {
     if (!record) return;
     log.add(
@@ -228,14 +228,14 @@ abstract class _Board {
         lied: lied,
         stuck: stuck,
         fingers: fingers,
-        saint: saint,
+        vest: vest,
       ),
     );
   }
 
   /// Chance that the current shell ends the round for [p], as far as they know.
   double _risk(int p) {
-    if (!record || saints[p] || lives[p] > (doubled ? 2 : 1)) return 0;
+    if (!record || vests[p] || lives[p] > (doubled ? 2 : 1)) return 0;
     return _seen[p] & 1 == 0 ? odds : (chamber.first == Shell.live ? 1 : 0);
   }
 }
@@ -284,8 +284,8 @@ class Match extends _Board with _Bluff, _Wager, _House {
     assert(round == 0 && loads == 0);
     gifts.add(gift);
     switch (gift) {
-      case Gift.saint || Gift.watch:
-        final item = gift == Gift.saint ? Item.saint : Item.watch;
+      case Gift.vest || Gift.watch:
+        final item = gift == Gift.vest ? Item.vest : Item.watch;
         if (!_dealable(item)) return false;
         _newItem = item;
         return true;
@@ -308,7 +308,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
     for (var p = 0; p < 2; p++) {
       lives[p] = maxLives;
       items[p].fillRange(0, slots, null);
-      cuffed[p] = immune[p] = saints[p] = accused[p] = false;
+      cuffed[p] = immune[p] = vests[p] = accused[p] = false;
     }
     _startHouse();
     chamber.clear();
@@ -457,7 +457,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
   /// Whether [it] is out of the drawer and has a place at this table.
   bool _dealable(Item it) =>
       switch (it) {
-        Item.saint => gifts.contains(Gift.saint),
+        Item.vest => gifts.contains(Gift.vest),
         Item.watch => gifts.contains(Gift.watch),
         // They would take away the one question that table is about.
         Item.cuffs => mode != GameMode.house,
@@ -480,7 +480,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
     assert(chamber.isNotEmpty && !roundOver && !duel);
     assert(spun == null || forced || target == spun, 'The gun has already chosen');
     final shooter = turn, self = target == shooter, strong = doubled, risk = _risk(target);
-    final (:shell, :damage, :saint) = _discharge(
+    final (:shell, :damage, :vest) = _discharge(
       target,
       forced ? FinalBlow.timeout : (self ? FinalBlow.self : FinalBlow.rival),
     );
@@ -495,7 +495,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
       credit: self ? null : shooter,
       risk: risk,
       forced: forced,
-      saint: saint,
+      vest: vest,
     );
     final returns = law == Law.troco && !self && shell == Shell.live && chamber.isNotEmpty;
     final back = returns ? _return(target, shooter) : null;
@@ -520,7 +520,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
       forced: forced,
       dealt: _damages(target, damage),
       draw: drawPending,
-      saint: saint,
+      vest: vest,
       back: back,
     );
   }
@@ -542,9 +542,9 @@ class Match extends _Board with _Bluff, _Wager, _House {
   /// one is never returned.
   ShotResult _return(int from, int to) {
     final strong = doubled, risk = _risk(to);
-    final (:shell, :damage, :saint) = _discharge(to, FinalBlow.rival);
+    final (:shell, :damage, :vest) = _discharge(to, FinalBlow.rival);
     damageDealt[from] += damage;
-    _note(Deed.back, from, target: to, shell: shell, amount: damage, credit: from, risk: risk, saint: saint);
+    _note(Deed.back, from, target: to, shell: shell, amount: damage, credit: from, risk: risk, vest: vest);
     return ShotResult(
       shell: shell,
       shooter: from,
@@ -554,7 +554,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
       killed: roundOver,
       turnPassed: false,
       cuffsBroke: false,
-      saint: saint,
+      vest: vest,
     );
   }
 
@@ -577,13 +577,13 @@ class Match extends _Board with _Bluff, _Wager, _House {
         if (law == Law.saque) return 'No saque, só vale o reflexo';
         if (cuffed[o]) return 'Rival já está nas algemas';
         return immune[o] ? 'Rival acabou de se soltar' : null;
-      case Item.drink:
+      case Item.aspirin:
         return lives[turn] >= maxLives ? 'Suas velas já estão acesas' : null;
       case Item.sticks:
         if (stolen) return 'As bandejas já estão trocadas';
         return items[o].nonNulls.isEmpty ? 'Nada para ganhar do outro lado' : null;
-      case Item.saint:
-        return saints[turn] ? 'Você já tem um santinho em pé' : null;
+      case Item.vest:
+        return vests[turn] ? 'Você já está de colete' : null;
       case Item.watch:
         if (law == Law.saque) return 'No saque, só vale o reflexo';
         if (cuffed[turn]) return 'Você já perde a próxima vez';
@@ -614,7 +614,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
         return ItemResult(item, seen: _look(me, 1));
       case Item.blindfold:
         return ItemResult(item, seen: _look(me, blindfoldShells));
-      case Item.drink:
+      case Item.aspirin:
         lives[me]++;
         return ItemResult(item, delta: 1);
       case Item.pliers:
@@ -635,8 +635,8 @@ class Match extends _Board with _Bluff, _Wager, _House {
       case Item.rope:
         phase = MatchPhase.rope;
         return ItemResult(item);
-      case Item.saint:
-        saints[me] = true;
+      case Item.vest:
+        vests[me] = true;
         return ItemResult(item);
       case Item.watch:
         phase = MatchPhase.watch;
@@ -699,9 +699,9 @@ class Match extends _Board with _Bluff, _Wager, _House {
       return null;
     }
     final loser = other(winner), strong = doubled, risk = _risk(loser);
-    final (:shell, :damage, :saint) = _discharge(loser, FinalBlow.rope);
+    final (:shell, :damage, :vest) = _discharge(loser, FinalBlow.rope);
     damageDealt[winner] += damage;
-    _note(Deed.rope, turn, target: loser, shell: shell, amount: damage, credit: winner, risk: risk, saint: saint);
+    _note(Deed.rope, turn, target: loser, shell: shell, amount: damage, credit: winner, risk: risk, vest: vest);
     return ShotResult(
       shell: shell,
       shooter: winner,
@@ -713,7 +713,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
       cuffsBroke: false,
       rope: true,
       dealt: _damages(loser, damage),
-      saint: saint,
+      vest: vest,
     );
   }
 
@@ -785,13 +785,13 @@ class Match extends _Board with _Bluff, _Wager, _House {
   /// the candles swapped somebody may find themselves with the last one.
   bool _spares(int hits) => mode.laws || min(lives[0], lives[1]) > hits * (late ? 2 : 1);
 
-  /// `vira`: candles, items, cuffs and saints change owners; the turn stays.
+  /// `vira`: candles, items, cuffs and vests change owners; the turn stays.
   void _turnTables() {
     void swap<T>(List<T> pair) => pair.setAll(0, [pair[1], pair[0]]);
     swap(lives);
     swap(cuffed);
     swap(immune);
-    swap(saints);
+    swap(vests);
     for (var i = 0; i < slots; i++) {
       final mine = items[0][i];
       items[0][i] = items[1][i];

@@ -29,9 +29,12 @@ class PauseNail extends StatelessWidget {
 
   /// Asked for, but waiting for the fuse to end: it glows on its own.
   final bool pending;
+
+  /// Somebody has just let go too soon: where the ring runs stays in sight.
+  final bool short;
   final bool enabled;
   final VoidCallback onStart, onCancel;
-  const PauseNail({super.key, this.progress = 0, this.pending = false, this.enabled = true, required this.onStart, required this.onCancel});
+  const PauseNail({super.key, this.progress = 0, this.pending = false, this.short = false, this.enabled = true, required this.onStart, required this.onCancel});
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -46,11 +49,14 @@ class PauseNail extends StatelessWidget {
         builder: (context, held) => RepaintBoundary(
           child: Springy(
             target: held == null ? 0 : 1,
-            builder: (context, sink, _) => Breath(
-              enabled: pending,
-              period: const Duration(milliseconds: 900),
-              builder: (context, v, _) => CustomPaint(
-                painter: _NailPainter(sink, pending ? 1 : progress, pending ? .35 + .65 * v : 1, enabled, CoreSpace.ratioOf(context), CoreSpace.lightOf(context)),
+            builder: (context, sink, _) => Springy(
+              target: short ? 1 : 0,
+              builder: (context, track, _) => Breath(
+                enabled: pending,
+                period: const Duration(milliseconds: 900),
+                builder: (context, v, _) => CustomPaint(
+                  painter: _NailPainter(sink, pending ? 1 : progress, pending ? .35 + .65 * v : 1, track, enabled, CoreSpace.ratioOf(context), CoreSpace.lightOf(context)),
+                ),
               ),
             ),
           ),
@@ -61,10 +67,10 @@ class PauseNail extends StatelessWidget {
 }
 
 class _NailPainter extends CustomPainter {
-  final double sink, progress, glow, ratio;
+  final double sink, progress, glow, track, ratio;
   final bool enabled;
   final Color light;
-  _NailPainter(this.sink, this.progress, this.glow, this.enabled, this.ratio, this.light);
+  _NailPainter(this.sink, this.progress, this.glow, this.track, this.enabled, this.ratio, this.light);
 
   static const r = 30.0;
 
@@ -98,6 +104,17 @@ class _NailPainter extends CustomPainter {
     canvas.translate(-c.dx, -c.dy);
     Bakery.draw(canvas, head, box, light: enabled ? light : lit(const Color(0xFF6A625C), light));
     canvas.restore();
+    if (track > 0) {
+      canvas.drawCircle(
+        c,
+        r + 9,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..blendMode = BlendMode.plus
+          ..color = const Color(0xFFFFC766).withValues(alpha: (.62 * track).clamp(0, 1)),
+      );
+    }
     if (progress <= 0) return;
     final hot = heatColor(progress);
     for (final (w, a) in const [(12.0, .28), (6.5, .7), (2.6, 1.0)]) {
@@ -117,7 +134,7 @@ class _NailPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_NailPainter old) => old.sink != sink || old.progress != progress || old.glow != glow || old.enabled != enabled || old.light != light || old.ratio != ratio;
+  bool shouldRepaint(_NailPainter old) => old.sink != sink || old.progress != progress || old.glow != glow || old.track != track || old.enabled != enabled || old.light != light || old.ratio != ratio;
 }
 
 /// Small round switch on the cloth: sound, music, vibration.
@@ -153,6 +170,10 @@ class PauseCloth extends StatefulWidget {
   /// Hold pad to give up the match, one per seat. Null hides it.
   final String? leaveLabel;
   final List<double> leaveProgress;
+
+  /// Whoever let go of it too soon reads this on it for a moment.
+  final String? shortLabel;
+  final List<bool> leaveShort;
   final void Function(int seat)? onLeaveStart, onLeaveCancel;
   final List<PauseTool> tools;
 
@@ -168,6 +189,8 @@ class PauseCloth extends StatefulWidget {
     this.faceToFace = true,
     this.leaveLabel,
     this.leaveProgress = const [0, 0],
+    this.shortLabel,
+    this.leaveShort = const [false, false],
     this.onLeaveStart,
     this.onLeaveCancel,
     this.tools = const [],
@@ -267,7 +290,7 @@ class _PauseClothState extends State<PauseCloth> with SingleTickerProviderStateM
               order: 3,
               arrival: Arrival.drop,
               child: HoldPad(
-                label: leave,
+                label: w.leaveShort[seat] ? w.shortLabel ?? leave : leave,
                 tone: PadTone.wax,
                 progress: w.leaveProgress[seat],
                 onStart: () => w.onLeaveStart?.call(seat),

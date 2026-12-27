@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'table.dart';
 
 /// The house has just put these shells on the table, by who they are meant for.
-Match asking(List<Shell> shells, {List<int> lives = const [3, 3], int row = 0, int? flames, List<bool> saints = const [false, false]}) {
+Match asking(List<Shell> shells, {List<int> lives = const [3, 3], int row = 0, int? flames, List<bool> vests = const [false, false]}) {
   for (var seed = 0; ; seed++) {
     final m = table(GameMode.house, [C, V], seed: seed, gifts: all)
       ..row = row
@@ -14,7 +14,7 @@ Match asking(List<Shell> shells, {List<int> lives = const [3, 3], int row = 0, i
     m
       ..flames = flames ?? m.mode.flames
       ..lives.setAll(0, lives)
-      ..saints.setAll(0, saints);
+      ..vests.setAll(0, vests);
     if ('${m.houseAsks()}' == '$shells') return m;
   }
 }
@@ -121,12 +121,12 @@ void main() {
     });
   });
 
-  test('o Santinho toma o cartucho de quem recebe, e só o dessa pessoa', () {
-    var m = asking([C, V], saints: [true, true]), r = m.houseFront(true, false);
-    expect([r.damage, r.saints, m.saints], [[0, 0], [Saint.held, null], [false, true]]);
-    m = asking([V, C], saints: [true, true]);
+  test('o Colete toma o cartucho de quem recebe, e só o dessa pessoa', () {
+    var m = asking([C, V], vests: [true, true]), r = m.houseFront(true, false);
+    expect([r.damage, r.vests, m.vests], [[0, 0], [Vest.held, null], [false, true]]);
+    m = asking([V, C], vests: [true, true]);
     r = m.houseFront(false, false);
-    expect([r.damage, r.saints, m.saints], [[0, 0], [Saint.fell, Saint.held], [false, false]]);
+    expect([r.damage, r.vests, m.vests], [[0, 0], [Vest.fell, Vest.held], [false, false]]);
   });
 
   group('as duas fileiras', () {

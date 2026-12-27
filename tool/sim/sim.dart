@@ -24,12 +24,12 @@ dart tool/sim/sim.dart [relatório] [modo] [--n=] [--train=] [--depth=] [--round
   abertura  quanto vale abrir o round, e o alicate da casa para quem perdeu
   corda     quanto pesa bater mais rápido que a outra pessoa
   relogio   quanto pesa contar o tempo melhor que a outra pessoa
-  presente  quem recebe Santinho, ou Relógio, contra quem nunca recebe
+  presente  quem recebe Colete, ou Relógio, contra quem nunca recebe
 
 Na mesa `house` são duas pessoas contra a Casa: `base` compara jeitos de
 responder a ela, e `itens` diz quanto vale cada item para um par atento.
 
-  --cartas  presentes já abertos, como saint,watch,laws; ou `todas`
+  --cartas  presentes já abertos, como vest,watch,laws; ou `todas`
   --leis    com a chave das leis ligada, em quick e classic
   --n       partidas (ou rounds) por medida
   --train   rounds de treino dos robôs
@@ -55,7 +55,7 @@ Future<void> main(List<String> args) async {
   final gifts = <Gift>{
     for (final a in args)
       if (a == '--cartas=todas')
-        ...const [Gift.saint, Gift.watch, Gift.laws]
+        ...const [Gift.vest, Gift.watch, Gift.laws]
       else if (a.startsWith('--cartas='))
         for (final name in a.substring(9).split(',')) Gift.values.byName(name),
   };
@@ -78,7 +78,7 @@ Future<void> main(List<String> args) async {
       continue;
     }
     final job = Job(
-      Table(mode, gifts: report == 'presente' ? {Gift.saint, Gift.watch, ...gifts} : gifts, lawful: args.contains('--leis')),
+      Table(mode, gifts: report == 'presente' ? {Gift.vest, Gift.watch, ...gifts} : gifts, lawful: args.contains('--leis')),
       n: option('n', mode == GameMode.quick ? 8000 : 2000),
       train: option('train', mode == GameMode.quick ? 60000 : 12000),
       depth: option('depth', 1),
@@ -328,7 +328,7 @@ Future<void> clocks(Job job) async {
 /// somebody who gets any other instead. Both know how to use everything.
 Future<void> giftWorth(Job job) async {
   final w = await job.weights, table = job.table, each = job.n ~/ lanes, n = each * lanes;
-  for (final gift in const [Item.saint, Item.watch]) {
+  for (final gift in const [Item.vest, Item.watch]) {
     final parts = await spread(lanes, (j) {
       final rng = Random(700 + j), other = Random(800 + j);
       final s = Solver(Eval.of(w), job.depth, table.mode), a = Arena(table, rng), bots = [SearchBot(s), SearchBot(s)];
@@ -355,7 +355,7 @@ Item instead(Match m, int p, Item gift, Random rng) {
   final mine = m.items[p], duos = mine.nonNulls.where((e) => e.duo && e != gift).length;
   final room = [
     for (final it in Item.values)
-      if (it != Item.saint && it != Item.watch &&
+      if (it != Item.vest && it != Item.watch &&
           (it.duo
               ? duos < m.mode.duos && !mine.contains(it)
               : mine.where((e) => e == it).length < 2 && !(m.late && it == Item.saw)))

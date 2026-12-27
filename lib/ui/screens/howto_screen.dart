@@ -59,7 +59,7 @@ class _HowToScreenState extends State<HowToScreen> {
     return [all.sublist(0, half), all.sublist(half)];
   }
 
-  static const _gift = {Item.saint: Gift.saint, Item.watch: Gift.watch};
+  static const _gift = {Item.vest: Gift.vest, Item.watch: Gift.watch};
 
   Widget _card(int i) {
     final plates = _plates, sheets = _sheets;
@@ -177,7 +177,7 @@ class _Page extends StatelessWidget {
                     .8,
                     Transform.rotate(
                       angle: -.026,
-                      child: ItemCard(name: Item.drink.texto.nome, effect: Item.drink.texto.efeito, flavour: '', onUse: () {}),
+                      child: ItemCard(name: Item.aspirin.texto.nome, effect: Item.aspirin.texto.efeito, flavour: '', onUse: () {}),
                     ),
                   ),
               ],
@@ -221,7 +221,7 @@ class _Page extends StatelessWidget {
       case 3:
         // The one on the card, a friend of it, and the three for two people.
         final y = 66 + (cut - 256 - 66) / 2 + 10, two = cut > 640;
-        if (two) _items(c, const [Item.drink, Item.magnifier], Offset(at.dx, y - 112), 206, 236);
+        if (two) _items(c, const [Item.aspirin, Item.magnifier], Offset(at.dx, y - 112), 206, 236);
         _items(c, const [Item.sticks, Item.rope, Item.blindfold], Offset(at.dx, two ? y + 82 : y), 222, 214);
       case 4:
         _rays(c, at.translate(0, 74), 156, 236);

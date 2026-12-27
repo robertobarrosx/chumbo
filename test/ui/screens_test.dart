@@ -131,24 +131,24 @@ void main() {
       await run(tester, 1500);
     }
 
-    final saint = '${Item.saint.texto.nome}:', watch = '${Item.watch.texto.nome}:', blindfold = '${Item.blindfold.texto.nome}:';
+    final vest = '${Item.vest.texto.nome}:', watch = '${Item.watch.texto.nome}:', blindfold = '${Item.blindfold.texto.nome}:';
     await open(const {}, 7);
     expect(find.bySemanticsLabel('8'), findsNothing);
     expect(says(blindfold), findsOne);
-    expect(says(saint), findsNothing);
+    expect(says(vest), findsNothing);
     expect(says(watch), findsNothing);
 
     // Ten do not fit on one sheet.
-    await open(const {Gift.saint}, 8);
+    await open(const {Gift.vest}, 8);
     expect(find.bySemanticsLabel('9'), findsNothing);
-    expect(says(saint), findsOne);
+    expect(says(vest), findsOne);
     expect(says(watch), findsNothing);
 
     await open(Gift.values.toSet(), 7);
     expect(says(comoJogarNaCasa.titulo), findsOne);
     await tester.tap(find.bySemanticsLabel('9'));
     await run(tester, 1500);
-    expect(says(saint), findsOne);
+    expect(says(vest), findsOne);
     expect(says(watch), findsOne);
   });
 }

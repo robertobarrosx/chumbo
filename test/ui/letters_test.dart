@@ -113,14 +113,14 @@ void main() {
   testWidgets('a letter opens', (tester) async {
     await board(tester, 'v7_letter_open', const Size(1960, 2800), [
       for (final (i, o) in const [.02, .15, .3, .4, .5, .6, .72, .9].indexed)
-        Positioned(left: 50 + i % 2 * 960, top: 320 + i ~/ 2 * 640, child: LetterSheet(letter: letter(Gift.saint), open: o, ink: 0)),
+        Positioned(left: 50 + i % 2 * 960, top: 320 + i ~/ 2 * 640, child: LetterSheet(letter: letter(Gift.vest), open: o, ink: 0)),
     ]);
   });
 
   testWidgets('a letter writes itself', (tester) async {
     await board(tester, 'v7_letter_ink', const Size(1960, 1680), [
       for (final (i, k) in const [.04, .2, .45, .7, .9, 1.0].indexed)
-        Positioned(left: 50 + i % 2 * 960, top: 40 + i ~/ 2 * 540, child: LetterSheet(letter: letter(i.isEven ? Gift.saint : Gift.owners), ink: k)),
+        Positioned(left: 50 + i % 2 * 960, top: 40 + i ~/ 2 * 540, child: LetterSheet(letter: letter(i.isEven ? Gift.vest : Gift.owners), ink: k)),
     ]);
   });
 
@@ -213,9 +213,9 @@ void main() {
   testWidgets('a letter turns over', (tester) async {
     await board(tester, 'v7_letter_turn', const Size(1960, 2240), [
       for (final (i, t) in const [.12, .3, .45, .55, .75, .92].indexed)
-        Positioned(left: 50 + i % 2 * 960, top: 60 + i ~/ 2 * 560, child: LetterSheet(letter: letter(Gift.saint), turn: t, back: const GiftCard(gift: Gift.saint))),
+        Positioned(left: 50 + i % 2 * 960, top: 60 + i ~/ 2 * 560, child: LetterSheet(letter: letter(Gift.vest), turn: t, back: const GiftCard(gift: Gift.vest))),
       for (final (i, o) in const [.8, .4].indexed)
-        Positioned(left: 50 + i % 2 * 960, top: 60 + 3 * 560, child: LetterSheet(letter: letter(Gift.saint), turn: 1, open: o, back: const GiftCard(gift: Gift.saint))),
+        Positioned(left: 50 + i % 2 * 960, top: 60 + 3 * 560, child: LetterSheet(letter: letter(Gift.vest), turn: 1, open: o, back: const GiftCard(gift: Gift.vest))),
     ], 400);
   });
 }

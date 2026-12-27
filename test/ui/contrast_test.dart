@@ -129,7 +129,7 @@ void main() {
                 ),
                 SizedBox.fromSize(
                   size: ItemCard.size,
-                  child: ItemCard(name: Item.drink.texto.nome, effect: Item.drink.texto.efeito, flavour: Item.drink.texto.sabor, onUse: nop),
+                  child: ItemCard(name: Item.aspirin.texto.nome, effect: Item.aspirin.texto.efeito, flavour: Item.aspirin.texto.sabor, onUse: nop),
                 ),
                 SizedBox.fromSize(
                   size: LawNote.size,

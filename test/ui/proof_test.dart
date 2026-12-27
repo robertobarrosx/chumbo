@@ -64,7 +64,7 @@ void main() {
     final all = reasons();
     return proof(tester, 'proof_blocked', 1920, 340.0 * all.length + 30, [
       for (final why in all)
-        for (final i in [why.startsWith('Suas velas') ? Item.drink : Item.magnifier, why.contains('Rival') || why.contains('reflexo') ? Item.cuffs : Item.sticks])
+        for (final i in [why.startsWith('Suas velas') ? Item.aspirin : Item.magnifier, why.contains('Rival') || why.contains('reflexo') ? Item.cuffs : Item.sticks])
           (ItemCard.size, ItemCard(name: i.texto.nome, effect: i.texto.efeito, flavour: i.texto.sabor, blockedReason: why, onUse: nop, onClose: nop)),
     ]);
   });

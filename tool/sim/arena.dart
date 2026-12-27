@@ -25,7 +25,7 @@ class Table {
   /// Items that may be dealt here.
   List<Item> get pool => [
     for (final it in Item.values)
-      if ((it != Item.saint || gifts.contains(Gift.saint)) && (it != Item.watch || gifts.contains(Gift.watch))) it,
+      if ((it != Item.vest || gifts.contains(Gift.vest)) && (it != Item.watch || gifts.contains(Gift.watch))) it,
   ];
 
   /// Tells apart tables whose bots must learn different things.
@@ -311,7 +311,7 @@ class Arena {
           case Item.watch:
             final won = rng.nextDouble() < watches[me];
             m.settleWatch(won == (me == 0) ? watchGoal : 0, won == (me == 0) ? 0 : watchGoal);
-          case Item.drink || Item.saw || Item.cuffs || Item.saint:
+          case Item.aspirin || Item.saw || Item.cuffs || Item.vest:
         }
       }
       if (m.chamber.length < left) {

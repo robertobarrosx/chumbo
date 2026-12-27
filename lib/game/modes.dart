@@ -3,7 +3,7 @@ enum Shell { live, blank }
 
 enum Item {
   magnifier,
-  drink,
+  aspirin,
   pliers,
   saw,
   cuffs,
@@ -15,9 +15,9 @@ enum Item {
   rope(duo: true),
   blindfold(duo: true),
 
-  /// These come in letters (`Gift`). A saint takes the next shot in the place of
-  /// whoever put it up; the watch is a contest of counting in silence.
-  saint,
+  /// These come in letters (`Gift`). A vest takes the next shot in the place of
+  /// whoever put it on; the watch is a contest of counting in silence.
+  vest,
   watch(duo: true);
 
   /// Needs both people at once.
@@ -84,9 +84,9 @@ const blindfoldShells = 2;
 /// errors must be to call it a tie, and when whoever still holds has lost.
 const watchGoal = 7000, watchTie = 50, watchLimit = 14000;
 
-/// What a shot did to the saint in front of its target: a live shell burnt it in
+/// What a shot did to the vest in front of its target: a live shell burnt it in
 /// the place of the candles, or a blank only knocked it down.
-enum Saint { held, fell }
+enum Vest { held, fell }
 
 /// What put out the last candle of a round.
 enum FinalBlow { self, rival, fear, silence, rope, timeout }

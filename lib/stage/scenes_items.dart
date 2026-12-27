@@ -49,13 +49,31 @@ extension ItemScenes on Choreography {
     audio.play('peek_open', vol: .8);
   }
 
-  Future<void> useDrink(ItemActor it, int side) async {
-    audio.play('use_drink');
-    await _move(it, .26, to: seat(side, const Offset(500, 1700)), scale: 2.1, angle: it.angle - .5);
-    await s.run(.45, (v) => it.scale = 2.1 + sin(v * pi * 3) * .05);
+  /// The bottle is shaken twice, and a tablet jumps out of it onto the wick.
+  Future<void> useAspirin(ItemActor it, int side) async {
+    final cold = s.firstOut(side), wick = cold == null ? seat(side, const Offset(500, 1960)) : s.wickOf(cold);
+    audio.play('use_aspirin', jitter: 0);
+    await _move(it, .22, to: seat(side, const Offset(470, 1690)), scale: 2.1, angle: it.angle - .3);
+    final at = it.pos, a = it.angle;
+    for (final t in const [.02, .13]) {
+      s.wait(t).then((_) => hap.tick());
+    }
+    await s.run(.24, (v) {
+      final shake = sin(v * pi * 4);
+      it
+        ..angle = a + shake * .10
+        ..pos = at + _rot(Offset(0, -shake * 16), seatAngle(side));
+    });
+    final pill = PropActor('pill', pillSize, it.pos + _rot(bottleMouth * it.scale, it.angle), angle: a, scale: 1.15, lift: .5, above: true);
+    s.props.add(pill);
+    _vanish(it, t: .3);
+    await _move(pill, .28, to: wick, scale: .7, lift: .1, angle: a + 7, curve: Curves.easeInOutSine, arc: .9);
+    s.props.remove(pill);
     hap.tap();
-    _vanish(it, t: .2);
-    _spot(seat(side, const Offset(500, 2011)), const Color(0xFFFF9A3C), 1.4);
+    s
+      ..puff(wick, size: 130, life: .9, density: .35)
+      ..embers(wick, 9, 60);
+    _spot(wick, const Color(0xFFFF9A3C), 1.4);
     await gainCandles(side, 1);
   }
 
@@ -163,63 +181,119 @@ extension ItemScenes on Choreography {
     await s.wait(.25);
   }
 
-  /// A saint stands up at the free end of the rail and minds the candles.
-  Future<void> useSaint(ItemActor it, int side) async {
-    final to = saintPos(side);
+  /// A vest goes up at the free end of the rail and minds the candles. Two
+  /// knuckles on the iron: it will have to do.
+  Future<void> useVest(ItemActor it, int side) async {
+    final to = vestPos(side);
     await _move(it, .34, to: to, scale: 1.4, lift: .7, arc: .4);
     s.held = null;
-    final saint = s.saints[side] = PropActor('saint_up', saintSize, to, angle: seatAngle(side), scale: 1.25, lift: .4);
-    s.props.add(saint);
-    audio.play('saint_up');
-    await _move(saint, .15, scale: 1, lift: 0, curve: Curves.easeInCubic);
+    final vest = s.vests[side] = PropActor('vest_up', vestSize, to, angle: seatAngle(side), scale: 1.25, lift: .4);
+    s.props.add(vest);
+    audio.play('vest_up', jitter: 0);
+    await _move(vest, .15, scale: 1, lift: 0, curve: Curves.easeInCubic);
     hap.tap();
     s.puff(to, size: 200, life: .9, density: .2);
     _spot(to, const Color(0xFFFFE3A6), 1.6);
-    for (final c in s.candles[side]) {
-      if (c.power > .5) s.run(.7, (v) => c.power = 1 + .45 * sin(v * pi));
-    }
+    _flare(side);
     // The end of the rail is a dark corner, and both people have to see at any
     // time that somebody is under its protection.
-    s.run(.9, (v) => saint.glow = _saintGlow * v, delay: .1);
+    s.run(.9, (v) => vest.glow = _vestGlow * v, delay: .1);
+    for (final t in const [.15, .27]) {
+      s.run(.10, (v) => vest.scale = 1 - .06 * sin(v * pi), delay: t);
+      s.wait(t).then((_) => hap.tick());
+    }
     await s.wait(.3);
   }
 
-  static const _saintGlow = .55;
+  static const _vestGlow = .55;
 
-  PropActor? _saintLeaves(int side) {
-    final it = s.saints[side];
-    s.saints[side] = null;
+  /// Every flame of [side] stands up for a moment.
+  void _flare(int side) {
+    for (final c in s.candles[side]) {
+      if (c.power > .5) s.run(.7, (v) => c.power = 1 + .45 * sin(v * pi));
+    }
+  }
+
+  PropActor? _vestLeaves(int side) {
+    final it = s.vests[side];
+    s.vests[side] = null;
     return it;
   }
 
-  /// It got the shell in the place of a candle, and burns for it.
-  Future<void> saintBurns(int side) async {
-    final it = _saintLeaves(side);
+  /// What a shell does to it, before anybody can hear again: the iron caves in
+  /// and the whole thing is thrown back.
+  void _vestStruck(int side) {
+    final it = s.vests[side];
     if (it == null) return;
-    audio.play('saint_burn');
-    hap.snuff();
-    s.run(1.3, (v) {
+    audio.play('vest_hit');
+    final at = it.pos, a = it.angle, lid = at + _rot(vestLid, a);
+    it.sprite = 'vest_shot';
+    s
+      ..sparks(lid, seatAngle(side) - pi / 2, 30, spread: 2.6, speed: 820)
+      ..puff(lid, size: 230, life: 1.6, density: .4);
+    s.run(.5, (v) {
       it
-        ..burn = v
-        ..glow = 1.6 * sin(v * pi);
-      if (s.rng.nextDouble() < .55) s.embers(it.pos + _rot(Offset(0, 80 - 160 * v), it.angle), 1, 60);
-    }).then((_) {
-      s.props.remove(it);
-      s.puff(it.pos, size: 260, life: 1.6, density: .4);
-    });
-    await s.wait(.7);
+        ..pos = at + _rot(const Offset(-10, 26), a) * v
+        ..angle = a - .16 * v
+        ..glow = 1.7 - .9 * v;
+    }, curve: Curves.easeOutCubic);
   }
 
-  /// A blank only knocked it down.
-  Future<void> saintFalls(int side) async {
-    final it = _saintLeaves(side);
+  /// It got the shell in the place of a candle. One look at the holes, with every
+  /// flame still there, and it goes over the edge of the table.
+  Future<void> vestHolds(int side) async {
+    final it = _vestLeaves(side);
     if (it == null) return;
-    audio.play('saint_fall');
-    s.run(.3, (v) => it.glow = _saintGlow * (1 - v));
-    await _move(it, .3, angle: it.angle + 1.35, to: it.pos + _rot(const Offset(44, 40), it.angle), scale: .92, curve: Curves.bounceOut);
     hap.tap();
-    _move(it, .5, alpha: 0, delay: .5).then((_) => s.props.remove(it));
-    await s.wait(.2);
+    _flare(side);
+    s.embers(it.pos, 8, 50);
+    await s.wait(.34);
+    audio.play('vest_drop');
+    _overTheEdge(it, side);
+    await s.wait(.36);
+  }
+
+  /// A blank, and the fright of it: a buckle gives, and the iron comes off.
+  Future<void> vestFalls(int side) async {
+    final it = _vestLeaves(side);
+    if (it == null) return;
+    audio.play('vest_fall', jitter: 0);
+    final a = it.angle, lid = PropActor('vest_lid', lidSize, it.pos + _rot(vestLid, a), angle: a, lift: .3, above: true);
+    it.sprite = 'vest_limp';
+    s.props.add(lid);
+    s.run(.9, (v) => it.glow = lid.glow = _lerp(1.1, 0, v));
+    _move(it, .22, angle: a - .10, scale: .95, curve: Curves.easeOut);
+    _lidSpins(lid, side);
+    _overTheEdge(it, side, delay: .8);
+    await s.wait(.5);
+  }
+
+  /// It lands at .109, again at .218, and spins itself to rest, faster and
+  /// flatter, as stove lids do on a kitchen floor.
+  Future<void> _lidSpins(PropActor lid, int side) async {
+    final floor = seat(side, const Offset(142, 1846)), a = lid.angle;
+    await _move(lid, .109, to: Offset.lerp(lid.pos, floor, .62), lift: 0, curve: Curves.easeInQuad);
+    hap.tick();
+    await _move(lid, .109, to: floor, arc: .18, curve: Curves.linear);
+    hap.tick();
+    await s.run(.73, (v) {
+      final left = (1 - v) * (1 - v);
+      lid
+        ..angle = a + 9 * v + 14 * v * v * v
+        ..squash = 1 - .42 * left
+        ..pos = floor + s.dir(lid.angle) * 6 * left;
+    });
+    lid.squash = 1;
+    hap.tap();
+    await _move(lid, .4, alpha: 0, delay: .4);
+    s.props.remove(lid);
+  }
+
+  /// Nobody needs it any more: off the table, at the corner.
+  Future<void> _overTheEdge(PropActor it, int side, {double delay = 0}) async {
+    _move(it, .2, alpha: 0, delay: delay + .24);
+    await _move(it, .44, to: it.pos + _rot(const Offset(-200, 90), seatAngle(side)), angle: it.angle - .9, curve: Curves.easeInCubic, delay: delay);
+    s.props.remove(it);
   }
 
   Future<void> breakCuffs(int side) async {

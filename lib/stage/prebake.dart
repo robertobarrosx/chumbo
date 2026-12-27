@@ -88,7 +88,7 @@ class _PrebakeState extends State<Prebake> {
     (Offset, Size, Widget) card(Item it) =>
         (const Offset(40, 1240), ItemCard.size, ItemCard(name: it.texto.nome, effect: it.texto.efeito, flavour: it.texto.sabor, onUse: none, onClose: none));
     return [
-      (Offset.zero, coreSize, Hud.cloth(shown: true, tools: widget.tools)),
+      (Offset.zero, coreSize, Hud.cloth(shown: true, short: const [true, false], tools: widget.tools)),
       for (final (i, n) in widget.names.indexed)
         for (final (state, mood) in [(Rotulo.suaVez, SeatMood.active), (Rotulo.vezDe(widget.names[1 - i]), SeatMood.waiting)])
           (const Offset(60, 2080), SeatPlate.size, SeatPlate(name: n, mood: mood, state: state)),

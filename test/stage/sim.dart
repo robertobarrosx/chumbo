@@ -68,7 +68,7 @@ class Sim {
       expect(stage.litCount(s), m.lives[p], reason: 'candles of person $p on side $s, ${d.phase}, $where');
       // Half shut, they wait for the end of a turn that is still theirs.
       expect(stage.cuffs[s] >= .5, m.cuffed[p], reason: 'cuffs of $p, $where');
-      expect(stage.saints[s] != null, m.saints[p], reason: 'saint of $p, $where');
+      expect(stage.vests[s] != null, m.vests[p], reason: 'vest of $p, $where');
       for (var i = 0; i < Match.slots; i++) {
         expect(stage.items[s][i]?.item, m.items[p][i], reason: 'slot $s/$i of person $p, $where');
       }

@@ -18,7 +18,7 @@ class GameAudio {
   static const effects = [
     'shot', 'shot_sawed', 'click_empty', 'rack_back', 'rack_fwd', 'shell_insert', 'shell_drop', 'shells_reveal', //
     'gun_lift', 'gun_down', 'aim_swing', 'heartbeat', 'tension_riser', 'ear_ring', 'candle_out', 'candle_lit',
-    'item_pick', 'item_deal', 'use_magnifier', 'use_drink', 'use_pliers', 'use_saw', 'use_cuffs', 'use_coin',
+    'item_pick', 'item_deal', 'use_magnifier', 'use_aspirin', 'use_pliers', 'use_saw', 'use_cuffs', 'use_coin',
     'use_sticks', 'sticks_show', 'sticks_win', 'use_rope', 'rope_go', 'rope_snap', 'rope_break',
     'use_blindfold', 'blind_open', 'good', 'bad', 'turn_change', 'round_start', 'round_win', 'match_win',
     'ui_tap', 'ui_back', 'peek_open', 'ritual_hold', 'draw_signal', 'spin_ring',
@@ -26,7 +26,7 @@ class GameAudio {
     'wax_seal', 'table_creak', 'lure', 'chips', 'counter', 'cloth', 'capsule', 'ui_press', 'ui_tick', 'ui_bolt',
     'ui_card', 'ui_burn', 'ui_chain', 'ui_blocked', 'ui_shutter',
     'drawer_knock', 'drawer_open', 'drawer_shut', 'wax_tick', 'wax_break', 'paper_open', 'paper_unfold', 'paper_turn',
-    'pen_write', 'pen_sign', 'gift', 'saint_up', 'saint_burn', 'saint_fall',
+    'pen_write', 'pen_sign', 'gift', 'pill_rattle', 'vest_up', 'vest_hit', 'vest_drop', 'vest_fall',
     'use_watch', 'watch_go', 'watch_tick', 'watch_run', 'watch_stop',
     'house_breath', 'house_beat_1', 'house_beat_2', 'house_beat_3', 'house_open', 'blue_row', 'blue_lit', 'blue_out', 'cup_break',
     'pair_win', 'house_win', 'shot_last', 'breath_last', 'match_last',

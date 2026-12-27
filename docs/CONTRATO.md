@@ -44,10 +44,12 @@ Tudo é recombinado em espaço linear, por shader. A mesa é `albedo x soma(cor_
 
 **Objetos**
 
-- `item_*`: 512 x 512, quadro de 2,3 unidades, câmera inclinada 28 graus para o lado de quem usa. São nove: `magnifier`, `drink`, `pliers`, `saw`, `cuffs`, `coin`, `sticks`, `rope` e `blindfold`.
+- `item_*`: 512 x 512, quadro de 2,3 unidades, câmera inclinada 28 graus para o lado de quem usa. São onze: `magnifier`, `aspirin`, `pliers`, `saw`, `cuffs`, `coin`, `sticks`, `rope`, `blindfold`, `vest` e `watch`.
 - `shell_live`, `shell_blank` e as versões `_spent`: vistos de topo, deitados, latão à esquerda, quadro de 1,8 x 0,8 unidade a 200 px por unidade. `shell_*_tumble` é a volta completa em 3D, folha 8 x 2 de 256 px, em laço.
 - `coin_spin` e `coin_spin_back`: a moeda no ar. `coin_lead` e `coin_skull`: as duas faces.
 - `candle_a`, `candle_b` e `candle_c`: 1,2 x 2,0 unidades a 220 px por unidade, câmera a 38 graus, apagadas. `candle_*_glow` traz só a cera acesa por dentro e soma à luz. `props.json` guarda o ponto do pavio.
+- `pill`: o comprimido da Aspirina, que salta do frasco para o pavio.
+- `vest_up`, `vest_shot` e `vest_limp`: o colete ao lado das velas, com a chapa amassada e com as correias soltas, os três no mesmo quadro. `vest_lid`: a chapa de ferro que sai rolando.
 - `rope_end_a`, `rope_end_b`, `rope_knot` e `rope_strand`: a corda, que o app dobra e estica.
 - `stick` e `stick_burnt`: os palitos. `blind_cloth`: o pano da Venda.
 - `card_back`, `card_live` e `card_blank`: 400 x 640, vistas de topo.

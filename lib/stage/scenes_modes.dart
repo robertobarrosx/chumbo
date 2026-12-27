@@ -183,9 +183,9 @@ extension ModeScenes on Choreography {
       }
     }
     s.cuffs.setAll(0, [s.cuffs[1], s.cuffs[0]]);
-    s.saints.setAll(0, [s.saints[1], s.saints[0]]);
+    s.vests.setAll(0, [s.vests[1], s.vests[0]]);
     for (final p in const [0, 1]) {
-      if (s.saints[p] case final it?) _move(it, .5, to: saintPos(p), angle: seatAngle(p), arc: .5);
+      if (s.vests[p] case final it?) _move(it, .5, to: vestPos(p), angle: seatAngle(p), arc: .5);
     }
     await s.wait(.6);
   }

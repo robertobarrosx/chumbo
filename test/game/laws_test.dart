@@ -155,7 +155,7 @@ void main() {
   });
 
   test('mão trocada: só os itens do outro lado, com efeito para quem usa', () {
-    final m = law(Law.trocada, [C, V], mine: [Item.saw], his: [Item.drink, Item.pliers])..lives[0] = 3;
+    final m = law(Law.trocada, [C, V], mine: [Item.saw], his: [Item.aspirin, Item.pliers])..lives[0] = 3;
     expect(m.blocked(Item.saw), 'Hoje só valem os itens do outro lado');
     m.use(1, 0);
     expect([m.lives[0], held(m, 0), held(m, 1), m.itemsUsed], [4, 1, 1, [1, 0]]);

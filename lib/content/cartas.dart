@@ -63,20 +63,20 @@ const _meses = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ];
 
-/// `Gift.saint.carta.corpo`
+/// `Gift.vest.carta.corpo`
 extension CartaDe on Gift {
   Carta get carta => switch (this) {
-    Gift.saint => const Carta(
+    Gift.vest => const Carta(
       envelope: 'Para quem voltar',
       ano: '1911',
       corpo:
           'Cortei um confessionário e fiz esta mesa. Quatro pernas iguais. Uma encolheu com o peso do que ouviu. '
-          'Calcei com um santinho dobrado: São Nunca, padroeiro de quem deve. No aperto, podem usar. '
-          'Mas voltem para devolver.',
+          'Do couro do banco fiz um colete, com tampa de fogão no peito. Quem levou não voltou. Fiz mais dois. '
+          'Voltem, nem que seja para reclamar.',
       assinatura: 'Carvalho, marceneiro',
-      presente: 'Santinho',
-      regra: 'O próximo tiro em você não apaga vela, venha de onde vier. Cheio queima o santinho. Vazio derruba.',
-      sabor: 'São Nunca atende. Uma vez.',
+      presente: 'Colete caseiro',
+      regra: 'O próximo tiro em você não apaga vela, venha de onde vier. Cheio amassa a chapa. Vazio solta a fivela.',
+      sabor: 'Couro bom e uma tampa de fogão no peito.',
       chegou: 'Chegou carta',
       linhaDaMesa: 'Carvalho. Madeira boa. Digo, gente boa.',
       agora: 'Já está nas bandejas',

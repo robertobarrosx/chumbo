@@ -379,6 +379,9 @@ abstract final class Rotulo {
   /// Quem tocou de leve num botão de segurar.
   static const fazSegurar = 'Segure até o fim';
 
+  /// Quem tocou de leve no prego da pausa.
+  static const fazPausar = 'Segure para pausar';
+
   /// Com o cartão de um item aberto diante de quem decide.
   static const fazGuardar = 'Toque fora para guardar';
   static const fazEsperar = 'Olhe para a pessoa, não para a tela';
@@ -528,7 +531,7 @@ abstract final class Rotulo {
   /// A mesma faixa, depois da carta 2.
   static const fiadoHoje = 'Fiado: amanhã chegou';
 
-  /// No alto da folha de itens de "Como jogar". Com o Santinho são dez; com o Relógio,
+  /// No alto da folha de itens de "Como jogar". Com o Colete são dez; com o Relógio,
   /// onze: [osItens].
   static const osNoveItens = 'Os nove itens';
   static String osItens(int n) => 'Os ${const {9: 'nove', 10: 'dez', 11: 'onze'}[n] ?? n} itens';
@@ -629,9 +632,9 @@ enum Dica {
   /// de quem usou.
   venda('Já viram o que vem no cano.', '{nome} viu o que vem no cano.'),
 
-  /// Nos dois lados, no primeiro santinho em pé: quem não usou precisa saber que um
+  /// Nos dois lados, no primeiro colete vestido: quem não usou precisa saber que um
   /// vazio basta.
-  santinho('O santo leva o tiro. Até vazio derruba.'),
+  colete('Colete leva o tiro. Até vazio desmonta.'),
 
   /// Nos dois lados, quando o primeiro Relógio começa.
   relogio('Sete segundos. Pior conta perde a vez.'),

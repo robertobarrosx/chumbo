@@ -91,6 +91,9 @@ class Hud extends StatelessWidget {
             leaving: [
               for (final side in const [0, 1]) _leave(d.personAt(side)),
             ],
+            short: [
+              for (final side in const [0, 1]) d.leaveShort[d.personAt(side)] > 0,
+            ],
             onLeaveStart: (side) => d.leaveDown(d.personAt(side)),
             onLeaveCancel: (side) => d.leaveUp(d.personAt(side)),
             tools: tools,
@@ -109,6 +112,7 @@ class Hud extends StatelessWidget {
     double progress = 0,
     bool faceToFace = true,
     List<double> leaving = const [0, 0],
+    List<bool> short = const [false, false],
     void Function(int side)? onLeaveStart,
     void Function(int side)? onLeaveCancel,
     required List<PauseTool> tools,
@@ -122,6 +126,8 @@ class Hud extends StatelessWidget {
     faceToFace: faceToFace,
     leaveLabel: Rotulo.levantar.toUpperCase(),
     leaveProgress: leaving,
+    leaveShort: short,
+    shortLabel: Rotulo.fazSegurar.toUpperCase(),
     onLeaveStart: onLeaveStart,
     onLeaveCancel: onLeaveCancel,
     tools: tools,
@@ -643,7 +649,13 @@ class _Seat extends _Side {
             HudSlot(
               child: d.gunAside == (side == 0 ? 1 : -1)
                   ? null
-                  : PauseNail(progress: ((d.nails[p] ?? 0) / Core.nailSeconds).clamp(0, 1), pending: d.pausePending, onStart: () => d.nailDown(p), onCancel: () => d.nailUp(p)),
+                  : PauseNail(
+                      progress: ((d.nails[p] ?? 0) / Core.nailSeconds).clamp(0, 1),
+                      pending: d.pausePending,
+                      short: d.nailShort[p] > 0,
+                      onStart: () => d.nailDown(p),
+                      onCancel: () => d.nailUp(p),
+                    ),
             ),
           ),
         // Folded shut it shows nothing, but the paper is ready when it opens.
@@ -697,7 +709,7 @@ class _Seat extends _Side {
   /// One of the seven, and what came along on its other side.
   Widget _letter(LetterView it) {
     final assets = d.stage.assets, name = switch (it.gift) {
-      Gift.saint => 'item_saint',
+      Gift.vest => 'item_vest',
       Gift.watch => 'item_watch',
       _ => null,
     };
@@ -987,6 +999,8 @@ class _Plate extends _Side {
   /// who are learning.
   String? get _news {
     if (d.pausePending) return d.contest ? Rotulo.pausaDepoisDaDisputa : Rotulo.pausaDepoisDoTiro;
+    // Not over an order with no time to lose.
+    if (d.nailShort[p] > 0 && !d.contest && !(d.draw?.held[p] ?? false)) return Rotulo.fazPausar;
     if (d.letter case final it?) return _opening(it);
     if (d.staking case final it?) return _agreeing(it);
     if (d.sticks?.cut ?? d.tug?.cut ?? d.clock?.cut ?? false) {

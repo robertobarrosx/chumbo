@@ -75,7 +75,7 @@ void main() {
   for (final table in [
     for (final mode in [GameMode.quick, GameMode.classic, GameMode.chaos]) ...[
       Table(mode),
-      Table(mode, gifts: const {Gift.saint, Gift.watch, Gift.laws}, lawful: mode.plain),
+      Table(mode, gifts: const {Gift.vest, Gift.watch, Gift.laws}, lawful: mode.plain),
     ],
   ]) {
     test('os robôs de ${table.name} decidem só com o que a pessoa saberia', () {

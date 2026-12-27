@@ -92,7 +92,7 @@ Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre feri
 | **Meio** | Plantar rancor | "Fazia tempo que {vez} queria fazer isso." |
 | **Última vela** | Sussurrar: menos falas, mais curtas | "Não soprem." |
 | **O próximo cheio pode fechar a partida** (a lâmpada apaga) | Prometer silêncio, e cumprir | "Quem fala por último não sou eu." |
-| **Alguém bebe, e a lâmpada volta** | Pôr a culpa em outra coisa | "Não fui eu que falei. Foi a cachaça." |
+| **Uma aspirina, e a lâmpada volta** | Pôr a culpa em outra coisa | "Não falei nada. Foi a aspirina." |
 | **Luz de um lado só** | Dizer o nome de quem venceu, ou soltar o ar | "Há quanto tempo vocês não piscam?" |
 | **Virada** | Acordar | "Viraram a mesa. E a mesa sou eu." |
 | **Fim** | Apresentar a conta, sem crueldade | "Acabou. Podem voltar a se gostar." |

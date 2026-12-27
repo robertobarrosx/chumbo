@@ -186,6 +186,25 @@
    ],
    "k": 1.0
   },
+  "item_aspirin": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "fit": 1.032,
+   "mouth": [
+    332.1,
+    265.0
+   ],
+   "k": 1.0
+  },
   "item_blindfold": {
    "size": [
     512,
@@ -244,21 +263,6 @@
    "tilt": 28.0,
    "anchor": "frame centre",
    "fit": 1.075,
-   "k": 1.0
-  },
-  "item_drink": {
-   "size": [
-    512,
-    512
-   ],
-   "units": [
-    2.3,
-    2.3
-   ],
-   "pxPerUnit": 222.61,
-   "tilt": 28.0,
-   "anchor": "frame centre",
-   "fit": 1.0,
    "k": 1.0
   },
   "item_magnifier": {
@@ -321,19 +325,6 @@
    "fit": 1.02,
    "k": 1.0
   },
-  "item_saint": {
-   "size": [
-    512,
-    512
-   ],
-   "units": [
-    2.5219298245614032,
-    2.5219298245614032
-   ],
-   "pxPerUnit": 203.02,
-   "tilt": 28.0,
-   "k": 1.0
-  },
   "item_saw": {
    "size": [
     512,
@@ -377,6 +368,25 @@
    "tilt": 28.0,
    "anchor": "frame centre",
    "fit": 1.036,
+   "k": 1.0
+  },
+  "item_vest": {
+   "size": [
+    512,
+    512
+   ],
+   "units": [
+    2.3,
+    2.3
+   ],
+   "pxPerUnit": 222.61,
+   "tilt": 28.0,
+   "anchor": "frame centre",
+   "lid": [
+    252.9,
+    264.7
+   ],
+   "fit": 0.95,
    "k": 1.0
   },
   "item_watch": {
@@ -432,6 +442,20 @@
     220.0,
     440.0
    ],
+   "k": 1.0
+  },
+  "pill": {
+   "size": [
+    160,
+    160
+   ],
+   "units": [
+    0.64,
+    0.64
+   ],
+   "pxPerUnit": 250,
+   "tilt": 28.0,
+   "anchor": "frame centre",
    "k": 1.0
   },
   "rope_end_a": {
@@ -496,27 +520,6 @@
    "repeat": "x",
    "ropeWidth": 0.2,
    "axis": "y centre",
-   "k": 1.0
-  },
-  "saint_up": {
-   "size": [
-    360,
-    456
-   ],
-   "units": [
-    1.5,
-    1.9
-   ],
-   "pxPerUnit": 240,
-   "tilt": 38.0,
-   "base": [
-    180.0,
-    417.2
-   ],
-   "flame": [
-    180.0,
-    110.7
-   ],
    "k": 1.0
   },
   "seal": {
@@ -682,6 +685,85 @@
    "axis": "head right",
    "length": 1.94,
    "anchor": "frame centre",
+   "k": 1.0
+  },
+  "vest_lid": {
+   "size": [
+    192,
+    192
+   ],
+   "units": [
+    0.8,
+    0.8
+   ],
+   "pxPerUnit": 240,
+   "tilt": 0.0,
+   "center": [
+    96.0,
+    96.0
+   ],
+   "radius": 84.5,
+   "k": 1.0
+  },
+  "vest_limp": {
+   "size": [
+    360,
+    456
+   ],
+   "units": [
+    1.5,
+    1.9
+   ],
+   "pxPerUnit": 240,
+   "tilt": 38.0,
+   "base": [
+    174.9,
+    414.4
+   ],
+   "k": 1.0
+  },
+  "vest_shot": {
+   "size": [
+    360,
+    456
+   ],
+   "units": [
+    1.5,
+    1.9
+   ],
+   "pxPerUnit": 240,
+   "tilt": 38.0,
+   "lid": [
+    175.5,
+    265.8
+   ],
+   "lid_r": 84.5,
+   "base": [
+    174.9,
+    414.4
+   ],
+   "k": 1.0
+  },
+  "vest_up": {
+   "size": [
+    360,
+    456
+   ],
+   "units": [
+    1.5,
+    1.9
+   ],
+   "pxPerUnit": 240,
+   "tilt": 38.0,
+   "lid": [
+    175.5,
+    265.8
+   ],
+   "lid_r": 84.5,
+   "base": [
+    174.9,
+    414.4
+   ],
    "k": 1.0
   },
   "watch_dial": {

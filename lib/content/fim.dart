@@ -267,8 +267,8 @@ List<Titulo> titulosPara(int jogador, Match m) {
       Titulo('Serra Pelada', 'Serrou o cano ${usou(Item.saw)} vezes. Ouro, nenhum.'),
     if (usou(Item.coin) >= 4)
       Titulo('Duas Caras', 'Virou ${usou(Item.coin)} cartuchos. Nunca a mesma opinião.'),
-    if (usou(Item.drink) >= 4)
-      Titulo('Cliente da Casa', 'Tomou ${usou(Item.drink)} doses. Todas por motivo médico.'),
+    if (usou(Item.aspirin) >= 4)
+      Titulo('Dor de Cabeça', 'Tomou ${usou(Item.aspirin)} aspirinas. A dor estava sentada em frente.'),
     if (usou(Item.cuffs) >= 3)
       Titulo('Sem Mandado', 'Prendeu ${usou(Item.cuffs)} vezes. Ninguém leu os direitos.'),
     if (sofreu(Item.cuffs) >= 3)
@@ -287,8 +287,8 @@ List<Titulo> titulosPara(int jogador, Match m) {
       const Titulo('Boa-Fé', 'Perdeu sem mentir uma vez. Que desperdício de mesa.'),
     if (relogio != null && relogio <= 50)
       Titulo('Relógio Suíço', 'Contou sete segundos ${relogio < 10 ? 'e cravou' : 'e errou por 0,0${relogio ~/ 10}'}. Sem ponteiro.'),
-    if (eu.saintsHeld >= 2)
-      Titulo('Dia de São Nunca', 'O santinho segurou ${eu.saintsHeld} cheios. O dia chegou.'),
+    if (eu.vestsHeld >= 2)
+      Titulo('Casca Grossa', 'O colete segurou ${eu.vestsHeld} cheios. O fogão ficou sem tampa.'),
     if (falou >= 2) Titulo('Língua Solta', 'Perdeu a vez por falar, $falou vezes. É o que dizem.'),
     // De vez em quando
     if (risco >= 60) Titulo('Por um Sopro', 'Teve $risco% de chance de apagar. Não apagou.'),
@@ -299,7 +299,7 @@ List<Titulo> titulosPara(int jogador, Match m) {
       Titulo('Bumerangue', 'Atirou e recebeu de volta, $voltou vezes.')
     else if (voltou > 0)
       const Titulo('Bumerangue', 'Atirou e recebeu de volta. Na hora.'),
-    if (eu.saintsFell >= 2) Titulo('Santo de Barro', 'O santinho caiu ${eu.saintsFell} vezes. Para um vazio.'),
+    if (eu.vestsFell >= 2) Titulo('Gambiarra', 'O colete desmontou ${eu.vestsFell} vezes. De susto.'),
     if (perdeu && roleta && tiros <= 9)
       const Titulo('Visita de Médico', 'Sentou, perdeu, levantou. O copo nem suou.'),
     if (perdeu && dano > rival.damage)

@@ -495,7 +495,7 @@ extension HouseScenes on Choreography {
 
   /// Everything that was played is gone before the bill comes.
   Future<void> _putAway() async {
-    final gone = <Actor>[for (final side in s.items) ...side.nonNulls, ...s.shells, ...s.saints.nonNulls];
+    final gone = <Actor>[for (final side in s.items) ...side.nonNulls, ...s.shells, ...s.vests.nonNulls];
     for (final (i, a) in gone.indexed) {
       _move(a, .34, to: a.pos + Offset(a.pos.dx < 500 ? -520 : 520, 0), alpha: 0, curve: Curves.easeInCubic, delay: .3 + i * .014);
     }
@@ -504,8 +504,8 @@ extension HouseScenes on Choreography {
     for (final side in s.items) {
       side.fillRange(0, side.length, null);
     }
-    s.props.removeWhere(s.saints.contains);
-    s.saints[0] = s.saints[1] = null;
+    s.props.removeWhere(s.vests.contains);
+    s.vests[0] = s.vests[1] = null;
     s.shells.clear();
   }
 }

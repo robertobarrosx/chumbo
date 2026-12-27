@@ -83,8 +83,8 @@ final class GameEvent {
   /// 1 for who stepped in front of the `house`.
   final List<int>? fingers;
 
-  /// What became of the saint [target] had up.
-  final Saint? saint;
+  /// What became of the vest [target] had up.
+  final Vest? vest;
 
   const GameEvent(
     this.deed,
@@ -102,7 +102,7 @@ final class GameEvent {
     this.lied = false,
     this.stuck = false,
     this.fingers,
-    this.saint,
+    this.vest,
   });
 
   Map<String, Object> toJson() => {
@@ -119,7 +119,7 @@ final class GameEvent {
     if (forced) 'f': 1,
     if (lied) 'x': stuck ? 2 : 1,
     'h': ?fingers,
-    if (saint case final s?) 'm': s.name,
+    if (vest case final s?) 'm': s.name,
   };
 
   factory GameEvent.fromJson(Map<String, dynamic> j) => GameEvent(
@@ -138,7 +138,7 @@ final class GameEvent {
     lied: j['x'] != null,
     stuck: j['x'] == 2,
     fingers: (j['h'] as List?)?.cast<int>(),
-    saint: j['m'] == null ? null : Saint.values.byName(j['m'] as String),
+    vest: j['m'] == null ? null : Vest.values.byName(j['m'] as String),
   );
 }
 
@@ -159,8 +159,8 @@ class PersonStats {
   /// Sticks, tugs and watches won, whoever started them.
   int duelsWon = 0;
 
-  /// Saints that burnt in the place of a candle, and saints a blank knocked down.
-  int saintsHeld = 0, saintsFell = 0;
+  /// Vests that burnt in the place of a candle, and vests a blank knocked down.
+  int vestsHeld = 0, vestsFell = 0;
 
   /// Smallest error in a watch, in milliseconds.
   int? closestCount;
@@ -196,8 +196,8 @@ class PersonStats {
     'selfBlanks': selfBlanks,
     'damage': damage,
     'duelsWon': duelsWon,
-    'saintsHeld': saintsHeld,
-    'saintsFell': saintsFell,
+    'vestsHeld': vestsHeld,
+    'vestsFell': vestsFell,
     'closestCount': ?closestCount,
     'items': {for (final MapEntry(:key, :value) in items.entries) key.name: value},
     'bestStreak': bestStreak,
@@ -228,8 +228,8 @@ class MatchStats {
       gap[0] = max(gap[0], e.lives1 - e.lives0);
       gap[1] = max(gap[1], e.lives0 - e.lives1);
       if (e.credit case final c?) people[c].damage += e.amount;
-      if (e.saint == Saint.held) people[e.target!].saintsHeld++;
-      if (e.saint == Saint.fell) people[e.target!].saintsFell++;
+      if (e.vest == Vest.held) people[e.target!].vestsHeld++;
+      if (e.vest == Vest.fell) people[e.target!].vestsFell++;
       switch (e.deed) {
         case Deed.shot:
           final self = e.target == e.who, live = e.shell == Shell.live;

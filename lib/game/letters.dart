@@ -4,8 +4,8 @@ library;
 /// What each letter brings, in the order they arrive. `Ledger` keeps how many
 /// were opened; a `Match` receives the ones it may use.
 enum Gift {
-  /// `Item.saint`.
-  saint(1),
+  /// `Item.vest`.
+  vest(1),
 
   /// What a match is worth: `Debt`.
   tab(2),

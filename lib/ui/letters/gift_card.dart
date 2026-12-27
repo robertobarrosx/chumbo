@@ -19,7 +19,7 @@ import 'letter_sheet.dart';
 
 /// The ink of each gift.
 Color giftColor(Gift g) => switch (g) {
-  Gift.saint => const Color(0xFF1C3F5C),
+  Gift.vest => const Color(0xFF1C3F5C),
   Gift.tab => const Color(0xFF6B1A17),
   Gift.watch => const Color(0xFF1D4A3C),
   Gift.laws => const Color(0xFF4A2747),
