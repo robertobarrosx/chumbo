@@ -4,9 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// The dark between two places. While the game loads, a fuse burns across it.
+/// The dark between two places. While the game loads or a table is laid, a fuse
+/// burns across it.
 class Curtain extends StatefulWidget {
-  /// 0..1 while loading, null afterwards.
+  /// 0..1 while there is something to wait for, or null.
   final double? progress;
   final Widget child;
   const Curtain({super.key, required this.progress, required this.child});
@@ -27,19 +28,32 @@ class CurtainState extends State<Curtain> with TickerProviderStateMixin {
     if (widget.progress != null) _clock.start();
   }
 
+  @override
+  void didUpdateWidget(Curtain oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final now = widget.progress, before = oldWidget.progress;
+    if (now == null || before != null && now >= before) return;
+    // Another cord. One that burns in no time is not worth showing.
+    _fuse.light(after: .3);
+    if (_clock.isActive) return;
+    _last = Duration.zero;
+    _clock.start();
+  }
+
   void _burn(Duration t) {
-    final dt = min((t - _last).inMicroseconds / 1e6, .05);
+    final passed = (t - _last).inMicroseconds / 1e6;
     _last = t;
     // The spark runs after the loading, never jumps.
     final want = widget.progress ?? 1;
-    _fuse.step(dt, _fuse.burnt + (want - _fuse.burnt) * (1 - exp(-dt * 7)));
+    _fuse.step(passed, _fuse.burnt + (want - _fuse.burnt) * (1 - exp(-min(passed, .05) * 7)));
     if (_dark.value == 0) _clock.stop();
   }
 
   Future<void> close({bool slow = false}) => _dark.animateTo(1, duration: Duration(milliseconds: slow ? 420 : 170), curve: Curves.easeIn);
 
   Future<void> open({bool slow = false}) async {
-    if (widget.progress == null && _clock.isActive) await Future<void>.delayed(const Duration(milliseconds: 260));
+    // Whoever saw it burn sees it get to the end.
+    if (widget.progress == null && _clock.isActive && _fuse.time > 0) await Future<void>.delayed(const Duration(milliseconds: 260));
     if (mounted) await _dark.animateTo(0, duration: Duration(milliseconds: slow ? 700 : 320), curve: Curves.easeOut);
   }
 
@@ -78,20 +92,28 @@ class _Spark {
 }
 
 class _Fuse extends ChangeNotifier {
+  /// [time] runs from when it can be seen.
   double burnt = 0, time = 0;
   final sparks = <_Spark>[];
   final _r = Random(3);
 
-  void step(double dt, double to) {
+  void light({required double after}) {
+    burnt = 0;
+    time = -after;
+    sparks.clear();
+  }
+
+  void step(double passed, double to) {
+    final dt = min(passed, .05);
     burnt = to;
-    time += dt;
+    time += passed;
     for (final s in sparks) {
       s.life -= dt;
       s.p += s.v * dt;
       s.v += Offset(0, 260 * dt);
     }
     sparks.removeWhere((s) => s.life <= 0);
-    for (var i = 0; i < 2 && burnt < .995; i++) {
+    for (var i = 0; i < 2 && burnt < .995 && time > 0; i++) {
       final a = -pi / 2 + (_r.nextDouble() - .5) * 2.6, v = 30 + _r.nextDouble() * 130;
       sparks.add(_Spark(Offset.zero, Offset(cos(a), sin(a)) * v, .2 + _r.nextDouble() * .5));
     }
@@ -106,6 +128,14 @@ class _FusePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final seen = (f.time / .3).clamp(0.0, 1.0);
+    if (seen == 0) return;
+    if (seen < 1) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, seen));
+    _cord(canvas, size);
+    if (seen < 1) canvas.restore();
+  }
+
+  void _cord(Canvas canvas, Size size) {
     final k = size.shortestSide / 1000, w = 560 * k, y = size.height * .5;
     Offset at(double t) => Offset(size.width / 2 + (t - .5) * w, y + sin(t * pi) * 26 * k);
     Path cord(double a, double b) {

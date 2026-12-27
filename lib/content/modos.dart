@@ -169,7 +169,7 @@ const textosLei = <Law, TextoLei>{
   Law.vira: TextoLei(
     'Vira a mesa',
     'Girem o celular. Tudo muda de mãos.',
-    'Velas, itens e algemas mudaram de mãos. A vez não mudou.',
+    'Tudo na mesa mudou de mãos: velas, itens, algemas. A vez não mudou.',
   ),
   // Estas duas vêm na carta 4.
   Law.troco: TextoLei(

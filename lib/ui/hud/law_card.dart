@@ -177,8 +177,11 @@ class _CardPainter extends CustomPainter {
 
   void _paintFace(Canvas c, Rect r) {
     paintCardFace(c, r);
-    final fans = cornerFans(r.deflate(44), 78);
-    work(c, r, (cv, p) => cv.drawPath(fans, p), Craft.letterpress, color: Tone.redInk, size: 34);
+    // What is printed small is worked where it is: a layer over the whole card
+    // is the longest part of painting one.
+    for (final fan in eachFan(r.deflate(44), 78)) {
+      work(c, fan.getBounds(), (cv, p) => cv.drawPath(fan, p), Craft.letterpress, color: Tone.redInk, size: 34);
+    }
     final mid = twoWays ? r.center : Offset(r.center.dx, 252), big = twoWays ? 92.0 : 128.0;
     // Rays behind the emblem, cut by a clean ring.
     final rays = Path();
@@ -209,7 +212,7 @@ class _CardPainter extends CustomPainter {
     final rules = Path()
       ..addPath(rulePath(Offset(r.left + 138, mid.dy), 158, weight: 4.4), Offset.zero)
       ..addPath(rulePath(Offset(r.right - 138, mid.dy), 158, weight: 4.4), Offset.zero);
-    work(c, r, (cv, p) => cv.drawPath(rules, p), Craft.letterpress, size: 30);
+    work(c, rules.getBounds(), (cv, p) => cv.drawPath(rules, p), Craft.letterpress, size: 30);
 
     final title = Label(nome, Face.title(90), maxWidth: 600), say = Label(frase, Face.body(39, weight: 720, height: 1.12), maxWidth: 560, maxHeight: 90, maxLines: 2, align: TextAlign.center);
     void half() {

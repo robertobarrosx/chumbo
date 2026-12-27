@@ -53,12 +53,19 @@ Path fanPath(double r, {int blades = 6}) {
 /// [fanPath] in the four corners of [r], or in all but the lower right one when
 /// something else lies on the [last].
 Path cornerFans(Rect r, double size, {bool last = true}) {
-  final out = Path()..fillType = PathFillType.evenOdd, fan = fanPath(size);
-  for (final (i, at) in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft].indexed) {
-    if (i == 2 && !last) continue;
-    out.addPath(fan.transform((Matrix4.translationValues(at.dx, at.dy, 0)..rotateZ(i * math.pi / 2)).storage), Offset.zero);
+  final out = Path()..fillType = PathFillType.evenOdd;
+  for (final (i, fan) in eachFan(r, size).indexed) {
+    if (i != 2 || last) out.addPath(fan, Offset.zero);
   }
   return out;
+}
+
+/// The same, one by one: to work four small places instead of the whole of [r].
+List<Path> eachFan(Rect r, double size) {
+  final fan = fanPath(size);
+  return [
+    for (final (i, at) in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft].indexed) fan.transform((Matrix4.translationValues(at.dx, at.dy, 0)..rotateZ(i * math.pi / 2)).storage),
+  ];
 }
 
 Path lozenge(Offset at, double w, double h) => Path()..addPolygon([at.translate(0, -h / 2), at.translate(w / 2, 0), at.translate(0, h / 2), at.translate(-w / 2, 0)], true);

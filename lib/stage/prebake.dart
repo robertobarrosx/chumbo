@@ -43,8 +43,11 @@ class Prebake extends StatefulWidget {
 
   /// What the plate on the ring says, if there is one.
   final String? plate;
+
+  /// How much of it is ready, up to 1.
+  final ValueChanged<double>? onProgress;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.onProgress, required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -53,7 +56,7 @@ class Prebake extends StatefulWidget {
 class _PrebakeState extends State<Prebake> {
   late final _pieces = _list();
   int _at = 0;
-  static const _batch = 3;
+  static const _batch = 2;
 
   @override
   void initState() {
@@ -74,6 +77,7 @@ class _PrebakeState extends State<Prebake> {
       Bakery.kept();
       return widget.onDone();
     }
+    widget.onProgress?.call(_at / _pieces.length);
     setState(() {});
     _next();
   });

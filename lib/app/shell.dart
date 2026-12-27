@@ -35,6 +35,7 @@ import 'cues.dart';
 import 'curtain.dart';
 import 'frame_keeper.dart';
 import 'options.dart';
+import 'probe.dart';
 
 enum Place { title, modes, seats, howTo, options, ledger, table }
 
@@ -165,11 +166,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _warm = true;
       if (_place == Place.table) _baking = Completer();
     });
-    if (_baking case final b?) {
-      await b.future;
-      if (!mounted) return;
-      setState(() => _baking = null);
-    }
+    if (!await _bake()) return;
     if (_place != Place.table) {
       audio.menuMusic();
       debugPrint('CHUMBO READY');
@@ -217,8 +214,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   bool _walking = false;
 
-  /// Set while the surfaces of the table are being painted in the dark.
+  /// Set while the surfaces of the table are being painted in the dark, and how
+  /// far that has got.
   Completer<void>? _baking;
+  double _laid = 0;
+
+  /// Waits for that, if there is any of it to do. False when nobody is here any
+  /// more to see the table.
+  Future<bool> _bake() async {
+    final b = _baking;
+    if (b == null) return true;
+    _laid = 0;
+    final watch = Stopwatch()..start();
+    await b.future;
+    if (!mounted) return false;
+    if (probing) debugPrint('CHUMBO BAKED ${_mode.name} in ${watch.elapsedMilliseconds} ms, ${Bakery.bytes >> 20} MB');
+    setState(() => _baking = null);
+    return true;
+  }
 
   /// Lights down, change of place, lights up.
   Future<void> _go(Place to, {VoidCallback? then}) async {
@@ -237,11 +250,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (to == Place.title) _opening = _greet();
       _place = to;
     });
-    if (_baking case final b?) {
-      await b.future;
-      if (!mounted) return;
-      setState(() => _baking = null);
-    }
+    if (!await _bake()) return;
     _edges(to == Place.table);
     if (to == Place.table) {
       WakelockPlus.enable().ignore();
@@ -524,7 +533,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final a = _assets;
     return Curtain(
       key: _curtain,
-      progress: _warm ? null : _loaded,
+      progress: !_warm
+          ? _loaded
+          : _baking != null
+          ? _laid
+          : null,
       child: a == null
           ? const SizedBox.expand()
           : Stack(
@@ -533,7 +546,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 if (!_warm) Warmup(assets: a, onDone: _ready),
                 if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
                 if (_baking case final b?)
-                  Prebake(mode: _mode, names: _names, tools: _tools, count: _options.alwaysCount, leftHanded: _options.leftHanded, plate: _plate, onDone: b.complete)
+                  Prebake(
+                    mode: _mode,
+                    names: _names,
+                    tools: _tools,
+                    count: _options.alwaysCount,
+                    leftHanded: _options.leftHanded,
+                    plate: _plate,
+                    onProgress: (t) => setState(() => _laid = t),
+                    onDone: b.complete,
+                  )
                 else if (_warm)
                   KeyedSubtree(key: ValueKey(_place), child: _page(a)),
               ],

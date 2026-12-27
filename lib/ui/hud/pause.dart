@@ -360,8 +360,8 @@ class _ClothPainter extends CustomPainter {
   bool shouldRepaint(_ClothPainter old) => old.cloth != cloth || old.light != light || old.from != from;
 }
 
-/// Wine velvet lying over something long and heavy, hemmed and embroidered.
-void _paintCloth(Canvas c, String title, String hint, bool faceToFace) {
+/// The cloth as it falls, with nothing on it yet.
+void _paintFolds(Canvas c) {
   const r = PauseCloth._bounds, mid = Offset(500, 1111);
   final rnd = math.Random(19);
   c.drawRect(r, Paint()..color = const Color(0xFF3A0A12));
@@ -403,6 +403,22 @@ void _paintCloth(Canvas c, String title, String hint, bool faceToFace) {
   c.drawPath(bulge.shift(const Offset(0, 40)), Paint()..color = const Color(0xB3060002)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 34));
   c.drawPath(bulge, Paint()..color = const Color(0xFF4A0F18)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24));
   c.drawPath(bulge.shift(const Offset(0, -16)), soft(26, const Color(0x8CC94650), 18, BlendMode.screen));
+}
+
+/// Wine velvet lying over something long and heavy, hemmed and embroidered.
+void _paintCloth(Canvas c, String title, String hint, bool faceToFace) {
+  const r = PauseCloth._bounds, mid = Offset(500, 1111);
+  // There is nothing sharp in the folds, and sixty wide blurs. Painted small and
+  // stretched they look the same, in a tenth of the time.
+  const small = .36;
+  final recorder = ui.PictureRecorder();
+  _paintFolds(Canvas(recorder)
+    ..scale(small)
+    ..translate(-r.left, -r.top));
+  final picture = recorder.endRecording(), folds = picture.toImageSync((r.width * small).round(), (r.height * small).round());
+  picture.dispose();
+  c.drawImageRect(folds, Offset.zero & Size(folds.width.toDouble(), folds.height.toDouble()), r, Paint()..filterQuality = FilterQuality.medium);
+  folds.dispose();
 
   // Nap: velvet scatters light along the pile.
   c.drawRect(r, grit(Grit.grain, BlendMode.overlay, .62, sx: .95));
@@ -411,26 +427,19 @@ void _paintCloth(Canvas c, String title, String hint, bool faceToFace) {
     ..blendMode = BlendMode.multiply
     ..shader = ui.Gradient.radial(mid, 1500, const [Color(0xFFFFFFFF), Color(0xFFD9BFC0), Color(0xFF5A3A3E)], const [0, .5, 1]));
 
-  // Hem: one heavy cord, one fine line, a row of dashes between them.
-  Stamp frame(double inset, double w) => (cv, p) => cv.drawRRect(
-    RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 1000, 2222).deflate(inset), Radius.circular(46 - inset * .3)),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..color = p.color
-      ..maskFilter = p.maskFilter
-      ..blendMode = p.blendMode,
-  );
+  // Hem: one heavy cord, one fine line, a row of dashes between them, and fans
+  // in the corners, like the brass on the table. All that goes round the page is
+  // one path, sewn in one go: each pass takes in the whole of it.
   const page = Rect.fromLTWH(0, 0, 1000, 2222);
-  work(c, page, frame(26, 9), Craft.stitched, size: 40);
-  work(c, page, frame(58, 3.4), Craft.stitched, size: 26);
-  final dash = beadsAlong(Path()..addRRect(RRect.fromRectAndRadius(page.deflate(42), const Radius.circular(34))));
-  work(c, page, (cv, p) => cv.drawPath(dash, p), Craft.stitched, size: 24);
+  final hem = cornerFans(page.deflate(64), 116)..addPath(beadsAlong(Path()..addRRect(RRect.fromRectAndRadius(page.deflate(42), const Radius.circular(34)))), Offset.zero);
+  for (final (inset, w) in const [(26.0, 9.0), (58.0, 3.4)]) {
+    for (final edge in [inset - w / 2, inset + w / 2]) {
+      hem.addRRect(RRect.fromRectAndRadius(page.deflate(edge), Radius.circular(46 - inset * .3 + inset - edge)));
+    }
+  }
+  work(c, page, (cv, p) => cv.drawPath(hem, p), Craft.stitched, size: 32);
 
-  // Fans in the corners, like the brass on the table, and the compass with an
-  // open eye from the back of the cards.
-  final fans = cornerFans(page.deflate(64), 116);
-  work(c, page, (cv, p) => cv.drawPath(fans, p), Craft.stitched, size: 34);
+  // The compass with an open eye from the back of the cards.
   final star = compassPath(mid, 178);
   work(c, star.getBounds(), (cv, p) => cv.drawPath(star, p), Craft.stitched, size: 40);
   paintGlyph(c, Glyph.eye, Rect.fromCenter(center: mid, width: 104, height: 104), Craft.stitched);
