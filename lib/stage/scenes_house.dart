@@ -18,6 +18,12 @@ extension HouseScenes on Choreography {
     return best;
   }
 
+  // ------------------------------------------------------------- the cellar
+
+  /// The leather opens and the flame goes down from step [from] to step [to],
+  /// or only waits at [to] when they are the same. It closes again in the end.
+  Future<void> descends(Cellar from, Cellar to) async {}
+
   // ------------------------------------------------------------- the flames
 
   /// The house takes its place: its cups come down on the ring, and then a fire

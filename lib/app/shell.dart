@@ -20,6 +20,7 @@ import '../stage/director.dart';
 import '../stage/game_screen.dart';
 import '../stage/prebake.dart';
 import '../stage/stock_view.dart';
+import '../stage/well_view.dart';
 import '../stage/warmup.dart';
 import '../ui/bakery.dart';
 import '../ui/core_space.dart' show Flipped;
@@ -52,8 +53,10 @@ class Shell extends StatefulWidget {
   /// letters bring, "+lawful" also with a law in every load, and "+stakes" with
   /// the match worth something. "+brink" sits down at the end of the night: the
   /// deciding round, one candle each. "+tacks12" has twelve nicknames on the
-  /// stock of the gun, the last two about to go in. "+seed12" is another night
-  /// of bots.
+  /// stock of the gun, the last two about to go in. "+step4" opens the first four
+  /// steps of the cellar and sits at the fourth. "+midway" is the first night of a
+  /// phone, with its letter between two rounds. "+light2" turns the light up.
+  /// "+seed12" is another night of bots.
   final String entry;
   const Shell({super.key, this.entry = ''});
 
@@ -71,6 +74,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Place _place = Place.title;
 
   GameMode _mode = GameMode.classic;
+
+  /// Where in the cellar they want to sit. Null: as far down as there is.
+  Cellar? _depth;
   List<String> _names = ['', ''];
 
   /// Matches won at this sitting, or by the pair since ever.
@@ -86,13 +92,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   bool get _testing => widget.entry.startsWith('demo') || widget.entry.startsWith('play');
   bool get _rehearsing => _testing || widget.entry.contains('+');
   bool _asked(String option) => widget.entry.contains('+$option');
+  int _number(String option, int otherwise) => int.tryParse(RegExp('\\+$option(\\d+)').firstMatch(widget.entry)?[1] ?? '') ?? otherwise;
 
   /// A rehearsal has a ledger of its own, with the letters and the switches the
   /// entry asks for. Nothing of it is kept.
   Ledger _rehearsal() {
     final letter = Gift.values.where((g) => _asked('letter${g.index + 1}')).firstOrNull, owned = _asked('owned');
-    final tacks = int.tryParse(RegExp(r'\+tacks(\d+)').firstMatch(widget.entry)?[1] ?? '') ?? 0;
+    final tacks = _number('tacks', 0);
     return Ledger.fromJson({
+      'cellar': Cellar.values[(_number('step', 1) - 1).clamp(0, 7)].name,
+      'light': _number('light', 0),
       'matches': owned ? 99 : letter?.after ?? 0,
       'opened': owned ? Gift.values.length : letter?.index ?? 0,
       if (owned) ...{'owners': ['Ana', 'Beto'], 'night': '2026-12-24T22:10:00'},
@@ -458,6 +467,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       stakes: _ledger.gifts.contains(Gift.tab) ? _ledger[Option.stakes] : null,
       onStakes: (on) => setState(() => _ledger[Option.stakes] = on),
       onName: (p, n) => setState(() => _names[p] = n),
+      depth: _depth ?? _ledger.cellar,
+      cellar: _ledger.cellar,
+      onDepth: (c) => setState(() => _depth = c),
+      well: _mode == GameMode.house ? WellView(assets: a, open: _ledger.cellar, chosen: _depth ?? _ledger.cellar, onChoose: (c) => setState(() => _depth = c.index > _ledger.cellar.index ? _ledger.cellar : c), daylight: _options.light / Ledger.brightest) : null,
       onShuffle: _shuffleNames,
       onStart: _sit,
       onBack: _back,
@@ -525,7 +538,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       gifts: () => _ledger.gifts,
       letter: () => _ledger.due,
+      midway: _rehearsing && !_asked('midway') ? null : () => _ledger.midway,
       onLetter: _letterRead,
+      depth: _depth ?? _ledger.cellar,
+      descent: () => _ledger.descended,
+      daylight: o.light / Ledger.brightest,
       plate: () => _plate,
       plated: _plated,
       lawful: o.lawful && _ledger.gifts.contains(Gift.lawful),

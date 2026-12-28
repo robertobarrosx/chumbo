@@ -1146,7 +1146,7 @@ void main() {
       List<int> entrou = const [6, 5], int juntos = 2, int ninguem = 2, Tune jeito = Tune.strangers, int? faltou,
     }) => (
       won: venceu, row: fileira, flames: venceu ? 0 : chamas, asked: perguntas, inTune: certas, strangers: moedas, //
-      stepped: entrou, crashes: juntos, blanks: ninguem, tune: jeito, missed: faltou,
+      stepped: entrou, crashes: juntos, blanks: ninguem, tune: jeito, missed: faltou, depth: Cellar.door, talked: 0,
     );
     MatchSummary fim(HouseBill c, [FinalBlow golpe = FinalBlow.rival]) => MatchSummary(
       mode: GameMode.house, winner: c.won ? 0 : 1, rounds: 1, wins: c.won ? const [1, 0] : const [0, 1], //

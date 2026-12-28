@@ -278,6 +278,14 @@ abstract class Core extends ChangeNotifier {
   /// Law card on the table, and the law in force.
   Law? lawCard, lawSeal;
 
+  /// `house`: the card of the step these two sit at, while the table shows it.
+  Cellar? stepCard;
+
+  /// Both marks have been there for a while, and no thumb has come to either: the
+  /// table shows how it is done.
+  bool get lonely => marks != null && marks!.age > lonelySeconds && marks!.fingers.every((n) => n == 0);
+  static const lonelySeconds = 6.0;
+
   /// Position being shown by `decor`.
   int? paradeAt;
 
@@ -804,10 +812,16 @@ abstract class Core extends ChangeNotifier {
   bool claiming = false;
 
   /// What a pad does for whoever waits, if anything.
-  VoidCallback? waiting(int pad) => canAccuse && pad == 0 ? () => _finish(const Accuse()) : (canClaim ? _claim : null);
+  VoidCallback? waiting(int pad) => canAccuse && pad == 0 ? () => _finish(const Accuse()) : (canTell && pad == 0 ? tell : (canClaim ? _claim : null));
+
+  /// `house`: they have talked, and one of them says so.
+  void tell() {}
 
   /// The waiting side may say that the other one has talked.
   bool get canAccuse => false;
+
+  /// `house`: the waiting side may say that they have talked, both of them.
+  bool get canTell => false;
 
   /// The waiting side may now press for a move.
   bool get canClaim => false;
@@ -1324,6 +1338,15 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
   Gift? Function()? next;
   Gift? arrived;
 
+  /// The letter that waits for the first round to end, asked then and there. See
+  /// `Ledger.midway`.
+  Gift? Function()? midway;
+
+  /// The step of the cellar that has just been opened, asked right after
+  /// [onOver].
+  Cellar? Function()? descent;
+  Cellar? opened;
+
   /// How many matches in a row the winner has now, asked right after [onOver].
   /// Null for people who left no name.
   ({int run, int broken})? Function()? streak;
@@ -1442,6 +1465,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
       ending = sum;
       settled = debt;
       arrived = next?.call();
+      opened = descent?.call();
       bills = _bills(sum);
       caption = null;
       marks = m;

@@ -26,6 +26,10 @@ class OptionsData {
   /// plain tables.
   final bool openDrawer, lawful;
 
+  /// How much brighter than a bar at night the table is, up to
+  /// [Ledger.brightest].
+  final int light;
+
   const OptionsData({
     this.sound = true,
     this.music = true,
@@ -39,9 +43,10 @@ class OptionsData {
     this.leftHanded = const [false, false],
     this.openDrawer = false,
     this.lawful = false,
+    this.light = 0,
   });
 
-  OptionsData copyWith({bool? sound, bool? music, bool? haptics, bool? voice, bool? shake, bool? flashes, bool? tapToArm, bool? byLuck, bool? alwaysCount, List<bool>? leftHanded, bool? openDrawer, bool? lawful}) => OptionsData(
+  OptionsData copyWith({bool? sound, bool? music, bool? haptics, bool? voice, bool? shake, bool? flashes, bool? tapToArm, bool? byLuck, bool? alwaysCount, List<bool>? leftHanded, bool? openDrawer, bool? lawful, int? light}) => OptionsData(
     sound: sound ?? this.sound,
     music: music ?? this.music,
     haptics: haptics ?? this.haptics,
@@ -54,6 +59,7 @@ class OptionsData {
     leftHanded: leftHanded ?? this.leftHanded,
     openDrawer: openDrawer ?? this.openDrawer,
     lawful: lawful ?? this.lawful,
+    light: light ?? this.light,
   );
 
   factory OptionsData.of(Ledger l) => OptionsData(
@@ -69,6 +75,7 @@ class OptionsData {
     leftHanded: [l[Option.lefty0], l[Option.lefty1]],
     openDrawer: l[Option.openDrawer],
     lawful: l[Option.lawful],
+    light: l.light,
   );
 
   void saveTo(Ledger l) {
@@ -89,5 +96,6 @@ class OptionsData {
     ]) {
       if (l[o] != on) l[o] = on;
     }
+    if (l.light != light) l.light = light;
   }
 }

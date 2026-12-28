@@ -1,3 +1,4 @@
+import 'cellar.dart';
 import 'modes.dart';
 import 'stats.dart';
 
@@ -315,6 +316,12 @@ typedef HouseBill = ({
   /// Who should have stepped in, when it was the last question that ended the
   /// match and somebody had a blank.
   int? missed,
+
+  /// How far down the cellar they were.
+  Cellar depth,
+
+  /// Times they owned up to having talked.
+  int talked,
 });
 
 /// What a match leaves for the results screen and the ledger.

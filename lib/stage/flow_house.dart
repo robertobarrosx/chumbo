@@ -36,6 +36,17 @@ mixin House on Core, Duo, Turns {
 
   bool get _ours => match.mode == GameMode.house;
 
+  @override
+  bool get canTell => _ours && phase == Phase.turn && open && match.canTell;
+
+  @override
+  void tell() {
+    final lit = match.houseHears();
+    say(Fala.casaFalou, vars: {'caso': lit > 0 ? 'acende' : 'anota'});
+    if (lit > 0) show.houseLights(lit).ignore();
+    notifyListeners();
+  }
+
   /// The flames are nobody's side.
   @override
   int sideOf(int p) => p == Match.house ? p : super.sideOf(p);
@@ -154,7 +165,7 @@ mixin House on Core, Duo, Turns {
     while (true) {
       final shells = match.houseAsks(), over = Completer<void>();
       await show.houseDeals(_bySide(shells));
-      final f = StepIn(tapHolds: setup.tapToArm, slow: lesson);
+      final f = StepIn(tapHolds: setup.tapToArm, slow: lesson, blink: match.under(Cellar.blink), hurry: match.under(Cellar.hurry));
       f
         ..lead = (() => audio.beatIn(StepIn.beat))
         ..onBreath = show.houseBreathes
@@ -277,7 +288,7 @@ mixin House on Core, Duo, Turns {
   /// Each person may see the shell of the other one, and never their own.
   @override
   List<(int, Shell)> knownBy(int p) => switch (_meant) {
-    final it? => [(0, it[Match.other(p)])],
+    final it? => [(0, it[match.mirrored ? p : Match.other(p)])],
     _ => super.knownBy(p),
   };
 

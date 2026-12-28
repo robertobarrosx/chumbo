@@ -194,6 +194,8 @@ abstract final class Choices {
   static const claimTap = Choice(Rotulo.cobrar, Rotulo.cobrarToque, PadTone.brass);
   static const accuse = Choice(Rotulo.falou, Rotulo.falouDetalhe, PadTone.brass);
   static const accuseTap = Choice(Rotulo.falou, Rotulo.falouToque, PadTone.brass);
+  static const tell = Choice(Rotulo.falamos, Rotulo.falamosDetalhe, PadTone.brass);
+  static const tellTap = Choice(Rotulo.falamos, Rotulo.falamosToque, PadTone.brass);
   static const spin = Choice(Rotulo.girar, Rotulo.girarDetalhe, PadTone.brass, arrow: MoonArrow.spin);
   static const rival = Choice('NO RIVAL', 'A vez passa', PadTone.wax, arrow: MoonArrow.up);
   static const house = Choice(Rotulo.naCasa, Rotulo.naCasaDetalhe, PadTone.wax, arrow: MoonArrow.up);
@@ -413,6 +415,7 @@ abstract class _Side extends StatelessWidget {
   (Choice?, Choice?) get choices {
     if (!asked) {
       final tap = d.setup.tapToArm, claim = d.canClaim ? (tap ? Choices.claimTap : Choices.claim) : null;
+      if (d.canTell) return (tap ? Choices.tellTap : Choices.tell, claim);
       return d.canAccuse ? (tap ? Choices.accuseTap : Choices.accuse, claim) : (claim, null);
     }
     return switch (d.phase) {
@@ -601,7 +604,7 @@ class _Seat extends _Side {
                   : front.strayed(p)
                   ? Rotulo.volte
                   : front.held(p) || front.state != StepState.invite
-                  ? Rotulo.esteEhDe(d.names[1 - p])
+                  ? (m.mirrored ? Rotulo.esteEhSeu : Rotulo.esteEhDe(d.names[1 - p]))
                   : Rotulo.quemEntra,
             ),
           ),

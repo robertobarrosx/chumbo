@@ -199,6 +199,9 @@ class Page {
   /// steps in front, and times the right person did, alone.
   int houseWon, houseLost, asked, inTune;
 
+  /// The deepest step of the cellar these two ever won at, or null.
+  Cellar? houseBest;
+
   Page._(
     this.people, {
     this._holder = 0,
@@ -210,6 +213,7 @@ class Page {
     this.houseLost = 0,
     this.asked = 0,
     this.inTune = 0,
+    this.houseBest,
   }) : debts = debts ?? [];
 
   /// Who won the last match: the capsule is on their side, with a notch for
@@ -248,6 +252,7 @@ class Page {
       bill.won ? houseWon++ : houseLost++;
       asked += bill.asked;
       inTune += bill.inTune;
+      if (bill.won && bill.depth.index > (houseBest?.index ?? -1)) houseBest = bill.depth;
       return;
     }
     final winner = seats[s.winner], again = streak > 0 && identical(winner, people[_holder]);
@@ -287,6 +292,7 @@ class Page {
       houseLost: _count(j['houseLost']),
       asked: _count(j['asked']),
       inTune: min(_count(j['inTune']), _count(j['asked'])),
+      houseBest: _named(Cellar.values, j['houseBest']),
       last: mode == null || blow == null || at == null ? null : (mode: mode, blow: blow, at: at),
     );
   }
@@ -302,6 +308,7 @@ class Page {
       'houseLost': houseLost,
       'asked': asked,
       'inTune': inTune,
+      'houseBest': ?houseBest?.name,
     },
     if (last case final l?) ...{'mode': l.mode.name, 'blow': l.blow.name, 'at': l.at.toIso8601String()},
   };
@@ -331,6 +338,27 @@ class Ledger {
   /// Letters already opened, and [matches] when the last one was.
   int get opened => _opened;
   int _opened = 0, _openedAt = 0;
+
+  /// The deepest step of the cellar that is open on this device.
+  Cellar get cellar => _cellar;
+  Cellar _cellar = Cellar.door;
+
+  /// The step the last [record] opened, or null. Not saved.
+  Cellar? descended;
+
+  /// Somebody has won at the bottom.
+  bool get bottomed => _bottomed;
+  bool _bottomed = false;
+
+  /// How much brighter than a bar at night the table is, 0 to [brightest], for
+  /// who plays by day.
+  int get light => _light;
+  int _light = 0;
+  static const brightest = 3;
+  set light(int n) {
+    _light = n.clamp(0, brightest);
+    save();
+  }
 
   /// When the last of the seven was opened: it has no other date.
   DateTime? get night => _night;
@@ -385,7 +413,10 @@ class Ledger {
       ..hints.addAll(_list(json['hints']).whereType<String>())
       .._night = DateTime.tryParse('${json['night']}')
       .._opened = min(_count(json['opened']), Gift.values.length)
-      .._openedAt = min(_count(json['openedAt']), l.matches);
+      .._openedAt = min(_count(json['openedAt']), l.matches)
+      .._cellar = _named(Cellar.values, json['cellar']) ?? Cellar.door
+      .._bottomed = json['bottomed'] == true
+      .._light = min(_count(json['light']), brightest);
     for (final j in _list(json['tacks'])) {
       final t = Tack._read(j);
       if (t != null && !l.holds(t.name)) l._tacks.add(t);
@@ -414,6 +445,9 @@ class Ledger {
       'tacks': [for (final t in _tacks) t.toJson()],
       'driven': _driven,
     },
+    if (_cellar != Cellar.door) 'cellar': _cellar.name,
+    if (_bottomed) 'bottomed': true,
+    if (_light > 0) 'light': _light,
     'night': ?_night?.toIso8601String(),
     'owners': ?_owners,
     'options': {for (final MapEntry(:key, :value) in _options.entries) key.name: value},
@@ -447,10 +481,14 @@ class Ledger {
   /// The letter that waits, sealed, for the next match to begin.
   Gift? get due => matchesToNext == 0 ? Gift.values[_opened] : null;
 
-  /// Both people have read the letter that was [due]. Without one, it does
-  /// nothing.
+  /// The first letter, for a device where nobody has finished a match yet: it
+  /// comes between the first two rounds, if there are two.
+  Gift? get midway => matches == 0 && _opened == 0 ? Gift.values.first : null;
+
+  /// Both people have read the letter that was [due], or came [midway]. Without
+  /// one, it does nothing.
   void openLetter([DateTime? at]) {
-    if (due == null) return;
+    if ((due ?? midway) == null) return;
     _opened++;
     _openedAt = matches;
     if (_opened == Gift.values.length) _night = at ?? DateTime.now();
@@ -523,6 +561,12 @@ class Ledger {
     final guest = guests(names[0], names[1]);
     final loser = 1 - m.matchWinner, before = owed;
     owed = null;
+    descended = null;
+    if (m.mode == GameMode.house && m.houseBill.won && m.depth == _cellar) {
+      descended = _cellar.next;
+      _cellar = _cellar.next ?? _cellar;
+      if (descended == null) _bottomed = true;
+    }
     matches++;
     lastMode = m.mode;
     this.names = guest ? const ['', ''] : [for (final n in names) n.trim()];

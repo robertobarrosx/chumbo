@@ -54,6 +54,44 @@ mixin _House on _Board {
   /// The house has already taken two shells back in this match.
   bool _tookBack = false;
 
+  /// How far down the cellar these two are.
+  Cellar get depth;
+  bool under(Cellar rule) => depth.under(rule);
+
+  /// The question about to be asked, or being asked, shows each person their own
+  /// shell instead of the one of the other.
+  bool get mirrored => under(Cellar.mirror) && asked.isOdd;
+
+  /// Times these two owned up to having talked.
+  int talked = 0;
+
+  /// Flames the house still has to light for it: there was no room at the time.
+  int owedFlames = 0;
+
+  /// Nobody has owned up since the last question, and there was one.
+  bool _mayTell = false;
+
+  /// Whether somebody may still own up to having talked during the last question.
+  bool get canTell => _mayTell && !roundOver && !houseTurn;
+
+  /// Nobody talks here, nor makes signs. Somebody did, and says so: the house
+  /// lights a flame, or keeps it for when there is room. Returns how many it lit.
+  int houseHears() {
+    assert(canTell);
+    _mayTell = false;
+    talked++;
+    owedFlames++;
+    return houseCollects();
+  }
+
+  /// Lights what is owed, if there is room now. Returns how many.
+  int houseCollects() {
+    if (owedFlames == 0 || roundOver || flames >= mode.flames) return 0;
+    flames++;
+    owedFlames--;
+    return 1;
+  }
+
   /// Items come with the first load of each row and never again: two for each
   /// person, and one when the house lights the second.
   bool _served = false;
@@ -66,7 +104,8 @@ mixin _House on _Board {
   void _startHouse() {
     flames = mode.flames;
     row = 0;
-    houseTurn = relit = _served = _tookBack = false;
+    houseTurn = relit = _served = _tookBack = _mayTell = false;
+    owedFlames = 0;
     _drawn.clear();
   }
 
@@ -163,6 +202,7 @@ mixin _House on _Board {
     _drawn.clear();
     phase = MatchPhase.idle;
     houseTurn = relit = false;
+    _mayTell = true;
 
     final tuned = alone && (same || shells[front] == Shell.blank);
     asked++;
@@ -263,5 +303,7 @@ mixin _House on _Board {
     blanks: blanks,
     tune: tune,
     missed: _missed,
+    depth: depth,
+    talked: talked,
   );
 }

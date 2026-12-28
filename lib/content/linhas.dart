@@ -1238,6 +1238,25 @@ const falas = <Fala, List<String>>{
     'caso=vazio|Cada lado viu um vazio. E ninguém foi.',
     'Ninguém se mexeu. Guardem essa.',
   ],
+  Fala.casaFalou: [
+    'caso=acende|Obrigada pela sinceridade. Vale uma chama.',
+    'caso=anota|Não cabe mais uma. Fica anotado.',
+  ],
+  Fala.casaCobra: [
+    'Aquela que eu anotei. Aqui está.',
+  ],
+  Fala.casaDesconfia: [
+    'Três seguidas. Que silêncio eloquente.',
+  ],
+  Fala.degrau: [
+    'Mais um degrau. Cuidado com a cabeça.',
+  ],
+  Fala.degrauAbriu: [
+    'Tem mais um degrau. Sempre tem.',
+  ],
+  Fala.fundo: [
+    'Vocês chegaram ao fundo. Era só isso.',
+  ],
   Fala.casaAcendeu: [
     'Acendi uma. Continuem se desentendendo.',
     'Cada desencontro me acende uma.',

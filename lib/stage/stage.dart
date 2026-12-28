@@ -47,6 +47,10 @@ class Stage extends ChangeNotifier {
   /// On a phone that cannot keep up: no film grain, no lens effects.
   bool lite = false;
 
+  /// How much of the day comes in through the blinds, 0..1: for who plays where
+  /// there is more light than in a bar at night.
+  double daylight = 0;
+
   /// Camera shake wanted by the players, 0 or 1.
   double shakeGain = 1;
 
@@ -126,6 +130,12 @@ class Stage extends ChangeNotifier {
 
   /// What the plate screwed to the ring says, once the bar has owners.
   String? plate;
+
+  /// The stairs to the cellar in the middle of the ring: how far the leather over
+  /// them has opened, 0..1, how strong the flame of each step burns, and where the
+  /// one that goes down is, in steps. Nothing is there while [well] is 0.
+  double well = 0, wellAt = 0;
+  final wellFlames = List.filled(8, 0.0);
 
   /// Tacks in the stock of the gun. The last one may still be on its way there,
   /// [tackUp], or hot from the hammer, [tackHot].

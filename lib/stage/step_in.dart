@@ -28,6 +28,12 @@ class StepIn {
 
   /// The very first one there is on this phone lasts a bar more.
   final bool slow;
+
+  /// `Cellar.blink`: the windows shut on the first beat.
+  final bool blink;
+
+  /// `Cellar.hurry`: a beat to think instead of a bar.
+  final bool hurry;
   void Function(StepState state)? onState;
 
   /// The house draws breath, one bar before the first of three beats.
@@ -36,7 +42,7 @@ class StepIn {
 
   /// Seconds until the music is on a beat.
   double Function()? lead;
-  StepIn({this.tapHolds = false, this.slow = false});
+  StepIn({this.tapHolds = false, this.slow = false, this.blink = false, this.hurry = false});
 
   /// A bar of the music of the house, and a beat of it.
   static const bar = 3.0, beat = 1.0, together = .3;
@@ -47,7 +53,7 @@ class StepIn {
 
   /// When the three beats begin, in seconds from [StepState.asking], and the
   /// last one, which is when to choose.
-  double get first => slow ? bar * 2 : bar;
+  double get first => hurry ? beat : (slow ? bar * 2 : bar);
   double get call => first + 2 * beat;
 
   StepState state = StepState.invite;
@@ -81,7 +87,7 @@ class StepIn {
   bool strayed(int p) => state == StepState.asking && !_down[p] && beats < 3;
 
   /// The windows are open for whoever holds.
-  bool get showing => state == StepState.asking && beats < 3;
+  bool get showing => state == StepState.asking && beats < (blink ? 1 : 3);
 
   void _go(StepState s) {
     state = s;

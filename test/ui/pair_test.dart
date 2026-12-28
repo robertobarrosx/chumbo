@@ -23,7 +23,7 @@ void main() {
   void nothing() {}
 
   HouseBill house({bool won = true, int row = 1, int flames = 0, int asked = 9, int inTune = 7, int strangers = 4, (int, int) stepped = (4, 5), int crashes = 1, int blanks = 1, Tune tune = Tune.tuned, int? missed}) =>
-      (won: won, row: row, flames: flames, asked: asked, inTune: inTune, strangers: strangers, stepped: [stepped.$1, stepped.$2], crashes: crashes, blanks: blanks, tune: tune, missed: missed);
+      (won: won, row: row, flames: flames, asked: asked, inTune: inTune, strangers: strangers, stepped: [stepped.$1, stepped.$2], crashes: crashes, blanks: blanks, tune: tune, missed: missed, depth: Cellar.door, talked: 0);
 
   PairResult bill(HouseBill b, int seat, List<String> names, {FinalBlow blow = FinalBlow.rival, Gift? arrived, ThumbState mark = ThumbState.idle, VoidCallback? onChange}) {
     final summary = MatchSummary(mode: GameMode.house, winner: b.won ? 0 : 1, rounds: 1, wins: b.won ? const [1, 0] : const [0, 1], blow: blow, stats: MatchStats.of(const []), house: b), name = apelidoDaDupla(b);

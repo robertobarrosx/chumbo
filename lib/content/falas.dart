@@ -494,6 +494,27 @@ enum Fala {
   /// Por causa de qualquer um dos dois desencontros, a casa acendeu uma chama de volta.
   casaAcendeu(Olhar.ambos, 3),
 
+  /// A dupla segurou FALAMOS: alguém falou ou fez sinal na pergunta. `{'caso': 'acende'}`
+  /// se já coube uma chama, `'anota'` se a fileira estava cheia.
+  casaFalou(Olhar.ambos, 3),
+
+  /// A casa acende a chama que tinha anotado.
+  casaCobra(Olhar.ambos, 3),
+
+  /// Três perguntas certas seguidas, ou mais, e ninguém segurou FALAMOS. A Mesa provoca,
+  /// sem acusar.
+  casaDesconfia(Olhar.ambos, 2),
+
+  /// A dupla senta em um degrau do porão, do segundo em diante: `{'degrau': 'mirror'}`.
+  degrau(Olhar.ambos, 3),
+
+  /// A dupla venceu no degrau mais fundo que havia, e abriu o seguinte:
+  /// `{'degrau': 'mute'}`.
+  degrauAbriu(Olhar.ambos, 3),
+
+  /// A dupla venceu no último degrau.
+  fundo(Olhar.ambos, 3),
+
   /// As chamas acabaram: a dupla venceu.
   casaPerdeu(Olhar.ambos, 3),
 

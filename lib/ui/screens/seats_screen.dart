@@ -48,6 +48,13 @@ class SeatsScreen extends StatefulWidget {
   final bool? stakes;
   final ValueChanged<bool>? onStakes;
 
+  /// `house`: the step of the cellar these two will sit at, the deepest one that is
+  /// open, and the stairs themselves, to be laid in a square. A device where the
+  /// second step is still shut has no stairs to show.
+  final Cellar depth, cellar;
+  final ValueChanged<Cellar>? onDepth;
+  final Widget? well;
+
   /// Both people on the same edge of the phone: nothing is upside down.
   final bool sideBySide;
   const SeatsScreen({
@@ -61,6 +68,10 @@ class SeatsScreen extends StatefulWidget {
     this.rules = const [],
     this.stakes,
     this.onStakes,
+    this.depth = Cellar.door,
+    this.cellar = Cellar.door,
+    this.onDepth,
+    this.well,
     this.sideBySide = false,
   });
 

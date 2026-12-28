@@ -87,6 +87,17 @@ class GameScreen extends StatefulWidget {
   final String? Function()? plate;
   final bool plated;
 
+  /// The letter that comes between the first two rounds.
+  final Gift? Function()? midway;
+
+  /// `house`: how far down the cellar people sit. After a match that opened a
+  /// step, [descent], they go down to it.
+  final Cellar depth;
+  final Cellar? Function()? descent;
+
+  /// `Stage.daylight`.
+  final double daylight;
+
   /// A law with every load of the plain tables.
   final bool lawful;
 
@@ -129,6 +140,10 @@ class GameScreen extends StatefulWidget {
     this.onLetter,
     this.plate,
     this.plated = false,
+    this.midway,
+    this.depth = Cellar.door,
+    this.descent,
+    this.daylight = 0,
     this.lawful = false,
     this.stakes,
     this.owed,
@@ -149,6 +164,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
 
   /// The table people sit at. One of the letters takes them to another.
   late GameMode _mode = widget.mode;
+  late Cellar _depth = widget.depth;
 
   /// What they agreed to play for, until they get up.
   String? _worth;
@@ -206,6 +222,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       ..shakeGain = widget.shake ? 1 : 0
       ..calmFlashes = !widget.flashes
       ..lite = widget.lite
+      ..daylight = widget.daylight
       ..mood = Mood.of(chosen);
     director = Director(
       stage: stage,
@@ -218,6 +235,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
         lesson: widget.lesson && before == null,
         gifts: widget.gifts?.call() ?? const {},
         lawful: widget.lawful,
+        depth: _depth,
       ),
       names: widget.names,
       setup: widget.setup,
@@ -235,6 +253,8 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       ..owed = widget.owed
       ..ledger = widget.ledger
       ..next = widget.letter
+      ..midway = widget.midway
+      ..descent = widget.descent
       ..streak = widget.streak
       ..resting = _resting;
     if (widget.brink != null) {
@@ -259,6 +279,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     final after = await d.after;
     if (!mounted) return;
     _worth = d.worth;
+    _depth = d.opened ?? _depth;
     if (after != After.rematch) return widget.onExit?.call(after, d);
     await show.resetTable();
     if (!mounted) return;
@@ -310,7 +331,9 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   @override
   void didUpdateWidget(GameScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    stage.lite = widget.lite;
+    stage
+      ..lite = widget.lite
+      ..daylight = widget.daylight;
   }
 
   @override

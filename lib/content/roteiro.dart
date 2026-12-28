@@ -8,6 +8,7 @@
 /// - `fim.dart`: [golpeFinal] e os títulos de fim de partida.
 /// - `apelidos.dart`: a coleção dos títulos, que viram tachas na coronha da arma.
 /// - `itens.dart`: nome, efeito e sabor de cada item.
+/// - `porao.dart`: os degraus do porão da casa, um por regra nova.
 /// - `cartas.dart`: as sete cartas da gaveta. Conta o segredo do jogo.
 /// - `rotulos.dart`: rótulos, avisos, "como jogar", dicas e apelidos.
 ///
@@ -21,6 +22,7 @@ export 'fim.dart';
 export 'itens.dart';
 export 'linhas.dart';
 export 'modos.dart';
+export 'porao.dart';
 export 'rotulos.dart';
 export 'voz.dart';
 

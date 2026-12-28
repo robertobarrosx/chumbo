@@ -6,11 +6,13 @@ library;
 
 import 'dart:math' show Random, max, min, sqrt;
 
+import 'cellar.dart';
 import 'letters.dart';
 import 'modes.dart';
 import 'results.dart';
 import 'stats.dart';
 
+export 'cellar.dart';
 export 'modes.dart';
 export 'results.dart';
 export 'stats.dart';
@@ -251,9 +253,12 @@ class Match extends _Board with _Bluff, _Wager, _House {
   static const house = 2;
   static int other(int p) => 1 - p;
 
-  /// [gifts] is `Ledger.gifts`.
-  Match(super.mode, {super.rng, super.lesson, super.record, super.gifts, bool lawful = false})
+  /// [gifts] is `Ledger.gifts`, and [depth] only matters to `house`.
+  Match(super.mode, {super.rng, super.lesson, super.record, super.gifts, bool lawful = false, this.depth = Cellar.door})
     : _lawful = lawful && mode.plain;
+
+  @override
+  final Cellar depth;
 
   bool _lawful;
 
@@ -276,12 +281,12 @@ class Match extends _Board with _Bluff, _Wager, _House {
   /// Those laws, once they came: the first deck does not bring them again.
   final Set<Law> _taught = {};
 
-  /// Both people have just read a letter, before the first load. Returns whether
+  /// Both people have just read a letter, before the first load of a round. Returns whether
   /// what it brings is already in this match: a new item goes to both trays with
   /// the first load, the new laws come with the first two, and the switch of
   /// `Gift.lawful` is on.
   bool receive(Gift gift) {
-    assert(round == 0 && loads == 0);
+    assert(!matchOver && (loads == 0 || round > 0));
     gifts.add(gift);
     switch (gift) {
       case Gift.vest || Gift.watch:
