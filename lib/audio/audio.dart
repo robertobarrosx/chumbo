@@ -31,6 +31,7 @@ class GameAudio {
     'house_breath', 'house_beat_1', 'house_beat_2', 'house_beat_3', 'house_open', 'blue_row', 'blue_lit', 'blue_out', 'cup_break',
     'pair_win', 'house_win', 'shot_last', 'breath_last', 'match_last',
     'shh', 'house_hears', 'well_open', 'well_step', 'well_close', 'ghost_tap',
+    'dawn_hush', 'dawn_climb', 'dawn_burst', 'dawn_shut', 'leaf_lift', 'leaf_tear', 'stamp_house', 'pencil_ten',
   ];
 
   /// Several recordings of the same thing, so nobody hears the same bang twice
@@ -65,7 +66,7 @@ class GameAudio {
   };
 
   /// Loops that lie under one scene.
-  static const beds = ['fuse_loop', 'sticks_wait', 'rope_creak', 'blind_hush'];
+  static const beds = ['fuse_loop', 'sticks_wait', 'rope_creak', 'blind_hush', 'dawn_bed'];
 
   /// Loops that are always at hand. The music of a table comes when somebody
   /// chooses it: see [prepare].
@@ -92,6 +93,12 @@ class GameAudio {
   String? _mode;
   double _tension = 0;
   bool _hushed = false;
+
+  /// What comes in from the street once the night is over, and how loud: not at all
+  /// between the last flame and the sun, and null for as long as it is night. By day
+  /// nothing of the night is heard, neither its music nor the lamp.
+  static const _street = 'dawn_bed';
+  double? _day;
 
   /// Sounds on their way here.
   final _coming = <String>{};
@@ -149,13 +156,17 @@ class GameAudio {
   /// goes out at once and nothing else is let in, so that the answer comes out of
   /// silence. It must be the same silence for a blank: nobody hears it coming.
   void brace() {
-    for (final h in _rings) {
-      stop(h, fade: .04);
-    }
-    _rings.clear();
+    _quench(.04);
     _held
       ..reset()
       ..start();
+  }
+
+  void _quench(double seconds) {
+    for (final h in _rings) {
+      stop(h, fade: seconds);
+    }
+    _rings.clear();
   }
 
   /// When each recording was last heard, in milliseconds.
@@ -167,6 +178,9 @@ class GameAudio {
   SoundHandle? play(String name, {double vol = 1, double pan = 0, double rate = 1, double jitter = .03, double skip = 0}) {
     final take = _take(name), s = _src[take];
     if (name == 'match_last') _answered();
+    if (name == 'dawn_hush') _nightOver();
+    // The blind shuts on the street as well.
+    if (name == 'dawn_shut') bed(_street, .3, t: .5);
     if (name == 'click_empty' || name.startsWith('shot')) _held.stop();
     if (!_ready || !_sound || s == null) return null;
     // Both halves of the screen say the same thing in the same frame. Once is
@@ -285,6 +299,7 @@ class GameAudio {
   /// How loud each loop should be right now, the [beds] apart. One that is not
   /// here has no business playing.
   Map<String, double> get _levels {
+    if (_day case final day?) return {if (day > 0) _street: day};
     if (_scene == _Scene.table && (_still || _vigil == _Vigil.bare || _vigil == _Vigil.alone)) {
       return {
         for (final n in _parts) n: 0,
@@ -309,11 +324,11 @@ class GameAudio {
   /// whichever is missing and stopping whichever is over.
   void _mix(double seconds) {
     final want = _levels, parts = _parts;
-    for (final n in const ['music_menu', 'amb_room', 'music_last']) {
+    for (final n in const ['music_menu', 'amb_room', 'music_last', _street]) {
       if (want.containsKey(n)) _wake([n]);
     }
     // The three parts start together or not at all.
-    if (_scene == _Scene.table && parts.every(_src.containsKey) && !parts.every(_alive)) {
+    if (_scene == _Scene.table && _day == null && parts.every(_src.containsKey) && !parts.every(_alive)) {
       for (final n in parts) {
         if (_alive(n)) _so.stop(_loop[n]!).ignore();
         _loop.remove(n);
@@ -324,7 +339,7 @@ class GameAudio {
       _conductor ??= Timer.periodic(const Duration(milliseconds: _beatMs), (_) => _guard(_conduct));
     }
     for (final n in _loop.keys.toList()) {
-      if (beds.contains(n)) continue;
+      if (n != _street && beds.contains(n)) continue;
       if (want[n] case final to?) {
         if (_level[n] != to) _fade(n, to, seconds);
       } else if (_loop.remove(n) case final h?) {
@@ -338,17 +353,22 @@ class GameAudio {
     _hold(names, false);
   }
 
-  void menuMusic() {
+  /// The bar as people find it: with its music, or, while it is [morning] in there,
+  /// with nothing but the street, which goes on from where the table left it.
+  void menuMusic({bool morning = false}) {
     _scene = _Scene.menu;
+    _day = morning ? .9 : null;
     _noVigil();
     _conductor?.cancel();
     _conductor = null;
     _guard(() => _mix(2));
   }
 
-  /// The music of [mode], from its beginning unless it is on already.
+  /// The music of [mode], from its beginning unless it is on already. Whoever sits
+  /// down to it brings the night back.
   void tableMusic(String mode) {
     _scene = _Scene.table;
+    _day = null;
     _tension = 0;
     _hushed = _still = false;
     _noVigil();
@@ -413,18 +433,23 @@ class GameAudio {
   void fuse(bool on) => bed('fuse_loop', on ? .5 : 0, t: on ? .12 : .18);
 
   /// Raises, lowers or silences one of the [beds].
-  void bed(String name, double level, {double t = .2}) => _guard(() {
-    if (level > 0) _start(name);
-    final h = _loop[name];
-    if (h == null || (_level[name] ?? 0) == level || !_alive(name)) return;
-    if (level > 0) _so.setPause(h, false);
-    _fade(name, level, t);
-  });
+  void bed(String name, double level, {double t = .2}) {
+    if (name == _street) _day = level;
+    _guard(() {
+      if (name == _street) return _mix(t);
+      if (level > 0) _start(name);
+      final h = _loop[name];
+      if (h == null || (_level[name] ?? 0) == level || !_alive(name)) return;
+      if (level > 0) _so.setPause(h, false);
+      _fade(name, level, t);
+    });
+  }
 
-  /// Whatever scene was on, it is over.
+  /// Whatever scene was on, it is over. The morning is not a scene: it stays until
+  /// somebody plays again.
   void clearBeds() {
     for (final n in beds) {
-      bed(n, 0);
+      if (n != _street) bed(n, 0);
     }
   }
 
@@ -482,6 +507,15 @@ class GameAudio {
       ..reset()
       ..start();
     if (_vigil != _Vigil.no) _go(_Vigil.bare, .3);
+  }
+
+  /// The last flame of all has gone out, and takes with it whatever still rings and
+  /// whatever was on. None of it comes back by itself: the sun does.
+  void _nightOver() {
+    _quench(.3);
+    _noVigil();
+    _day = 0;
+    _guard(() => _mix(.35));
   }
 
   void _noVigil() {

@@ -426,27 +426,36 @@ def vest_up(r):
 
 
 CLANG = dict(ring=3.8, contact=.117, slope=1.05, tilt=.72, low=1.8, noise=2.0, off=.0141, free=.22, hold=.10, L=-12.0, thump=-15.9)
-RICO = dict(hi=3860, lo=900, fall=.64, bend=1.0, air=.61, wob=.52, fast=127, slow=42, h2=.96, h3=.13, h4=.17, late=.12, up=.0265, die=.405, wind=-14.4, L=-13.2, wet=-16.0)
+# what is left of the ball, and a splinter of it: how high each one sings when it leaves, how soon the air has halved its speed, how loud it is, how
+# fast it is far away, and turns a second, at first and at last
+LEAD = dict(ball=(3550, .165, 0.0, .80, 66, 33), splinter=(6700, .115, -1.5, .95, 97, 58))
+RICO = dict(mach=.85, parts=((1, 1.0), (1.36, .24), (2.07, .20), (2.95, .10)), air=.30, soft=16, uneven=.11, sway=.040, wob=.86, wind=-10.0, wide=.62, up=.010, near=.36,
+            slap=(.093, -13.0), late=.105, L=-10.6, wet=-16.0)
 
 
 def whine(r, N):
-    """The ball goes off flattened, end over end. Its note is how fast it turns: never steady, never clean, and down it goes, as the air slows it
-    and distance takes it."""
+    """The ball goes off flattened, end over end, and sings as any edge does in a wind: as high as it is fast. The air stops it all the more the faster
+    it goes, so the note falls at once and then slower and slower, and lower still because it is leaving. Every edge of it has a note of its own, none of
+    them in tune with another, and each half turn cuts them all short. Whatever broke off goes its own way, and is gone sooner."""
     s = RICO
     t = tt(N)
-    f = (s["lo"] + (s["hi"] - s["lo"]) * np.exp(-(t / s["fall"]) ** s["bend"])) * 2 ** (wander(r, N, 16, .035) + wander(r, N, 75, .018))
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    roll = 2 * np.pi * np.cumsum(np.geomspace(s["fast"], s["slow"], N)) / SR         # and it staggers as it goes
-    y = np.zeros(N)
-    for k, h in enumerate((1, s["h2"], s["h3"], s["h4"]), 1):
-        b = lp(r.standard_normal((2, N)), 55 * k, 2)
-        b = (b[0] + 1j * b[1]) / b.std() / np.sqrt(2)
-        y += h * np.real((1 - s["air"] + s["air"] * b) * np.exp(1j * (k * ph + .5 * k * np.sin(roll))))
-    y *= 1 - s["wob"] * (.5 + .5 * np.cos(roll))
-    w = stft_mask(r.standard_normal(N), lambda q, u: np.exp(-.5 * (np.log2(np.maximum(q, 30) / np.interp(u[0], t, f)[None]) / .45) ** 2), 512, 128)
-    y = y / y.std() + w / w.std() * db(s["wind"] + 6)
-    y *= (1 - np.exp(-t / s["up"])) * np.exp(-t / s["die"])
-    return stft_mask(y, lambda q, u: 1 / np.sqrt(1 + (q / np.interp(u[0], [0, .25, N / SR], [12000, 7000, 1900])[None]) ** 4), 512, 128)      # far away already
+    out = np.zeros(N)
+    for high, drag, loud, away, fast, slow in LEAD.values():
+        v = 1 / (1 + t / drag)
+        f = high * v * (1 + s["mach"]) / (1 + s["mach"] * v) * 2 ** (wander(r, N, 8, .030) + wander(r, N, 55, .020))
+        roll = 2 * np.pi * np.cumsum(np.geomspace(fast, slow, N) * (1 + wander(r, N, 9, s["uneven"]))) / SR
+        y = np.zeros(N)
+        for q, g in s["parts"]:
+            b = lp(r.standard_normal((2, N)), s["soft"] * q, 2)
+            b = (b[0] + 1j * b[1]) / b.std() / np.sqrt(2)
+            own = f * q * (1 + s["sway"] * np.sin(roll + 2 * q)) * 2 ** wander(r, N, 5, .010 * (q > 1))
+            y += g * np.real((1 - s["air"] + s["air"] * b) * np.exp(2j * np.pi * np.cumsum(own) / SR)) * (own < 15000)
+        cut = (1 - s["wob"] * (.5 + .5 * np.cos(roll)) ** 1.4) * np.clip(1 + wander(r, N, 14, .16), .3, 2)
+        w = stft_mask(r.standard_normal(N), lambda q, u: np.exp(-.5 * (np.log2(np.maximum(q, 30) / np.interp(u[0], t, f)[None]) / s["wide"]) ** 2), 512, 128)
+        out += (y / y.std() * cut + w / w.std() * db(s["wind"]) * (1.5 - cut)) * (1 + t / s["near"]) ** -away * db(loud)
+    out *= 1 - np.exp(-t / s["up"])
+    out = stft_mask(out, lambda q, u: 1 / np.sqrt(1 + (q / np.interp(u[0], [0, .25, N / SR], [13000, 7500, 2400])[None]) ** 4), 512, 128)       # far away already
+    return add(out, lp(out, 2600, 1), s["slap"][0], db(s["slap"][1])) * np.sin(np.pi / 2 * np.clip((N / SR - t) / .55, 0, 1)) ** 1.5      # and the wall that heard it go
 
 
 @sfx(-10.0, ceil=-5.6, out=160)
