@@ -186,6 +186,9 @@ class Marks {
   final fingers = [0, 0];
   final done = Completer<void>();
   double together = 0, age = 0;
+
+  /// Seconds since anybody last touched either of them.
+  double alone = 0;
   Marks(this.at, this.radius, this.label, {this.need, this.patience});
 
   bool held(int p) => fingers[p] == 1;
@@ -281,10 +284,11 @@ abstract class Core extends ChangeNotifier {
   /// `house`: the card of the step these two sit at, while the table shows it.
   Cellar? stepCard;
 
-  /// Both marks have been there for a while, and no thumb has come to either: the
-  /// table shows how it is done.
-  bool get lonely => marks != null && marks!.age > lonelySeconds && marks!.fingers.every((n) => n == 0);
+  /// Both marks have been there for a while with no thumb on either: the table
+  /// shows how it is done.
+  bool get lonely => phase == Phase.thumbs && marks != null && marks!.alone > _shy;
   static const lonelySeconds = 6.0;
+  double get _shy => lonelySeconds;
 
   /// Position being shown by `decor`.
   int? paradeAt;
@@ -412,6 +416,9 @@ abstract class Core extends ChangeNotifier {
 
   void _put(String text, int? to, {required int weight, required double needs, required double hold, bool rule = false}) {
     final id = ++_captionId;
+    // Something that could not wait takes the place of a rule. Another rule never does
+    // before the last one could be read.
+    if (!rule && caption?.rule == true) _learn(_printed!);
     _captionWeight = weight;
     _captionNeeds = needs;
     _captionAge = 0;
@@ -457,14 +464,21 @@ abstract class Core extends ChangeNotifier {
   /// the paper the table speaks on, whatever was being said there. Some of them
   /// are [about] somebody, and call them by their name.
   void hint(Dica d, [int? person, int? about]) {
-    if (!hints.add(d.name)) return;
-    onHint?.call();
+    if (hints.contains(d.name) || !_unread.add(d)) return;
     _rules.add((about == null ? d.texto : d.para(names[about]), person, d));
     _print();
   }
 
   final _rules = <(String, int?, Dica)>[];
   Dica? _printed;
+
+  /// On paper or waiting for it, and nobody could have read them yet. A game that is
+  /// closed by now says them again the next time.
+  final _unread = <Dica>{};
+
+  void _learn(Dica d) {
+    if (_unread.remove(d) && hints.add(d.name)) onHint?.call();
+  }
 
   /// The next rule goes on paper, as soon as the last one could be read.
   void _print() {
@@ -478,16 +492,19 @@ abstract class Core extends ChangeNotifier {
   /// What was to be learnt from something leaves with it. Of [again], what nobody
   /// had the time to read comes back another time.
   void _dropRules([List<Dica> again = const []]) {
-    final unread = [
-      if (caption?.rule == true && _captionAge < _captionNeeds) _printed!,
-      for (final (_, _, d) in _rules) d,
-    ].where(again.contains);
-    if (unread.isNotEmpty) {
-      hints.removeAll([for (final d in unread) d.name]);
-      onHint?.call();
-    }
+    _unread.removeAll(again);
+    [..._unread].forEach(_learn);
     _rules.clear();
     if (caption?.rule != true) return;
+    _captionId++;
+    set(() => caption = null);
+  }
+
+  /// [d] is about something that is over, read or not. The others stay.
+  void _dropRule(Dica d) {
+    _learn(d);
+    _rules.removeWhere((r) => r.$3 == d);
+    if (caption?.rule != true || _printed != d) return;
     _captionId++;
     set(() => caption = null);
   }
@@ -501,8 +518,10 @@ abstract class Core extends ChangeNotifier {
   int? _watching;
 
   /// How bright the lamp burns between events. With one candle left on each
-  /// side it steps back, and two flames light the rest of the night.
-  double get lampRest => _vigil ? .05 : (match.lives.every((n) => n == 1) && match.maxLives > 1 ? .3 : (match.late ? .62 : 1));
+  /// side it steps back, and two flames light the rest of the night. In the first round
+  /// of a duel that comes after a shot each, to people who are still finding out what is
+  /// on the table: it steps back less.
+  double get lampRest => _vigil ? .05 : (match.lives.every((n) => n == 1) && match.maxLives > 1 ? (match.config.taste == null ? .3 : .6) : (match.late ? .62 : 1));
 
   void _settleLamp() {
     if (match.law == Law.apagao || (stage.lampBase - lampRest).abs() < .01) return;
@@ -536,6 +555,8 @@ abstract class Core extends ChangeNotifier {
     _ask = null;
     _armed = null;
     _quench();
+    // The fuse waits for nobody any more.
+    _dropRule(Dica.pavioEspera);
     if (_thinking > .05) match.thought(Duration(milliseconds: (_thinking * 1000).round()));
     stage.ringIdle = 0;
     for (final q in [0, 1]) {
@@ -634,6 +655,9 @@ abstract class Core extends ChangeNotifier {
   late final bool _patient = !hints.contains(Dica.pavioEspera.name);
   final _spared = <double?>[null, null];
 
+  /// It is waiting right now.
+  bool get _stands => (_spared[asked] ?? courtesy) < courtesy;
+
   /// Whether the fuse stands still, [dt] seconds later.
   bool _spares(double dt) {
     final reading = seats[asked].card != null;
@@ -650,6 +674,7 @@ abstract class Core extends ChangeNotifier {
     if (t >= courtesy) return false;
     _spared[asked] = reading ? t + dt : courtesy;
     if (_spared[asked]! < courtesy) return true;
+    _dropRule(Dica.pavioEspera);
     audio.fuse(true);
     return false;
   }
@@ -890,7 +915,10 @@ abstract class Core extends ChangeNotifier {
   void thumbDown(int p, Duration at) {
     final m = marks;
     if (m == null || paused) return;
-    set(() => m.fingers[p]++);
+    set(() {
+      m.fingers[p]++;
+      m.alone = 0;
+    });
     if (m.fingers[p] == 1) {
       audio.play('ritual_hold', vol: .7);
       hap.tap();
@@ -928,10 +956,28 @@ abstract class Core extends ChangeNotifier {
     return there;
   }
 
+  /// The marks of the first screen of a match, and when the table asks for a thumb
+  /// on them if nobody comes: once the drawn ones have shown it, and a good while
+  /// later. After that it waits, like everybody else.
+  Marks? _first;
+  final _calls = [lonelySeconds + 3.6, 30.0];
+  void _welcomes() {
+    _first = marks;
+    show.waitsForThumbs();
+  }
+
   void _resting(double dt) {
-    final m = marks;
-    if (m == null || m.need == null || m.done.isCompleted) return;
-    m.age += dt;
+    final m = marks, shy = lonely;
+    if (m == null) return;
+    m
+      ..age += dt
+      ..alone = m.fingers.every((n) => n == 0) ? m.alone + dt : 0;
+    if (lonely != shy) notifyListeners();
+    if (m == _first && _calls.isNotEmpty && m.alone > _calls.first) {
+      _calls.removeAt(0);
+      say(Fala.ninguemSegura, hold: 2.4);
+    }
+    if (m.need == null || m.done.isCompleted) return;
     final was = m.together;
     m.together = m.held(0) && m.held(1) ? m.together + dt : max(0, m.together - dt * 3);
     if (m.together >= m.need! || (m.patience != null && m.age > m.patience! && m.together == 0)) m.done.complete();
@@ -976,12 +1022,15 @@ abstract class Core extends ChangeNotifier {
       drawWinner = null;
       marks = Marks(short ? midMark : bigMark, short ? midMarkRadius : bigMarkRadius, Rotulo.segure);
     });
+    if (!short) _welcomes();
     // The thumbs that asked for the rematch are already in place for the draw.
     for (final p in resting?.call(marks!) ?? const <int>[]) {
       thumbDown(p, now());
     }
     final w = await _drawn!.future;
     _draw = null;
+    // Of a short one people may simply walk away.
+    audio.hush(false);
     set(() {
       phase = Phase.busy;
       marks = null;
@@ -1001,7 +1050,6 @@ abstract class Core extends ChangeNotifier {
           seats[p].notice = null;
         }
         show.lightCandles(match.config.lives, seconds: d.lightSeconds);
-        show.lampTo(t: d.lightSeconds, k: .55);
       case DrawState.steady:
         audio.hush(true);
         show.lampTo(t: .4, k: .5);
@@ -1189,12 +1237,13 @@ abstract class Core extends ChangeNotifier {
   void resume() {
     if (!paused) return;
     audio.play('cloth', rate: 1.15);
-    if (_burning) audio.fuse(true);
+    if (_burning && !_stands) audio.fuse(true);
     set(() {
       paused = stage.paused = false;
       leaving.fillRange(0, 2, null);
     });
-    say(Fala.voltaDaPausa);
+    // With somebody leaning over the stock, the paper would not fit what they see.
+    if (stage.zoom < 1.25) say(Fala.voltaDaPausa);
   }
 
   // ------------------------------------------------------------- frame
@@ -1224,7 +1273,10 @@ abstract class Core extends ChangeNotifier {
       return;
     }
     _captionAge += dt;
-    if (caption != null) _spoke = stage.time;
+    if (caption case final c?) {
+      _spoke = stage.time;
+      if (c.rule && _captionAge >= _captionNeeds) _learn(_printed!);
+    }
     if (_rules.isNotEmpty) _print();
     _nailing(dt);
     if (paused) return;
@@ -1250,17 +1302,25 @@ abstract class Core extends ChangeNotifier {
 
   void tapItem(int side, int slot) {}
 
-  /// Sets what [p] is reading, or folds it.
+  /// Sets what [p] is reading, or folds it. A card and the small print would lie on
+  /// top of each other.
   void _hold(int p, (int, int)? card) {
-    seats[p]
+    final v = seats[p];
+    v
       ..card = card
-      ..cardSince = stage.time;
+      ..cardSince = stage.time
+      ..note = v.note && card == null;
   }
 
-  /// Opens or folds the small print of the law in force, for [p] alone.
+  /// How long the small print stays open: of a law, or of every step of the
+  /// cellar down to where these two sit. Null when nothing of the kind is in force.
+  double? get _smallPrint => lawSeal != null ? 6 : (match.mode == GameMode.house && match.depth != Cellar.door ? 6 + 1.4 * match.depth.index : null);
+
+  /// Opens or folds it, for [p] alone.
   int _notes = 0;
   void readLaw(int p) {
-    if (lawSeal == null || paused || holds[p] != null) return;
+    final stays = _smallPrint;
+    if (stays == null || paused || holds[p] != null) return;
     if (p == asked) _disarm();
     final v = seats[p], id = ++_notes;
     audio.play(v.note ? 'ui_back' : 'ui_card', vol: .6);
@@ -1268,7 +1328,7 @@ abstract class Core extends ChangeNotifier {
       v.note = !v.note;
       if (v.note) v.card = null;
     });
-    stage.wait(6).then((_) {
+    stage.wait(stays).then((_) {
       if (id == _notes && v.note) set(() => v.note = false);
     });
   }
@@ -1358,22 +1418,36 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
   /// Plays the whole match. [first] skips the ritual, for tests and demos.
   /// After a rematch, [before] is who won the last one. A [sealed] letter comes
   /// before anything else, and one of them turns the table people had chosen,
-  /// [guise], into another. With [stakes], both agree on what it is worth.
-  Future<After> play({int? first, bool rematch = false, int? before, Gift? sealed, GameMode? guise, StakeView? stakes}) async {
+  /// [guise], into another. With [stakes], both agree on what it is worth. In the
+  /// cellar, the flame comes down [from] another step, or from the one they sit at.
+  Future<After> play({int? first, bool rematch = false, int? before, Gift? sealed, GameMode? guise, StakeView? stakes, Cellar? from}) async {
+    final down = match.mode == GameMode.house && match.depth != Cellar.door ? from : null;
+    // They are big, and there is a moment before anybody sees them.
+    if (down != null) stage.assets.holdWell(this).ignore();
     audio.tableMusic((guise ?? match.mode).name);
     stage
       ..lampBase = 1
       ..lamp = .02
+      ..fill = 1
       ..black = 1;
+    _ringSays(guise ?? match.mode);
     stage.run(rematch ? .4 : 1, (v) => stage.black = 1 - v);
     show.lampTo(t: 1, k: .3);
     final nailed = await _nailTacks();
+    // What comes next takes the middle of the table, and that is where the paper lies.
+    if (nailed && (sealed != null || stakes != null || down != null)) await stage.wait(reading(0, 3));
     if (sealed != null) {
       await stage.wait(.6);
       await openLetter(sealed);
       if (guise != null && guise != match.mode) {
         audio.tableMusic(match.mode.name);
-        await show.tableTurns(Mood.of(match.mode));
+        final mood = Mood.of(match.mode), turns = show.tableTurns(mood);
+        // The brass is changed in the dark, along with the table.
+        while (stage.mood != mood) {
+          await stage.wait(.02);
+        }
+        _ringSays(match.mode);
+        await turns;
       }
     } else if (await plateComes(after: 1.1)) {
       cutIn(voice.dizer(Fala.aberturaDonos, vars: {'a': names[0], 'b': names[1]}), hold: 2.4);
@@ -1383,10 +1457,14 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
       if (sealed == null) await stage.wait(.6);
       await agreeStake(stakes);
     }
-    // They drew in a darker room.
-    if (sealed != null || stakes != null) show.lampTo(t: 1, k: .3);
     // After a hammer, a letter or a stake, the table has already said what it had to.
-    if (nailed || sealed != null || stakes != null) {
+    if (down != null) {
+      // Nobody reads over an open well.
+      await stage.wait(reading(sealed == null && stakes == null ? .6 : 0, 2.6));
+      _hush();
+      await _goesDown(down);
+      cutIn(voice.dizer(Fala.degrau, vars: {'degrau': match.depth.name}), hold: 2.4);
+    } else if (nailed || sealed != null || stakes != null) {
       if (caption == null) speak(voice.inicio(match), hold: 3);
     } else if (before != null) {
       speak(voice.revanche(before), hold: 2);
@@ -1399,6 +1477,9 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
       final opener = match.nextStarter ?? starter;
       match.startRound(first: opener);
       show.rest = stage.gun.angle = restAngle(sideOf(opener));
+      if (match.round == 1) {
+        if (midway?.call() case final gift?) await _comesMidway(gift);
+      }
       if (match.round > 0) await _roundOpens(opener);
       if (first != null && match.round == 0) await show.lightCandles(match.maxLives, seconds: .6);
       await show.lampOn(t: .5);
@@ -1415,27 +1496,34 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
       final w = match.finishRound(), last = match.matchOver;
       set(() {
         caption = null;
-        lawSeal = word = bidPlaque = pullsLeft = null;
+        lawSeal = word = bidPlaque = pullsLeft = counted = null;
         roundWinner = w;
       });
       if (last) break;
       await show.roundOver(sideOf(w));
       speak(voice.fimRodada(w, match), hold: 2);
       await stage.wait(1.6);
-      set(() => roundWinner = null);
       await show.resetTable();
+      // In the dark: the plates go from who won it straight to the score.
+      set(() => roundWinner = null);
+      // The gun that ended the round was holding the music back.
+      audio.hush(false);
     }
     // Everything at once, so the bill is there three seconds and a half after
     // the shot: nobody should cool down on the way to a rematch.
     final over = together ? show.houseOver(wins(0, match.matchWinner)) : show.roundOver(sideOf(match.matchWinner), last: true);
     onOver?.call();
-    final s = streak?.call(), debt = worth == null ? null : owed?.call();
+    final s = streak?.call(), debt = worth == null ? null : owed?.call(), step = descent?.call();
     speak(
       debt != null
           ? voice.fiado(debt.times == 0 ? Fala.fiadoSumiu : Fala.fiadoDeve, match.matchWinner)
           : _vigil
           ? voice.fimDaVigilia(match)
-          : voice.fimPartida(match.matchWinner, seguidas: s?.run ?? 1, jejum: (s?.broken ?? 0) >= 3, m: match),
+          : step != null
+          ? voice.dizer(Fala.degrauAbriu, vars: {'degrau': step.name})
+          : match.under(Cellar.bottom) && wins(0, match.matchWinner)
+          ? voice.dizer(Fala.fundo)
+          : voice.fimPartida(match.matchWinner, seguidas: s?.run ?? 1, jejum: (s?.broken ?? 0) >= 3, m: match, naSorte: setup.byLuck),
       hold: 2.6,
     );
     if (together) {
@@ -1458,14 +1546,18 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
       show.afterglow(sideOf(1 - sum.winner));
     }
     if (_vigil) audio.finale(_vigil = false);
-    audio.still(false, within: 3);
+    // There is nothing left to be afraid of, nor anybody to hold the music back.
+    audio
+      ..tension(0)
+      ..hush(false)
+      ..still(false, within: 3);
     set(() {
       phase = Phase.over;
       asked = 1 - sum.winner;
       ending = sum;
       settled = debt;
       arrived = next?.call();
-      opened = descent?.call();
+      opened = step;
       bills = _bills(sum);
       caption = null;
       marks = m;
@@ -1476,15 +1568,42 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
     return _after.future;
   }
 
+  /// What the ring of [mode] has to say while no bar has its owners: where both
+  /// win or nobody does, it cannot be that only one of them gets up.
+  void _ringSays(GameMode mode) {
+    if (mode == GameMode.house) {
+      stage.plate ??= Rotulo.osDoisOuNinguem;
+    } else if (stage.plate == Rotulo.osDoisOuNinguem) {
+      stage.plate = null;
+    }
+  }
+
+  /// Down to the step they sit at, before anything else is on the table: the
+  /// leather opens, and a card on each tray says what is new there.
+  Future<void> _goesDown(Cellar from) async {
+    await show.descends(from, match.depth, card: (on) => set(() => stepCard = on ? match.depth : null));
+    stage.assets.dropWell(this);
+  }
+
+  /// The first letter of a device does not wait for the first match to end: it
+  /// comes on the bare table, between two rounds, as any other would.
+  Future<void> _comesMidway(Gift gift) async {
+    audio.tension(0);
+    stage.lampBase = 1;
+    await show.lull();
+    await openLetter(gift);
+  }
+
   /// Nicknames that nobody had seen here go into the stock of the gun. Whether
   /// there were any.
   Future<bool> _nailTacks() async {
     final from = stage.tacks, n = ledger?.tacks.length ?? from;
     if (n <= from) return false;
-    hints.contains(Dica.tacha.name) ? speak(voice.tachas(from, n), hold: 1.6) : hint(Dica.tacha);
     await stage.wait(.35);
     await show.nailTacks(n);
     ledger!.drove();
+    // Seen from close by, and only then put into words.
+    hints.contains(Dica.tacha.name) ? speak(voice.tachas(from, n), hold: 1.6) : hint(Dica.tacha);
     return true;
   }
 
@@ -1501,11 +1620,12 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
     }
   }
 
-  /// The loser never gets the nickname the winner has just earned. One that nobody
-  /// ever had here is written down, to be nailed when they play again.
+  /// The loser never gets the nickname the winner has just earned, and against the
+  /// house both people get the same one. One that nobody ever had here is written
+  /// down, to be nailed when they play again.
   List<Bill> _bills(MatchSummary s) {
     bool given(String nickname) => ledger?.holds(nickname) ?? false;
-    final best = escolheApelido(titulosPara(s.winner, match), given), rest = titulosPara(1 - s.winner, match).where((t) => t.nome != best.nome).toList();
+    final best = escolheApelido(titulosPara(s.winner, match), given), rest = [if (s.house == null) for (final t in titulosPara(1 - s.winner, match)) if (t.nome != best.nome) t];
     final won = {s.winner: best, 1 - s.winner: rest.isEmpty ? best : escolheApelido(rest, given)}, fresh = {for (final t in won.values) if (!given(t.nome)) t.nome};
     final known = !Ledger.guests(names[0], names[1]);
     for (final MapEntry(key: p, value: t) in won.entries) {
@@ -1560,6 +1680,15 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
     await show.lightCandles(match.maxLives, seconds: 1);
     await stage.wait(.5);
     set(() => roundBanner = null);
+  }
+
+  /// People may get up with the stairs in sight.
+  @override
+  void dispose() {
+    stage.assets
+      ..dropWell(this)
+      ..dropWell(stage);
+    super.dispose();
   }
 
   /// Whether the bill was put away.

@@ -11,7 +11,7 @@ enum Cellar {
   /// The windows shut on the first beat.
   blink,
 
-  /// One item less for each person, every time there are any.
+  /// One item less for each person: the first row brings one, like the second.
   lean,
 
   /// Every other question shows each person their own shell.
@@ -26,7 +26,8 @@ enum Cellar {
   /// Every question that goes wrong lights two flames.
   greed,
 
-  /// Two candles each.
+  /// Two candles each and, so that there is something to do about it, two items
+  /// each with either row.
   bottom;
 
   /// Whether [rule] is in force this far down.

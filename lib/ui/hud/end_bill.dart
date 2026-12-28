@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../content/rotulos.dart';
 import '../buttons.dart';
 import '../hold.dart';
 import '../letters/arrived_tag.dart';
@@ -28,8 +29,9 @@ abstract class EndBill extends StatelessWidget {
   final double markProgress;
   final String markLabel;
 
-  /// Null where this seat has no say in it.
+  /// Null where this seat has no say in it, and there [changeNote] tells who does.
   final VoidCallback? onChangeMode;
+  final String? changeNote;
   final String changeLabel, leaveLabel;
   final double leaveProgress;
   final VoidCallback onLeaveStart, onLeaveCancel;
@@ -46,6 +48,7 @@ abstract class EndBill extends StatelessWidget {
     this.markProgress = 0,
     this.markLabel = 'REVANCHE',
     this.onChangeMode,
+    this.changeNote,
     this.changeLabel = 'TROCAR MODO',
     this.leaveLabel = 'SAIR',
     this.leaveProgress = 0,
@@ -56,6 +59,10 @@ abstract class EndBill extends StatelessWidget {
     this.seal,
   });
 
+  /// What sticks out from under the foot of it, on either side of the mark, 880 x 168.
+  /// The buttons make room.
+  Widget? get tag => arrived == null ? null : ArrivedTag(title: arrived!, hint: arrivedHint ?? '', seal: seal);
+
   /// How it leans while it slides in.
   double get lean;
 
@@ -64,19 +71,19 @@ abstract class EndBill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The lower buttons leave a letter in sight, and stay off the flames.
-    final low = arrived == null ? 548.0 : 588.0, foot = arrived == null ? length : length - 8;
+    // The lower buttons leave that in sight, and stay off the flames.
+    final below = tag, low = below == null ? 548.0 : 588.0, foot = below == null ? length : length - 8;
     return SizedBox.fromSize(
       size: size,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           // It slides out from under the bill once that lies still.
-          if (arrived case final line?)
+          if (below != null)
             Positioned(
               left: 60,
               top: 468,
-              child: Entrance(order: 8, distance: -150, onLand: () => UiSounds.play(UiCue.cardSlide, .6), child: ArrivedTag(title: line, hint: arrivedHint ?? '', seal: seal)),
+              child: Entrance(order: 8, distance: -150, onLand: () => UiSounds.play(UiCue.cardSlide, .6), child: below),
             ),
           Positioned(
             left: 50,
@@ -100,6 +107,19 @@ abstract class EndBill extends StatelessWidget {
                 order: 9,
                 child: PlateButton(label: changeLabel, onTap: onChangeMode, kind: PlateKind.secondary, height: 140, letter: 62),
               ),
+            )
+          else if (changeNote case final who?)
+            Positioned(
+              left: 44,
+              top: low,
+              width: 296,
+              height: 140,
+              child: Entrance(
+                order: 9,
+                child: Center(
+                  child: WorkedText(who, style: Face.body(38, weight: 640, italic: true, height: 1.12), craft: Craft.night, color: Tone.ivorySoft, maxWidth: 260, maxHeight: 100, maxLines: 2, align: TextAlign.center),
+                ),
+              ),
             ),
           Positioned(
             right: 44,
@@ -108,7 +128,8 @@ abstract class EndBill extends StatelessWidget {
             height: 150,
             child: Entrance(
               order: 10,
-              child: HoldPad(label: leaveLabel, detail: 'segure', tone: PadTone.old, progress: leaveProgress, onStart: onLeaveStart, onCancel: onLeaveCancel),
+              // Polished: on dull brass nobody reads that it has to be held.
+              child: HoldPad(label: leaveLabel, detail: 'segure', progress: leaveProgress, onStart: onLeaveStart, onCancel: onLeaveCancel),
             ),
           ),
         ],
@@ -165,13 +186,14 @@ class Nickname extends StatelessWidget {
 }
 
 /// Rubber stamp that hits the paper a moment after it lands. [over] is a smaller
-/// word that breaks its frame at the top: "A DUPLA" over "VENCEU".
+/// word that breaks its frame at the top, and [under] a yet smaller one that breaks it
+/// at the foot: "A DUPLA" over "VENCEU" over "NO DEGRAU 4".
 class BillStamp extends StatefulWidget {
   final String text;
-  final String? over;
+  final String? over, under;
   final Color color;
   final double angle, maxWidth;
-  const BillStamp(this.text, {super.key, this.over, required this.color, required this.angle, required this.maxWidth});
+  const BillStamp(this.text, {super.key, this.over, this.under, required this.color, required this.angle, required this.maxWidth});
 
   /// Blue-black for whoever won, red for whoever did not.
   static Color ink(bool won) => won ? const Color(0xFF17353B) : Tone.redInk;
@@ -217,28 +239,32 @@ class _BillStampState extends State<BillStamp> with SingleTickerProviderStateMix
     child: Transform.rotate(angle: widget.angle, child: widget.over == null ? _plain() : _double()),
   );
 
-  Widget _word(String text, double size) => WorkedText(text, style: Face.title(size, spacing: 3), craft: Craft.rubber, color: widget.color, maxWidth: widget.maxWidth - 60, capBox: true);
+  Widget _word(String text, double size, [Craft craft = Craft.rubber]) =>
+      WorkedText(text, style: Face.title(size, spacing: 3), craft: craft, color: widget.color, maxWidth: widget.maxWidth - 60, capBox: true);
 
   Widget _plain() => CustomPaint(
     painter: _StampFrame(widget.color),
     child: Padding(padding: const EdgeInsets.fromLTRB(30, 20, 30, 20), child: _word(widget.text, 98)),
   );
 
-  /// The small word sits on the upper edge of the frame, which makes way for it.
-  static const _small = 42.0, _rise = 11.0;
+  /// The small words sit on the edges of the frame, which make way for them.
+  static const _small = 42.0, _foot = 38.0, _rise = 11.0, _sink = 9.0;
   Widget _double() {
-    final gap = Label(widget.over!, Face.title(_small, spacing: 3), maxWidth: widget.maxWidth - 60).width;
+    final under = widget.under;
+    double gap(String text, double size) => Label(text, Face.title(size, spacing: 3), maxWidth: widget.maxWidth - 60).width + 26;
     return Padding(
-      padding: const EdgeInsets.only(top: _rise),
+      padding: EdgeInsets.only(top: _rise, bottom: under == null ? 0 : _sink),
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
         children: [
           CustomPaint(
-            painter: _StampFrame(widget.color, gap: gap + 26),
-            child: Padding(padding: const EdgeInsets.fromLTRB(25, 33, 25, 18), child: _word(widget.text, 94)),
+            painter: _StampFrame(widget.color, gap: gap(widget.over!, _small), foot: under == null ? 0 : gap(under, _foot)),
+            child: Padding(padding: EdgeInsets.fromLTRB(25, 33, 25, under == null ? 18 : 29), child: _word(widget.text, under == null ? 94 : 84)),
           ),
           Positioned(top: 5 - _small * .37, child: _word(widget.over!, _small)),
+          // So small, and with a number in it, it takes the ink better.
+          if (under != null) Positioned(bottom: 5 - _foot * .37, child: _word(under, _foot, Craft.letterpress)),
         ],
       ),
     );
@@ -248,9 +274,9 @@ class _BillStampState extends State<BillStamp> with SingleTickerProviderStateMix
 class _StampFrame extends CustomPainter {
   final Color color;
 
-  /// How much of the upper edge is left open, in the middle.
-  final double gap;
-  _StampFrame(this.color, {this.gap = 0});
+  /// How much of the upper edge is left open, in the middle, and of the lower one.
+  final double gap, foot;
+  _StampFrame(this.color, {this.gap = 0, this.foot = 0});
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -259,14 +285,16 @@ class _StampFrame extends CustomPainter {
       ..strokeWidth = 6
       ..color = color.withValues(alpha: .74);
     canvas.save();
-    if (gap > 0) canvas.clipRect(Rect.fromCenter(center: Offset(s.width / 2, 0), width: gap, height: 40), clipOp: ui.ClipOp.difference);
+    for (final (y, open) in [(0.0, gap), (s.height, foot)]) {
+      if (open > 0) canvas.clipRect(Rect.fromCenter(center: Offset(s.width / 2, y), width: open, height: 40), clipOp: ui.ClipOp.difference);
+    }
     canvas.drawRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(4), const Radius.circular(10)), p);
     canvas.drawRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(12), const Radius.circular(5)), p..strokeWidth = 1.8);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_StampFrame old) => old.color != color || old.gap != gap;
+  bool shouldRepaint(_StampFrame old) => old.color != color || old.gap != gap || old.foot != foot;
 }
 
 /// One line of the bill: a label and both numbers, mine first. Without [theirs]
@@ -317,7 +345,7 @@ class BillStats extends StatelessWidget {
                   // Clear of the pencil on either side.
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: InkText(':', style: Face.body(35, weight: 700, color: Tone.inkSoft)),
+                    child: _level(InkText(':', style: Face.body(35, weight: 700, color: Tone.inkSoft))),
                   ),
                   _number(theirs, theirs > l.mine),
                 ],
@@ -334,14 +362,13 @@ class BillStats extends StatelessWidget {
     child: CustomPaint(
       painter: best && ringed ? _Ringed() : null,
       child: Center(
-        child: Padding(
-          // On one line the figures stand on the line of their label.
-          padding: EdgeInsets.only(bottom: maxLines == 1 ? 10 : 0),
-          child: InkText('$n', style: Face.body(best && ringed ? 40 : 36, weight: best && ringed ? 860 : (ringed ? 600 : 780), height: 1)),
-        ),
+        child: _level(InkText('$n', style: Face.body(best && ringed ? 40 : 36, weight: best && ringed ? 860 : (ringed ? 600 : 780), height: 1))),
       ),
     ),
   );
+
+  /// On one line the figures stand on the line of their label.
+  Widget _level(Widget child) => maxLines > 1 ? child : Transform.translate(offset: const Offset(0, -5), child: child);
 }
 
 class _Dots extends CustomPainter {
@@ -378,24 +405,45 @@ class _Ringed extends CustomPainter {
   bool shouldRepaint(_Ringed old) => false;
 }
 
-/// "BRASA 7 x 5 CINZA": the running account, under a double rule. 84 high, with
-/// room for a small mark on the outside of each name.
+/// "BRASA 7 x 5 CINZA": the running account, under a double rule with what is being
+/// counted set into it. 84 high, with room for a small mark on the outside of each name.
 class BillScore extends StatelessWidget {
   final String me, rival;
   final int mine, theirs;
   final Widget? myMark, rivalMark;
   const BillScore({super.key, required this.me, required this.rival, required this.mine, required this.theirs, this.myMark, this.rivalMark});
 
+  /// The account sinks under the word. Down there the paper is dirty, and its red a
+  /// little darker for that.
+  static const _sunk = 14.0;
+  static final _red = Color.lerp(Tone.redInk, Tone.ink, .28)!;
+
   @override
   Widget build(BuildContext context) => CustomPaint(
     painter: _DoubleRule(),
-    child: Row(
+    child: Stack(
+      clipBehavior: Clip.none,
       children: [
-        Expanded(child: _side(Alignment.centerRight, [?myMark, _name(me)])),
-        const SizedBox(width: 20),
-        WorkedText('$mine × $theirs', style: Face.title(82), craft: Craft.letterpress, color: Tone.redInk, maxWidth: 240, capBox: true),
-        const SizedBox(width: 20),
-        Expanded(child: _side(Alignment.centerLeft, [_name(rival), ?rivalMark])),
+        Positioned.fill(
+          top: _sunk,
+          bottom: -_sunk,
+          child: Row(
+            children: [
+              Expanded(child: _side(Alignment.centerRight, [?myMark, _name(me)])),
+              const SizedBox(width: 20),
+              WorkedText('$mine × $theirs', style: Face.title(82), craft: Craft.letterpress, color: _red, maxWidth: 240, capBox: true),
+              const SizedBox(width: 20),
+              Expanded(child: _side(Alignment.centerLeft, [_name(rival), ?rivalMark])),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: _DoubleRule.at + 4 - 20,
+          height: 40,
+          child: Center(child: WorkedText(Rotulo.partidas, style: _DoubleRule.word, craft: Craft.letterpress, color: Tone.inkSoft, capBox: true)),
+        ),
       ],
     ),
   );
@@ -404,12 +452,20 @@ class BillScore extends StatelessWidget {
   Widget _name(String name) => WorkedText(name, style: Face.title(50), craft: Craft.letterpress, maxWidth: 270, capBox: true);
 }
 
+/// It leaves off on either side of the word in the middle.
 class _DoubleRule extends CustomPainter {
+  static const at = 4.0;
+  static final word = Face.title(34, spacing: 5);
+  static final _half = Label(Rotulo.partidas, word).width / 2 + 16;
+
   @override
   void paint(Canvas canvas, Size s) {
-    final p = Paint()..color = Tone.ink.withValues(alpha: .8);
-    canvas.drawRect(Rect.fromLTWH(0, 0, s.width, 4), p);
-    canvas.drawRect(Rect.fromLTWH(0, 7, s.width, 1.6), p);
+    final p = Paint()..color = Tone.ink.withValues(alpha: .8), wide = s.width / 2 - _half;
+    for (final x in [0.0, s.width - wide]) {
+      canvas
+        ..drawRect(Rect.fromLTWH(x, at, wide, 4), p)
+        ..drawRect(Rect.fromLTWH(x, at + 7, wide, 1.6), p);
+    }
   }
 
   @override

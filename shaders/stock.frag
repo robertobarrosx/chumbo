@@ -23,7 +23,7 @@ void main() {
   vec3 x = base * vec3(0.20, 0.175, 0.165);
   x += vec3(1.0, 0.60, 0.27) * near * max(dot(n, l), 0.0) * (base + spec * mix(vec3(0.35), base * 1.6 + 0.15, 0.6));
   float d = length((q - uPick.xy) * wide) / uPick.z;
-  x += base * vec3(1.0, 0.74, 0.40) * uPick.w * (1.0 - smoothstep(0.86, 1.02, d));
-  x += vec3(1.0, 0.52, 0.18) * 0.30 * uPick.w * exp(-pow((d - 1.0) * 2.6, 2.0)) * step(1.0, d);
+  x += base * vec3(1.0, 0.74, 0.40) * 2.6 * uPick.w * (1.0 - smoothstep(0.86, 1.02, d));
+  x += vec3(1.0, 0.50, 0.17) * 0.75 * uPick.w * exp(-pow((d - 1.0) * 1.7, 2.0)) * step(1.0, d);
   fragColor = vec4(develop(x) * c.a, c.a);
 }

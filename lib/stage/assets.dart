@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../game/rules.dart';
@@ -15,6 +16,7 @@ class GameAssets {
   final _prog = <String, ui.FragmentProgram>{};
   final _made = <String, List<ui.FragmentShader>>{};
   final _used = <String, int>{};
+  Duration? _frame;
   Map<String, dynamic> props = {}, passes = {}, menu = {}, aim = {};
   late final ui.Image _flat, _clear;
 
@@ -22,7 +24,7 @@ class GameAssets {
   late final ui.Image dot;
 
   static const _shaders = [
-    'table', 'sprite', 'seal', 'plain', 'flame', 'smoke', 'flash', 'ring', 'overlay', 'glass', 'post', 'menu', 'stock', //
+    'table', 'sprite', 'seal', 'plain', 'flame', 'smoke', 'flash', 'ring', 'overlay', 'glass', 'post', 'menu', 'stock', 'well', //
   ];
   static const menuLayers = ['menu_lamp', 'menu_can_near', 'menu_can_far', 'menu_red'];
 
@@ -106,6 +108,61 @@ class GameAssets {
 
   final _asked = <String>{};
 
+  /// Lets go of what [bring] brought, and of the shaders that were drawing it.
+  void _putAway(List<String> names) {
+    for (final f in names) {
+      final key = f.substring(0, f.indexOf('.'));
+      _asked.remove(f);
+      _img.remove(key)?.dispose();
+    }
+  }
+
+  /// The stairs to the cellar, 14 MB of them: alive only while somebody looks.
+  static const wellFiles = ['well.webp', 'well_light.webp'];
+  final _looking = <Object>{};
+  Future<void>? _opening;
+  bool _opened = false;
+
+  /// Whoever shows the stairs holds them first, and drops them in the end. Doing
+  /// either twice does no harm.
+  Future<void> holdWell(Object who) {
+    _looking.add(who);
+    return _opening ??= bring(wellFiles).then((_) {
+      _opened = true;
+      if (_looking.isEmpty) _shut();
+    });
+  }
+
+  void dropWell(Object who) {
+    if (_looking.remove(who) && _looking.isEmpty && _opened) _shut();
+  }
+
+  void _shut() {
+    _opening = null;
+    _opened = false;
+    forget('well');
+    _putAway(wellFiles);
+  }
+
+  /// Both pictures of it are here.
+  bool get hasWell => _opened && has('well') && has('well_light');
+
+  /// What was measured on them: the light the bar throws in and that of one flame,
+  /// where they are strongest, and for each step where its wick is, 0..1, and how
+  /// large things look that far down.
+  late final well = () {
+    final m = props['well'] as Map? ?? const {}, at = m['wicks'] as List?, far = m['scale'] as List?;
+    return (
+      room: ((m['room'] ?? .33) as num).toDouble(),
+      flame: ((m['flame'] ?? .36) as num).toDouble(),
+      wicks: [
+        for (var i = 0; i < 8; i++)
+          if (at?[i] case [final num x, final num y]) ui.Offset(x.toDouble(), y.toDouble()) else const ui.Offset(.5, .5) + ui.Offset.fromDirection((i * 2 - 3) * pi / 8, .31 / (1 + .1 * i)),
+      ],
+      scale: [for (var i = 0; i < 8; i++) ((far?[i] ?? .9 - .07 * i) as num).toDouble()],
+    );
+  }();
+
   static Future<Map<String, dynamic>> _json(String name) async {
     try {
       return jsonDecode(await rootBundle.loadString('assets/img/$name.json')) as Map<String, dynamic>;
@@ -148,17 +205,26 @@ class GameAssets {
   bool has(String k) => _img.containsKey(k);
   ui.Image image(String k) => _img[k] ?? _clear;
 
-  /// To be called before the first drawing of a frame.
-  void newFrame() => _used.clear();
-
   /// One shader for each name is enough where a drawing copies its numbers. On
   /// the web it keeps reading them until the frame is on the screen, and two
   /// candles sharing a shader would both burn like the last: there, every use in
   /// a frame has its own.
   ui.FragmentShader _own(String key, ui.FragmentShader Function() make) {
+    if (kIsWeb && SchedulerBinding.instance.currentSystemFrameTimeStamp != _frame) {
+      _frame = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+      _used.clear();
+    }
     final all = _made[key] ??= [], n = kIsWeb ? _used.update(key, (v) => v + 1, ifAbsent: () => 0) : 0;
     if (n >= all.length) all.add(make());
     return all[n];
+  }
+
+  /// A shader keeps the pictures it was given alive, whoever disposes of them:
+  /// this lets go of [key] and of what it holds.
+  void forget(String key) {
+    for (final s in _made.remove(key) ?? const <ui.FragmentShader>[]) {
+      s.dispose();
+    }
   }
 
   /// Shader for a sprite with a normal map.
@@ -195,6 +261,7 @@ class GameAssets {
     final layers = switch (k) {
       'table' => ['table_a', 'table_l1', 'table_l2'],
       'menu' => [...menuLayers, 'menu_depth'],
+      'well' => ['well', 'well_light'],
       _ => const <String>[],
     };
     for (final (i, n) in layers.indexed) {

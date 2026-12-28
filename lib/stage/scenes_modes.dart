@@ -26,7 +26,8 @@ extension ModeScenes on Choreography {
     s.run(.24, (v) => s.lamp = l * (v < .3 ? .35 : (v < .55 ? 1.12 : (v < .7 ? .6 : 1))), tag: Choreography._lamp);
   }
 
-  /// Every candle of the table goes out at once.
+  /// Every candle of the table goes out at once: somebody let go. After a moment in
+  /// the dark the table shows itself again.
   void blowAll() {
     for (final side in s.candles) {
       for (final c in side.where((c) => c.power > 0)) {
@@ -35,6 +36,7 @@ extension ModeScenes on Choreography {
     }
     audio.play('candle_out', vol: .8);
     lampOff(t: .3);
+    _showsItself(after: .6);
   }
 
   /// The gun spins loose on the ring like a bottle and stops on [target].
@@ -343,8 +345,8 @@ extension ModeScenes on Choreography {
   /// Blanks nobody asked for, spat out in a row.
   Future<void> spit(int n, void Function(int i) onShell) async {
     for (var i = 0; i < n; i++) {
-      audio.play('click_empty', vol: .6, rate: 1.1 + i * .06);
-      audio.play('rack_fwd', vol: .7, rate: 1.3);
+      audio.play('click_empty', vol: .4, rate: 1.1 + i * .06);
+      audio.play('rack_fwd', vol: .46, rate: 1.3);
       hap.dryClick();
       s.gun.recoil = .1;
       throwHull(Shell.blank);

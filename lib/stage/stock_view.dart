@@ -78,6 +78,7 @@ class _StockScreenState extends State<StockScreen> with SingleTickerProviderStat
   void dispose() {
     _ticker.dispose();
     _flame.dispose();
+    widget.assets.forget('stock');
     widget.wood.$1.dispose();
     widget.wood.$2.dispose();
     super.dispose();
@@ -282,7 +283,8 @@ class _StockPainter extends CustomPainter {
     f(wide.width);
     f(wide.height);
     place(flame.at);
-    f(.19);
+    // It comes down to the one being read, and leaves the others in the dark.
+    f(.19 - .06 * flame.shine);
     f(2.3 * flame.burn);
     place(flame.pick);
     f(6.5 / part.width);

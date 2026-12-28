@@ -134,7 +134,7 @@ extension CartaDe on Gift {
           'Voltamos toda noite para ver quem era.',
       assinatura: 'Oliveira e Oliveira, sócios',
       presente: 'A Casa Joga',
-      regra: 'Vocês dois contra a Mesa. Cada pessoa só vê o cartucho da outra. Segure para entrar na frente: tem de ser uma só.',
+      regra: 'Vocês dois contra a Mesa. Cada lado vê o cartucho do outro, e só um entra na frente. Aqui ninguém fala nem faz sinal.',
       sabor: 'Eu não preciso de cadeira.',
       chegou: 'Carta a quatro mãos',
       linhaDaMesa: 'Eu estava lá. De que lado, não digo.',

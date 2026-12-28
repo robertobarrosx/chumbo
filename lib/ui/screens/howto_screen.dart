@@ -19,6 +19,7 @@ import '../hud/thumb_mark.dart' show fingerprint;
 import '../icons.dart';
 import '../lettering.dart';
 import '../letters/envelope.dart' show LetterArt, drawLetterSeal;
+import '../letters/hush_sign.dart';
 import '../mode_emblems.dart';
 import '../motion.dart';
 import '../ornaments.dart';
@@ -126,10 +127,13 @@ class _Page extends StatelessWidget {
   final ui.Image Function(Item item)? sprite;
   const _Page(this.i, this.card, this.sprite);
 
+  /// The plate of the house: its first rule comes on a sign, before the words.
+  bool get _house => identical(card, comoJogarNaCasa);
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: '${card.titulo}. ${card.corpo}',
+      label: '${card.titulo}. ${_house ? '${HushSign.text} ' : ''}${card.corpo}',
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (context, box) {
@@ -147,10 +151,14 @@ class _Page extends StatelessWidget {
               _figure(c, mid, cut);
               final title = Label(card.titulo, Face.title(92), maxWidth: 630), y = cut + 58;
               title.paint(c, title.centredOn(Offset(380, y)), Craft.letterpress, color: Tone.redInk);
-              final rule = rulePath(Offset(380, y + 72), 460);
-              work(c, Rect.fromLTWH(130, y + 58, 500, 28), (cv, p) => cv.drawPath(rule, p), Craft.letterpress, size: 30);
-              final room = s.height - 70 - (y + 104), say = Label(card.corpo, Face.body(46, weight: 620, height: 1.24), maxWidth: 620, maxHeight: room, maxLines: 6, align: TextAlign.center);
-              say.paint(c, Offset(380 - say.width / 2, y + 104 + (room - say.height) * .36), Craft.letterpress);
+              if (_house) {
+                HushSign.paint(c, Rect.fromCenter(center: Offset(380, y + 99), width: 712, height: 82), lift: 12);
+              } else {
+                final rule = rulePath(Offset(380, y + 72), 460);
+                work(c, Rect.fromLTWH(130, y + 58, 500, 28), (cv, p) => cv.drawPath(rule, p), Craft.letterpress, size: 30);
+              }
+              final top = y + (_house ? 151 : 104), room = s.height - 70 - top, say = Label(card.corpo, Face.body(46, weight: 620, height: 1.24), maxWidth: 620, maxHeight: room, maxLines: 6, align: TextAlign.center);
+              say.paint(c, Offset(380 - say.width / 2, top + (room - say.height) * .36), Craft.letterpress);
             },
             child: Stack(
               clipBehavior: Clip.none,

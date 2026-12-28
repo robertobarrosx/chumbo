@@ -281,6 +281,9 @@ class Match extends _Board with _Bluff, _Wager, _House {
   /// Those laws, once they came: the first deck does not bring them again.
   final Set<Law> _taught = {};
 
+  /// The first items of this match were dealt: see [_joinHands].
+  bool _joined = false;
+
   /// Both people have just read a letter, before the first load of a round. Returns whether
   /// what it brings is already in this match: a new item goes to both trays with
   /// the first load, the new laws come with the first two, and the switch of
@@ -380,6 +383,9 @@ class Match extends _Board with _Bluff, _Wager, _House {
     for (var p = 0; p < 2; p++) {
       dealt[p].addAll(_deal(p, ration));
     }
+    final tasted = loads == 2 && config.taste != null ? other(turn) : null;
+    if (tasted != null) dealt[tasted].addAll(_deal(tasted, 1, config.taste));
+    if (ration > 0 && mode.duos > 0 && !_joined) _joinHands(dealt, gift == null ? 0 : 1);
     if (consoled != null) dealt[consoled].addAll(solace);
     final relit = [0, 0];
     if (law == Law.fartura) {
@@ -395,13 +401,14 @@ class Match extends _Board with _Bluff, _Wager, _House {
       shown,
       dealt,
       law: law,
-      hidden: law == Law.apagao,
+      hidden: untold,
       ordered: law == Law.decor,
       relit: relit,
       turned: law == Law.vira,
       mended: mended,
       lateStarted: late && loads == mode.lateLoad,
       consoled: consoled,
+      tasted: tasted,
       freed: freed,
       draw: drawPending,
       gift: gift,
@@ -442,6 +449,25 @@ class Match extends _Board with _Bluff, _Wager, _House {
       out.add((slot, it));
     }
     return out;
+  }
+
+  /// The first items of a match bring sticks or a rope to one of the trays, at
+  /// least: nobody should get up without having touched the same thing at once.
+  /// When luck brought neither, one of them takes the place of an item drawn to
+  /// either side, from the one at [from] on.
+  void _joinHands(List<List<Dealt>> dealt, int from) {
+    _joined = true;
+    if (dealt.expand((d) => d).any((d) => d.$2 == Item.sticks || d.$2 == Item.rope)) return;
+    final p = rng.nextInt(2), mine = dealt[p];
+    // Where there is no room for one more item for two, one of those gives way.
+    final full = items[p].nonNulls.where((e) => e.duo).length >= mode.duos;
+    final drawn = [
+      for (var i = from; i < mine.length; i++)
+        if (!full || mine[i].$2.duo) i,
+    ];
+    if (drawn.isEmpty) return;
+    final i = drawn[rng.nextInt(drawn.length)], slot = mine[i].$1;
+    mine[i] = (slot, items[p][slot] = rng.nextBool() ? Item.sticks : Item.rope);
   }
 
   /// What [p] may be dealt now: at most two copies of an item, one of those for
@@ -606,11 +632,27 @@ class Match extends _Board with _Bluff, _Wager, _House {
     final item = items[owner][slot]!;
     assert(blocked(item, stolen: owner != turn) == null);
     items[owner][slot] = null;
+    _brought = (owner, slot, item);
     final me = turn;
     itemsUsed[me]++;
     final result = _apply(item, me);
     _note(Deed.item, me, item: item, shell: result.shell, amount: result.delta);
     return result;
+  }
+
+  /// Whose tray the last item used came from, and which it was.
+  (int, int, Item)? _brought;
+
+  /// Nobody came to the contest of that item, and it has just been settled so: it goes
+  /// back where it was, as if it had never left. Returns whose tray, and what to deal.
+  (int, Dealt) takeBack() {
+    final (owner, slot, item) = _brought!;
+    assert(phase == MatchPhase.idle && item.duo && items[owner][slot] == null);
+    items[owner][slot] = item;
+    itemsUsed[turn]--;
+    // The item, and what became of it.
+    if (record) log.removeRange(log.length - 2, log.length);
+    return (owner, (slot, item));
   }
 
   ItemResult _apply(Item item, int me) {

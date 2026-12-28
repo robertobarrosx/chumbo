@@ -77,6 +77,10 @@ enum Fala {
   fiadoPago(Olhar.ambos, 2),
 
   // ---------------------------------------------------------------- saque
+  /// As marcas estão na mesa há uns segundos, em qualquer modo, e ninguém encostou: a Mesa
+  /// convida enquanto a tela mostra como se faz. Ainda não há vela, nem vez, nem conta.
+  ninguemSegura(Olhar.ambos, 2),
+
   /// Dedos nas marcas, à espera do clarão.
   saquePreparar(Olhar.ambos, 2),
 
@@ -121,6 +125,10 @@ enum Fala {
 
   /// `{perdedor}` perdeu a rodada anterior, e a casa lhe manda um alicate.
   consolo(Olhar.ambos, 2),
+
+  /// Segunda carga de uma rodada sem itens: a casa dá uma Lupa a quem não está na vez,
+  /// `{espera}`.
+  provinha(Olhar.ambos, 2),
 
   /// A casa serrou o cano: todo cheio leva duas velas até a rodada acabar.
   madrugada(Olhar.ambos, 3),
@@ -471,6 +479,7 @@ enum Fala {
 
   /// Enquanto cada pessoa vê o cartucho da outra e resolve se entra na frente. A Mesa
   /// cochicha uma coisa diferente a cada lado, sobre o que `{outro}` não sabe.
+  /// `{'caso': 'espelho'}` quando cada pessoa vê o próprio, `Match.mirrored`.
   ///
   /// Nunca diz nem deixa entender se é cheio ou vazio: o papel se lê dos dois lados.
   casaCochicho(Olhar.vez, 2),
@@ -492,13 +501,14 @@ enum Fala {
   casaNinguem(Olhar.ambos, 3),
 
   /// Por causa de qualquer um dos dois desencontros, a casa acendeu uma chama de volta.
+  /// `{'caso': 'gula'}` de `Cellar.greed` para baixo, onde ela acende duas, se couberem.
   casaAcendeu(Olhar.ambos, 3),
 
   /// A dupla segurou FALAMOS: alguém falou ou fez sinal na pergunta. `{'caso': 'acende'}`
   /// se já coube uma chama, `'anota'` se a fileira estava cheia.
   casaFalou(Olhar.ambos, 3),
 
-  /// A casa acende a chama que tinha anotado.
+  /// Abriu lugar na fileira, e a casa acende o que tinha anotado: uma chama ou mais.
   casaCobra(Olhar.ambos, 3),
 
   /// Três perguntas certas seguidas, ou mais, e ninguém segurou FALAMOS. A Mesa provoca,
@@ -512,10 +522,12 @@ enum Fala {
   /// `{'degrau': 'mute'}`.
   degrauAbriu(Olhar.ambos, 3),
 
-  /// A dupla venceu no último degrau.
+  /// A dupla venceu no último degrau, no lugar de [casaPerdeu]. É o mais longe que se
+  /// chega nesta mesa, e a única hora em que ela não faz pose.
   fundo(Olhar.ambos, 3),
 
-  /// As chamas acabaram: a dupla venceu.
+  /// As chamas acabaram: a dupla venceu. `{'caso': 'pergunta'}`, às vezes, quando foi uma
+  /// pergunta que apagou a última: depois dela ninguém mais tem como segurar FALAMOS.
   casaPerdeu(Olhar.ambos, 3),
 
   /// `{alvo}` ficou no escuro, e as duas pessoas perderam.

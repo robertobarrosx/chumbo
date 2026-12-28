@@ -45,6 +45,8 @@ class Bot {
     }
     // The waiting side presses for a move whenever it may.
     if (d.canClaim) return d.padDown(1 - me, 0);
+    // Not everybody can keep quiet, and some of them say so.
+    if (d.canTell && d.holds[1 - me] == null && _chance(folly)) d.padDown(1 - me, 0);
     switch (d.phase) {
       case Phase.turn:
         if (d.hasEye(me) && !d.seats[me].looked && !d.seats[me].eyeHeld) return d.eyeDown(me);
@@ -66,7 +68,7 @@ class Bot {
           // The two of them put together what each one knows, and nobody takes
           // a chance with their own candles.
           final next = [...d.knownBy(0), ...d.knownBy(1)].where((k) => k.$1 == 1).firstOrNull?.$2;
-          return d.padDown(me, next == Shell.blank || next == null && m.odds == 0 ? 1 : 0);
+          return d.padDown(me, next == Shell.blank || next == null && !m.untold && m.odds == 0 ? 1 : 0);
         }
         d.padDown(me, m.odds < .42 && _chance(.8) ? 1 : 0);
       case Phase.take:
@@ -106,18 +108,19 @@ class Bot {
   /// Whether each of them means to step in, and when they let go if not.
   final _in = [false, false], _goes = [0.0, 0.0];
 
-  /// Each of them sees one shell and reads the other in a face, sometimes wrong.
-  /// Whoever has the blank steps in, and between two alike the one who has more
-  /// candles, or who plays next. Now and then a thumb leaves too soon.
+  /// Each of them sees one shell, their own in the mirror, and reads the other in a
+  /// face, sometimes wrong. Whoever has the blank steps in, and between two alike
+  /// the one who has more candles, or who plays next. Now and then a thumb leaves
+  /// too soon.
   void _step(StepIn f, double dt) {
     for (final p in const [0, 1]) {
       if (f.state == StepState.invite) {
         if (f.held(p) || (_due[p] -= dt) > 0) continue;
         d.eyeDown(p);
         _due[p] = .6 + rng.nextDouble() * 1.2 * pace;
-        final m = d.match, seen = d.knownBy(p).single.$2, mine = (d.knownBy(1 - p).single.$2 == Shell.blank) != _chance(blur);
+        final m = d.match, seen = d.knownBy(p).single.$2 == Shell.blank, read = (d.knownBy(1 - p).single.$2 == Shell.blank) != _chance(blur);
         final ahead = m.lives[p] == m.lives[1 - p] ? p == m.turn : m.lives[p] > m.lives[1 - p];
-        _in[p] = mine == (seen == Shell.blank) ? ahead : mine;
+        _in[p] = seen == read ? ahead : (m.mirrored ? seen : read);
         _goes[p] = f.call + (_chance(folly) ? -1.2 : rng.nextDouble() * .4 - .15);
       } else if (f.state == StepState.asking && !_in[p] && f.held(p) && f.elapsed >= _goes[p]) {
         d.setup.tapToArm ? d.eyeDown(p) : d.eyeUp(p);

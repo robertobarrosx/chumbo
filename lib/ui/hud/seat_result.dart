@@ -42,7 +42,7 @@ class SeatResult extends EndBill {
   final bool owedGone;
 
   /// Only the losing seat gets to change the mode: pass a null [onChangeMode] on
-  /// the other.
+  /// the other, and a [changeNote] that says so.
   const SeatResult({
     super.key,
     required this.won,
@@ -60,6 +60,7 @@ class SeatResult extends EndBill {
     super.markProgress,
     super.markLabel,
     super.onChangeMode,
+    super.changeNote,
     super.changeLabel,
     super.leaveLabel,
     super.leaveProgress,

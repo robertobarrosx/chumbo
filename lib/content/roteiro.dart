@@ -60,4 +60,7 @@ abstract final class Limite {
 
   /// Embaixo da marca, na lousa das disputas.
   static const lousa = 38;
+
+  /// Um degrau do porão.
+  static const degrauNome = 14, degrauRegra = 44, degrauSabor = 40;
 }

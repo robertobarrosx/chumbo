@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -13,6 +14,7 @@ import '../core_space.dart';
 import '../hud/seat_plate.dart';
 import '../icons.dart';
 import '../lettering.dart';
+import '../letters/hush_sign.dart';
 import '../letters/key_switch.dart';
 import '../mode_emblems.dart';
 import '../motion.dart';
@@ -21,11 +23,13 @@ import '../sounds.dart';
 import '../surfaces.dart';
 import '../theme.dart';
 import '../worked.dart';
+import 'cellar_mouth.dart';
 import 'shared.dart';
+import 'turning_mat.dart';
 
 /// The table before the match, seen from above: a name plate at each end, right
 /// where the game keeps them, and the rules of the mode printed on a round beer
-/// mat that covers the ring. Transparent over the room.
+/// mat that covers the ring and turns to each of them. Transparent over the room.
 class SeatsScreen extends StatefulWidget {
   /// Longest name that can be cut into a plate.
   static const nameLimit = 10;
@@ -49,11 +53,11 @@ class SeatsScreen extends StatefulWidget {
   final ValueChanged<bool>? onStakes;
 
   /// `house`: the step of the cellar these two will sit at, the deepest one that is
-  /// open, and the stairs themselves, to be laid in a square. A device where the
-  /// second step is still shut has no stairs to show.
+  /// open, and the stairs themselves. While only the first step is open there is
+  /// nothing to choose, and the mat stays.
   final Cellar depth, cellar;
   final ValueChanged<Cellar>? onDepth;
-  final Widget? well;
+  final Stairs? well;
 
   /// Both people on the same edge of the phone: nothing is upside down.
   final bool sideBySide;
@@ -92,6 +96,21 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
 
   /// The keyboard has come up since the plate was picked.
   bool _keys = false;
+
+  /// The step somebody touched that is still shut, while its plate says so.
+  Cellar? _shut;
+  Timer? _reading;
+
+  void _step(Cellar c) {
+    _reading?.cancel();
+    final shut = c.index > widget.cellar.index;
+    setState(() => _shut = shut ? c : null);
+    if (shut) {
+      _reading = Timer(const Duration(milliseconds: 2800), () => setState(() => _shut = null));
+    } else if (c != widget.depth) {
+      widget.onDepth?.call(c);
+    }
+  }
 
   void _pick(int person) {
     if (_who != null) return;
@@ -134,6 +153,7 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    _reading?.cancel();
     _way.dispose();
     _lift.dispose();
     _text.dispose();
@@ -162,12 +182,28 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
       final h = core.height, mid = h / 2, far = widget.sideBySide ? 0.0 : math.pi;
       // Where the game itself keeps the plates.
       final near = math.min(mid + 969, h - core.safe.bottom - 142), other = math.max(h - near - 135, core.safe.top + 7);
-      final r = 345 + 73 * core.tall, low = mid + r, room = near - low - 118 - 186, gap = room / 3;
-      final rules = widget.rules.isEmpty ? widget.mode.texto.primeiraVez : widget.rules;
-      final lay = _Lay(key: const ValueKey('lay'), wide: 880), stakes = widget.mode == GameMode.house ? null : widget.stakes;
+      final house = widget.mode == GameMode.house, stairs = house && widget.cellar != Cellar.door ? widget.well : null;
+      // The ring where the game will have it, or the mat over it. Whoever needs large
+      // text gets a smaller one: the words of the steps are what there is to read.
+      final large = stairs == null ? 0.0 : (StepPlate.enlarged(context) - 1) / .3;
+      final r = stairs != null ? 352 + 104 * core.tall - 52 * large : 345 + 73 * core.tall, low = mid + (stairs != null ? r * CellarMouth.edge : r);
+      final strip = stairs != null ? 160 + 66 * core.tall + 66 * large : (house ? 140.0 : 118.0), gap = (near - low - strip - 186) / 3, start = low + gap * 2 + strip;
+      // The house has a sign for what comes before any other rule.
+      final rules = [...widget.rules.isEmpty ? widget.mode.texto.primeiraVez : widget.rules]..remove(HushSign.text), stakes = house ? null : widget.stakes;
+      // What each person has under the mat, or beside the stairs.
+      final lay = stairs != null
+          ? HudSlot(child: StepPlate(key: ValueKey(_shut ?? widget.depth), step: _shut ?? widget.depth, open: widget.cellar))
+          : house
+          ? const _Hush()
+          : const _Lay(wide: 880);
       return Stack(
         children: [
           Positioned(left: core.left + 500 - r - 170, width: (r + 170) * 2, top: mid - r - 170, height: (r + 170) * 2, child: const Pool(color: Color(0xB3050201), core: .5)),
+          // With the light of the table up, the wall is as pale as the words on it. The
+          // shade keeps away from the mat, where there are flames to be seen.
+          if (stairs == null)
+            for (final y in [if (!widget.sideBySide) h - low - gap - strip / 2 - 25, low + gap + strip / 2 + 25])
+              Positioned(left: core.left - 200, width: 1400, top: y - 150, height: 300, child: const Pool(color: Color(0x75050201), core: .55)),
           Positioned(
             left: core.left + 60,
             top: other,
@@ -179,27 +215,29 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
             Positioned(
               left: core.left + 60,
               width: 880,
-              top: mid - r - gap - 118,
-              height: 118,
-              child: Entrance(order: 7, distance: -30, child: Transform.rotate(angle: math.pi, child: lay)),
+              top: h - low - gap - strip,
+              height: strip,
+              child: Entrance(order: 7, distance: -30, child: Transform.rotate(angle: math.pi, child: ExcludeSemantics(child: lay))),
             ),
           Positioned(
             left: core.left + 500 - r,
             top: mid - r,
             width: r * 2,
             height: r * 2,
-            child: Entrance(
-              arrival: Arrival.drop,
-              lean: -1.1,
-              onLand: () => UiSounds.play(UiCue.cardLand),
-              child: RulesMat(mode: widget.mode, rules: rules),
-            ),
+            child: stairs != null
+                ? CellarMouth(chosen: widget.depth, open: widget.cellar, stairs: stairs, onTouch: _step)
+                : Entrance(
+                    arrival: Arrival.drop,
+                    lean: -1.1,
+                    onLand: () => UiSounds.play(UiCue.cardLand),
+                    child: widget.sideBySide ? RulesMat(mode: widget.mode, rules: rules) : TurningMat(child: RulesMat(mode: widget.mode, rules: rules)),
+                  ),
           ),
           Positioned(
             left: core.left + 60,
             width: 880,
             top: low + gap,
-            height: 118,
+            height: strip,
             child: Entrance(
               order: 7,
               distance: 30,
@@ -216,20 +254,22 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
           Positioned(
             left: core.left + 215,
             width: 570,
-            top: low + gap * 2 + 118,
+            top: start,
             child: Entrance(
               order: 8,
-              child: PlateButton(label: 'SENTAR', onTap: widget.onStart, height: 176, sweep: true, grand: true),
+              child: PlateButton(label: stairs != null && widget.depth != Cellar.door ? Rotulo.descer : 'SENTAR', onTap: widget.onStart, height: 176, sweep: true, grand: true),
             ),
           ),
-          for (final (x, glyph, label, tap) in [(121.0, Glyph.back, Rotulo.voltar, widget.onBack), (879.0, Glyph.chance, Rotulo.sortearNomes, widget.onShuffle)])
+          for (final (x, glyph, label, caption, tap) in [(121.0, Glyph.back, Rotulo.voltar, Rotulo.voltar, widget.onBack), (879.0, Glyph.chance, Rotulo.sortearNomes, Rotulo.sortear, widget.onShuffle)])
             Positioned(
-              left: core.left + x - 64,
-              top: low + gap * 2 + 118 + 24,
+              left: core.left + x - 80,
+              width: 160,
+              top: start + 24,
               child: Entrance(
                 order: 10,
                 arrival: Arrival.drop,
-                child: StudButton(glyph: glyph, label: label, onTap: tap, diameter: 128),
+                // The words need the room that only a long screen has.
+                child: StudButton(glyph: glyph, label: label, caption: gap > 52 ? caption : null, captionWidth: 160, onTap: tap, diameter: 128),
               ),
             ),
           Positioned(
@@ -289,10 +329,25 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
   }
 }
 
+/// What the house says before anybody sits down with it, and what there is to win.
+class _Hush extends StatelessWidget {
+  const _Hush();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    spacing: 16,
+    children: [
+      const SizedBox(width: 688, height: 78, child: HushSign()),
+      WorkedText(Rotulo.vencerAbrePorao, style: Face.body(38, weight: 620, italic: true, height: 1), craft: Craft.night, color: Tone.ivorySoft),
+    ],
+  );
+}
+
 /// How the phone goes on the table, in one line and a half.
 class _Lay extends StatelessWidget {
   final double wide;
-  const _Lay({super.key, required this.wide});
+  const _Lay({required this.wide});
 
   @override
   Widget build(BuildContext context) => Center(
@@ -465,7 +520,7 @@ class RulesMat extends StatelessWidget {
   static (List<(Label, double)>, double) _set(List<String> rules, double r, double k, double from) {
     if (rules.isEmpty) return (const [], 0);
     TextStyle type(double size) => Face.body(size, weight: 700, height: _line);
-    final inside = r - 63.5 * k - _air, to = inside - 30 * k, large = math.max(34.5, 39 * k), shares = math.pow(3, rules.length).toInt();
+    final inside = r - 63.5 * k - _air, to = inside - 30 * k, large = math.max(34.5, (rules.length > 2 ? 39 : 46) * k), shares = math.pow(3, rules.length).toInt();
     final ways = [
       for (final t in rules.map((t) => Label.ways(t, type(100))))
         [for (var n = 1; n <= 3; n++) t.where((w) => w.$2.length == n).toList()],

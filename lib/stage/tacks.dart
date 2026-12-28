@@ -30,6 +30,8 @@ const tackPlaces = <Offset>[
   Offset(293.1, 292.1), Offset(309.1, 286.5), Offset(325, 281),
   // and up to the checkering
   Offset(325, 213.8), Offset(325, 230.6), Offset(325, 247.4), Offset(325, 264.2),
+  // four steps down to the cellar
+  Offset(309, 269.5), Offset(293.3, 275), Offset(277.6, 280.5), Offset(261.9, 286),
 ];
 
 /// Width of the picture of one tack there. Its head takes [tackHead] of it.

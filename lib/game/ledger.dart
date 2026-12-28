@@ -292,7 +292,8 @@ class Page {
       houseLost: _count(j['houseLost']),
       asked: _count(j['asked']),
       inTune: min(_count(j['inTune']), _count(j['asked'])),
-      houseBest: _named(Cellar.values, j['houseBest']),
+      // Before there was a cellar, whoever beat the house did it at the door.
+      houseBest: _named(Cellar.values, j['houseBest']) ?? (_count(j['houseWon']) > 0 ? Cellar.door : null),
       last: mode == null || blow == null || at == null ? null : (mode: mode, blow: blow, at: at),
     );
   }
@@ -415,8 +416,12 @@ class Ledger {
       .._opened = min(_count(json['opened']), Gift.values.length)
       .._openedAt = min(_count(json['openedAt']), l.matches)
       .._cellar = _named(Cellar.values, json['cellar']) ?? Cellar.door
-      .._bottomed = json['bottomed'] == true
+      .._bottomed = json['bottomed'] == true || l._pages.any((p) => p.houseBest == Cellar.bottom)
       .._light = min(_count(json['light']), brightest);
+    // A step once won keeps the one below it open, whatever became of the field.
+    for (final p in l._pages) {
+      if (p.houseBest case final best? when best.index >= l._cellar.index) l._cellar = best.next ?? best;
+    }
     for (final j in _list(json['tacks'])) {
       final t = Tack._read(j);
       if (t != null && !l.holds(t.name)) l._tacks.add(t);

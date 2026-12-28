@@ -137,13 +137,32 @@ class _NailPainter extends CustomPainter {
   bool shouldRepaint(_NailPainter old) => old.sink != sink || old.progress != progress || old.glow != glow || old.track != track || old.enabled != enabled || old.light != light || old.ratio != ratio;
 }
 
-/// Small round switch on the cloth: sound, music, vibration.
+/// Small round switch on the cloth: sound, music, vibration, and the lamp.
 class PauseTool {
   final Glyph on, off;
   final String label;
   final bool active;
   final VoidCallback onTap;
-  const PauseTool({required this.on, required this.off, required this.label, required this.active, required this.onTap});
+
+  /// How far the lamp is turned up, from 0 to 3. Null for what is only on or off.
+  final int? light;
+  const PauseTool({required this.on, required this.off, required this.label, required this.active, required this.onTap}) : light = null;
+  const PauseTool.lamp({required int this.light, required this.label, required this.onTap}) : on = Glyph.candle, off = Glyph.candle, active = true;
+
+  /// The flame grows, and that is a word for nobody who has not seen the others: under it
+  /// are four holes, with as many beads of fire in them as it has been turned.
+  static void _lamp(Canvas c, Rect r, int light) {
+    final k = r.width / 64, foot = r.center.translate(0, 15 * k), h = (23 + 9.0 * light) * k;
+    Paint fire(Offset at, double wide, List<Color> tones) => Paint()..shader = ui.Gradient.radial(at, wide, tones, const [0, .5, 1]);
+    const glow = [Color(0xFFFFFDF0), Color(0xFFFFDC7C), Color(0xFFF08A24)];
+    work(c, Rect.fromLTRB(foot.dx - h * .5, foot.dy - h * 1.2, foot.dx + h * .5, foot.dy + 5 * k), (c, p) => c.drawPath(firePath(h * 1.16, heart: false).shift(foot.translate(0, 3 * k)), p), Craft.engraved, size: 40);
+    c.drawPath(firePath(h * .84, heart: false).shift(foot.translate(0, -.5 * k)), fire(foot.translate(0, -h * .24), h * .62, glow));
+    for (var i = 0; i < 4; i++) {
+      final at = r.center.translate((i - 1.5) * 16.4 * k, (i == 0 || i == 3 ? 24.5 : 29.5) * k), hole = Path()..addOval(Rect.fromCircle(center: at, radius: 6.6 * k));
+      work(c, hole.getBounds(), (c, p) => c.drawPath(hole, p), Craft.engraved, size: 26);
+      if (i <= light) c.drawCircle(at, 5 * k, fire(at.translate(-.8 * k, -1.2 * k), 5.4 * k, glow));
+    }
+  }
 }
 
 /// The velvet that hides the table while the game is stopped.
@@ -177,6 +196,10 @@ class PauseCloth extends StatefulWidget {
   final void Function(int seat)? onLeaveStart, onLeaveCancel;
   final List<PauseTool> tools;
 
+  /// How much of the day there is over the table, 0..1. The cloth lies in the same light
+  /// as what is under it: whoever turns the lamp up sees at once what comes of it.
+  final double day;
+
   const PauseCloth({
     super.key,
     required this.shown,
@@ -194,12 +217,14 @@ class PauseCloth extends StatefulWidget {
     this.onLeaveStart,
     this.onLeaveCancel,
     this.tools = const [],
+    this.day = 0,
   });
 
   /// Weaving it takes long: build one with [shown] on while something else is
-  /// loading, and the first pause finds it ready.
+  /// loading, and the first pause finds it ready. By far the largest picture of the
+  /// game, and all soft: it can do with a little less than the full density.
   static ui.Image _weave(double ratio, String title, String hint, bool faceToFace) =>
-      Bakery.get(('cloth', title, hint, faceToFace), _bounds, math.min(1.1, ratio), (c) => _paintCloth(c, title, hint, faceToFace));
+      Bakery.get(('cloth', title, hint, faceToFace), _bounds, math.min(1.1, ratio * .9), (c) => _paintCloth(c, title, hint, faceToFace));
 
   @override
   State<PauseCloth> createState() => _PauseClothState();
@@ -236,9 +261,14 @@ class _PauseClothState extends State<PauseCloth> with SingleTickerProviderStateM
           // Swallows every touch meant for the table.
           Listener(
             behavior: HitTestBehavior.opaque,
-            child: CustomPaint(
-              painter: _ClothPainter(_c, PauseCloth._weave(CoreSpace.ratioOf(context), w.title, w.hint, w.faceToFace), _from, CoreSpace.lightOf(context)),
-              size: Size.infinite,
+            child: TweenAnimationBuilder(
+              tween: Tween(end: w.day),
+              duration: const Duration(milliseconds: 360),
+              curve: Curves.easeOut,
+              builder: (context, day, _) => CustomPaint(
+                painter: _ClothPainter(_c, PauseCloth._weave(CoreSpace.ratioOf(context), w.title, w.hint, w.faceToFace), _from, CoreSpace.lightOf(context), day),
+                size: Size.infinite,
+              ),
             ),
           ),
           if (settled)
@@ -269,26 +299,38 @@ class _PauseClothState extends State<PauseCloth> with SingleTickerProviderStateM
         ),
         if (w.tools.isNotEmpty)
           Positioned(
-            left: 92,
-            top: 1930,
+            left: 84,
+            top: 1933,
+            // Pushed in from the edge, both of them: falling, one would cover the other.
             child: Entrance(
               order: 2,
-              arrival: Arrival.drop,
               child: Row(
-                spacing: 18,
-                children: [for (final t in w.tools) StudButton(glyph: t.active ? t.on : t.off, label: t.label, onTap: t.onTap, tone: t.active ? PadTone.brass : PadTone.old, diameter: 118)],
+                spacing: 12,
+                children: [
+                  for (final t in w.tools)
+                    StudButton(
+                      glyph: t.light == null ? (t.active ? t.on : t.off) : null,
+                      art: switch (t.light) {
+                        final n? => (('lamp', n), (c, r) => PauseTool._lamp(c, r, n)),
+                        null => null,
+                      },
+                      label: t.label,
+                      onTap: t.onTap,
+                      tone: t.active ? PadTone.brass : PadTone.old,
+                      diameter: 112,
+                    ),
+                ],
               ),
             ),
           ),
         if (leave != null)
           Positioned(
-            right: 92,
+            right: 84,
             top: 1930,
-            width: 390,
+            width: 324,
             height: 118,
             child: Entrance(
               order: 3,
-              arrival: Arrival.drop,
               child: HoldPad(
                 label: w.leaveShort[seat] ? w.shortLabel ?? leave : leave,
                 tone: PadTone.wax,
@@ -310,7 +352,8 @@ class _ClothPainter extends CustomPainter {
   final ui.Image cloth;
   final int from;
   final Color light;
-  _ClothPainter(this.clock, this.cloth, this.from, this.light) : super(repaint: clock);
+  final double day;
+  _ClothPainter(this.clock, this.cloth, this.from, this.light, this.day) : super(repaint: clock);
 
   static const _cols = 20, _rows = 36;
   static final _index = Uint16List.fromList([
@@ -331,6 +374,13 @@ class _ClothPainter extends CustomPainter {
     final t = clock.value;
     if (t >= 1) {
       Bakery.draw(canvas, cloth, b, light: light);
+      // What the day adds is the same cloth once more, as nothing but light.
+      if (day > 0) {
+        canvas.drawImageRect(cloth, Offset.zero & Size(cloth.width.toDouble(), cloth.height.toDouble()), b, Paint()
+          ..filterQuality = FilterQuality.medium
+          ..blendMode = BlendMode.plus
+          ..colorFilter = ColorFilter.mode(Color.lerp(const Color(0xFF000000), _dawn, day)!, BlendMode.modulate));
+      }
       return;
     }
     final going = clock.status == AnimationStatus.reverse, p = going ? 1 - Curves.easeInCubic.transform(1 - t) : const Cubic(.16, .84, .3, 1).transform(t), loose = 1 - p;
@@ -371,16 +421,25 @@ class _ClothPainter extends CustomPainter {
     canvas.drawVertices(cast, BlendMode.dst, Paint());
     cast.dispose();
     final mesh = ui.Vertices.raw(ui.VertexMode.triangles, at, textureCoordinates: tex, colors: color, indices: _index);
-    canvas.drawVertices(
-      mesh,
-      BlendMode.modulate,
-      Paint()..shader = ui.ImageShader(cloth, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium),
-    );
+    final velvet = Paint()..shader = ui.ImageShader(cloth, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium);
+    canvas.drawVertices(mesh, BlendMode.modulate, velvet);
     mesh.dispose();
+    if (day <= 0) return;
+    for (var i = 0; i < n; i++) {
+      int ch(int shift, double l) => ((color[i] >> shift & 0xFF) * l * day).round() << shift;
+      color[i] = 0xFF000000 | ch(16, _dawn.r) | ch(8, _dawn.g) | ch(0, _dawn.b);
+    }
+    final lit = ui.Vertices.raw(ui.VertexMode.triangles, at, textureCoordinates: tex, colors: color, indices: _index);
+    canvas.drawVertices(lit, BlendMode.modulate, velvet..blendMode = BlendMode.plus);
+    lit.dispose();
   }
 
+  /// All that a whole day adds. Less green than red: with as much of both the gold thread
+  /// turns to lemon.
+  static const _dawn = Color(0xFFC4859E);
+
   @override
-  bool shouldRepaint(_ClothPainter old) => old.cloth != cloth || old.light != light || old.from != from;
+  bool shouldRepaint(_ClothPainter old) => old.cloth != cloth || old.light != light || old.from != from || old.day != day;
 }
 
 /// The cloth as it falls, with nothing on it yet.

@@ -12,6 +12,7 @@ import '../game/letters.dart';
 import '../game/rules.dart';
 import '../ui/core_space.dart';
 import '../ui/hud/pause.dart' show PauseTool;
+import '../ui/hud/step_card.dart' show StepNote;
 import 'actors.dart';
 import 'assets.dart';
 import 'bot.dart';
@@ -181,7 +182,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     if (stage.tacks != widget.assets.tacks) widget.assets.nail(stage.tacks).ignore();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_key);
-    _open();
+    _open(from: _depth);
     _ticker = createTicker(_tick);
     widget.skip > 0 ? _hurry().then((_) => _ticker.start()) : _ticker.start();
   }
@@ -215,7 +216,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   Duration _ahead = Duration.zero;
   Duration _clock() => SchedulerBinding.instance.currentSystemFrameTimeStamp + _ahead;
 
-  void _open({int? before, bool flipped = false}) {
+  void _open({int? before, bool flipped = false, Cellar? from}) {
     final sealed = widget.letter?.call(), chosen = _mode;
     if (sealed == Gift.house) _mode = GameMode.house;
     stage
@@ -264,26 +265,28 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
         ..wins.fillRange(0, 2, last);
     }
     if (widget.demo) bot = Bot(director, rng: _rng);
-    _run(director, before, sealed, chosen);
+    _run(director, before, sealed, chosen, from);
   }
 
   /// The "back" of the system: whoever is reading the bill gets up, and
   /// everybody else gets the cloth.
   void back() => director.phase == Phase.over ? director.end(After.leave) : director.askPause();
 
-  Future<void> _run(Director d, int? before, Gift? sealed, GameMode chosen) async {
+  Future<void> _run(Director d, int? before, Gift? sealed, GameMode chosen, Cellar? from) async {
     final fresh = sealed == Gift.tab, stakes = before == null || fresh ? widget.stakes?.call(letter: fresh) : null;
-    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty && widget.brink == null ? null : 0, sealed: sealed, guise: chosen, stakes: stakes);
+    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty && widget.brink == null ? null : 0, sealed: sealed, guise: chosen, stakes: stakes, from: from);
     if (widget.brink case final left?) _burnDown(d, left);
     if (widget.tray.isNotEmpty) _rehearse(d);
     final after = await d.after;
     if (!mounted) return;
     _worth = d.worth;
+    final was = _depth;
     _depth = d.opened ?? _depth;
     if (after != After.rematch) return widget.onExit?.call(after, d);
     await show.resetTable();
     if (!mounted) return;
-    setState(() => _open(before: d.match.matchWinner, flipped: d.flipped));
+    // On the same step again there is nothing new to be shown.
+    setState(() => _open(before: d.match.matchWinner, flipped: d.flipped, from: _depth == was ? null : was));
     d.dispose();
   }
 
@@ -399,6 +402,11 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
         d.handDown();
         return;
       }
+    }
+    // The rules of the steps lie over the tray: a touch folds them, and that is all.
+    for (final s in const [0, 1]) {
+      final p = d.personAt(s);
+      if (d.match.mode == GameMode.house && d.seats[p].note && (StepNote.origin & StepNote.sizeOf(d.match.depth)).contains(seat(s, c))) return d.readLaw(p);
     }
     for (var s = 0; s < 2; s++) {
       for (var i = 0; i < Match.slots; i++) {

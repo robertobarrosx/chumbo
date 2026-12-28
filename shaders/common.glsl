@@ -17,6 +17,21 @@ float fbm3(vec2 p) {
   v += 0.25 * vnoise(p); p = p * 2.01 + 9.2;
   return v + 0.125 * vnoise(p);
 }
+// The blue fire of the house, and the light of it that hangs in the air over the
+// cellar: a beam as wide as the [mouth] it comes out of, opening as it rises, in
+// slow streaks away from the fire at [from].
+const vec3 COLD = vec3(0.13, 0.38, 1.0);
+vec3 beam(vec2 c, float mouth, vec2 from, float t) {
+  float r = length(c) / max(mouth, 1.0), up = clamp(1.0 - (r - 1.0) / 0.60, 0.0, 1.0);
+  if (up <= 0.0) return vec3(0.0);
+  vec2 v = c - from;
+  float far = length(v);
+  vec2 w = v / (far + 1.0);
+  float streaks = vnoise(w * 5.0 + vec2(t * 0.21, 3.0)) * vnoise(w * 11.0 - vec2(5.0, t * 0.34));
+  // Straight down there is less of that air to look through.
+  up *= up * (0.22 + 0.78 * smoothstep(0.10, 1.0, r));
+  return COLD * up * mix(0.85, 0.35 + 2.0 * streaks, smoothstep(10.0, 130.0, far)) / (1.0 + far * far / 4.0e4);
+}
 vec3 toLinear(vec3 c) { return c * (c * (c * 0.305306 + 0.682171) + 0.012523); }
 
 // Scene-linear to display. Every lit surface goes through this exact curve, so

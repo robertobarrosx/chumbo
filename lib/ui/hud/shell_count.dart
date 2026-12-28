@@ -66,7 +66,8 @@ class ShellCount extends StatelessWidget {
     children: [
       WorkedText('$n', style: Face.title(112), craft: Craft.letterpress, color: ink, capBox: true),
       const SizedBox(width: 12),
-      WorkedText(word, style: Face.title(hidden ? 60 : 44), craft: Craft.letterpress, color: ink, maxWidth: hidden ? 340 : 142, capBox: true),
+      // The figure has the colour; next to it the word only needs to be read.
+      WorkedText(word, style: Face.title(hidden ? 60 : 44), craft: Craft.letterpress, color: Tone.ink, maxWidth: hidden ? 340 : 142, capBox: true),
     ],
   );
 }

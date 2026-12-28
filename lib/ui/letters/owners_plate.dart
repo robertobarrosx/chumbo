@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../content/rotulos.dart';
 import '../bakery.dart';
 import '../core_space.dart';
 import '../grit.dart';
@@ -75,10 +76,16 @@ class ArcShape extends Outline {
 /// painter of the table draws [image] over [box] and again half a turn around
 /// [centre] (or calls [paintOn]); this widget does it for a quiet table and for
 /// proofs. `OwnersArrival` is how it gets there.
+///
+/// Against the house the ring cannot go on saying that only one gets up. With
+/// `Rotulo.osDoisOuNinguem` the same strip is no trophy of anybody: the dull brass
+/// of the ring itself, with the letters cut into it like the ones they cover.
 class OwnersPlate extends StatelessWidget {
-  /// `Rotulo.casaDe(a, b)`; it is set in capitals.
+  /// `Rotulo.casaDe(a, b)`, or `Rotulo.osDoisOuNinguem`; it is set in capitals.
   final String text;
   const OwnersPlate({super.key, required this.text});
+
+  static bool _owned(String text) => text != Rotulo.osDoisOuNinguem;
 
   static const centre = Offset(500, 1111);
 
@@ -148,6 +155,61 @@ class OwnersPlate extends StatelessWidget {
 
   static void _paint(Canvas c, String text, bool screws) {
     final (shape, words, half, marks) = _plan(text);
+    final owned = _owned(text);
+    owned ? _paintNames(c, shape, words) : _paintMotto(c, shape, words);
+    if (marks) {
+      for (final side in const [-1, 1]) {
+        final at = side * (half + 27);
+        void bead(Canvas c, Paint p) => c.drawPath(Path()..addPolygon([shape.point(at - 6), shape.point(at, -11), shape.point(at + 6), shape.point(at, 11)], true), p);
+        owned ? gild(c, box, bead, size: 30) : work(c, box, bead, Craft.engraved, color: _cut, size: 30);
+      }
+    }
+    if (screws) {
+      for (final (i, at) in shape.screws.indexed) {
+        _paintScrew(c, at, _turn(i), owned);
+      }
+    }
+  }
+
+  static void _paintScrew(Canvas c, Offset at, double turn, bool owned) => paintScrew(c, at, 8.6, turn: turn, metal: owned ? Metal.brass : Metal.oldBrass);
+
+  /// What fills the letters of the motto: a century of smoke.
+  static const _cut = Color(0xFF170A03);
+
+  static void _paintMotto(Canvas c, ArcShape shape, ArcLabel words) {
+    final whole = shape.at(), face = shape.at(4), rnd = math.Random(5), r = whole.getBounds();
+    paintShadow(c, whole, lift: 7);
+    for (var i = 4.0; i > 0; i -= .8) {
+      c.drawPath(whole.shift(Offset(0, i)), Paint()..color = Color.lerp(Metal.oldBrass.deep, Metal.oldBrass.tarnish, .35 + .65 * i / 4)!);
+    }
+    // Nobody polishes it: no fan of light goes round, only a little more of the lamp
+    // on one flank.
+    Paint dull(List<int> tones) => Paint()..shader = ui.Gradient.sweep(centre, [for (final t in tones) Color(t)], const [.08, .19, .27, .42], TileMode.clamp);
+    c.drawPath(whole, dull(const [0xFF8C6A34, 0xFFE0BE7C, 0xFFC9A45E, 0xFF7E5E2C]));
+    c.save();
+    c.clipPath(whole);
+    c.drawPath(face, dull(const [0xFFA98146, 0xFFD2AE6C, 0xFFC19C5A, 0xFF9C763C]));
+    for (var q = _inner; q < _outer; q += .9) {
+      final a = rnd.nextDouble() * .5, pale = rnd.nextBool();
+      c.drawArc(Rect.fromCircle(center: centre, radius: q), math.pi / 2 - 1 + a, 2 - 2 * a * rnd.nextDouble(), false, _line(.9, (pale ? const Color(0xFFFFF0C8) : const Color(0xFF4A2A08)).withValues(alpha: .04 + .1 * rnd.nextDouble())));
+    }
+    c.drawRect(r, grit(Grit.cloud, BlendMode.multiply, .5, sx: 1.3, at: const Offset(260, 90), tint: const Color(0xFF5A3A10)));
+    c.drawRect(r, grit(Grit.speck, BlendMode.multiply, .4, sx: 1.1, at: const Offset(20, 160), tint: Metal.oldBrass.tarnish));
+    // As yellow as the ring, which is not as yellow as anybody's polish.
+    c.drawRect(r, Paint()..blendMode = BlendMode.color..color = const Color(0xD6C88A1C));
+    c.drawPath(face.shift(const Offset(0, -.7)), _line(1.6, const Color(0x8C3A2008)));
+    c.drawPath(face.shift(const Offset(0, .9)), _line(1.1, const Color(0x80FFEFC4)));
+    c.restore();
+    // The two lines that run along the ring.
+    for (final q in const [_inner + 8.5, _outer - 8.5]) {
+      final to = (shape.half - 16) / _mid, line = Path()..addArc(Rect.fromCircle(center: centre, radius: q), math.pi / 2 - to, 2 * to);
+      c.drawPath(line.shift(const Offset(0, 1.3)), _line(1.2, const Color(0x80FFEFC4)));
+      c.drawPath(line, _line(1.7, const Color(0xCC2A1503)));
+    }
+    work(c, box, words.stamp, Craft.engraved, color: _cut, size: words.label.cap);
+  }
+
+  static void _paintNames(Canvas c, ArcShape shape, ArcLabel words) {
     final whole = shape.at(), face = shape.at(4), rnd = math.Random(27), r = whole.getBounds();
     paintShadow(c, whole, lift: 9);
     for (var i = 5.0; i > 0; i -= .8) {
@@ -180,22 +242,9 @@ class OwnersPlate extends StatelessWidget {
     c.drawRect(r, grit(Grit.cloud, BlendMode.screen, .1, sx: 1.2, at: const Offset(30, 70), tint: const Color(0xFF8A5A3C)));
     c.drawPath(field, _line(8, const Color(0xF2000000))..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.4));
     c.restore();
-
     gild(c, box, words.stamp, size: words.label.cap);
-    if (marks) {
-      for (final side in const [-1, 1]) {
-        final at = side * (half + 27);
-        gild(c, box, (c, p) => c.drawPath(Path()..addPolygon([shape.point(at - 6), shape.point(at, -11), shape.point(at + 6), shape.point(at, 11)], true), p), size: 30);
-      }
-    }
-    if (screws) {
-      for (final (i, at) in shape.screws.indexed) {
-        paintScrew(c, at, _screw, turn: _turn(i));
-      }
-    }
   }
 
-  static const _screw = 8.6;
   static double _turn(int i) => .7 + i * 1.9;
 
   @override
@@ -293,7 +342,7 @@ class _Plates extends CustomPainter {
 
   void _arriving(Canvas c, double ms) {
     final (shape, words, _, _) = OwnersPlate._plan(text);
-    final land = OwnersArrival.land.inMilliseconds, middle = shape.point(0, -40);
+    final owned = OwnersPlate._owned(text), land = OwnersArrival.land.inMilliseconds, middle = shape.point(0, -40);
     final fall = (ms / land).clamp(0.0, 1.0), after = ((ms - land) / 170).clamp(0.0, 1.0);
     final k = 1 + .5 * (1 - Curves.easeInCubic.transform(fall)) - .014 * math.sin(after * math.pi);
     if (fall < 1) {
@@ -317,12 +366,12 @@ class _Plates extends CustomPainter {
       c.save();
       c.translate(at.dx, at.dy);
       c.scale(s.toDouble());
-      Bakery.draw(c, Bakery.get(('owner-screw', (turn * 24).round()), box, ratio, (c) => paintScrew(c, Offset.zero, OwnersPlate._screw, turn: (turn * 24).round() / 24)), box, opacity: math.min(1, t * 6), light: light);
+      Bakery.draw(c, Bakery.get(('owner-screw', (turn * 24).round(), owned), box, ratio, (c) => OwnersPlate._paintScrew(c, Offset.zero, (turn * 24).round() / 24, owned)), box, opacity: math.min(1, t * 6), light: light);
       c.restore();
     }
 
     final run = ((ms - _shine) / (OwnersArrival.length.inMilliseconds - _shine)).clamp(0.0, 1.0);
-    if (run <= 0 || run >= 1) return;
+    if (run <= 0 || run >= 1 || !owned) return;
     const glow = Rect.fromLTRB(-62, -62, 62, 62);
     final lamp = Bakery.get('owner-gleam', glow, 1, (c) => c.drawCircle(Offset.zero, 60, Paint()..shader = ui.Gradient.radial(Offset.zero, 60, const [Color(0xF2FFF3D0), Color(0x73FFC96E), Color(0x00FF9A30)], const [0, .32, 1])));
     final at = shape.point((2 * Curves.easeInOut.transform(run) - 1) * (words.half * OwnersPlate._mid + 30));

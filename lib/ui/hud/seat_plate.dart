@@ -12,6 +12,7 @@ import '../surfaces.dart';
 import '../theme.dart';
 import '../hold.dart' show paintSweep;
 import '../worked.dart';
+import 'moon_pads.dart' show paintRub;
 
 /// Where a seat stands right now. Shown by lamp, polish and words together.
 enum SeatMood { waiting, active, cuffed, out, winner }
@@ -166,6 +167,11 @@ class _PlatePainter extends CustomPainter {
       // Divider: a spindle with a lozenge.
       const x = SeatPlate._divider;
       final shiny = m == Metal.brass;
+      if (shiny) {
+        // Under the name, and under what there is to do.
+        paintRub(c, shape.at(12), Rect.fromCenter(center: Offset(x - 200, size.height / 2), width: 460, height: 170), m);
+        paintRub(c, shape.at(12), Rect.fromCenter(center: Offset(x + 215, size.height / 2), width: 500, height: 170), m);
+      }
       work(c, const Rect.fromLTWH(x - 8, 26, 16, 84), (c, p) {
         c.drawPath(
           Path()

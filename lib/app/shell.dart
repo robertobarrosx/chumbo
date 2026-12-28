@@ -37,26 +37,42 @@ import '../ui/screens/title_screen.dart';
 import 'cues.dart';
 import 'curtain.dart';
 import 'frame_keeper.dart';
+import 'house_candle.dart';
 import 'options.dart';
 import 'probe.dart';
+import 'sample_pages.dart';
+import 'table_proof.dart';
 
 enum Place { title, modes, seats, howTo, options, ledger, stock, table }
+
+/// How far down the cellar two people sit: at the step they [pointed] at or, without
+/// that, one below the deepest they ever won at, and whoever gave no names as far down
+/// as this phone goes. Nobody sits on a step that is still shut.
+Cellar stepFor(Ledger ledger, List<String> names, [Cellar? pointed]) {
+  final won = ledger.page(names[0], names[1])?.houseBest, open = ledger.cellar;
+  final at = pointed ?? (Ledger.guests(names[0], names[1]) ? open : (won == null ? Cellar.door : won.next ?? won));
+  return at.index > open.index ? open : at;
+}
 
 /// The whole game: loads everything, then walks between the screens and the
 /// table with the lights going down and up in between.
 class Shell extends StatefulWidget {
   /// Test entry, from the address bar: "demo-chaos~40" (seconds to skip),
-  /// "demo-quick~end" (straight to the bill), "play-bluff", "modes". With
+  /// "demo-quick~end" (straight to the bill), "play-bluff", "modes". The screens
+  /// that know of a mode take one too: "modes-house+gifts", "seats-house+step4". With
   /// "+rope,sticks" both sides start with those items and no ritual. "+luck",
   /// "+tap" and "+count" turn on the options of the same name. "+letter3" opens
   /// with the third letter sealed on the table, "+gifts" with everything the
   /// letters bring, "+lawful" also with a law in every load, and "+stakes" with
   /// the match worth something. "+brink" sits down at the end of the night: the
   /// deciding round, one candle each. "+tacks12" has twelve nicknames on the
-  /// stock of the gun, the last two about to go in. "+step4" opens the first four
-  /// steps of the cellar and sits at the fourth. "+midway" is the first night of a
-  /// phone, with its letter between two rounds. "+light2" turns the light up.
-  /// "+seed12" is another night of bots.
+  /// stock of the gun, the last two about to go in; "stock+tacks40" looks at it from
+  /// close by. "+step4" opens the first four steps of the cellar and sits at the
+  /// fourth. "+pages" has three pairs in the ledger, and the first of them, who sit
+  /// down, have already won at the step asked for: "ledger+pages+step8" is what is
+  /// left of a night at the bottom. "+midway" is the first night of a phone, with its
+  /// letter between two rounds. "+light2" turns the light up. "+seed12" is another
+  /// night of bots.
   final String entry;
   const Shell({super.key, this.entry = ''});
 
@@ -75,7 +91,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   GameMode _mode = GameMode.classic;
 
-  /// Where in the cellar they want to sit. Null: as far down as there is.
+  /// The step of the cellar they pointed at, or where the last match left them.
   Cellar? _depth;
   List<String> _names = ['', ''];
 
@@ -90,7 +106,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   bool _chooserAbove = false;
 
   bool get _testing => widget.entry.startsWith('demo') || widget.entry.startsWith('play');
-  bool get _rehearsing => _testing || widget.entry.contains('+');
+  bool get _rehearsing => _testing || widget.entry.contains(RegExp('[-+]'));
   bool _asked(String option) => widget.entry.contains('+$option');
   int _number(String option, int otherwise) => int.tryParse(RegExp('\\+$option(\\d+)').firstMatch(widget.entry)?[1] ?? '') ?? otherwise;
 
@@ -99,8 +115,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Ledger _rehearsal() {
     final letter = Gift.values.where((g) => _asked('letter${g.index + 1}')).firstOrNull, owned = _asked('owned');
     final tacks = _number('tacks', 0);
+    Cellar step(int otherwise) => Cellar.values[(_number('step', otherwise) - 1).clamp(0, 7)];
     return Ledger.fromJson({
-      'cellar': Cellar.values[(_number('step', 1) - 1).clamp(0, 7)].name,
+      'cellar': step(1).name,
+      if (_asked('pages')) ...{'names': ['Ana', 'Beto'], 'pages': samplePages(step(4))},
       'light': _number('light', 0),
       'matches': owned ? 99 : letter?.after ?? 0,
       'opened': owned ? Gift.values.length : letter?.index ?? 0,
@@ -150,32 +168,36 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       Grit.load(),
     ]);
     await extras;
+    final assets = got[0] as GameAssets, ledger = _rehearsing ? _rehearsal() : got[1] as Ledger;
+    final place = _testing ? Place.table : Place.values.asNameMap()[widget.entry.split(RegExp('[-+]')).first] ?? Place.title;
+    if (place == Place.stock) _wood = await assets.stock(ledger.tacks.length);
     if (!mounted) return;
     setState(() {
-      _assets = got[0] as GameAssets;
-      _ledger = _rehearsing ? _rehearsal() : got[1] as Ledger;
+      _assets = assets;
+      _ledger = ledger;
+      _place = place;
       _opening = _greet();
-      _mode = _ledger.lastMode ?? GameMode.classic;
+      _mode = GameMode.values.firstWhere((m) => widget.entry.contains(m.name), orElse: () => _ledger.lastMode ?? GameMode.classic);
       _names = _ledger.names.every((n) => n.isEmpty) ? [duplas.first.$1, duplas.first.$2] : _ledger.names.toList();
       _plated = _ledger.owners != null;
-      if (_testing) {
-        _place = Place.table;
-        _mode = GameMode.values.firstWhere((m) => widget.entry.contains(m.name), orElse: () => GameMode.classic);
-        _names = ['Brasa', 'Cinza'];
-      } else {
-        _place = Place.values.asNameMap()[widget.entry.split('+').first] ?? Place.title;
-      }
+      if (_asked('step') && !_asked('pages')) _depth = _ledger.cellar;
+      if (_testing) _names = ['Brasa', 'Cinza'];
     });
     _applyOptions();
     _letterArt();
   }
 
-  /// A letter that waits needs its pictures.
+  /// The letter of the first night, between two rounds. A rehearsal is always a
+  /// first night: there it comes only when asked for.
+  Gift? get _midway => _rehearsing && !_asked('midway') ? null : _ledger.midway;
+
+  /// A letter that waits needs its pictures, and so does the one that comes in the
+  /// middle of the first match, which nothing announces.
   Future<void> _letterArt() async {
     final a = _assets!;
     // The wax also closes the poster of the sixth table, and the rest of it lies
     // in the drawer.
-    await a.bring(_ledger.due != null ? GameAssets.letterFiles : ['seal.webp', if (_ledger.opened > 0) ...['env.webp', 'letter_paper.webp']]);
+    await a.bring((_ledger.due ?? _midway) != null ? GameAssets.letterFiles : ['seal.webp', if (_ledger.opened > 0) ...['env.webp', 'letter_paper.webp']]);
     LetterArt.seal = a.has('seal') ? a.image('seal') : null;
     LetterArt.envelope = a.has('env') ? a.image('env') : null;
     LetterArt.paper = a.has('letter_paper') ? a.image('letter_paper') : null;
@@ -217,6 +239,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       PauseTool(on: Glyph.sound, off: Glyph.soundOff, label: Rotulo.efeitos, active: o.sound, onTap: () => _setOptions(o.copyWith(sound: !o.sound))),
       PauseTool(on: Glyph.music, off: Glyph.music, label: Rotulo.musica, active: o.music, onTap: () => _setOptions(o.copyWith(music: !o.music))),
       PauseTool(on: Glyph.vibration, off: Glyph.vibration, label: Rotulo.vibracao, active: o.haptics, onTap: () => _setOptions(o.copyWith(haptics: !o.haptics))),
+      // Whoever finds the table too dark finds it out in the middle of a match.
+      PauseTool.lamp(light: o.light, label: '${Rotulo.luzDaMesa}. ${Rotulo.luzDaMesaDetalhe(o.light)}', onTap: () => _setOptions(o.copyWith(light: (o.light + 1) % (Ledger.brightest + 1)))),
     ];
   }
 
@@ -330,8 +354,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _getUp() {
     _seated = false;
     _chooser = null;
+    _depth = null;
     _ledger.owed = null;
   }
+
 
   void _sit() {
     final guest = Ledger.guests(_names[0], _names[1]);
@@ -360,7 +386,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   /// What the plate on the ring says once the bar has owners, and whether it was
-  /// there already when these two sat down.
+  /// there already when these two sat down. Until then the ring of the house has a
+  /// motto of its own, also when it is a letter that takes them there.
   String? get _plate => switch (_ledger.owners) {
     [final a, final b] => Rotulo.casaDe(a, b),
     _ => null,
@@ -384,15 +411,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     return who < 0 ? null : (who, page.streak);
   }
 
-  /// A mode was picked: the pair that has just played goes straight back.
+  /// A mode was picked: the pair that has just played goes straight back, unless
+  /// there is a step to be chosen first.
   void _picked(GameMode m) {
     _mode = m;
     audio.prepare(m.name);
-    _seated ? _sit() : _go(Place.seats);
+    _seated && (m != GameMode.house || _ledger.cellar == Cellar.door) ? _sit() : _go(Place.seats);
   }
 
   void _matchOver(Director d) {
     _ledger.record(d.match, d.names, bestReaction: d.bestReaction, stake: d.worth);
+    // Whoever has just won goes on down, and whoever has not stays where they are.
+    if (d.match.mode == GameMode.house) _depth = d.match.houseBill.won ? d.match.depth.next ?? d.match.depth : d.match.depth;
     _letterArt();
   }
 
@@ -409,8 +439,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _shuffleNames() {
     final other = duplas.where((p) => p.$1 != _names[0]).toList();
     final p = other[Random().nextInt(other.length)];
-    setState(() => _names = [p.$1, p.$2]);
+    _rename([p.$1, p.$2]);
   }
+
+  /// Other people sit down. How far the last two got in the cellar says nothing of
+  /// them, but a step that they pointed at themselves stays.
+  void _rename(List<String> names) => setState(() {
+    _names = names;
+    if (_seated) _depth = null;
+  });
 
   @override
   void didHaveMemoryPressure() => Bakery.spare();
@@ -431,10 +468,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   // ------------------------------------------------------------- building
 
-  BackdropMood get _mood => switch (_place) {
-    Place.title => BackdropMood.menu,
-    _ => BackdropMood.reading,
-  };
+  /// The room is as light as people want the table.
+  BackdropMood get _mood => BackdropMood.lerp(_place == Place.title ? BackdropMood.menu : BackdropMood.reading, _day, _options.light / Ledger.brightest);
+  static const _day = BackdropMood(lamp: 1.15, near: .8, far: .85, dim: 1.1);
 
   Widget _page(GameAssets a) => switch (_place) {
     Place.title => TitleScreen(
@@ -466,11 +502,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       rules: _mode.texto.primeiraVez,
       stakes: _ledger.gifts.contains(Gift.tab) ? _ledger[Option.stakes] : null,
       onStakes: (on) => setState(() => _ledger[Option.stakes] = on),
-      onName: (p, n) => setState(() => _names[p] = n),
-      depth: _depth ?? _ledger.cellar,
+      onName: (p, n) => _rename([for (final (i, was) in _names.indexed) i == p ? n : was]),
+      depth: stepFor(_ledger, _names, _depth),
       cellar: _ledger.cellar,
       onDepth: (c) => setState(() => _depth = c),
-      well: _mode == GameMode.house ? WellView(assets: a, open: _ledger.cellar, chosen: _depth ?? _ledger.cellar, onChoose: (c) => setState(() => _depth = c.index > _ledger.cellar.index ? _ledger.cellar : c), daylight: _options.light / Ledger.brightest) : null,
+      well: (chosen, onTouch) => WellView(assets: a, open: _ledger.cellar, chosen: chosen, onChoose: onTouch, daylight: _options.light / Ledger.brightest),
       onShuffle: _shuffleNames,
       onStart: _sit,
       onBack: _back,
@@ -480,6 +516,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       value: _options,
       onChanged: _setOptions,
       onBack: _back,
+      proof: TableProof(assets: a, daylight: _options.light / Ledger.brightest),
       drawer: _ledger.opened < Gift.values.length,
       onResetHints: () {
         _ledger.hints.clear();
@@ -504,6 +541,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       capsule: a.has('shell_live_spent') ? a.image('shell_live_spent') : null,
       tack: a.image('tack'),
+      flame: (flare) => HouseCandle(assets: a, flare: flare),
       onStock: () => _go(Place.stock),
     ),
     Place.stock => StockScreen(assets: a, ledger: _ledger, wood: _wood, onBack: _back),
@@ -538,9 +576,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       gifts: () => _ledger.gifts,
       letter: () => _ledger.due,
-      midway: _rehearsing && !_asked('midway') ? null : () => _ledger.midway,
+      midway: () => _midway,
       onLetter: _letterRead,
-      depth: _depth ?? _ledger.cellar,
+      depth: stepFor(_ledger, _names, _depth),
       descent: () => _ledger.descended,
       daylight: o.light / Ledger.brightest,
       plate: () => _plate,
@@ -591,7 +629,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     tools: _tools,
                     count: _options.alwaysCount,
                     leftHanded: _options.leftHanded,
-                    plate: _plate,
+                    plate: _plate ?? (_mode == GameMode.house || _ledger.due == Gift.house ? Rotulo.osDoisOuNinguem : null),
+                    depth: stepFor(_ledger, _names, _depth),
                     onProgress: (t) => setState(() => _laid = t),
                     onDone: b.complete,
                   )

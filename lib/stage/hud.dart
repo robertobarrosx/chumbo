@@ -17,6 +17,7 @@ import '../ui/hud/bluff.dart';
 import '../ui/hud/caption.dart';
 import '../ui/hud/card_fuse.dart';
 import '../ui/hud/front_panel.dart';
+import '../ui/hud/ghost_thumb.dart';
 import '../ui/hud/item_card.dart';
 import '../ui/hud/law_card.dart';
 import '../ui/hud/moon_pads.dart';
@@ -29,6 +30,7 @@ import '../ui/hud/seat_plate.dart';
 import '../ui/hud/seat_result.dart';
 import '../ui/hud/shell_count.dart';
 import '../ui/hud/slate.dart';
+import '../ui/hud/step_card.dart';
 import '../ui/hud/thumb_mark.dart';
 import '../ui/hud/wager.dart';
 import '../ui/letters/gift_card.dart';
@@ -51,6 +53,11 @@ import 'sticks_duel.dart';
 /// Everything drawn over the table that people read or press: one identical
 /// panel per person, turned to each of them, plus what lies in the middle.
 class Hud extends StatelessWidget {
+  /// The least light there is on anything people read. With one candle each the table
+  /// goes down to half of what it had, just when every word weighs most, and at half
+  /// there is no word that can be read from a chair.
+  static const leastLight = .85;
+
   final Director d;
 
   /// Small switches on the cloth of the pause.
@@ -99,6 +106,7 @@ class Hud extends StatelessWidget {
             onLeaveStart: (side) => d.leaveDown(d.personAt(side)),
             onLeaveCancel: (side) => d.leaveUp(d.personAt(side)),
             tools: tools,
+            day: d.stage.daylight,
           ),
         ),
       ],
@@ -118,6 +126,7 @@ class Hud extends StatelessWidget {
     void Function(int side)? onLeaveStart,
     void Function(int side)? onLeaveCancel,
     required List<PauseTool> tools,
+    double day = 0,
   }) => PauseCloth(
     shown: shown,
     from: from,
@@ -133,9 +142,10 @@ class Hud extends StatelessWidget {
     onLeaveStart: onLeaveStart,
     onLeaveCancel: onLeaveCancel,
     tools: tools,
+    day: day,
   );
 
-  Widget _turned(int side, Widget child, {double floor = 0}) => Positioned.fill(
+  Widget _turned(int side, Widget child, {double? floor}) => Positioned.fill(
     child: Transform.rotate(
       angle: seatAngle(side),
       child: _Lit(d, side, floor: floor, child: child),
@@ -200,6 +210,10 @@ abstract final class Choices {
   static const rival = Choice('NO RIVAL', 'A vez passa', PadTone.wax, arrow: MoonArrow.up);
   static const house = Choice(Rotulo.naCasa, Rotulo.naCasaDetalhe, PadTone.wax, arrow: MoonArrow.up);
   static const self = Choice('EM VOCÊ', 'Vazio: jogue de novo', PadTone.lead, arrow: MoonArrow.down);
+
+  /// The same target, once it wears a vest: whatever comes, the vest takes it, and
+  /// whoever aims has to know before and not after.
+  static Choice vested(Choice c) => Choice(c.label, Rotulo.coleteLeva, c.tone, arrow: c.arrow);
   static const full = Choice(Rotulo.ehCheio, Rotulo.palavraDetalhe, PadTone.brass);
   static const empty = Choice(Rotulo.ehVazio, Rotulo.palavraDetalhe, PadTone.brass);
   static const giveBack = Choice(Rotulo.devolvo, Rotulo.devolvoDetalhe, PadTone.wax, arrow: MoonArrow.up);
@@ -212,9 +226,9 @@ abstract final class Choices {
   static List<(Choice?, Choice?)> of(GameMode mode) => switch (mode) {
     GameMode.bluff => const [(full, empty), (giveBack, face)],
     GameMode.wager => [(null, bid(1)), (doubt, bid(2)), (doubt, bid(3)), (doubt, null), (null, pull(3)), (null, pull(2)), (null, pull(1))],
-    GameMode.chaos => const [(rival, self), (spin, null)],
-    GameMode.house => const [(house, self)],
-    _ => const [(rival, self)],
+    GameMode.chaos => [(rival, self), (spin, null), (vested(rival), vested(self))],
+    GameMode.house => [(house, self), (house, vested(self)), (tell, null), (tellTap, null)],
+    _ => [(rival, self), (vested(rival), vested(self))],
   };
 }
 
@@ -227,10 +241,12 @@ class _Lit extends StatefulWidget {
   final Director d;
   final int side;
 
-  /// It never gets darker than this, 0..1.
-  final double floor;
+  /// It never gets darker than this, 0..1. Without it there is [Hud.leastLight], and
+  /// half of that goes for as long as the table holds its breath: with the gun on
+  /// somebody, or a candle just put out, a bright tag would be all that anybody saw.
+  final double? floor;
   final Widget child;
-  const _Lit(this.d, this.side, {this.floor = 0, required this.child});
+  const _Lit(this.d, this.side, {super.key, this.floor, required this.child});
 
   @override
   State<_Lit> createState() => _LitState();
@@ -252,18 +268,18 @@ class _LitState extends State<_Lit> {
   }
 
   void _read() {
-    // The bill of the winner shines; the other has to be readable all the same,
-    // and so does what people read before there are candles.
-    final floor = switch (widget.d.ending) {
-      null when widget.d.letter != null || widget.d.staking != null => .86,
+    final d = widget.d, s = d.stage;
+    final floor = switch (d.ending) {
+      // What people read before there are candles.
+      null when d.letter != null || d.staking != null => .86,
       // Whoever has just lost it all still wants to know if it was the truth.
-      null when widget.d.verdict != null => .6,
-      null => widget.floor,
-      // Both read the same one, and lost it together.
-      MatchSummary(house: HouseBill(won: false)) => .8,
-      _ => widget.d.wins(widget.d.personAt(widget.side), widget.d.ending!.winner) ? 1.0 : .62,
+      null when d.verdict != null => Hud.leastLight,
+      // .34 is no more than the shade over whoever waits, and people read by it.
+      null => widget.floor ?? Hud.leastLight * (1 - s.black) * (1 - max(max(s.gun.aim, s.cower), (s.dark[widget.side] - .34) * 2).clamp(0, 1) * .5),
+      // The dark on the side of whoever lost is for the table. The bill has small print in red.
+      _ => 1.0,
     };
-    final v = max(floor, widget.d.stage.edgeLight(widget.side)) * 20;
+    final v = max(floor, s.edgeLight(widget.side)) * 20;
     if ((v - _level).abs() > .75) setState(() => _level = v.round());
   }
 
@@ -277,6 +293,52 @@ class _LitState extends State<_Lit> {
       child: widget.child,
     );
   }
+}
+
+/// The clock of the hand that shows what a mark is for, while [Director.lonely]:
+/// below zero there is none. Both sides count the same silence, so the two hands
+/// come down together, and are gone at the first touch of anybody.
+class _Shown extends StatefulWidget {
+  final Director d;
+  final int side;
+  final Widget Function(BuildContext context, ValueNotifier<double> clock) builder;
+  const _Shown(this.d, this.side, {required this.builder});
+
+  @override
+  State<_Shown> createState() => _ShownState();
+}
+
+class _ShownState extends State<_Shown> {
+  final _clock = ValueNotifier(-1.0);
+  double? _from;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.d.stage.addListener(_read);
+  }
+
+  @override
+  void dispose() {
+    widget.d.stage.removeListener(_read);
+    _clock.dispose();
+    super.dispose();
+  }
+
+  void _read() {
+    final d = widget.d, m = d.marks, was = _clock.value;
+    if (m == null || !d.lonely) {
+      _from = null;
+      _clock.value = -1;
+      return;
+    }
+    final t = _clock.value = m.alone - (_from ??= m.alone);
+    // One sound for the two of them, and only until it has been understood.
+    if (widget.side == 0 && t < GhostThumb.round * 3 && GhostThumb.presses(t) && !GhostThumb.presses(was)) d.audio.play('ghost_tap');
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _clock);
 }
 
 /// The plate of the owners on its way to the ring, in the light it will have
@@ -420,7 +482,7 @@ abstract class _Side extends StatelessWidget {
     }
     return switch (d.phase) {
       Phase.turn when m.law == Law.garrafa => (Choices.spin, null),
-      Phase.turn => (m.mode == GameMode.house ? Choices.house : Choices.rival, Choices.self),
+      Phase.turn => (m.mode == GameMode.house ? Choices.house : _aimed(Choices.rival, 1 - p), _aimed(Choices.self, p)),
       Phase.word => (Choices.full, Choices.empty),
       Phase.answer => (Choices.giveBack, Choices.face),
       Phase.bid => (m.bid > 0 ? Choices.doubt : null, d.pick <= m.maxBid && d.pick >= m.minBid ? Choices.bid(d.pick) : null),
@@ -429,20 +491,34 @@ abstract class _Side extends StatelessWidget {
     };
   }
 
-  /// They are reading the small print of the law.
-  bool get noting => d.seats[p].note && d.lawSeal != null;
+  Choice _aimed(Choice c, int target) => m.vests[target] ? Choices.vested(c) : c;
+
+  /// The step of the cellar they play on, while its coin lies on the table. On the
+  /// first one there is nothing that the table has not taught.
+  Cellar? get depth => m.mode == GameMode.house && m.depth != Cellar.door && d.stepCard == null && m.loads > 0 && d.ending == null ? m.depth : null;
+
+  /// They are reading the small print of the law, or of all those steps; and that has
+  /// to wait while the house asks.
+  bool get noting => d.seats[p].note && !d.houses && (d.lawSeal != null || depth != null);
 
   /// Something of their own lies open on the leather, over the pads.
   bool get reading => d.seats[p].card != null || d.seats[p].eyeHeld || noting;
+
+  /// A vest stands before the candles, or what a shell left of it is on its way out:
+  /// that is what both people look at, and right where a paper on the tray would lie.
+  bool get guarded => d.stage.props.any((it) => it.above && it.sprite.startsWith('vest') && (it.pos.dy > tableCenter.dy) == (side == 0));
 
   /// Where the paper with the words may lie on this side right now, from the
   /// middle of the table, the best place first. Often there is none: no word is
   /// worth hiding what somebody reads, holds, aims with or chooses from.
   List<double> get room {
+    // The card of a step takes the whole tray, and the list of them most of it.
+    if (d.stepCard != null || noting && depth != null) return const [];
     // The table counts out loud over the dial, while there is nothing on it.
     if (d.clock case final c? when d.ending == null) return c.state == ClockState.done || c.state == ClockState.luck ? const [] : const [214];
-    // Under the window of the question, or under what came of it.
-    if ((d.front != null || d.stepped != null || d.slip != null) && d.ending == null) return d.gunUp ? const [] : const [365];
+    // Under the window of the question, whose wings hang lower as a looking glass, or
+    // under what came of it.
+    if ((d.front != null || d.stepped != null || d.slip != null) && d.ending == null) return d.gunUp ? const [] : [d.front != null && m.mirrored ? 388 : 365];
     if (d.ending != null || d.question?.to == p || d.contest && (d.blind == null || !asked)) return const [];
     if (d.letter case final it? when it.step.index >= LetterStep.opening.index) return const [];
     final (left, right) = choices;
@@ -471,7 +547,7 @@ abstract class _Side extends StatelessWidget {
     return [
       // A bid that has just been slammed in the middle leaves it less room.
       if (leather) d.bidPlaque != null && d.pullsLeft == null ? 264 : 214,
-      if (at != bigMark && !d.contest && (bare || d.lawCard != null)) tray,
+      if (at != bigMark && !guarded && !d.contest && (bare || d.lawCard != null)) tray,
     ];
   }
 
@@ -500,7 +576,7 @@ class _Seat extends _Side {
   Widget build(BuildContext context) {
     final v = d.seats[p], card = v.card;
     final (left, right) = choices;
-    final law = d.lawSeal, pads = (left != null || right != null) && !reading;
+    final law = d.lawSeal, step = depth, pads = (left != null || right != null) && !reading;
     final hold = d.holds[p], marks = d.marks, blind = d.blind, lefty = d.setup.leftHanded[p];
     // In a contest only who used the blindfold has something to look at.
     final front = d.front, asks = front != null && front.state.index < StepState.shut.index;
@@ -547,7 +623,7 @@ class _Seat extends _Side {
           child: _Lit(
             d,
             side,
-            floor: .74,
+            floor: Hud.leastLight,
             child: NarratorCaption(
               seat: 0,
               text: speaks ? line.text : null,
@@ -569,19 +645,24 @@ class _Seat extends _Side {
           'pads',
           MoonPads.origin,
           MoonPads.size,
-          ValueListenableBuilder(
-            valueListenable: d.progress[p],
-            builder: (context, t, _) => MoonPads(
-              left: left,
-              right: right,
-              shown: pads,
-              enabled: asked ? d.open : true,
-              progress: t,
-              holding: hold?.pad ?? (asked ? d.armedPad : null),
-              bare: d.aimedAt == p,
-              armed: asked && d.armedPad != null,
-              onStart: (i) => d.padDown(p, i),
-              onCancel: () => d.padUp(p),
+          _Lit(
+            d,
+            side,
+            floor: Hud.leastLight,
+            child: ValueListenableBuilder(
+              valueListenable: d.progress[p],
+              builder: (context, t, _) => MoonPads(
+                left: left,
+                right: right,
+                shown: pads,
+                enabled: asked ? d.open : true,
+                progress: t,
+                holding: hold?.pad ?? (asked ? d.armedPad : null),
+                bare: d.aimedAt == p,
+                armed: asked && d.armedPad != null,
+                onStart: (i) => d.padDown(p, i),
+                onCancel: () => d.padUp(p),
+              ),
             ),
           ),
         ),
@@ -598,14 +679,10 @@ class _Seat extends _Side {
               canSwap: d.phase == Phase.word,
               onHold: (on) => on ? d.eyeDown(p) : d.eyeUp(p),
               boxed: asks,
-              whose: asks ? d.names[1 - p] : null,
-              hint: !asks
-                  ? Rotulo.espiarCobrir
-                  : front.strayed(p)
-                  ? Rotulo.volte
-                  : front.held(p) || front.state != StepState.invite
-                  ? (m.mirrored ? Rotulo.esteEhSeu : Rotulo.esteEhDe(d.names[1 - p]))
-                  : Rotulo.quemEntra,
+              mirror: asks && m.mirrored,
+              taps: asks && d.setup.tapToArm,
+              whose: asks ? _whose : null,
+              hint: asks ? _lid(front) : Rotulo.espiarCobrir,
             ),
           ),
         _at('beats', BeatMarks.origin, BeatMarks.size, IgnorePointer(child: HudSlot(instant: true, child: front == null || !_counting(front, speaks) ? null : BeatMarks(beat: front.beats)))),
@@ -638,6 +715,8 @@ class _Seat extends _Side {
             ),
           ),
         if (law != null && d.ending == null) _at('seal', const Offset(0, 1122), LawSeal.size, LawSeal(emblem: law.index, nome: law.texto.nome, onTap: () => d.readLaw(p))),
+        if (step != null)
+          _at('step', StepSeal.origin, StepSeal.size, StepSeal(step: step, onTap: d.houses ? null : () => d.readLaw(p))),
         _at(
           'note',
           LawNote.origin,
@@ -645,6 +724,22 @@ class _Seat extends _Side {
           IgnorePointer(
             child: HudSlot(
               child: !noting || law == null ? null : LawNote(key: ValueKey(law), emblem: law.index, nome: law.texto.nome.toUpperCase(), frase: law.texto.frase, regra: law.texto.detalhe),
+            ),
+          ),
+        ),
+        // Paper to be read in a dark room, and by whoever asked for it.
+        _at('steps', StepNote.origin, StepNote.sizeOf(m.depth), IgnorePointer(child: HudSlot(child: !noting || step == null ? null : _Lit(d, side, floor: Hud.leastLight, child: StepNote(depth: step))))),
+        _at(
+          'descent',
+          StepCard.origin,
+          StepCard.size,
+          IgnorePointer(
+            child: HudSlot(
+              instant: true,
+              child: switch (d.stepCard) {
+                null => null,
+                final it => _Lit(d, side, key: ValueKey(it), floor: Hud.leastLight, child: StepCard(step: it)),
+              },
             ),
           ),
         ),
@@ -682,11 +777,24 @@ class _Seat extends _Side {
             key: const ValueKey('mark'),
             rect: Rect.fromCircle(center: marks.at, radius: marks.radius),
             child: IgnorePointer(
-              child: ThumbMark(
-                radius: marks.radius,
-                label: v.notice ?? (d.draw?.state == DrawState.signal && !d.setup.byLuck ? Rotulo.solte : marks.label),
-                progress: marks.progress,
-                state: v.notice != null ? ThumbState.warning : (marks.held(p) ? ThumbState.held : ThumbState.idle),
+              child: _Shown(
+                d,
+                side,
+                builder: (context, clock) => Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ValueListenableBuilder(
+                      valueListenable: clock,
+                      builder: (context, t, _) => ThumbMark(
+                        radius: marks.radius,
+                        label: v.notice ?? (d.draw?.state == DrawState.signal && !d.setup.byLuck ? Rotulo.solte : marks.label),
+                        progress: max(marks.progress, GhostThumb.fill(t)),
+                        state: v.notice != null ? ThumbState.warning : (marks.held(p) || GhostThumb.presses(t) ? ThumbState.held : ThumbState.idle),
+                      ),
+                    ),
+                    GhostThumb(clock: clock, radius: marks.radius, leftHanded: lefty, reach: _Plate.origin.dy - marks.at.dy),
+                  ],
+                ),
               ),
             ),
           ),
@@ -703,6 +811,17 @@ class _Seat extends _Side {
     final line = d.caption;
     return line == null || (line.to ?? p) != p ? null : (text: line.text, id: line.id, rule: line.rule);
   }
+
+  /// Whose shell stands behind the window, over the word itself.
+  String get _whose => m.mirrored ? Rotulo.esteEhSeu : d.names[1 - p];
+
+  /// What is on the lid of the window: whose shell that is, from before anybody holds
+  /// it, and the question itself once it has shut for good.
+  String _lid(StepIn f) => f.strayed(p)
+      ? Rotulo.volte
+      : f.blink && f.beats > 0
+      ? Rotulo.quemEntra
+      : (m.mirrored ? Rotulo.esteEhSeu : Rotulo.esteEhDe(d.names[1 - p]));
 
   /// The lamps come up once nothing covers their place, and always with a beat.
   bool _counting(StepIn f, bool papered) => f.state == StepState.asking && (f.beats > 0 || !papered && !d.murmuring);
@@ -941,9 +1060,11 @@ class _Result extends _Side {
         tack: tack,
         won: d.tally[0],
         lost: d.tally[1],
+        opened: d.opened,
         mark: held,
         markProgress: m?.progress ?? 0,
-        markLabel: Rotulo.revanche,
+        // With a step just open, there is only one way to go.
+        markLabel: d.opened != null ? Rotulo.descer : Rotulo.revanche,
         onChangeMode: change,
         changeLabel: Rotulo.trocarModo,
         leaveLabel: Rotulo.sair,
@@ -972,6 +1093,7 @@ class _Result extends _Side {
       markProgress: m?.progress ?? 0,
       markLabel: Rotulo.revanche,
       onChangeMode: won ? null : change,
+      changeNote: Rotulo.quemPerdeuTroca,
       changeLabel: Rotulo.trocarModo,
       leaveLabel: Rotulo.sair,
       leaveProgress: leaving,
@@ -992,12 +1114,13 @@ class _Result extends _Side {
 
 /// The brass plate at the edge: who, whose turn, and what to do now.
 class _Plate extends _Side {
+  static const origin = Offset(60, 2080);
   const _Plate(super.d, super.side);
 
   @override
   Widget build(BuildContext context) => Stack(
     clipBehavior: Clip.none,
-    children: [_at('plate', const Offset(60, 2080), SeatPlate.size, SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: _news ?? _rule ?? _task))],
+    children: [_at('plate', origin, SeatPlate.size, SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: _news ?? _rule ?? _task))],
   );
 
   /// What has to be learnt, when the paper it is printed on finds no room.
@@ -1020,6 +1143,7 @@ class _Plate extends _Side {
     if (d.clock?.slipped ?? false) return Rotulo.dedoEscapou;
     if (d.front case final it?) return _stepping(it);
     if (d.choosing) return Rotulo.armaGira;
+    if (d.heard case final it?) return it;
     if (d.times case final v? when v.judged) {
       return switch (v.result.loser) {
         null => Rotulo.ninguemPerdeAVez,
@@ -1027,6 +1151,9 @@ class _Plate extends _Side {
       };
     }
     if (d.draw case final it?) return _drawing(it);
+    // Nobody to draw against, only two thumbs to wait for: the house, and the
+    // law that turns the table round.
+    if (d.phase == Phase.thumbs && d.marks != null) return d.marks!.held(p) ? Rotulo.falta(d.names[1 - p]) : Rotulo.fazMarca;
     if (asked && d.armedPad != null) return Rotulo.fazConfirmar;
     if (d.seats[p].nudges > 0) return Rotulo.fazSegurar;
     // Somebody lit a fuse under them: the paper told the other side.
@@ -1064,17 +1191,19 @@ class _Plate extends _Side {
   String? _drawing(QuickDraw it) => switch (it.state) {
     DrawState.waiting || DrawState.tie => it.held[p] ? Rotulo.fazEsperarMarca : Rotulo.fazMarca,
     DrawState.lighting || DrawState.steady || DrawState.luck when it.byLuck => Rotulo.armaGira,
-    DrawState.lighting || DrawState.steady => Rotulo.fazSoltar,
+    DrawState.lighting || DrawState.steady => d.guided ? Rotulo.fazSoltarPrimeira : Rotulo.fazSoltar,
     DrawState.signal => it.held[p] ? Rotulo.fazSoltarJa : null,
     DrawState.luck => Rotulo.armaGira,
     DrawState.falseStart || DrawState.done => null,
   };
 
   /// The question of the house. Once both hold it says the same to both, and
-  /// nothing of who still does.
+  /// nothing of who still does; and nothing at all while the paper is teaching
+  /// it, because two orders at a time are none.
   String? _stepping(StepIn it) => switch (it.state) {
-    StepState.invite => it.held(p) ? Rotulo.falta(d.names[1 - p]) : Rotulo.segureEcubra,
-    StepState.ready || StepState.asking => Rotulo.fazEntrar,
+    StepState.invite => it.held(p) ? Rotulo.falta(d.names[1 - p]) : (d.setup.tapToArm ? Rotulo.segureEcubraToque : Rotulo.segureEcubra),
+    StepState.ready || StepState.asking when d.caption?.rule ?? false => null,
+    StepState.ready || StepState.asking => d.setup.tapToArm ? Rotulo.fazEntrarToque : Rotulo.fazEntrar,
     _ => null,
   };
 
@@ -1091,9 +1220,11 @@ class _Plate extends _Side {
     if (d.roundWinner case final w?) return d.wins(p, w) ? SeatMood.winner : SeatMood.out;
     if (_bound) return SeatMood.cuffed;
     if (d.houses) return SeatMood.active;
+    // Whoever is still missing: the table waits for them.
+    if (d.phase == Phase.thumbs) return d.marks == null || d.marks!.held(p) ? SeatMood.waiting : SeatMood.active;
     if (d.phase == Phase.eyes) return _peeking ? SeatMood.active : SeatMood.waiting;
     if (d.phase == Phase.contest) return d.blind == null || asked ? SeatMood.active : SeatMood.waiting;
-    return asked && d.phase != Phase.busy && d.phase != Phase.thumbs ? SeatMood.active : SeatMood.waiting;
+    return asked && d.phase != Phase.busy ? SeatMood.active : SeatMood.waiting;
   }
 
   /// What to do now, for people still learning this mode. Never something that
@@ -1125,7 +1256,7 @@ class _Plate extends _Side {
 
   /// What there is to do in somebody else's turn: another thing every time, and
   /// in the end nothing. Against the house nobody at the table is a rival.
-  String? get _idle => m.mode == GameMode.house ? Rotulo.fazEsperar : Rotulo.esperas.elementAtOrNull(d.seats[p].waits - 1);
+  String? get _idle => m.mode == GameMode.house ? (d.canTell ? Rotulo.fazAssumir : Rotulo.fazEsperar) : Rotulo.esperas.elementAtOrNull(d.seats[p].waits - 1);
 
   String get _state {
     if (d.reactions?[p] case final ms?) return '${(ms / 1000).toStringAsFixed(3).replaceAll('.', ',')} s';

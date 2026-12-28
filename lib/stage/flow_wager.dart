@@ -82,6 +82,8 @@ mixin Wager on Bluff {
       final p = match.payback();
       await show.turnOn(sideOf(p.target));
       await show.spit(p.skipped, (i) => show.turnSlip(at + i, Shell.blank));
+      // Nobody aims this one, so there is no breath to hold before it.
+      audio.brace();
       await stage.wait(.35);
       await show.fireLive(sideOf(p.target), heavy: false, damage: p.damage, killed: p.killed, breath: false, last: _ends(p));
       show.turnSlip(at + p.skipped, Shell.live);

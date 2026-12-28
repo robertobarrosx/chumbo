@@ -96,7 +96,7 @@ class _BackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final a = b.widget.assets..newFrame(), t = b._frame.value, m = b._now;
+    final a = b.widget.assets, t = b._frame.value, m = b._now;
     final img = a.image(GameAssets.menuLayers.first);
     final iw = img.width.toDouble(), ih = img.height.toDouble();
     // Cover fit with a little overscan, so parallax never shows an edge.

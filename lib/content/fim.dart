@@ -125,25 +125,68 @@ const _golpePerdeu = <FinalBlow, List<String>>{
   ],
 };
 
-/// Contra a casa, o que dói mais vem primeiro: por quanto foi, e de quem era o cartucho
-/// vazio que só a outra pessoa viu.
+/// Contra a casa, o que dói mais vem primeiro: por quanto foi, de quem era o cartucho vazio
+/// da última pergunta e, para quem acertou quase tudo, o que levou as velas.
 String _golpeDaCasa(HouseBill c, FinalBlow golpe, List<String> nomes) {
-  final certa = c.missed == null ? null : nomes[c.missed!];
+  final certa = c.missed == null ? null : nomes[c.missed!], ralo = _Ralo.de(c);
   if (!c.won && c.row == houseRows - 1 && c.flames <= 2) {
     final faltou = c.flames == 1 ? 'Faltava uma chama.' : 'Faltavam duas chamas.';
-    return certa == null ? '$faltou Eu já suava verniz.' : '$faltou E o cartucho de $certa era vazio.';
+    return '$faltou ${certa == null ? ralo?.porque ?? 'Eu já suava verniz.' : 'E o cartucho de $certa era vazio.'}';
   }
-  final linhas = certa == null ? _golpeNaCasa[(c.won, golpe)] ?? _golpeNaCasa[(c.won, FinalBlow.rival)]! : _sabia;
-  return linhas[c.asked % linhas.length]
-      .replaceAll('{certa}', certa ?? '')
-      .replaceAll('{outra}', certa == null ? '' : nomes[1 - c.missed!]);
+  if (certa != null) {
+    // Nas perguntas do espelho, a pessoa viu o próprio cartucho.
+    final espelho = c.depth.under(Cellar.mirror) && c.asked.isEven;
+    return _sabia[c.asked % _sabia.length].replaceAll('{certa}', certa).replaceAll('{viu}', nomes[espelho ? c.missed! : 1 - c.missed!]);
+  }
+  final linhas = c.won && c.depth == Cellar.bottom ? _noFundo : ralo?.linhas ?? _golpeNaCasa[(c.won, golpe)] ?? _golpeNaCasa[(c.won, FinalBlow.rival)]!;
+  return linhas[c.asked % linhas.length];
 }
 
-/// `{certa}` devia ter entrado, e não foi só ela quem entrou. `{outra}` viu o cartucho.
+/// `{certa}` devia ter entrado, e não foi só ela quem entrou. `{viu}` sabia disso.
 const _sabia = [
-  'O cartucho de {certa} era vazio. Só {outra} sabia.',
-  'Bastava {certa} na frente. Só {outra} viu isso.',
-  'Um dos dois era vazio. {outra} sabia qual.',
+  'O cartucho de {certa} era vazio. Só {viu} sabia.',
+  'Bastava {certa} na frente. Só {viu} viu isso.',
+  'Um dos dois era vazio. {viu} sabia qual.',
+];
+
+/// Por onde saiu a maior parte das velas de quem se leu bem e perdeu assim mesmo. Os números
+/// estão na conta, ao lado: aqui se diz o que eles querem dizer.
+enum _Ralo {
+  /// Mais do que tudo o que a casa levou: os tiros que cada pessoa deu em si.
+  cano('O cano levou mais velas que eu.', [
+    'Vocês se leram bem. O cano, ninguém leu.',
+    'O cano levou mais velas que eu. Vocês apontaram.',
+  ]),
+
+  /// Perguntas certas em que os dois cartuchos eram cheios.
+  doisCheios('Com dois cheios, alguém sempre paga.', [
+    'Vocês se leram bem. Com dois cheios, alguém paga.',
+    'Dois cheios cobram até de quem acerta. É o couvert.',
+  ]),
+  erros('E foram tão poucos erros.', [
+    'Erraram pouco. Custou caro.',
+    'Foram poucos erros. Eu aproveitei todos.',
+  ]);
+
+  /// Depois de "Faltava uma chama.".
+  final String porque;
+  final List<String> linhas;
+  const _Ralo(this.porque, this.linhas);
+
+  /// Null para quem venceu e para quem errou mais do que uma em cinco: aí a conta se explica.
+  static _Ralo? de(HouseBill c) {
+    if (c.won || c.asked < 4 || c.inTune * 5 < c.asked * 4) return null;
+    final [a, b] = c.lost;
+    final emSi = a.self + b.self, errando = a.wrong + b.wrong, acertando = a.fated + b.fated;
+    if (emSi > errando + acertando) return cano;
+    return errando + acertando == 0 ? null : (acertando >= errando ? doisCheios : erros);
+  }
+}
+
+/// Apagaram a última no fim da escada.
+const _noFundo = [
+  'Não sobrou degrau. Sobraram vocês.',
+  'Desceram oito degraus. Contei cada um.',
 ];
 
 /// Se a dupla venceu, e como. Quem fala perdeu, ou venceu sem levantar.
@@ -166,20 +209,33 @@ const _golpeNaCasa = <(bool, FinalBlow), List<String>>{
   ],
 };
 
-/// O apelido da dupla em A Casa Joga, um só para os dois lados: não é quanto ela acertou,
-/// é como. "Acertar" é só a pessoa certa entrar na frente.
+/// O que nem toda dupla consegue contra a casa, do mais raro ao mais comum: descer o porão,
+/// e dizer a verdade no FALAMOS, ou não precisar dele. Cada segunda frase se entende sozinha:
+/// na conta, é ela que fica quando o motivo não cabe.
+List<Titulo> facanhasDaDupla(HouseBill c) => [
+  if (c.won && c.depth == Cellar.bottom) const Titulo('Fundo do Poço', 'Venceram no último degrau. Dali só se sobe.'),
+  if (c.won && c.depth.under(Cellar.mute)) Titulo('Olho de Gato', 'Venceram no degrau ${c.depth.index + 1}. Já enxergam no escuro.'),
+  if (c.talked >= 3) Titulo('Mão na Consciência', 'Falaram ${c.talked} vezes e contaram. Que gente honesta.'),
+  if (c.won && c.talked == 0 && c.asked >= 12)
+    Titulo('Nem um Pio', '${c.asked} perguntas e nenhuma palavra. Eu finjo que acredito.'),
+];
+
+/// O apelido que toda dupla leva de A Casa Joga, um só para os dois lados: não é quanto ela
+/// acertou, é como. "Acertar" é só a pessoa certa entrar na frente.
 Titulo apelidoDaDupla(HouseBill c) {
   final acertos = '${c.inTune} de ${c.asked}', moedas = c.strangers;
+  // Quem segurou FALAMOS já contou à Mesa: o silêncio não é elogio que ela possa fazer.
+  final falou = c.talked > 0;
   return switch (c.tune) {
     _ when c.asked == 0 => const Titulo('Nunca Se Viram', 'Não deu tempo nem de trocar um olhar.'),
     Tune.breath when c.inTune == c.asked =>
-      Titulo('Unha e Carne', 'Acertaram todas as ${c.asked}. Isso não se combina.'),
+      Titulo('Unha e Carne', 'Acertaram todas as ${c.asked}. ${falou ? 'E ainda pagaram pelo cochicho' : 'Isso não se combina'}.'),
     Tune.breath => Titulo('Unha e Carne', 'Acertaram $acertos. Nem eu leio vocês tão bem.'),
     Tune.shield => Titulo('Costas Largas', 'Uma pessoa entrou ${c.stepped.reduce(max)} vezes. A outra fez sala.'),
     Tune.turns => Titulo('Gangorra', 'Uma vez cada, e eu percebi. Acertaram $acertos.'),
     Tune.heroes => Titulo('Dois Bicudos', 'Entraram juntos ${c.crashes} vezes. Sobrou coragem, faltou olhar.'),
     Tune.polite => Titulo('Você Primeiro', 'Ninguém entrou, ${c.blanks} vezes. A educação custou caro.'),
-    Tune.tuned => Titulo('Meia Palavra Basta', 'Acertaram $acertos. Eu não ouvi nem meia.'),
+    Tune.tuned => Titulo('Meia Palavra Basta', 'Acertaram $acertos. ${falou ? 'A meia palavra, eu ouvi' : 'Eu não ouvi nem meia'}.'),
     Tune.strangers when c.inTune < moedas =>
       Titulo('Nunca Se Viram', 'Acertaram $acertos. Duas moedas acertariam $moedas.'),
     Tune.strangers when c.inTune > moedas =>
@@ -220,9 +276,10 @@ class Titulo {
 /// A ordem saiu de partidas simuladas. Título novo entra no lugar da sua
 /// raridade; no fim da fila, só aparece quando não há nada melhor a dizer.
 ///
-/// Em A Casa Joga o apelido é da dupla: [apelidoDaDupla], o mesmo dos dois lados.
+/// Em A Casa Joga o apelido é da dupla, e a lista é a mesma dos dois lados:
+/// [facanhasDaDupla], e no fim [apelidoDaDupla].
 List<Titulo> titulosPara(int jogador, Match m) {
-  if (m.summary().house case final c?) return [apelidoDaDupla(c)];
+  if (m.summary().house case final c?) return [...facanhasDaDupla(c), apelidoDaDupla(c)];
   final p = jogador, o = Match.other(jogador), geral = MatchStats.of(m.log);
   final eu = geral[p], rival = geral[o];
   final venceu = m.matchWinner == p, perdeu = !venceu;

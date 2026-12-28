@@ -31,7 +31,9 @@ class SticksDuel {
 
   /// Each knock on the table, 1 to 3. The last one is the signal.
   void Function(int n)? onKnock;
-  SticksDuel({required this.rng, this.byLuck = false});
+  /// Seconds the table waits for people to come.
+  final double waits;
+  SticksDuel({required this.rng, this.byLuck = false, this.waits = patience});
 
   static const opening = .8, patience = 8.0, readyAfter = .3, bothReady = .4, beat = .6, luckSeconds = 1.1;
 
@@ -124,7 +126,7 @@ class SticksDuel {
         _both = ready(0) && ready(1) ? _both + dt : 0;
         if (_both >= bothReady) {
           _go(SticksState.knocking);
-        } else if (t >= patience) {
+        } else if (t >= waits) {
           _go(_shows(0) || _shows(1) ? SticksState.knocking : SticksState.done);
         }
       case SticksState.knocking:

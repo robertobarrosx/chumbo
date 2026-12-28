@@ -113,6 +113,19 @@ class Stage extends ChangeNotifier {
   /// The side whose things are up for grabs: they stir under a light of their own.
   int? offered;
 
+  /// The first thing anybody ever got: it breathes until a finger has been on it, or for
+  /// a while.
+  ItemActor? get fresh => _fresh;
+  set fresh(ItemActor? it) {
+    _fresh?.glow = 0;
+    _fresh = it;
+    _freshAt = time;
+  }
+
+  static const _freshFor = 16.0;
+  ItemActor? _fresh;
+  double _freshAt = 0;
+
   // Ring: the hot edge of a hold, and the cord that times a decision.
   double fuse = 0, fuseAngle = 0, ringIdle = 0;
   double cord = 0, cordOn = 0, cordAngle = 0, alarm = 0;
@@ -132,10 +145,26 @@ class Stage extends ChangeNotifier {
   String? plate;
 
   /// The stairs to the cellar in the middle of the ring: how far the leather over
-  /// them has opened, 0..1, how strong the flame of each step burns, and where the
-  /// one that goes down is, in steps. Nothing is there while [well] is 0.
-  double well = 0, wellAt = 0;
+  /// them has opened, 0..1, how strong the flame that stays on each step burns, and
+  /// the one that goes down, [wellFire], with the place where it is, [wellAt], in
+  /// steps. Between two of them it is in the air. Nothing is there while [well] is 0.
+  double well = 0, wellAt = 0, wellFire = 0;
   final wellFlames = List.filled(8, 0.0);
+
+  /// All the light there is on step [i]: the flame that goes down takes its own
+  /// along from one step to the next.
+  double wellLight(int i) => wellFlames[i] + wellFire * max(0, 1 - (i - wellAt).abs());
+
+  /// What of it comes up over the edge and licks the brass from below, 0..1: the
+  /// deeper the flame, the less.
+  double get wellGlow {
+    if (well <= 0) return 0;
+    var up = wellFire * (1 - .085 * wellAt);
+    for (final (i, k) in wellFlames.indexed) {
+      up += .35 * k * (1 - .085 * i);
+    }
+    return min(1, well * 1.5) * min(1, up);
+  }
 
   /// Tacks in the stock of the gun. The last one may still be on its way there,
   /// [tackUp], or hot from the hammer, [tackHot].
@@ -182,9 +211,13 @@ class Stage extends ChangeNotifier {
   /// paper of the interface follow it.
   double edgeLight(int side) {
     final candles = min(1.0, litCount(side) * (1 + 1.8 * vigil) / 3.2);
-    final l = .30 + .34 * min(1, lamp) + .36 * candles * (1 - focus * .35) + muzzle * .5 + red * .2;
-    return (l * (1 - dark[side] * .62) * (1 - black)).clamp(.16, 1.0);
+    final l = (.30 + .34 * min(1, lamp) + .36 * candles * (1 - focus * .35) + muzzle * .5 + red * .2) * (1 - dark[side] * .62);
+    return ((l + (1 - l) * dayShare * daylight) * (1 - black)).clamp(.16, 1.0);
   }
+
+  /// How much of what the night takes from an edge the day gives back, at most: the
+  /// table around it goes by the same number.
+  static const dayShare = .55;
   int litCount(int p) => candles[p].where((c) => c.power > .5).length;
 
   // ------------------------------------------------------------- time
@@ -201,6 +234,12 @@ class Stage extends ChangeNotifier {
   }
 
   Future<void> wait(double seconds) => run(seconds, (_) {});
+
+  @override
+  void dispose() {
+    assets.dropWell(this);
+    super.dispose();
+  }
 
   /// From here on the tweens with [tag] change nothing. Whoever waits for one
   /// goes on when it would have ended: a scene cut short by another must never
@@ -251,6 +290,11 @@ class Stage extends ChangeNotifier {
       for (final (i, it) in items[side].indexed) {
         it?.glow = .9 + .7 * sin(time * 5.2 - (i % 4) * .8);
       }
+    }
+    if (_fresh case final it?) {
+      final t = time - _freshAt;
+      it.glow = (.62 - .55 * cos(t * 3.6)) * min(1, _freshFor - t);
+      if (t >= _freshFor) fresh = null;
     }
     if (watch case final w?) {
       w.glow = max(0, w.glow - dt * 4);
@@ -543,30 +587,56 @@ class Stage extends ChangeNotifier {
     }
   }
 
-  /// Buckshot tears into the wood on [target]'s side, or goes for what stands
-  /// [at] a place of its own.
-  void impact(int target, {required bool heavy, bool blood = true, Offset? at}) {
-    at ??= seat(target, Offset(500 + rng.nextDouble() * 260 - 130, 2060));
-    for (var i = 0; i < (heavy ? 13 : 9); i++) {
+  /// Buckshot tears into the wood on [target]'s side. What a [vest] stood in the way
+  /// of only chips the glass on both sides of it, clear of the holes it has got.
+  void impact(int target, {required bool heavy, Offset? vest}) {
+    final at = vest ?? seat(target, Offset(500 + rng.nextDouble() * 260 - 130, 2060));
+    for (var i = 0; i < (vest != null ? 4 : (heavy ? 13 : 9)); i++) {
       final r = 40 + rng.nextDouble() * (heavy ? 300 : 230), a = rng.nextDouble() * 2 * pi;
-      final p = at + Offset(cos(a) * r * 1.35, sin(a) * r * .55);
+      final p = at + (vest != null ? _beside(i, 150) : Offset(cos(a) * r * 1.35, sin(a) * r * .55));
       decals.add(Decal('decal_hole_${1 + rng.nextInt(4)}', p, rng.nextDouble() * 6.28, 62 + rng.nextDouble() * 44));
       splinters(p, 5);
     }
-    decals.add(Crack('decal_crack_${1 + rng.nextInt(2)}', at, rng.nextDouble() * 6.28, heavy ? 980 : 780));
-    if (blood) decals.add(Decal('decal_blood_${1 + rng.nextInt(3)}', at + seat(target, const Offset(500, 1040)) - tableCenter, rng.nextDouble() * 6.28, 620, alpha: .85));
+    _glassSettles();
+    if (vest != null) {
+      for (var i = 0; i < 2; i++) {
+        _breaks(vest + _beside(i, 185), 300 + rng.nextDouble() * 60, .8);
+      }
+    } else {
+      _breaks(at, heavy ? 980 : 780, 1);
+      decals.add(Decal('decal_blood_${1 + rng.nextInt(3)}', at + seat(target, const Offset(500, 1040)) - tableCenter, rng.nextDouble() * 6.28, 620, alpha: .85));
+    }
     // Keep the table readable (and cheap) in long matches.
     final holes = decals.where((d) => d.sprite.startsWith('decal_hole')).toList();
     for (final d in holes.take(max(0, holes.length - 40))) {
       decals.remove(d);
     }
     final cracks = decals.whereType<Crack>().toList();
-    for (final d in cracks.take(max(0, cracks.length - 3))) {
+    for (final d in cracks.take(max(0, cracks.length - 4))) {
       decals.remove(d);
     }
     final stains = decals.where((d) => d.sprite.startsWith('decal_blood')).toList();
     for (final d in stains.take(max(0, stains.length - 4))) {
       decals.remove(d);
+    }
+  }
+
+  Offset _beside(int i, double off) => Offset((i.isEven ? 1 : -1) * (off + rng.nextDouble() * 90), rng.nextDouble() * 130 - 65);
+
+  /// New glass is all there is to see for a moment. Then it steps back: the next turn
+  /// is read through it.
+  void _breaks(Offset at, double size, double alpha) {
+    final it = Crack('decal_crack_${1 + rng.nextInt(2)}', at, rng.nextDouble() * 6.28, size)..alpha = alpha;
+    decals.add(it);
+    run(1.7, (v) => it.alpha = alpha * (1 - .55 * v), curve: Curves.easeInOut, delay: 1, tag: it);
+  }
+
+  /// And what was broken before it, further still.
+  void _glassSettles() {
+    for (final it in decals.whereType<Crack>()) {
+      stop(it);
+      final a = it.alpha;
+      run(.4, (v) => it.alpha = a + (min(a, .3) - a) * v, tag: it);
     }
   }
 
@@ -591,10 +661,11 @@ class Stage extends ChangeNotifier {
     rope = null;
     watch = null;
     cower = vigil = grey = 0;
+    well = wellFire = 0;
     castFrom = null;
     cuffs[0] = cuffs[1] = 0;
     cloth[0] = cloth[1] = 0;
-    offered = null;
+    offered = _fresh = null;
     shiver[0] = shiver[1] = 0;
     cordOn = alarm = 0;
     lampBase = 1;

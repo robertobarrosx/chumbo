@@ -94,7 +94,11 @@ enum FinalBlow { self, rival, fear, silence, rope, timeout }
 class RoundConfig {
   final int lives;
   final int itemsPerLoad;
-  const RoundConfig(this.lives, this.itemsPerLoad);
+
+  /// What the second load of a round without items brings to whoever is not on the
+  /// move: something to know that the other side does not.
+  final Item? taste;
+  const RoundConfig(this.lives, this.itemsPerLoad, {this.taste});
 }
 
 /// The numbers of the balance. `docs/BALANCO.md` explains each of them.
@@ -103,7 +107,7 @@ enum GameMode {
   quick([RoundConfig(3, 2)], 2, lateLoad: 3, shells: (3, 6), fuse: [7, 6, 5, 4], duos: 1),
 
   /// Duelo: the canonical rules.
-  classic([RoundConfig(2, 0), RoundConfig(4, 2), RoundConfig(5, 4)], 2, lateLoad: 5),
+  classic([RoundConfig(2, 0, taste: Item.magnifier), RoundConfig(4, 2), RoundConfig(5, 4)], 2, lateLoad: 5),
 
   /// Lei da Casa: a new [Law] with every load.
   chaos([RoundConfig(6, 2)], 1, lateLoad: 5, shells: (3, 6), laws: true),

@@ -36,15 +36,57 @@ mixin House on Core, Duo, Turns {
 
   bool get _ours => match.mode == GameMode.house;
 
+  // ------------------------------------------------------------- owning up
+
+  /// Left to luck there is nothing to be seen, and nothing to be told.
+  bool get _mayTell => _ours && !setup.byLuck && match.canTell;
+
   @override
-  bool get canTell => _ours && phase == Phase.turn && open && match.canTell;
+  bool get canTell => _mayTell && phase == Phase.turn && open;
+
+  /// What the plates say for a moment, once somebody has owned up: there was no room
+  /// for one more flame and the house wrote it down, or it lit one while the table
+  /// could not say a word, with a gun looking for somebody.
+  String? heard;
+
+  /// Questions in a row that went right with nobody owning up to a word, and how
+  /// many times the table has wondered about it.
+  int _right = 0, _wondered = 0;
 
   @override
   void tell() {
+    if (!canTell) return;
     final lit = match.houseHears();
+    _right = 0;
+    _dropRule(Dica.casaFalamos);
+    final mute = aimedAt != null || !setup.voiceOn;
     say(Fala.casaFalou, vars: {'caso': lit > 0 ? 'acende' : 'anota'});
-    if (lit > 0) show.houseLights(lit).ignore();
-    notifyListeners();
+    show.houseHears(lit).ignore();
+    set(() => heard = lit == 0 ? Rotulo.casaAnotou : (mute ? Rotulo.casaAcendeu : null));
+    if (heard != null) stage.wait(2).then((_) => set(() => heard = null));
+  }
+
+  /// Whoever was already owning up when the other one made up their mind has done
+  /// it: the right to it goes with the turn, and nobody loses it by half a second.
+  @override
+  void _finish(Move m) {
+    final p = _rival, h = _ask?.isCompleted == false && canTell ? holds[p] : null;
+    super._finish(m);
+    if (h == null || !h.sure && h.t < Core.touch) return;
+    holds[p] = null;
+    progress[p].value = 0;
+    tell();
+  }
+
+  /// The third one that goes right in a row makes the table wonder out loud, if
+  /// all it had to say about it was small talk: twice in a match, and no more.
+  Dito? _wonders(HouseResult r, Dito? line) {
+    if (setup.byLuck) return null;
+    _right = r.inTune ? _right + 1 : 0;
+    if (_right < 3 || _wondered == 2 || line?.fala != Fala.casaPagou && line?.fala != Fala.casaDevolvido) return null;
+    _right = 0;
+    _wondered++;
+    return voice.dizer(Fala.casaDesconfia);
   }
 
   /// The flames are nobody's side.
@@ -63,6 +105,7 @@ mixin House on Core, Duo, Turns {
   /// candles, the flames and the gun, which says who plays first.
   Future<int> houseRitual() async {
     final there = thumbs(Rotulo.segure);
+    _welcomes();
     // Whoever asked for the rematch is still holding the mark.
     for (final p in resting?.call(marks!) ?? const <int>[]) {
       thumbDown(p, now());
@@ -89,6 +132,7 @@ mixin House on Core, Duo, Turns {
       } else {
         if (match.items[_rival].any((it) => it != null)) hint(Dica.casaItens);
         if (match.log.any(_given)) hint(Dica.casaVela);
+        if (_mayTell) hint(Dica.casaFalamos, _rival);
         await _takeTurn();
       }
     }
@@ -107,14 +151,15 @@ mixin House on Core, Duo, Turns {
   @override
   Future<void> _fire(int target, {bool forced = false}) async {
     if (target != Match.house) return super._fire(target, forced: forced);
-    final torn = match.row > 0, r = match.shoot(target);
+    final torn = match.row > 0, r = match.shoot(target), line = voice.tiro(match, r), owed = match.houseCollects();
     await show.fireHouse(live: r.shell == Shell.live, out: r.damage, heavy: r.wasSawed, torn: torn, over: r.killed);
-    final line = voice.tiro(match, r);
     if (r.killed) return;
-    speak(line, hold: 1.9);
+    // A flame that comes back by itself has to be explained first.
+    speak(owed > 0 ? voice.dizer(Fala.casaCobra) : line, hold: 1.9);
     await show.eject(r.shell);
     set(_recount);
     if (match.relit) await _nextRow();
+    if (owed > 0) await show.houseHears(owed);
   }
 
   /// The first row is gone. It gets dark, and the house lights the second.
@@ -130,17 +175,22 @@ mixin House on Core, Duo, Turns {
 
   Future<void> _question() async {
     // The rules of a turn leave with it.
-    _dropRules(const [Dica.casaItens, Dica.casaVela]);
+    _dropRules(const [Dica.casaItens, Dica.casaVela, Dica.casaFalamos]);
     // The very first one there is on this phone goes slowly, and shows it all.
     final lesson = !hints.contains(Dica.casa.name), torn = match.row > 0;
     set(() {
       phase = Phase.busy;
       counted = null;
+      // Whoever was reading the rules folds them: they do not come back by themselves.
+      for (final it in seats) {
+        it.note = false;
+      }
     });
     _mood();
     await show.houseWakes();
+    if (!setup.byLuck && !hints.contains(Dica.casaSilencio.name)) await _silence();
     final steps = setup.byLuck ? await _byLuck() : await _whoSteps(lesson);
-    final r = match.houseFront(steps[0], steps[1]), line = voice.casa(match, r);
+    final r = match.houseFront(steps[0], steps[1]), line = voice.casa(match, r), wonders = _wonders(r, line), owed = match.houseCollects();
     set(() => stepped = steps);
     await stage.wait(.6);
     if (lesson) await show.houseShows(_bySide(r.shells));
@@ -150,14 +200,30 @@ mixin House on Core, Duo, Turns {
       goingBack = false;
     });
     if (r.killed) return;
-    speak(line, hold: 1.9);
+    owed > 0 ? speak(voice.dizer(Fala.casaCobra), hold: 1.9) : (wonders != null ? cutIn(wonders, hold: 2.2) : speak(line, hold: 1.9));
     show
       ..houseRests()
       ..rest = restAngle(sideOf(match.turn));
     await show.eject(_last!);
     if (r.lit > 0) await show.houseLights(r.lit);
     if (r.relit) await _nextRow();
+    if (owed > 0) await show.houseHears(owed);
     await _handsOff();
+  }
+
+  /// The rule this table is made of, alone on it. The music itself obeys, and
+  /// nobody is told to do anything until there was time to read it.
+  Future<void> _silence() async {
+    _hush();
+    _dropRules();
+    audio
+      ..hush(true)
+      ..play('shh', jitter: 0);
+    await stage.wait(.6);
+    hint(Dica.casaSilencio);
+    await stage.wait(reading(1, 5) + .5);
+    _dropRules();
+    audio.hush(false);
   }
 
   /// Asks until there is an answer: who steps in, by person.
@@ -165,7 +231,13 @@ mixin House on Core, Duo, Turns {
     while (true) {
       final shells = match.houseAsks(), over = Completer<void>();
       await show.houseDeals(_bySide(shells));
-      final f = StepIn(tapHolds: setup.tapToArm, slow: lesson, blink: match.under(Cellar.blink), hurry: match.under(Cellar.hurry));
+      // What the window shows, and what a thumb means. There is a bar for each,
+      // and none of it before the window is open: until then the plates ask both
+      // of them to hold, and that is all anybody has to know.
+      final news = [
+        if (lesson) ...[Dica.casaOlho, Dica.casa] else if (match.mirrored && !hints.contains(Dica.casaEspelho.name)) Dica.casaEspelho,
+      ];
+      final f = StepIn(tapHolds: setup.tapToArm, bars: 1 + news.length, blink: match.under(Cellar.blink), hurry: match.under(Cellar.hurry));
       f
         ..lead = (() => audio.beatIn(StepIn.beat))
         ..onBreath = show.houseBreathes
@@ -174,7 +246,7 @@ mixin House on Core, Duo, Turns {
           switch (s) {
             case StepState.invite:
               // Somebody left, or the app did: from the start, in the same light.
-              _dropRules(const [Dica.casa]);
+              _dropRules(news);
               whispers = null;
               murmuring = false;
               show.houseWaits();
@@ -184,18 +256,17 @@ mixin House on Core, Duo, Turns {
               for (final it in seats) {
                 it.eyeTime = Core.eyeSeconds;
               }
-              // What a thumb means is told when there is something to choose, and
-              // again if the lesson has to start over.
-              if (lesson) hints.remove(Dica.casa.name);
-              hint(Dica.casa);
-              if (!lesson) _murmur(f).ignore();
+              // Told again from the first word if it has to start over.
+              hints.removeAll([for (final d in news) d.name]);
+              news.forEach(hint);
+              if (news.isEmpty) _murmur(f).ignore();
             case StepState.shut:
               over.complete();
           }
           set(() {});
         };
       _meant = shells;
-      _open(() => front = f, lesson ? Dica.casaOlho : null);
+      _open(() => front = f);
       await over.future;
       _shutEyes();
       _dropRules();
@@ -217,8 +288,9 @@ mixin House on Core, Duo, Turns {
 
   /// Something for each of them to think about while the house draws breath.
   Future<void> _murmur(StepIn f) async {
-    if (!setup.voiceOn) return;
-    final words = voice.cochichos();
+    // In a hurry there is no breath to draw.
+    if (!setup.voiceOn || f.hurry) return;
+    final words = voice.cochichos(espelho: match.mirrored);
     murmuring = true;
     await stage.wait(.3);
     if (front != f || f.state != StepState.asking || f.beats > 0) return;

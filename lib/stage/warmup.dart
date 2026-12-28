@@ -49,6 +49,8 @@ class _WarmupState extends State<Warmup> {
   @override
   void dispose() {
     _stage.dispose();
+    // It was drawn without its pictures, which come and go.
+    widget.assets.forget('well');
     super.dispose();
   }
 
@@ -73,8 +75,21 @@ class _WarmupState extends State<Warmup> {
         height: 200,
         child: CustomPaint(key: ValueKey(-_frames), painter: ContestPainter(_stage), size: Size.infinite),
       ),
+      Positioned(left: 180, top: 0, width: 40, height: 40, child: CustomPaint(painter: _Stairs(widget.assets))),
     ],
   );
+}
+
+/// The stairs under the leather, whose pictures are not here yet.
+class _Stairs extends CustomPainter {
+  final GameAssets a;
+  const _Stairs(this.a);
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(Offset.zero & size, Paint()..shader = (a.fx('well')..setFloat(0, size.width)..setFloat(1, size.height)));
+
+  @override
+  bool shouldRepaint(_Stairs old) => false;
 }
 
 Stage _everything(GameAssets assets) {
@@ -87,7 +102,9 @@ Stage _everything(GameAssets assets) {
     ..cord = .5
     ..fuse = .5
     ..alarm = .5
-    ..focus = .5;
+    ..focus = .5
+    ..well = .5
+    ..wellFire = 1;
   for (final side in s.candles) {
     side[0].power = 1;
     side[1].smoke = .5;

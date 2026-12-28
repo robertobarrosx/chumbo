@@ -5,12 +5,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart' hide Page;
 
 import '../../content/cartas.dart';
-import '../../content/fim.dart';
 import '../../content/modos.dart';
 import '../../content/rotulos.dart';
 import '../../game/ledger.dart';
 import '../../game/letters.dart';
-import '../../game/rules.dart' show GameMode;
+import '../../game/rules.dart' show Cellar, GameMode;
 import '../bakery.dart';
 import '../buttons.dart';
 import '../core_space.dart';
@@ -28,6 +27,8 @@ import '../shells.dart';
 import '../sounds.dart';
 import '../surfaces.dart';
 import '../theme.dart';
+import 'cold_stub.dart';
+import 'house_account.dart';
 import 'mode_screen.dart' show modeOrder;
 import 'shared.dart';
 
@@ -57,9 +58,12 @@ class LedgerScreen extends StatefulWidget {
   final VoidCallback? onStock;
   final ui.Image? tack;
 
+  /// The candle of [ColdStub], for people who have won at the bottom of the cellar.
+  final Widget Function(double flare)? flame;
+
   /// A tap strikes out a debt, instead of holding (`Option.tapToShoot`).
   final bool tapToPay;
-  const LedgerScreen({super.key, required this.ledger, required this.onBack, required this.onChanged, this.onRematch, this.capsule, this.picture, this.onStock, this.tack, this.tapToPay = false});
+  const LedgerScreen({super.key, required this.ledger, required this.onBack, required this.onChanged, this.onRematch, this.capsule, this.picture, this.onStock, this.tack, this.flame, this.tapToPay = false});
 
   @override
   State<LedgerScreen> createState() => LedgerScreenState();
@@ -182,7 +186,16 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
               left: 0,
               right: 0,
               top: belt,
-              child: Entrance(order: 3, child: Center(child: Belt(count: pages.length, index: i, onIndex: _go, step: 88))),
+              // It makes room for the candle beside it.
+              child: Entrance(
+                order: 3,
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: ledger.bottomed ? 90 : 0),
+                    child: Belt(count: pages.length, index: i, onIndex: _go, step: ledger.bottomed ? 82 : 88),
+                  ),
+                ),
+              ),
             ),
           Positioned(
             // Stays the same deck when the belt goes away.
@@ -208,6 +221,7 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
                         current: k == i,
                         tab: tab,
                         tapToPay: widget.tapToPay,
+                        cellar: ledger.cellar,
                         onRematch: widget.onRematch,
                         onPaid: (debt) => _pay(pages[k], debt),
                         onErase: () => _erase(pages[k]),
@@ -215,6 +229,12 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
               ),
             ),
           ),
+          if (ledger.bottomed)
+            Positioned(
+              left: core.left + 847,
+              top: floor - TableEdge.height - 4 - ColdStub.foot,
+              child: Entrance(order: 5, child: ColdStub(candle: widget.flame)),
+            ),
         ],
       );
 
@@ -361,8 +381,11 @@ class _Plan {
   /// The five modes; "nobody owes a thing"; what the house won and lost, which
   /// takes the whole page when these two never played against each other.
   bool emblems = false, calm = false;
-  final _House? house;
+  final HouseAccount? house;
   final bool alone;
+
+  /// The house has a line of its own, but there is no room to say all of it.
+  bool brief = false;
   late final double names, bar, trophy, trophyEnd, debts, against, modes, rows, button, foot;
 
   /// [claim] keeps room for the rematch, [won] for the capsule of whoever won
@@ -380,7 +403,14 @@ class _Plan {
     final owed = due ?? 0;
     bool another() => slips < math.min(owed, 3) && take(DebtSlips.step);
     if (owed > 0 && take(DebtSlips.heightOf(1) + 12)) slips = 1;
-    final bill = house, there = !alone && take(bill?.height ?? double.infinity);
+    final bill = alone ? null : house, whole = bill?.height() ?? 0, least = bill?.height(brief: true) ?? 0;
+    var line = 0.0;
+    if (bill != null && take(whole)) {
+      line = whole;
+    } else if (bill != null && take(least)) {
+      line = least;
+      brief = true;
+    }
     emblems = !alone && take(_emblems);
     if (!alone && take(_row)) lines = 1;
     if (another()) slips = 2;
@@ -389,7 +419,7 @@ class _Plan {
     calm = due == 0 && take(_calm);
 
     // From top to bottom, each with its share of what is left.
-    final parts = [(_head, .07), (score, .5), (won ? _won : 0.0, won ? .1 : 0.0), (slips > 0 ? DebtSlips.heightOf(slips) + 12 : 0.0, slips > 0 ? .04 : 0.0), (calm ? _calm : 0.0, calm ? .02 : 0.0), (there ? bill!.height : 0.0, there ? .05 : 0.0), (emblems ? _emblems : 0.0, emblems ? .09 : 0.0), (_row * lines, lines > 0 ? .07 : 0.0), (claim ? _button : 0.0, .06), (_foot, .03)];
+    final parts = [(_head, .07), (score, .5), (won ? _won : 0.0, won ? .1 : 0.0), (slips > 0 ? DebtSlips.heightOf(slips) + 12 : 0.0, slips > 0 ? .04 : 0.0), (calm ? _calm : 0.0, calm ? .02 : 0.0), (line, line > 0 ? .05 : 0.0), (emblems ? _emblems : 0.0, emblems ? .09 : 0.0), (_row * lines, lines > 0 ? .07 : 0.0), (claim ? _button : 0.0, .06), (_foot, .03)];
     final all = parts.fold(0.0, (a, p) => a + p.$2), tops = <double>[0];
     for (final (least, share) in parts) {
       tops.add(tops.last + least + room * share / all);
@@ -400,7 +430,7 @@ class _Plan {
     trophy = tops[2];
     trophyEnd = tops[3];
     debts = slips > 0 ? tops[3] + (tops[4] - tops[3] - DebtSlips.heightOf(slips)) * .6 : middle(4);
-    against = there ? tops[5] + (tops[6] - tops[5] - bill!.height) / 2 : -1;
+    against = line > 0 ? tops[5] + (tops[6] - tops[5] - line) / 2 : -1;
     modes = middle(6) - 20;
     rows = middle(7) - _row * (lines - 1) / 2;
     button = middle(8);
@@ -408,55 +438,6 @@ class _Plan {
   }
 
   Rect score(int side) => Rect.fromCenter(center: Offset(columns[side], (bar + trophy) / 2 + 6), width: column, height: trophy - bar - 56);
-}
-
-/// What two people did against the house, side by side.
-class _House {
-  final int won, lost;
-  final Label say;
-  _House._(this.won, this.lost, this.say);
-
-  static _House? of(Page p) => p.houseWon + p.houseLost == 0
-      ? null
-      : _House._(p.houseWon, p.houseLost, Label(fraseDaSintonia(p.inTune, p.asked), Face.body(37, weight: 640, italic: true, height: 1.12), maxWidth: 600, maxLines: 2));
-
-  String get score => '$won a $lost';
-  double get height => 84 + say.height;
-
-  static void _emblem(Canvas c, Offset at, double r) {
-    final art = modeArt(GameMode.house), k = (Matrix4.translationValues(at.dx, at.dy, 0)..scaleByDouble(r / 100, r / 100, 1, 1)).storage, area = Rect.fromCircle(center: at, radius: r * 1.2);
-    work(c, area, (cv, p) => cv.drawPath(art.accent.transform(k), p), Craft.letterpress, color: modeColor(GameMode.house), size: math.max(34, r * .6));
-    work(c, area, (cv, p) => cv.drawPath(art.ink.transform(k), p), Craft.letterpress, color: Tone.ink, size: math.max(34, r * .6));
-  }
-
-  /// All there is between these two, in the middle of [zone].
-  void paintAlone(Canvas c, Rect zone) {
-    final k = (zone.height / 640).clamp(.8, 1.35), x = zone.center.dx;
-    final name = Label(Rotulo.contraACasa, Face.title(74 * k), maxWidth: 640), n = Label(score, Face.title(150 * k), maxWidth: 560), phrase = Label(say.text, Face.body(41 * math.min(k, 1.1), weight: 640, italic: true, height: 1.16), maxWidth: 620, maxLines: 2, align: TextAlign.center);
-    var y = zone.center.dy - (222 + 84 + 154 + 30) * k / 2 - phrase.height / 2;
-    _emblem(c, Offset(x, y + 104 * k), 104 * k);
-    y += 232 * k;
-    name.paint(c, name.centredOn(Offset(x, y + 34 * k)), Craft.letterpress);
-    y += 92 * k;
-    n.paint(c, n.centredOn(Offset(x, y + 70 * k)), Craft.pencil);
-    y += 172 * k;
-    phrase.paint(c, Offset(x - phrase.width / 2, y), Craft.letterpress, color: Tone.inkSoft);
-  }
-
-  void paint(Canvas c, double top) {
-    const left = 172.0, right = 744.0;
-    final mid = top + 34;
-    _emblem(c, Offset(100, top + height / 2 - 4), 56);
-    final name = Label(Rotulo.contraACasa, Face.title(50), maxWidth: 380), n = Label(score, Face.title(66), maxWidth: 240);
-    name.paint(c, Offset(left, mid - name.capMiddle), Craft.letterpress);
-    n.paint(c, Offset(right - n.width, mid - n.capMiddle), Craft.pencil);
-    final dots = Path();
-    for (var x = left + name.width + 18; x < right - n.width - 16; x += 13) {
-      dots.addOval(Rect.fromCircle(center: Offset(x, mid + 14), radius: 1.9));
-    }
-    work(c, Rect.fromLTRB(left, mid, right, mid + 30), (cv, p) => cv.drawPath(dots, p), Craft.letterpress, color: Tone.inkSoft, size: 30);
-    say.paint(c, Offset(left, top + 70), Craft.letterpress, color: Tone.inkSoft);
-  }
 }
 
 class _Sheet extends StatefulWidget {
@@ -468,10 +449,13 @@ class _Sheet extends StatefulWidget {
   /// There is such a thing as a debt by now.
   final bool tab;
   final bool tapToPay;
+
+  /// The deepest step of the cellar that is open here.
+  final Cellar cellar;
   final void Function(String a, String b)? onRematch;
   final void Function(Debt debt) onPaid;
   final VoidCallback onErase;
-  const _Sheet({super.key, required this.page, required this.capsule, required this.current, required this.tab, required this.tapToPay, required this.onRematch, required this.onPaid, required this.onErase});
+  const _Sheet({super.key, required this.page, required this.capsule, required this.current, required this.tab, required this.tapToPay, required this.cellar, required this.onRematch, required this.onPaid, required this.onErase});
 
   @override
   State<_Sheet> createState() => _SheetState();
@@ -527,13 +511,13 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     final [a, b] = page.people;
     return LayoutBuilder(
       builder: (context, box) {
-        final plan = _Plan(box.maxHeight, claim: owed, won: page.streak > 0, due: widget.tab || _due > 0 ? _due : null, house: _House.of(page));
+        final plan = _Plan(box.maxHeight, claim: owed, won: page.streak > 0, due: widget.tab || _due > 0 ? _due : null, house: HouseAccount.of(page, widget.cellar));
         final paper = Semantics(
           container: true,
           explicitChildNodes: true,
-          label: _spoken(page),
+          label: _spoken(page, plan.house),
           child: Baked(
-            bakeKey: ('ledger', _name, _due, widget.tab, owed, widget.capsule != null),
+            bakeKey: ('ledger', _name, _due, widget.tab, owed, widget.capsule != null, page.houseBest == null ? null : widget.cellar),
             bleed: const EdgeInsets.fromLTRB(56, 0, 56, 84),
             paint: (c, s) => _paint(c, s, plan, page, widget.capsule),
             child: Stack(
@@ -747,7 +731,7 @@ void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule) {
     work(c, Rect.fromLTRB(40, plan.debts - 20, 760, plan.debts + 20), (cv, p) => cv.drawPath(beads, p), Craft.letterpress, color: Tone.redInk, size: 30);
   }
   if (plan.alone) plan.house!.paintAlone(c, Rect.fromLTRB(60, plan.bar + 24, s.width - 60, plan.trophyEnd - 16));
-  if (plan.against > 0) plan.house!.paint(c, plan.against);
+  if (plan.against > 0) plan.house!.paint(c, plan.against, brief: plan.brief);
   if (plan.emblems) _modes(c, plan, page);
   _table(c, plan, page);
 
@@ -968,13 +952,12 @@ void _pencil(Canvas c, Offset at, double turn, double long) {
   c.restore();
 }
 
-String _spoken(Page page) {
+String _spoken(Page page, HouseAccount? house) {
   final [a, b] = page.people;
   String time(Account p) => p.fastestDraw == null ? '' : ' ${Rotulo.saqueMaisRapido}, ${p.name}: ${p.fastestDraw} ms.';
-  final house = _House.of(page);
   return '${a.name} ${a.wins}, ${b.name} ${b.wins}.${page.streak == 0 ? '' : ' ${page.holder}: ${Rotulo.seguidas(page.streak)}.'}'
       '${page.pending == null ? '' : ' ${Rotulo.revanchePendente(page.pending!)}.'}'
-      '${house == null ? '' : ' ${Rotulo.contraACasa}: ${house.score}. ${house.say.text}'}'
+      '${house == null ? '' : ' ${house.spoken}'}'
       '${[for (final m in _duels) if (page.wins(a.name, m) + page.wins(b.name, m) > 0) ' ${m.texto.nome}: ${page.wins(a.name, m)} a ${page.wins(b.name, m)}.'].join()}'
       '${time(a)}${time(b)}';
 }

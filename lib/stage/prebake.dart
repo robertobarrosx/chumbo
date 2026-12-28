@@ -9,6 +9,7 @@ import '../ui/hud/blind_cloth.dart';
 import '../ui/hud/bluff.dart';
 import '../ui/hud/end_bill.dart';
 import '../ui/hud/front_panel.dart';
+import '../ui/hud/ghost_thumb.dart';
 import '../ui/hud/item_card.dart';
 import '../ui/hud/law_card.dart';
 import '../ui/hud/moon_pads.dart';
@@ -19,6 +20,7 @@ import '../ui/hud/seat_plate.dart';
 import '../ui/hud/seat_result.dart';
 import '../ui/hud/shell_count.dart';
 import '../ui/hud/slate.dart';
+import '../ui/hud/step_card.dart';
 import '../ui/hud/thumb_mark.dart';
 import '../ui/hud/wager.dart';
 import '../ui/letters/owners_plate.dart' show OwnersPlate;
@@ -44,10 +46,13 @@ class Prebake extends StatefulWidget {
   /// What the plate on the ring says, if there is one.
   final String? plate;
 
+  /// How far down the cellar they sit, in [GameMode.house].
+  final Cellar depth;
+
   /// How much of it is ready, up to 1.
   final ValueChanged<double>? onProgress;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.onProgress, required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.onProgress, required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -83,7 +88,7 @@ class _PrebakeState extends State<Prebake> {
   });
 
   List<(Offset, Size, Widget)> _list() {
-    final m = widget.mode, items = m.rounds.any((r) => r.itemsPerLoad > 0);
+    final m = widget.mode, step = widget.depth, items = m.rounds.any((r) => r.itemsPerLoad > 0);
     void none([Object? _]) {}
     (Offset, Size, Widget) card(Item it) =>
         (const Offset(40, 1240), ItemCard.size, ItemCard(name: it.texto.nome, effect: it.texto.efeito, flavour: it.texto.sabor, onUse: none, onClose: none));
@@ -97,6 +102,7 @@ class _PrebakeState extends State<Prebake> {
       // The word on the ring changes on the very frame of the flash.
       for (final (at, r) in [(bigMark, bigMarkRadius), if (items) (midMark, midMarkRadius)])
         for (final w in [Rotulo.segure, Rotulo.solte, if (items && r == bigMarkRadius) null]) (at - Offset(r, r), Size.square(r * 2), ThumbMark(radius: r, label: w)),
+      _ahead(GhostThumb.prepare),
       // Lit, as when there is something behind it.
       (PeekPad.origin, PeekPad.size, PeekPad(known: const [(1, Shell.live)], open: false, canSwap: m == GameMode.bluff, boxed: true, onHold: none)),
       if (m != GameMode.bluff) (const Offset(170, 1238), ShellCount.size, const ShellCount(live: 2, blank: 3)),
@@ -130,11 +136,32 @@ class _PrebakeState extends State<Prebake> {
           for (final bid in const [1, 2, 3]) (const Offset(190, 930), BidPlaque.size, BidPlaque(n: bid, by: Rotulo.aguenta(n), unit: bid == 1 ? 'clique' : 'cliques')),
         for (final left in const [1, 2]) (const Offset(265, 1250), PullCounter.size, PullCounter(left: left)),
       ],
-      if (m == GameMode.house)
+      if (m == GameMode.house) ...[
         for (final (inFront, text) in [(true, Rotulo.entrou), (false, Rotulo.ficou), (null, '${Rotulo.soltaramCedo.$1} ${Rotulo.soltaramCedo.$2}')])
           (FrontPlate.origin, FrontPlate.size, FrontPlate(inFront: inFront, text: text)),
+        (BeatMarks.origin, BeatMarks.size, const BeatMarks(beat: 0)),
+        // All that the lid of either window ever says.
+        for (final (whose, hint) in [
+          for (final n in widget.names) (n, Rotulo.esteEhDe(n)),
+          for (final whose in [widget.names[0], if (step.under(Cellar.mirror)) Rotulo.esteEhSeu]) ...[
+            if (whose == Rotulo.esteEhSeu) (whose, whose),
+            (whose, Rotulo.volte),
+            if (step.under(Cellar.blink)) (whose, Rotulo.quemEntra),
+          ],
+        ])
+          (PeekPad.origin, PeekPad.size, PeekPad(known: const [], open: false, boxed: true, mirror: whose == Rotulo.esteEhSeu, whose: whose, hint: hint, onHold: none)),
+        if (step != Cellar.door) ...[
+          (StepCard.origin, StepCard.size, StepCard(step: step)),
+          (StepSeal.origin, StepSeal.size, StepSeal(step: step)),
+          (StepNote.origin, StepNote.sizeOf(step), StepNote(depth: step)),
+        ],
+      ],
       // Last of all, what the last candle leaves in front of people.
       for (final won in const [true, false]) (EndBill.origin, EndBill.sheet, m == GameMode.house ? PairResult.blank(won) : SeatResult.blank(won)),
+      for (final w in [Rotulo.revanche, if (m == GameMode.house && step.next != null) Rotulo.descer])
+        (bigMark - const Offset(bigMarkRadius, bigMarkRadius), const Size.square(bigMarkRadius * 2), ThumbMark(radius: bigMarkRadius, label: w)),
+      if (m == GameMode.house)
+        for (final beside in const [false, true]) (EndBill.origin + const Offset(60, 468), StepTag.size, StepTag(opened: step.next, beside: beside)),
     ];
   }
 

@@ -26,9 +26,13 @@ class ItemCard extends StatelessWidget {
 
   static const _left = 44.0, _top = 20.0, _head = 110.0, _gap = 18.0;
 
+  /// Four sheets do for all the items: one for each of them would be a fifth of the
+  /// whole shelf, and nobody can tell them apart.
+  static const _sheets = [3784, 1505, 2022, 188];
+
   @override
   Widget build(BuildContext context) {
-    final why = blockedReason, close = onClose, seed = name.codeUnits.fold(7, (a, b) => (a * 31 + b) & 0xfff);
+    final why = blockedReason, close = onClose, seed = _sheets[name.codeUnits.fold(7, (a, b) => (a * 31 + b) & 0xfff) % _sheets.length];
     // What the heading leaves on the right; a reason, which nobody presses, may
     // stand closer to the plate than the button.
     final right = close == null ? 34.0 : _PutAway.size.width + (why == null ? 12 : 4);
@@ -150,7 +154,8 @@ class _Blocked extends StatelessWidget {
                   why,
                   style: Face.body(38, weight: 760, height: 1.06),
                   craft: Craft.letterpress,
-                  color: Tone.redInk,
+                  // As small as this, and by one candle, pure red would be lost.
+                  color: Color.lerp(Tone.redInk, Tone.ink, .6),
                   maxWidth: room - (_lock - ItemCard._gap) / 2 - _in.horizontal,
                   maxHeight: 84,
                   maxLines: 2,

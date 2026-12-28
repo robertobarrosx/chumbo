@@ -56,7 +56,16 @@ mixin _House on _Board {
 
   /// How far down the cellar these two are.
   Cellar get depth;
-  bool under(Cellar rule) => depth.under(rule);
+  bool under(Cellar rule) => mode == GameMode.house && depth.under(rule);
+
+  @override
+  RoundConfig get config => under(Cellar.bottom)
+      ? const RoundConfig(2, 2)
+      : (under(Cellar.lean) ? const RoundConfig(3, 1) : super.config);
+
+  /// Nobody was told how many of the shells of this load are live, only how many
+  /// shells there are.
+  bool get untold => law == Law.apagao || under(Cellar.mute);
 
   /// The question about to be asked, or being asked, shows each person their own
   /// shell instead of the one of the other.
@@ -84,21 +93,32 @@ mixin _House on _Board {
     return houseCollects();
   }
 
-  /// Lights what is owed, if there is room now. Returns how many.
+  /// Lights what is owed, as much as there is room for, and returns how many: to
+  /// be called after every shot and every question. What is still owed goes on to
+  /// the next row, and is forgiven once there is no other.
   int houseCollects() {
-    if (owedFlames == 0 || roundOver || flames >= mode.flames) return 0;
-    flames++;
-    owedFlames--;
-    return 1;
+    if (roundOver) return 0;
+    final n = min(owedFlames, mode.flames - flames);
+    flames += n;
+    owedFlames -= n;
+    return n;
   }
 
+  /// Candles each person lost: to themselves, to questions that went wrong, and
+  /// to those that went right with two live shells on the table.
+  final _lost = [
+    for (var p = 0; p < 2; p++) [0, 0, 0],
+  ];
+
   /// Items come with the first load of each row and never again: two for each
-  /// person, and one when the house lights the second.
+  /// person, and one when the house lights the second. From [Cellar.lean] on the
+  /// first row brings one as well. With a candle less, at the [Cellar.bottom],
+  /// both bring two.
   bool _served = false;
   int _ration() {
     if (_served) return 0;
     _served = true;
-    return config.itemsPerLoad - row;
+    return row == 0 || under(Cellar.bottom) ? config.itemsPerLoad : 1;
   }
 
   void _startHouse() {
@@ -119,7 +139,7 @@ mixin _House on _Board {
         ? _discharge(me, forced ? FinalBlow.timeout : FinalBlow.self)
         : _atFlames();
     shotsFired[me]++;
-    if (!self) damageDealt[me] += damage;
+    self ? _lost[me][0] += damage : damageDealt[me] += damage;
     _note(
       Deed.shot,
       me,
@@ -138,6 +158,7 @@ mixin _House on _Board {
       turn = Match.other(me);
       // A house that has just lost a row is busy lighting the next one.
       houseTurn = !relit;
+      _mayTell = false;
     }
     return ShotResult(
       shell: shell,
@@ -168,10 +189,11 @@ mixin _House on _Board {
   /// Somebody let go before it was time to. Once in a match the house takes both
   /// shells back and will ask again, with two others: returns whether it did. The
   /// same ones would do for a pair who lets go on purpose, to tell something.
-  /// People who are still learning, with [lesson], may do it again and again.
+  /// People who are still learning, with [lesson], may do it again and again, and
+  /// from [Cellar.hurry] on nobody else may.
   bool houseTakesBack({bool lesson = false}) {
     assert(phase == MatchPhase.front);
-    if (_tookBack && !lesson) return false;
+    if (!lesson && (_tookBack || under(Cellar.hurry))) return false;
     if (!lesson) _tookBack = true;
     _drawn.clear();
     phase = MatchPhase.idle;
@@ -194,7 +216,8 @@ mixin _House on _Board {
 
   /// The question is over: who was in front. Alone there, a person takes their
   /// own shell, and the one of the other person goes back at the flames. If not,
-  /// each takes their own, and the house lights a flame again.
+  /// each takes their own, and the house lights a flame again: two of them from
+  /// [Cellar.greed] on.
   HouseResult houseFront(bool step0, bool step1) {
     assert(phase == MatchPhase.front && _drawn.length == 2);
     final shells = List.of(_drawn), steps = [step0, step1], alone = step0 != step1;
@@ -219,6 +242,7 @@ mixin _House on _Board {
       if (vests[p]) saved[p] = live ? Vest.held : Vest.fell;
       vests[p] = false;
       if (live && saved[p] == null) lost[p] = _hurt(p, 1, FinalBlow.rival);
+      _lost[p][tuned ? 2 : 1] += lost[p];
       _note(Deed.house, turn, target: p, shell: shells[p], amount: lost[p], fingers: _bits(steps), vest: saved[p]);
     }
     var out = 0, lit = 0;
@@ -226,8 +250,8 @@ mixin _House on _Board {
       if (shells[other] == Shell.live) _douse(out = 1, FinalBlow.rival);
       damageDealt[other] += out;
       _note(Deed.house, turn, target: Match.house, shell: shells[other], amount: out, credit: other);
-    } else if (!alone && !roundOver && flames < mode.flames) {
-      flames += lit = 1;
+    } else if (!alone && !roundOver) {
+      flames += lit = min(under(Cellar.greed) ? 2 : 1, mode.flames - flames);
     }
     if (roundOver && flames > 0 && !same && !tuned) _missed = shells[0] == Shell.blank ? 0 : 1;
     return HouseResult(
@@ -305,5 +329,8 @@ mixin _House on _Board {
     missed: _missed,
     depth: depth,
     talked: talked,
+    lost: [
+      for (final [self, wrong, fated] in _lost) (self: self, wrong: wrong, fated: fated),
+    ],
   );
 }

@@ -15,13 +15,13 @@ mixin Turns on Core, Duo {
   List<double?>? _letGo;
 
   /// "The count always in sight": what anybody who kept count knows by now,
-  /// never ahead of what the table has shown. [live] is null when the law hides
-  /// it; [coin] says that a coin turned the shell in the barrel.
+  /// never ahead of what the table has shown. [live] is null when nobody was told;
+  /// [coin] says that a coin turned the shell in the barrel.
   ({int? live, int total, bool coin})? counted;
 
   void _recount() {
     final n = match.chamber.length;
-    counted = !setup.alwaysCount || n == 0 ? null : (live: match.law == Law.apagao ? null : match.liveLeft, total: n, coin: match.flipped);
+    counted = !setup.alwaysCount || n == 0 ? null : (live: match.untold ? null : match.liveLeft, total: n, coin: match.flipped);
   }
 
   Future<void> turnsRound() async {
@@ -77,9 +77,16 @@ mixin Turns on Core, Duo {
       set(() => count = (live: null, total: n));
       await show.loadBlind(side, n);
     } else if (info.ordered) {
+      // Nobody learns anything by heart with words on top of it.
+      await stage.wait(reading(0, 2.6));
+      _hush();
       await show.parade(info.shown, side, (i) => set(() => paradeAt = i + 1));
       set(() => paradeAt = null);
     } else {
+      // The count has the table to itself. What was being learnt is read first, and
+      // what did not get its turn comes back another time.
+      if (caption?.rule == true) await stage.wait(reading(0, 2.6));
+      _dropRules(Dica.values);
       final born = stage.time;
       await show.showShells(info.shown);
       set(() => count = (live: info.live, total: n));
@@ -99,10 +106,15 @@ mixin Turns on Core, Duo {
     });
     if (info.dealt.any((d) => d.isNotEmpty)) {
       await show.dealItems([info.dealt[personAt(0)], info.dealt[personAt(1)]]);
+      final alone = info.tasted, lesson = alone != null && !hints.contains(Dica.provinha.name);
+      if (lesson) {
+        hint(Dica.provinha);
+        stage.fresh = stage.items[sideOf(alone)][info.dealt[alone].last.$1];
+      }
       if (hints.contains(Dica.tocarItem.name)) {
-        speak(voice.itens(info), hold: 1.6);
+        if (!lesson) speak(voice.itens(info), hold: 1.6);
       } else {
-        hint(Dica.tocarItem);
+        hint(Dica.tocarItem, alone);
       }
     }
     for (final p in [0, 1]) {
@@ -228,7 +240,7 @@ mixin Turns on Core, Duo {
     if (killed) return;
     // One shell left is worth more than a word about the one that is gone. Down to
     // one candle each, the table keeps what it has to say for the dark.
-    final alone = !last && match.chamber.length == 1 && match.law != Law.apagao && (line?.fala.peso ?? 0) < 3;
+    final alone = !last && match.chamber.length == 1 && !match.untold && (line?.fala.peso ?? 0) < 3;
     if (back == null && (!match.finale || _vigil)) speak(alone ? voice.dizer(Fala.ultimoCartucho) : line, hold: 1.9);
     if (r.shell == Shell.live) {
       if (r.damage > 0) hint(Dica.cheio);
@@ -309,7 +321,7 @@ mixin Turns on Core, Duo {
     switch (what) {
       case Item.magnifier:
         await show.useMagnifier(it, side);
-        hint(Dica.espiada, me);
+        hint(setup.tapToArm ? Dica.espiadaToque : Dica.espiada, me);
       case Item.aspirin:
         await show.useAspirin(it, side);
       case Item.pliers:
@@ -408,6 +420,7 @@ mixin Turns on Core, Duo {
     final seat = seats[p], card = (owner ?? p, slot), same = seat.card == card;
     if (match.items[card.$1][slot] == null) return closeCard(p);
     if (p == asked) _disarm();
+    if (stage.fresh != null) stage.fresh = null;
     _glowCard(seat.card, 0);
     audio.play(same ? 'ui_back' : 'item_pick', vol: .6);
     hap.tick();

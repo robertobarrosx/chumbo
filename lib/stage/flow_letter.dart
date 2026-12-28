@@ -113,6 +113,29 @@ mixin Letters on Core {
     letter?.ink.value = 1;
   }
 
+  /// The hand that writes stops with the table, and goes on from there.
+  @override
+  void _applyPause() {
+    audio.stop(_pen);
+    super._applyPause();
+  }
+
+  @override
+  void resume() {
+    super.resume();
+    if (letter case final v? when v.step == LetterStep.reading && !v.written) {
+      _pen = audio.play('pen_write', vol: .5, skip: v.gift.carta.corpo.length * _letterSeconds * v.ink.value);
+    }
+  }
+
+  /// Nobody is lost with a letter in front of them: they are reading it.
+  @override
+  double get _shy => switch (letter?.step) {
+    LetterStep.reading => 30,
+    LetterStep.gift => 15,
+    _ => super._shy,
+  };
+
   /// A thumb that comes down while the pen still runs wants to see it all.
   @override
   void thumbDown(int p, Duration at) {

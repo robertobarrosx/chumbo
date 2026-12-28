@@ -15,6 +15,7 @@ import '../sounds.dart';
 import '../surfaces.dart';
 import '../theme.dart';
 import '../worked.dart';
+import 'lamp_wick.dart';
 import 'shared.dart';
 
 /// The switchboard behind the bar: every plank is one setting, burnt into the
@@ -30,7 +31,11 @@ class OptionsScreen extends StatelessWidget {
   /// Whether some letter is still sealed. With all of them open, there is
   /// nothing left to set free and the plank goes away.
   final bool drawer;
-  const OptionsScreen({super.key, required this.value, required this.onChanged, required this.onBack, this.onResetHints, this.drawer = true});
+
+  /// The table under the light of [value], for the window over the lamp. Without it
+  /// there is only the lamp.
+  final Widget? proof;
+  const OptionsScreen({super.key, required this.value, required this.onChanged, required this.onBack, this.onResetHints, this.drawer = true, this.proof});
 
   @override
   Widget build(BuildContext context) => CoreFit(
@@ -43,6 +48,18 @@ class OptionsScreen extends StatelessWidget {
         _Plank(Rotulo.falasDaMesa, glyph: Glyph.pencil, on: v.voice, onChanged: (b) => onChanged(v.copyWith(voice: b))),
         _Plank(Rotulo.vibracao, glyph: v.haptics ? Glyph.vibration : Glyph.vibrationOff, on: v.haptics, onChanged: (b) => onChanged(v.copyWith(haptics: b))),
         const SizedBox(height: 22),
+        _Plank(
+          Rotulo.luzDaMesa,
+          detail: Rotulo.luzDaMesaDetalhe(v.light),
+          height: 270 + (proof == null ? 0 : 306),
+          below: Column(
+            spacing: 14,
+            children: [
+              if (proof case final table?) SizedBox(height: 292, child: BoardWindow(child: table)),
+              LampWick(value: v.light, label: Rotulo.luzDaMesa, means: Rotulo.luzDaMesaDetalhe, onChanged: (n) => onChanged(v.copyWith(light: n))),
+            ],
+          ),
+        ),
         _Plank(
           Rotulo.disputas,
           detail: v.byLuck ? Rotulo.naSorteDetalhe : Rotulo.naMaoDetalhe,

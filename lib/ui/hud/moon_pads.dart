@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -27,6 +28,28 @@ class Choice {
   bool operator ==(Object other) => other is Choice && other.label == label && other.detail == detail && other.tone == tone && other.arrow == arrow && other.letter == letter;
   @override
   int get hashCode => Object.hash(label, detail, tone, arrow, letter);
+}
+
+/// Dark letters are read by the metal around them, and there the thumbs of all these
+/// years have rubbed it bright: with one candle left it is what the words live on.
+/// Goes on the bare metal, before the letters, and fades out towards the edge of [where].
+void paintRub(Canvas c, Path face, Rect where, Metal metal) {
+  final color = Color.lerp(metal.light, metal.spec, .5)!;
+  c.save();
+  c.clipPath(face);
+  c.translate(where.center.dx, where.center.dy);
+  c.scale(where.width / 2, where.height / 2);
+  // Any brighter, and the same words could not be read once they glow under a finger.
+  for (final (mode, k) in const [(BlendMode.overlay, .4), (BlendMode.screen, .17)]) {
+    c.drawCircle(
+      Offset.zero,
+      1,
+      Paint()
+        ..blendMode = mode
+        ..shader = ui.Gradient.radial(Offset.zero, 1, [color.withValues(alpha: k), color.withValues(alpha: k * .84), color.withValues(alpha: 0)], const [0, .6, 1]),
+    );
+  }
+  c.restore();
 }
 
 /// The lower segment of the leather disc, whole or as one of its halves.
@@ -244,11 +267,22 @@ class _MoonPadsState extends State<MoonPads> {
           aside: aside,
           opacity: opacity.clamp(0, 1),
           toward: it.arrow == MoonArrow.down ? AxisDirection.down : AxisDirection.up,
-          marks: (c, s) => layout((l, at) => l.paint(c, at, craft, color: letter), (g, r) => paintGlyph(c, g, r, craft, color: letter)),
+          marks: (c, s) {
+            if (letter == null) _rub(c, side, it.tone.metal);
+            layout((l, at) => l.paint(c, at, craft, color: letter), (g, r) => paintGlyph(c, g, r, craft, color: letter));
+          },
           glow: (c, s, p) => layout((l, at) => l.stampAt(at)(c, p), (g, r) => glyphStamp(g, r)(c, p)),
         ),
       ),
     );
+  }
+
+  static void _rub(Canvas c, int? side, Metal metal) {
+    final shape = MoonShape(side);
+    final (a, b) = shape.span(96, 0);
+    // Lead is pale as it is: only the name needs it.
+    final (middle, high) = side == null ? (98.0, 236.0) : (metal == Metal.lead ? (50.0, 116.0) : (80.0, 200.0));
+    paintRub(c, shape.at(13), Rect.fromCenter(center: Offset((a + b) / 2, middle), width: (b - a) * (side == null ? 1 : 1.4), height: high), metal);
   }
 
   /// Halves hang their text from the central cut; a whole segment centres it.

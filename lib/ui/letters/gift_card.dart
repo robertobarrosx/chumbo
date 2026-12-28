@@ -15,6 +15,7 @@ import '../surfaces.dart';
 import '../theme.dart';
 import 'cast.dart';
 import 'figures.dart';
+import 'hush_sign.dart';
 import 'letter_sheet.dart';
 
 /// The ink of each gift.
@@ -71,7 +72,8 @@ class _GiftCardState extends State<GiftCard> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     final c = widget.gift.carta, note = widget.note, up = BackSide.of(context)?.up ?? true, plan = _Face(widget.gift, note);
     return Semantics(
-      label: '${c.presente}. ${c.regra} ${note ?? ''}',
+      // Until its side comes up nobody sees it, and nobody is told what it is.
+      label: up ? '${c.presente}. ${c.regra} ${note ?? ''}'.trim() : null,
       child: SizedBox.fromSize(
         size: GiftCard.size,
         child: SweepClock(
@@ -143,11 +145,14 @@ class _Face {
       l.paint(c, l.centredOn(tag.rect.center), Craft.engraved, color: const Color(0xFF150900));
     }
 
-    // The rule first and larger; the joke after it.
+    // The rule first and larger; the joke after it. What the house says before
+    // anything else has a sign of its own.
+    final hush = text.regra.contains(HushSign.text), top = hush ? 336.0 : field.bottom;
+    if (hush) HushSign.paint(c, const Rect.fromLTWH(170, 268, 560, 64), lift: 8);
     final joke = Label(text.sabor, Face.body(34, weight: 560, italic: true, color: Tone.inkSoft), maxWidth: 780);
-    final rule = Label(text.regra, Face.body(41, weight: 640, height: 1.19), maxWidth: 806, maxHeight: 148, maxLines: 3, align: TextAlign.center);
-    final foot = _all.bottom - 36 - joke.height, room = foot - field.bottom - 10;
-    rule.paint(c, Offset((900 - rule.width) / 2, field.bottom + 8 + (room - rule.height) * .55), Craft.letterpress);
+    final rule = Label(text.regra.replaceFirst(HushSign.text, '').trim(), Face.body(41, weight: 640, height: 1.19), maxWidth: 806, maxHeight: hush ? 98 : 148, maxLines: 3, align: TextAlign.center);
+    final foot = _all.bottom - (hush ? 29 : 36) - joke.height, room = foot - top - 10;
+    rule.paint(c, Offset((900 - rule.width) / 2, top + 8 + (room - rule.height) * .55), Craft.letterpress);
     joke.paint(c, Offset((900 - joke.width) / 2, foot), Craft.letterpress, color: Tone.inkSoft);
   }
 

@@ -18,7 +18,8 @@ class LoadInfo {
   /// House rule of this load, when `Match.lawful`.
   final Law? law;
 
-  /// Only the total may be shown (`apagao`).
+  /// Only the total may be shown (`apagao`, `Cellar.mute`). `Match.untold` says it
+  /// for as long as this load lasts.
   final bool hidden;
 
   /// [shown] is the real order, to be shown once (`decor`).
@@ -40,6 +41,10 @@ class LoadInfo {
   /// match after losing the round before.
   final int? consoled;
 
+  /// Who was waiting when the second load of a round without items came: they got a
+  /// magnifier (`RoundConfig.taste`).
+  final int? tasted;
+
   /// Who lost the first draw to the cuffs and broke free of them (`saque`).
   final List<int> freed;
 
@@ -60,6 +65,7 @@ class LoadInfo {
     this.mended = false,
     this.lateStarted = false,
     this.consoled,
+    this.tasted,
     this.freed = const [],
     this.draw = false,
     this.gift,
@@ -234,8 +240,8 @@ class HouseResult {
   final List<int> damage;
   final List<Vest?> vests;
 
-  /// Flames put out by the shell sent back, and flames the house lit again
-  /// because it was not exactly one person.
+  /// Flames put out by the shell sent back, and flames the house lit again, up to
+  /// two, because it was not exactly one person.
   final int flames, lit;
 
   /// Exactly one person stepped in, and it was the right one: with a blank, or
@@ -322,6 +328,11 @@ typedef HouseBill = ({
 
   /// Times they owned up to having talked.
   int talked,
+
+  /// Where each person's candles went: to a shot at themselves, to a question that
+  /// went wrong, and to one that went right with two live shells, when somebody
+  /// had to pay. That last one is how a pair may get ten out of eleven and lose.
+  List<({int self, int wrong, int fated})> lost,
 });
 
 /// What a match leaves for the results screen and the ledger.

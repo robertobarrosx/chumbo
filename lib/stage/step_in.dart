@@ -26,8 +26,9 @@ class StepIn {
   /// "Tap instead of hold": one tap holds, the next one lets go.
   final bool tapHolds;
 
-  /// The very first one there is on this phone lasts a bar more.
-  final bool slow;
+  /// Bars before the first of the three beats: one, and one more for each thing
+  /// that has to be read before anybody can choose.
+  final int bars;
 
   /// `Cellar.blink`: the windows shut on the first beat.
   final bool blink;
@@ -42,7 +43,7 @@ class StepIn {
 
   /// Seconds until the music is on a beat.
   double Function()? lead;
-  StepIn({this.tapHolds = false, this.slow = false, this.blink = false, this.hurry = false});
+  StepIn({this.tapHolds = false, this.bars = 1, this.blink = false, this.hurry = false});
 
   /// A bar of the music of the house, and a beat of it.
   static const bar = 3.0, beat = 1.0, together = .3;
@@ -53,8 +54,12 @@ class StepIn {
 
   /// When the three beats begin, in seconds from [StepState.asking], and the
   /// last one, which is when to choose.
-  double get first => hurry ? beat : (slow ? bar * 2 : bar);
+  double get first => _rushed ? beat : bar * bars;
   double get call => first + 2 * beat;
+
+  /// Nobody is hurried while there is something to learn. Whoever is does not hear
+  /// the house draw breath: there is no time for it.
+  bool get _rushed => hurry && bars == 1;
 
   StepState state = StepState.invite;
 
@@ -134,7 +139,7 @@ class StepIn {
         _start = now;
         elapsed = 0;
         beats = 0;
-        _breathed = false;
+        _breathed = _rushed;
         _left.fillRange(0, 2, null);
         _go(StepState.asking);
         _score(now);

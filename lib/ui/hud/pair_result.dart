@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../../content/rotulos.dart';
+import '../../game/cellar.dart';
 import '../../game/results.dart';
 import '../bakery.dart';
 import '../core_space.dart';
@@ -14,6 +15,7 @@ import '../sounds.dart';
 import '../theme.dart';
 import '../worked.dart';
 import 'end_bill.dart';
+import 'step_card.dart';
 
 /// The bill of A Casa Joga. Both people read the same one, each on their side:
 /// they won together or lost together, and what counts is how well they read
@@ -41,6 +43,10 @@ class PairResult extends EndBill {
   /// Matches this pair has won from the house and lost to it, this one included.
   final int won, lost;
 
+  /// The step of the cellar that this win has just opened, if any: the mark takes them
+  /// down there, so its label has to say so.
+  final Cellar? opened;
+
   const PairResult({
     super.key,
     required this.bill,
@@ -51,6 +57,7 @@ class PairResult extends EndBill {
     this.tack,
     required this.won,
     required this.lost,
+    this.opened,
     super.mark,
     super.markProgress,
     super.markLabel,
@@ -76,6 +83,9 @@ class PairResult extends EndBill {
 
   static final _plain = Face.body(36, weight: 700, height: 1.09);
 
+  /// Over the figures the red is a darker one: the sheet has gone brown towards the edge.
+  static final _head = Color.lerp(Tone.redInk, Tone.ink, .4)!;
+
   /// The blow in up to three lines at full size, parted where it takes a breath
   /// and in as few as will do.
   String get _parted {
@@ -93,6 +103,42 @@ class PairResult extends EndBill {
   String get _why {
     final at = reason.indexOf('. ');
     return at < 0 || Label(reason, Nickname.small, maxWidth: _wide).cap >= 34 ? reason : reason.substring(at + 2);
+  }
+
+  /// Down the cellar, the stamp says how far.
+  String? get _where => bill.depth == Cellar.door ? null : Rotulo.degrau(bill.depth).toUpperCase();
+
+  /// Where their candles went, each person's own number first.
+  Widget _gone() {
+    final mine = bill.lost[seat], theirs = bill.lost[1 - seat];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 9,
+      children: [
+        WorkedText(Rotulo.velasPerdidas, style: Face.title(46), craft: Craft.letterpress, color: _head, capBox: true),
+        BillStats(
+          [
+            StatLine(Rotulo.perdidaEmSi, mine.self, theirs.self),
+            StatLine(Rotulo.perdidaNoErro, mine.wrong, theirs.wrong),
+            StatLine(Rotulo.perdidaNoAcerto, mine.fated, theirs.fated),
+          ],
+          ringed: false,
+          pitch: 39,
+          maxLines: 1,
+        ),
+      ],
+    );
+  }
+
+  /// Won where there is nowhere left to go down to.
+  bool get _deepest => bill.won && bill.depth == Cellar.bottom;
+
+  @override
+  Widget? get tag {
+    final letter = super.tag;
+    if (opened == null && !_deepest) return letter;
+    return letter == null ? StepTag(opened: opened) : Stack(children: [letter, StepTag(opened: opened, beside: true)]);
   }
 
   @override
@@ -115,44 +161,42 @@ class PairResult extends EndBill {
             left: 40,
             right: 40,
             top: 13,
-            bottom: 114 - short,
+            bottom: 118 - short,
+            // Two columns down to the same line: how it ended, and the figures.
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 11,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    BillStamp(what, over: who, color: BillStamp.ink(bill.won), angle: bill.won ? -.045 : .05, maxWidth: 400),
-                    const Spacer(),
-                    SizedBox(width: _right, child: RepaintBoundary(child: _InTune(bill))),
-                  ],
-                ),
-                // Two columns on the same lines: how it ended, and the figures.
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: _left,
-                      child: WorkedText(_parted, style: _plain, craft: Craft.letterpress, color: Tone.ink, maxWidth: _left, maxHeight: 119, maxLines: 3),
-                    ),
-                    const SizedBox(width: _gap),
-                    SizedBox(
-                      width: _right,
-                      child: BillStats(
-                        [
-                          StatLine(Rotulo.estatEntrou, bill.stepped[seat], bill.stepped[1 - seat]),
-                          StatLine(Rotulo.estatTrombadas, bill.crashes),
-                          StatLine(Rotulo.estatNinguem, bill.blanks),
-                        ],
-                        ringed: false,
-                        pitch: 39,
-                        maxLines: 1,
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: _gap,
+                    children: [
+                      SizedBox(
+                        width: _left,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            BillStamp(what, over: who, under: _where, color: BillStamp.ink(bill.won), angle: bill.won ? -.045 : .05, maxWidth: _left),
+                            WorkedText(_parted, style: _plain, craft: Craft.letterpress, color: Tone.ink, maxWidth: _left, maxHeight: 119, maxLines: 3),
+                            // Clear of the figures next to it.
+                            Nickname(title, null, maxWidth: _left - 18, tack: tack),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      SizedBox(
+                        width: _right,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [RepaintBoundary(child: _InTune(bill)), _gone()],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Nickname(title, _why, maxWidth: _wide, tack: tack),
+                WorkedText(_why, style: Nickname.small, craft: Craft.letterpress, color: Tone.inkSoft, maxWidth: _wide),
               ],
             ),
           ),
@@ -177,7 +221,8 @@ class PairResult extends EndBill {
 }
 
 /// "Sintonia, 7 de 9": counted out one by one once the stamp has hit. Then the
-/// house underlines the better figure in red pencil, theirs or that of the coin.
+/// house underlines the better figure in red pencil, theirs or that of the coin. How
+/// often they talked goes next to it: that is what it cost.
 class _InTune extends StatefulWidget {
   final HouseBill bill;
   const _InTune(this.bill);
@@ -238,6 +283,7 @@ class _InTuneState extends State<_InTune> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final b = widget.bill, said = Rotulo.deTantas(b.inTune, b.asked), rest = said.substring(said.indexOf(' ') + 1), red = lit(Tone.redInk, CoreSpace.lightOf(context));
+    final talk = b.talked == 0 ? null : '${Rotulo.estatFalaram} ${b.talked}';
     // Two figures on both sides are set a little smaller, all of it alike.
     final wide = Label('$_most', Face.title(_big)).width + Label(rest, Face.title(_small)).width, k = math.min(1.0, (PairResult._right - _note - 24) / wide);
     Widget press(String text, TextStyle style, [Color? color]) => WorkedText(text, style: style, craft: Craft.letterpress, color: color, capBox: true);
@@ -250,14 +296,18 @@ class _InTuneState extends State<_InTune> with SingleTickerProviderStateMixin {
           );
     return Semantics(
       container: true,
-      label: '${Rotulo.sintonia}: $said. ${Rotulo.naMoeda(b.strangers)}',
+      label: ['${Rotulo.sintonia}: $said', Rotulo.naMoeda(b.strangers), ?talk].join('. '),
       child: ExcludeSemantics(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 10,
           children: [
-            press(Rotulo.sintonia, Face.title(46), Tone.redInk),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [press(Rotulo.sintonia, Face.title(46), PairResult._head), if (talk != null) press(talk, Face.body(36, weight: 780))],
+            ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [

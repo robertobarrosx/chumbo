@@ -20,7 +20,7 @@ Rgb _add(Rgb a, Rgb b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
 /// Tints and gains of the rig, shared by the table and by every sprite on it.
 abstract final class Rig {
   static const Rgb candle = (1.0, .47, .14);
-  static const Rgb red = (1.0, .045, .03), blast = (1.0, .70, .40), cold = (.13, .38, 1.0);
+  static const Rgb red = (1.0, .045, .03), blast = (1.0, .70, .40), cold = (.13, .38, 1.0), day = (.78, .80, .82);
   static const lampGain = .50, fillGain = .34, candleGain = .62, redGain = 1.25, blastGain = .50;
 
   /// Same light on sprites, whose bake is already normalised.
@@ -52,12 +52,12 @@ class StagePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    a.newFrame();
     c = canvas;
     c.save();
     c.clipRect(Offset.zero & size);
     c.transform(Float64List.fromList(sceneMatrix(size, s).storage));
     _vigil();
+    _well();
     _table();
     _knock();
     if (s.plate case final text?) _plate(text, min(size.width / coreSize.width, size.height / coreSize.height) * pixels);
@@ -146,13 +146,25 @@ class StagePainter extends CustomPainter {
 
   double _side(int p) => s.candles[p].fold(0.0, (v, k) => v + _flicker(k)) * (1 + 1.9 * _share[p]) / 6;
 
-  /// What comes from everywhere: the night of each table and, with nothing but
-  /// two flames to see by, what the walls give back of them.
-  Rgb get _night => s.vigil <= 0 ? _mul(s.mood.fill, s.fill) : _add(_mul(s.mood.fill, s.fill), _mul(Rig.candle, .2 * s.vigil * (_stature[0] + _stature[1])));
+  /// What comes from everywhere: the night of each table, the day for whoever plays
+  /// in it and, with nothing but two flames to see by, what the walls give back of
+  /// them. The day is light like any other: where the scene has none, neither has it.
+  Rgb get _night {
+    final night = _mul(_add(_mul(s.mood.fill, 1 + .8 * s.daylight), _mul(Rig.day, s.daylight)), s.fill);
+    return s.vigil <= 0 ? night : _add(night, _mul(Rig.candle, .2 * s.vigil * (_stature[0] + _stature[1])));
+  }
 
-  Rgb _ambient(Offset p) {
+  /// The lamp is turned up to keep its place in it.
+  double get _bulb => s.lampNow * (1 + .5 * s.daylight);
+
+  /// The light on whatever is at [p]. By day the things that people read and touch
+  /// take more of it than the wood they lie on: a reflection would eat both alike.
+  Rgb _ambient(Offset p) => _mul(_ground(p), 1 + .7 * s.daylight);
+
+  /// The light on the table itself.
+  Rgb _ground(Offset p) {
     final d = p - tableCenter;
-    var l = _mul(s.mood.lamp, s.lampNow * _cone(d - s.lampSwing) * Rig.spriteLamp);
+    var l = _mul(s.mood.lamp, _bulb * _cone(d - s.lampSwing) * Rig.spriteLamp);
     l = _add(l, _mul(_night, Rig.spriteFill));
     l = _add(l, _mul(Rig.red, s.red * .8));
     l = _add(l, _mul(Rig.blast, s.muzzle * 1.1 / (1 + d.distanceSquared / 3.2e5)));
@@ -178,13 +190,18 @@ class StagePainter extends CustomPainter {
   /// that already have their brass painted in.
   Color ringLight(int side) {
     final at = seat(side, const Offset(500, 1520)), d = at - tableCenter;
-    final around = s.lampNow * _cone(d - s.lampSwing) * Rig.spriteLamp + s.fill * Rig.spriteFill + s.red * .5 + s.muzzle * 1.1 / (1 + d.distanceSquared / 3.2e5);
-    final k = pow((around * _dark(at) + _candleAt(at).$2.$1 * .8).clamp(0, 1), 1 / 2.2).toDouble(), warm = 1 - k, tint = s.mood.hud;
-    return Color.from(alpha: 1, red: k * tint.r, green: k * (1 - warm * .16) * tint.g, blue: k * (1 - warm * .34) * tint.b);
+    final around = _bulb * _cone(d - s.lampSwing) * Rig.spriteLamp + s.fill * (1 + 1.4 * s.daylight) * Rig.spriteFill + s.red * .5 + s.muzzle * 1.1 / (1 + d.distanceSquared / 3.2e5);
+    final cold = s.wellGlow, k = pow((around * _dark(at) + _candleAt(at).$2.$1 * .8 + cold * .22).clamp(0, 1), 1 / 2.2).toDouble(), warm = (1 - k) * (1 - cold), tint = s.mood.hud;
+    // Brass under blue light goes brown before it goes green.
+    return Color.from(alpha: 1, red: k * tint.r * (1 - .42 * cold), green: k * (1 - warm * .16) * tint.g * (1 - .44 * cold), blue: k * (1 - warm * .34) * tint.b);
   }
 
   /// The one other moving light: blast, spot, alarm or the flames of the house.
   (Offset, Rgb) _hotAt(Offset p) {
+    if (s.wellGlow > .01) {
+      final up = tableCenter - p;
+      return (up, _mul(Rig.cold, s.wellGlow * 1.5 / (1 + up.distanceSquared / 1.6e5) * _dark(p)));
+    }
     final d = s.spot - p;
     final k = s.spotPower / (1 + d.distanceSquared / 1.6e5);
     if (k < .2 && s.cups.isNotEmpty) return _coldAt(p);
@@ -212,7 +229,15 @@ class StagePainter extends CustomPainter {
     _f(v.$3);
   }
 
-  void _quad(Size size) => c.drawRect(Offset.zero & size, _paint..shader = _sh);
+  /// The edges are off the glass, or there is nothing on them: only a picture that
+  /// is cut wants them [smooth]. On the web that is another program to compile, and
+  /// the first shot would wait for it.
+  void _quad(Size size, {bool smooth = false}) => c.drawRect(
+    Offset.zero & size,
+    _paint
+      ..shader = _sh
+      ..isAntiAlias = smooth,
+  );
 
   void _at(Offset pos, double angle, double scale, Size size, Offset pivot, void Function() draw, {double sx = 1, double sy = 1}) {
     c.save();
@@ -312,7 +337,7 @@ class StagePainter extends CustomPainter {
       _f(heat.$3);
       _f(alpha.clamp(0, 1));
       _f(glow);
-      _quad(size);
+      _quad(size, smooth: crop != (0.0, 1.0));
     });
   }
 
@@ -373,7 +398,7 @@ class StagePainter extends CustomPainter {
     c.save();
     c.translate(tableRect.left, tableRect.top);
     _begin(a.fx('table'), tableRect.size);
-    _rgb(_mul(s.mood.lamp, s.lampNow * a.pass('lamp') * Rig.lampGain));
+    _rgb(_mul(s.mood.lamp, _bulb * a.pass('lamp') * Rig.lampGain));
     _rgb(_mul(_night, a.pass('fill') * Rig.fillGain));
     _rgb(_mul(Rig.blast, s.muzzle * a.pass('muzzle') * Rig.blastGain));
     _rgb(_mul(Rig.candle, _side(0) * a.pass('can1') * Rig.candleGain));
@@ -391,9 +416,94 @@ class StagePainter extends CustomPainter {
     _f(s.dark[0]);
     _rgb(linear(s.mood.hide));
     _rgb(linear(s.mood.felt));
+    _f(Curves.easeInOut.transform((s.well / .12).clamp(0, 1)));
+    _f(((s.well - .1) / .9).clamp(0, 1) * pi / 3);
+    _f(s.wellGlow * _shiver(9));
+    _f((s.well / .1).clamp(0, 1));
+    _rise();
     _quad(tableRect.size);
     c.restore();
   }
+
+  /// Fire is never still: what flame [i] of the stairs makes of its strength now.
+  double _shiver(int i) => .86 + .2 * noise1(s.time * 6 + i * 40, 37);
+
+  /// The light of the stairs in the air over them, and where it comes from: the
+  /// strongest of the flames.
+  void _rise() {
+    var from = Offset.zero, all = .0001;
+    void add(Offset at, double k) {
+      from += at * (k * k * k);
+      all += k * k * k;
+    }
+
+    if (s.wellGlow > 0) {
+      add(_walker, s.wellFire);
+      for (var i = 0; i < 8; i++) {
+        add(_wick(i), s.wellFlames[i]);
+      }
+    }
+    _f(from.dx / all);
+    _f(from.dy / all);
+    _f(s.wellGlow * _shiver(9) * .11);
+    _f(s.time);
+  }
+
+  /// Where the flame that goes down is: along the spiral, between two wicks.
+  Offset get _walker {
+    final i = s.wellAt.floor().clamp(0, 7), from = _wick(i), to = _wick(min(i + 1, 7)), t = s.wellAt - i;
+    final turn = (to.direction - from.direction + pi) % (2 * pi) - pi;
+    return Offset.fromDirection(from.direction + turn * t, from.distance + (to.distance - from.distance) * t);
+  }
+
+  /// The wick of step [i], off the centre of the table.
+  Offset _wick(int i) => (a.well.wicks[i] - const Offset(.5, .5)) * _wellRim / .48;
+
+  /// How wide the leather has opened: the corners of what eight arcs leave.
+  double get _mouth {
+    final d = 2 * 391 * sin((1 - ((s.well - .1) / .9).clamp(0, 1)) * pi / 6);
+    return max(sqrt(391 * 391 - .14645 * d * d) - .92388 * d, 35 * (s.well / .1).clamp(0, 1));
+  }
+
+  /// Where the walls of the stairs start, under the lip of the brass.
+  static const _wellRim = 394.0;
+
+  /// The stairs to the cellar, under the leather that opens over them: the light of
+  /// the bar that falls in, that of every flame, and the flames.
+  void _well() {
+    if (s.well <= 0) return;
+    c.drawCircle(tableCenter, _wellRim, _paint..shader = null);
+    if (!a.hasWell) return;
+    final size = Size.square(_wellRim / .96 * 2), of = a.well;
+    _at(tableCenter, 0, 1, size, const Offset(.5, .5), () {
+      _begin(a.fx('well'), size);
+      _f(of.room * s.lampNow);
+      for (var i = 0; i < 8; i++) {
+        _f(of.flame * (s.wellLight(i) * _shiver(i) * 2.4 + glimmer(i)));
+      }
+      _rise();
+      _f(_mouth);
+      _quad(size);
+    });
+    void burn(Offset wick, double far, double seed, double power) {
+      if (power <= .01) return;
+      // From above a flame points at whoever looks, and away from the middle. It is
+      // larger than its candle would have it, and a weak one more than a strong one:
+      // across a table it has to tell a step that is open from one that is not.
+      _flame(tableCenter + wick, wick.direction + pi / 2, far * 1.15, seed, pow(power, .6).toDouble(), cold: 1, wide: 2.1);
+    }
+
+    for (var i = 7; i >= 0; i--) {
+      // One wick, one flame: that of the step waits for the other to go on.
+      final alone = 1 - max(0.0, 1 - (i - s.wellAt).abs()) * min(1, s.wellFire);
+      burn(_wick(i), of.scale[i], i * .23 + .1, s.wellFlames[i] * _shiver(i) * alone);
+    }
+    final i = s.wellAt.floor().clamp(0, 6);
+    burn(_walker, of.scale[i] + (of.scale[i + 1] - of.scale[i]) * (s.wellAt - i), .77, s.wellFire * _shiver(8));
+  }
+
+  /// What is seen of step [i] by no flame at all.
+  double glimmer(int i) => 0;
 
   /// The wave of a knock lifts the leather: a ridge with its light and its
   /// shadow, gone before it gets to the brass.
@@ -428,7 +538,17 @@ class StagePainter extends CustomPainter {
         c.translate(tableCenter.dx * 2, tableCenter.dy * 2);
         c.rotate(pi);
       }
-      Bakery.draw(c, names, OwnersPlate.box, light: ringLight(side));
+      final light = ringLight(side), cold = s.wellGlow * .75;
+      if (cold <= .01) {
+        Bakery.draw(c, names, OwnersPlate.box, light: light);
+      } else {
+        // Like the rest of the ring, it gives the blue light back as blue.
+        List<double> row(double k, double way, int own) => [for (final (i, w) in const [.40, .50, .10].indexed) (i == own ? k * (1 - cold) : 0) + way * w * cold, 0, 0];
+        final (r, g, b) = (row(light.r, .50, 0), row(light.g, .80, 1), row(light.b, 1.16, 2));
+        c.drawImageRect(names, Offset.zero & Size(names.width.toDouble(), names.height.toDouble()), OwnersPlate.box, Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = ColorFilter.matrix([...r, ...g, ...b, 0, 0, 0, 1, 0]));
+      }
       c.restore();
     }
   }
@@ -456,7 +576,9 @@ class StagePainter extends CustomPainter {
 
   void _decal(Decal d) {
     if (d is Crack) return; // Glass lies above everything: see _glass.
-    _plain(d.sprite, d.pos, d.angle, 1, Size.square(d.size), alpha: d.alpha, light: _add(_ambient(d.pos), _mul(_candleAt(d.pos).$2, .8)));
+    // What is burnt into the leather goes with it.
+    final there = (d.pos - tableCenter).distance > 391 ? 1.0 : (1 - s.well / .12).clamp(0.0, 1.0);
+    _plain(d.sprite, d.pos, d.angle, 1, Size.square(d.size), alpha: d.alpha * there, light: _add(_ground(d.pos), _mul(_candleAt(d.pos).$2, .8)));
   }
 
   static const _itemSize = Size(230, 230);
@@ -466,7 +588,9 @@ class StagePainter extends CustomPainter {
     if (i.item == Item.coin && i.flip != 0) return _coin(i);
     final hop = s.hop(i.pos), scale = i.scale * (1 + hop * .10), angle = i.angle + hop * .07 * (i.pos.dx < 500 ? -1 : 1);
     _shadow(name, i.pos, angle, scale, _itemSize, i.lift + hop * .55, i.alpha);
-    _lit(name, i.pos, angle, scale, _itemSize, alpha: i.alpha, glow: i.glow, boost: 1 + i.lift * .25);
+    // Iron and black silk are as dark as the cloth they lie on.
+    final dark = switch (i.item) { Item.cuffs => 1.9, Item.blindfold => 1.6, Item.pliers => 1.4, _ => 1.0 };
+    _lit(name, i.pos, angle, scale, _itemSize, alpha: i.alpha, glow: i.glow, boost: dark * (1 + i.lift * .25));
   }
 
   void _coin(ItemActor i) {
@@ -492,7 +616,10 @@ class StagePainter extends CustomPainter {
       final light = _add(_mul(_ambient(p.pos), 1.1 + p.lift * .25), _mul(_candleAt(p.pos).$2, .7));
       _plain(p.sprite, p.pos, p.angle, scale, p.size, cols: p.cols, rows: p.rows, frame: p.frame, alpha: p.alpha, light: light);
     } else {
-      _lit(p.sprite, p.pos, p.angle, scale, p.size, sx: p.squash, alpha: p.alpha, glow: p.glow, boost: 1.1 + p.lift * .25);
+      // A vest under the barrel is what both people look at, in a room that goes dark
+      // around it and with maybe a single flame to see it by.
+      final seen = p.above && s.vests.contains(p) ? 1 + (1.3 + .8 * s.daylight) * s.focus : 1;
+      _lit(p.sprite, p.pos, p.angle, scale, p.size, sx: p.squash, alpha: p.alpha, glow: p.glow * seen, boost: 1.1 + p.lift * .25);
       final hot = p.embers, burns = '${p.sprite}_glow';
       if (hot > 0 && a.has(burns)) _plain(burns, p.pos, p.angle, scale, p.size, sx: p.squash, alpha: p.alpha, add: true, light: (hot, hot, hot));
     }
@@ -696,7 +823,7 @@ class StagePainter extends CustomPainter {
       _f(age);
       _f(seed);
       _f(.75);
-      _rgb(_add(_mul(_ambient(at), .5), (.03, .035, .04)));
+      _rgb(_add(_mul(_ground(at), .5), (.03, .035, .04)));
       _f(0);
       _f(-1.6);
       _quad(size);
@@ -775,11 +902,11 @@ class StagePainter extends CustomPainter {
         case Speck.mote:
           final d = p.pos - tableCenter;
           final fade = sin((p.life / p.maxLife).clamp(0, 1) * pi);
-          final l = s.lampNow * _cone((d - s.lampSwing) * 1.7) * fade * .42;
-          if (l < .02) continue;
+          final l = s.lampNow * _cone((d - s.lampSwing) * 1.7) * fade * .42, cold = _risen(p.pos).$3 * fade;
+          if (l + cold < .02) continue;
           tf.add(RSTransform.fromComponents(rotation: 0, scale: p.size / 12, anchorX: 32, anchorY: 32, translateX: p.pos.dx, translateY: p.pos.dy));
           rects.add(src);
-          cols.add(Color.fromRGBO(255, 214, 160, l.clamp(0, 1)));
+          cols.add(Color.lerp(const Color(0xFFFFD6A0), const Color(0xFF8CC0FF), cold / (l + cold))!.withValues(alpha: (l + cold).clamp(0, 1)));
         case Speck.ember:
           final l = (p.life / p.maxLife).clamp(0.0, 1.0);
           tf.add(RSTransform.fromComponents(rotation: 0, scale: p.size / 9, anchorX: 32, anchorY: 32, translateX: p.pos.dx, translateY: p.pos.dy));
@@ -794,7 +921,7 @@ class StagePainter extends CustomPainter {
             ..color = p is ColdSpark ? Color.fromRGBO(low, mid, 255, l) : Color.fromRGBO(255, mid, low, l);
           c.drawLine(p.pos, p.pos - p.vel * .022, add);
         case Speck.splinter || Speck.wax || Speck.fibre:
-          final l = min(1.0, p.life * 2), amb = _ambient(p.pos).$1;
+          final l = min(1.0, p.life * 2), amb = _ground(p.pos).$1;
           // Straw is pale, and shines in any light there is.
           final k = p.kind == Speck.fibre ? pow((amb + _candleAt(p.pos).$2.$1).clamp(.03, 1.0), .7) : (amb * .8).clamp(.05, 1.0);
           final (r, g, b, thick) = switch (p.kind) {
@@ -816,15 +943,20 @@ class StagePainter extends CustomPainter {
     }
   }
 
+  /// What the light of the stairs gives to the smoke and the dust at [p].
+  Rgb _risen(Offset p) => s.wellGlow <= 0 ? const (0, 0, 0) : _mul(Rig.cold, s.wellGlow * 1.5 / (1 + (p - tableCenter).distanceSquared / 1.6e5));
+
   void _puff(Puff p) {
     final size = Size.square(p.size);
-    final hot = pow(1 - p.age, 14) * 3.0;
+    // Over the stairs it is no smoke but cold air: it has their light, and hardly
+    // any of the bar's.
+    final cold = min(1.0, s.well * 3), hot = pow(1 - p.age, 14) * 3 * (1 - cold);
     _at(p.pos + p.velocity * p.age, 0, 1, size, const Offset(.5, .5), () {
       _begin(a.fx('smoke'), size);
       _f(p.age);
       _f(p.seed);
       _f(p.density);
-      _rgb(_add(_add(_mul(_ambient(p.pos), .42), _mul(_candleAt(p.pos).$2, .5)), _mul(Rig.blast, hot.toDouble())));
+      _rgb(_add(_add(_mul(_ground(p.pos), .42 * (1 - .85 * cold)), _mul(_candleAt(p.pos).$2, .5)), _add(_mul(Rig.blast, hot), _risen(p.pos))));
       _f(p.drift.dx);
       _f(p.drift.dy);
       _quad(size);
@@ -845,13 +977,13 @@ class StagePainter extends CustomPainter {
   void _overlay(Size size) {
     _begin(a.fx('overlay'), size);
     _f(s.time);
-    _f(.86 + .12 * s.vigil);
+    _f((.86 + .12 * s.vigil) * (1 - .5 * s.daylight));
     _f(s.lite ? 0 : .055);
     _f(s.blood[1]);
     _f(s.blood[0]);
     _f(s.white);
     _f(s.black);
-    _f(s.focus);
+    _f(s.focus * (1 - .3 * s.daylight));
     _quad(size);
     _glass(size);
   }
@@ -881,7 +1013,7 @@ class StagePainter extends CustomPainter {
           _f(at.dy);
           _f(power * .62);
         }
-        _rgb(_add(_mul(_ambient(d.pos), .16), _mul(const (1.0, .93, .84), .05 + s.muzzle * .5 + (fresh ? .30 : 0))));
+        _rgb(_add(_mul(_ground(d.pos), .16), _mul(const (1.0, .93, .84), .05 + s.muzzle * .5 + (fresh ? .30 : 0))));
         final shade = inside(const Offset(1.6, 2.8));
         _f(shade.dx);
         _f(shade.dy);
@@ -895,6 +1027,40 @@ class StagePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(StagePainter old) => old.s != s;
+}
+
+/// The ring of the table on its own, with the stairs under it, as large as the
+/// square it is given.
+class WellPainter extends StagePainter {
+  /// How much a touch lights each step, whether anything burns on it or not.
+  final List<double> touched;
+  WellPainter(super.s, this.touched, {super.pixels});
+
+  /// What of the table fits, from its middle; the brass ends a little before.
+  static const reach = 456.0, _brass = 443.5;
+
+  /// The well itself in a square of [size]: from its middle to its walls.
+  static double radius(Size size) => size.shortestSide / 2 * StagePainter._wellRim / reach;
+
+  @override
+  double glimmer(int i) => .012 + .3 * touched[i];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.shortestSide / 2 / reach;
+    c = canvas;
+    c.save();
+    c.translate(size.width / 2, size.height / 2);
+    c.scale(k);
+    c.translate(-tableCenter.dx, -tableCenter.dy);
+    c.drawCircle(tableCenter + const Offset(0, 5), _brass, Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
+    c.clipPath(Path()..addOval(Rect.fromCircle(center: tableCenter, radius: _brass)));
+    _vigil();
+    _well();
+    _table();
+    if (s.plate case final text?) _plate(text, k * pixels);
+    c.restore();
+  }
 }
 
 /// For a moment nothing lies above glass that has just broken: neither a plate

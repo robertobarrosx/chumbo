@@ -11,7 +11,9 @@ class EyesShut {
   /// "Tap instead of hold": one touch stands for the finger.
   final bool tapHolds;
   void Function(BlindState state)? onState;
-  EyesShut({this.byLuck = false, this.tapHolds = false});
+  /// Seconds the table waits for people to come.
+  final double waits;
+  EyesShut({this.byLuck = false, this.tapHolds = false, this.waits = patience});
 
   static const falling = .86, patience = 8.0, trust = .5;
 
@@ -72,7 +74,7 @@ class EyesShut {
         _on = finger ? _on + dt : 0;
         if (_on >= trust) {
           _go(BlindState.shut);
-        } else if (t >= patience) {
+        } else if (t >= waits) {
           // Being stubborn does not undo the item.
           _excused = true;
           _go(BlindState.shut);

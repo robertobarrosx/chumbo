@@ -5,9 +5,19 @@ extension LetterScenes on Choreography {
 
   PropActor get _letter => s.props.firstWhere((p) => p.sprite.startsWith('env'));
 
+  /// A round is over and the table is bare. For a moment it asks nothing of anybody,
+  /// and the lamp comes back to it: whoever knocks after that is heard.
+  Future<void> lull() async {
+    await s.wait(.6);
+    lampTo(t: 1.1, k: .5);
+    await s.wait(1.4);
+  }
+
   /// Somebody knocks from under the table, and the drawer lets a letter out.
   Future<void> letterComes() async {
+    final f = s.fill;
     lampTo(t: .8, k: .5);
+    s.run(.8, (v) => s.fill = _lerp(f, 1, v));
     for (var i = 0; i < 3; i++) {
       audio.play('drawer_knock', vol: 1 - i * .08, jitter: .03);
       hap.clunk();
@@ -85,24 +95,46 @@ extension LetterScenes on Choreography {
   }
 
   /// The nicknames of the last match go into the stock of the gun, one blow each,
-  /// until there are [n].
+  /// until there are [n]. A tack is smaller than the head of a match: everybody leans
+  /// over the wood for it, and is back before there is a mark to look for.
   Future<void> nailTacks(int n) async {
-    while (s.tacks < n) {
-      final at = s.gun.pos + _rot(onGun(tackPlaces[s.tacks]), s.gun.angle);
+    final g = s.gun, fresh = n - s.tacks, t = min(1.0, 2 / max(1, fresh)), first = s.time + .3;
+    if (fresh <= 0) return;
+    lampTo(t: .3, k: .95);
+    s
+      ..zoomTo = 2.3
+      ..panTo = (g.pos + _rot(onGun(stockPart.center), g.angle) - tableCenter) * .9
+      ..run(.3, (v) => s.focus = .5 * v);
+    for (var i = 0; i < fresh; i++) {
+      await s.wait(first + .5 * t * i - s.time);
+      final at = g.pos + _rot(onGun(tackPlaces[s.tacks]), g.angle);
       s
         ..tacks += 1
         ..tackUp = 1;
-      await s.run(.12, (v) => s.tackUp = 1 - v, curve: Curves.easeInCubic);
+      // It is set on its point, waits for as long as a hammer goes up, and is in.
+      await s.run(.15 * t, (v) => s.tackUp = 1 - .85 * v, curve: Curves.easeOutCubic);
+      hap.tick();
+      await s.wait(.11 * t);
+      await s.run(.03, (v) => s.tackUp = .15 * (1 - v));
       audio.play('tack', pan: _pan(at), jitter: .04);
       hap.clunk();
+      g.recoil = .035;
       s
-        ..trauma = max(s.trauma, .24)
-        ..knock(at, .6)
-        ..sparks(at, 0, 8, spread: 2 * pi, speed: 420)
-        ..run(.8, (v) => s.tackHot = 1 - v, tag: 'hot tack');
-      await s.wait(.3);
+        ..trauma = max(s.trauma, .32)
+        ..knock(at, .8)
+        ..puff(at, size: 90, life: .7, density: .3)
+        ..sparks(at, 0, 12, spread: 2 * pi, speed: 300)
+        ..run(.9, (v) => s.tackHot = 1 - v, tag: 'hot tack');
     }
-    s.assets.nail(n).ignore();
+    await s.wait(.35);
+    final dim = s.focus;
+    s
+      ..zoomTo = 1
+      ..panTo = Offset.zero
+      ..run(.4, (v) => s.focus = dim * (1 - v))
+      ..assets.nail(n).ignore();
+    // What comes next is put on a table that lies still, or nearly.
+    await s.wait(.3);
   }
 
   /// The light dies on one table and comes back on another.

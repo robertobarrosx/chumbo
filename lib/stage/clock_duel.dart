@@ -26,7 +26,9 @@ class ClockDuel {
 
   /// The table counts out loud, all wrong.
   void Function()? onCount;
-  ClockDuel({required Random rng, this.byLuck = false, this.tapHolds = false}) : _rng = Random(rng.nextInt(1 << 31));
+  /// Seconds the table waits for people to come.
+  final double waits;
+  ClockDuel({required Random rng, this.byLuck = false, this.tapHolds = false, this.waits = patience}) : _rng = Random(rng.nextInt(1 << 31));
 
   static const coming = .85, patience = 8.0, hold = .5, luckSeconds = 2.0;
 
@@ -188,7 +190,7 @@ class ClockDuel {
         _both = _on(0) && _on(1) ? _both + dt : 0;
         if (_both >= hold) {
           _go(ClockState.steady);
-        } else if (waited >= patience && _both == 0) {
+        } else if (waited >= waits && _both == 0) {
           // Whoever did not come loses. If nobody came, nobody does.
           for (final p in const [0, 1]) {
             let[p] = _on(p) ? 0 : null;

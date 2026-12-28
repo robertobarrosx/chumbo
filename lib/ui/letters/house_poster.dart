@@ -11,7 +11,6 @@ import '../grit.dart';
 import '../icons.dart';
 import '../lettering.dart';
 import '../mode_emblems.dart';
-import '../ornaments.dart';
 import '../screens/mode_screen.dart' show BillPlan;
 import '../sounds.dart';
 import '../surfaces.dart';
@@ -19,10 +18,13 @@ import '../theme.dart';
 import 'cast.dart';
 import 'envelope.dart';
 import 'figures.dart';
+import 'hush_sign.dart';
 import 'owed_strip.dart' show paintTack;
 
 /// The sixth bill, "A Casa Joga": black paper, brass and blue fire, on the same
-/// lines as the other five. `ModePoster(GameMode.house)` shows it. Bake-time only.
+/// lines as the other five. Where they have an ornament under the name it has its
+/// rule, on a sign screwed over the frame. `ModePoster(GameMode.house)` shows it.
+/// Bake-time only.
 void paintHousePoster(Canvas c, Size s, {double foot = 0}) {
   const mode = GameMode.house, ivory = Color(0xFFF1E3C2), blue = Color(0xFF2B7BE0);
   final t = mode.texto, r = Offset.zero & s, plan = BillPlan(s, foot: foot), sheet = sheetPath(r, 300 + mode.index, wear: 2.2);
@@ -38,7 +40,7 @@ void paintHousePoster(Canvas c, Size s, {double foot = 0}) {
 
   final frame = RRect.fromRectAndRadius(r.deflate(26), const Radius.circular(12)), field = frame.deflate(12), art = plan.art;
   // On a low picture the slip of the corner goes up, and the fire leaves it room.
-  final big = math.min(art.height * .455, 262.0), low = big < 150, at = Offset(s.width / 2 - (low ? 46 : 0), art.center.dy - 2);
+  final roomy = ((s.height - foot - 1000) / 330).clamp(0.0, 1.0), big = math.min(art.height * .455, 262.0), low = big < 150, at = Offset(s.width / 2 - (low ? 46 : 0), art.center.dy - 2);
 
   // The room it burns in.
   c.save();
@@ -60,14 +62,13 @@ void paintHousePoster(Canvas c, Size s, {double foot = 0}) {
   c.drawRect(r, grit(Grit.grain, BlendMode.overlay, .3, sx: .9));
   c.restore();
 
-  // Brass foil: the frame, its corners, the rule.
+  // Brass foil: the frame and its corners.
   final leaf = Path()..fillType = PathFillType.evenOdd;
   void line(RRect rr, double w) => leaf
     ..addRRect(rr.inflate(w / 2))
     ..addRRect(rr.deflate(w / 2));
   line(frame, 7);
   line(field, 2.4);
-  leaf.addPath(rulePath(Offset(s.width / 2, plan.rule), 520), Offset.zero);
   gild(c, r, (cv, p) => cv.drawPath(leaf, p), size: 34, across: true);
 
   // The hook, out of a solid blue band.
@@ -87,8 +88,11 @@ void paintHousePoster(Canvas c, Size s, {double foot = 0}) {
 
   final name = Label(t.nome, Face.title(plan.name), maxWidth: 640), nameAt = Offset((s.width - name.width) / 2, plan.nameMiddle - name.capMiddle);
   gild(c, nameAt & name.size, name.stampAt(nameAt), size: name.cap);
-  final (say, sayAt) = plan.say(mode);
-  pale(say, sayAt);
+  // Right under the tail of the name; the words have what is left above the wax.
+  final sign = Rect.fromLTWH((s.width - 712) / 2, plan.rule - 5 + 9 * roomy, 712, 86), under = sign.bottom + 14 + 12 * roomy;
+  HushSign.paint(c, sign, lift: 12);
+  final say = Label(t.descricao.replaceFirst(HushSign.text, '').trim(), Face.body(39, weight: 620, height: 1.22), maxWidth: 628, maxHeight: plan.words.bottom + 4 - under, maxLines: 3, align: TextAlign.center);
+  pale(say, Offset((s.width - say.width) / 2, under + (plan.words.bottom + 4 - under - say.height) * .35));
 
   final seal = plan.seal, time = Label(t.duracao, Face.body(39, weight: 780), maxWidth: 300), clock = Rect.fromCenter(center: Offset(field.left + 58, seal.dy), width: 60, height: 60);
   gild(c, clock, glyphStamp(Glyph.clock, clock), size: 36);

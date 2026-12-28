@@ -26,7 +26,8 @@ enum ThumbState {
 }
 
 /// Fingerprint set in a brass collar; purely visual (you read the pointers).
-/// The label is engraved along the collar, where a thumb does not hide it.
+/// The label runs along the collar, where a thumb does not hide it, and burns by
+/// itself: this is the one thing to be read when the lamp is down.
 class ThumbMark extends StatelessWidget {
   final double radius;
   final ThumbState state;
@@ -108,7 +109,11 @@ class _MarkPainter extends CustomPainter {
   _MarkPainter(this.radius, this.state, this.progress, this.label, this.held, this.breath, this.ratio, this.light);
 
   /// Wide enough for the word on it, however small the mark.
-  double get band => label == null ? radius * .34 : math.max(radius * .34, 40.5);
+  double get band => label == null ? radius * .34 : math.max(radius * .37, 40.5);
+
+  /// The lane let into the collar for the word: its middle, and its letter.
+  double get _lane => radius - band * .5 - 1.2;
+  double get _letter => math.max(band * .8, 34.8);
 
   void _print(Canvas c, Paint p) {
     c.save();
@@ -123,17 +128,53 @@ class _MarkPainter extends CustomPainter {
     c.restore();
   }
 
-  void _letters(String text, void Function(Label glyph, Offset at, double turn, Offset pivot) put) {
-    final r = radius - band * .5 - 1, whole = Label(text, Face.title(band * .86, spacing: 1));
-    final k = math.min(1.0, r * 4.7 / whole.width), size = band * .86 * k;
+  /// The letters of [text] along the lane, each with its turn from the top of the
+  /// collar.
+  List<(Label, double)> _set(String text) {
+    final whole = Label(text, Face.title(_letter, spacing: 1)), k = math.min(1.0, _lane * 4.7 / whole.width);
     var x = -whole.width * k / 2;
-    for (final g in text.characters) {
-      final l = Label(g, Face.title(size)), adv = l.width + 1.2, a = (x + adv / 2) / r;
-      x += adv;
-      if (g == ' ') continue;
-      final pivot = Offset(radius + math.sin(a) * r, radius - math.cos(a) * r);
-      put(l, l.centredOn(Offset.zero), a, pivot);
+    return [
+      for (final g in text.characters)
+        () {
+          final l = Label(g, Face.title(_letter * k)), wide = l.width + 1.2;
+          x += wide;
+          return (l, (x - wide / 2) / _lane);
+        }(),
+    ];
+  }
+
+  void _word(Canvas c, String text, Paint p) {
+    for (final (l, turn) in _set(text)) {
+      if (l.text == ' ') continue;
+      c
+        ..save()
+        ..translate(radius + math.sin(turn) * _lane, radius - math.cos(turn) * _lane)
+        ..rotate(turn);
+      l.stampAt(l.centredOn(Offset.zero))(c, p);
+      c.restore();
     }
+  }
+
+  /// Black enamel let into the brass, with the word in it: with the lamp down,
+  /// dark letters cut into brass are only more dark brass.
+  void _enamel(Canvas c, String text) {
+    final all = _set(text), wide = band * .86, far = all.last.$2 + (all.last.$1.width / 2 + 11) / _lane, box = Rect.fromCircle(center: Offset(radius, radius), radius: _lane);
+    void lane(double dy, double w, Color color, [double blur = 0]) => c.drawArc(
+      box.translate(0, dy),
+      -math.pi / 2 - far,
+      far * 2,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = w
+        ..color = color
+        ..maskFilter = blur > 0 ? MaskFilter.blur(BlurStyle.normal, blur) : null,
+    );
+    lane(1.7, wide + 1.5, const Color(0xD9FFEDC0));
+    lane(0, wide, const Color(0xFF120704));
+    lane(1.5, wide * .5, const Color(0xFF241009), 5);
+    _word(c, text, Paint()..color = const Color(0xFFE6CB95));
   }
 
   @override
@@ -151,16 +192,7 @@ class _MarkPainter extends CustomPainter {
       cv.drawCircle(c.translate(0, -3), inner + 5, Paint()..style = PaintingStyle.stroke..strokeWidth = 15..color = const Color(0xE6050101)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
       cv.restore();
       _print(cv, Paint()..color = const Color(0xFF9C7136));
-      final t = label;
-      if (t != null) {
-        _letters(t, (l, at, turn, pivot) {
-          cv.save();
-          cv.translate(pivot.dx, pivot.dy);
-          cv.rotate(turn);
-          l.paint(cv, at, Craft.engraved);
-          cv.restore();
-        });
-      }
+      if (label case final t?) _enamel(cv, t);
     });
 
     final live = state != ThumbState.off, warn = state == ThumbState.warning;
@@ -187,8 +219,16 @@ class _MarkPainter extends CustomPainter {
         _print(cv, Paint()..color = p.color);
       });
       Bakery.draw(canvas, mask, box, opacity: (warn ? .5 + .5 * breath : .18 + .42 * breath * (1 - held) + .8 * held).clamp(0, 1), light: warn ? const Color(0xFFFF6A4A) : heatColor(.55 + .4 * held));
+      if (label case final t?) {
+        final word = maskOf(('thumb-word', radius, t), box, ratio, (cv, p) {
+          _word(cv, t, Paint()..color = p.color.withValues(alpha: .55)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+          _word(cv, t, p);
+        });
+        // It never dims as far as the print does: it is there to be read.
+        Bakery.draw(canvas, word, box, opacity: (.88 + .12 * (breath + held)).clamp(0, 1), light: warn ? const Color(0xFFFF9A7C) : heatColor(.86 + .1 * held));
+      }
     }
-    final rim = Rect.fromCircle(center: c, radius: radius - 5);
+    final rim = Rect.fromCircle(center: c, radius: radius - 4);
     void arc(double from, double sweep, Color color) {
       for (final (w, a) in [(15.0, .25), (8.0, .6), (3.2, 1.0)]) {
         canvas.drawArc(

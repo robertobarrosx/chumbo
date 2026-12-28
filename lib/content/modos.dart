@@ -91,11 +91,11 @@ const textosModo = <GameMode, TextoModo>{
   GameMode.house: TextoModo(
     'A Casa Joga',
     'Vocês dois contra mim.',
-    'Desta vez, do mesmo lado. Apaguem as chamas azuis da casa antes que alguém fique no escuro.',
+    'Apaguem as chamas azuis da casa antes que alguém fique no escuro. Aqui ninguém fala nem faz sinal.',
     [
       'Cheio na casa apaga chama. São duas fileiras.',
-      'Você só vê o cartucho da outra pessoa.',
-      'Uma só na frente: o da outra volta na casa.',
+      'Cada lado vê o cartucho do outro. Só um entra.',
+      'Aqui ninguém fala nem faz sinal.',
     ],
     duracao: '4 a 7 min',
     seloFrente: true,

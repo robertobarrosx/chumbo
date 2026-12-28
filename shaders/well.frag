@@ -6,6 +6,8 @@ uniform vec2 uSize;
 uniform float uRoom;     // the light of the bar that falls in
 uniform vec4 uNear;      // how strong the flames of steps 1 to 4 are
 uniform vec4 uDeep;      // and those of steps 5 to 8
+uniform vec4 uRise;      // the light in the air, as `table.frag` has it
+uniform float uMouth;    // how wide the leather over it has opened, in the units of uSize
 uniform sampler2D tColor;
 uniform sampler2D tLight; // nine tiles, three to a row: the room, and then each flame
 out vec4 fragColor;
@@ -23,5 +25,6 @@ void main() {
   float blue = layer(q, 1.0) * uNear.x + layer(q, 2.0) * uNear.y + layer(q, 3.0) * uNear.z + layer(q, 4.0) * uNear.w
              + layer(q, 5.0) * uDeep.x + layer(q, 6.0) * uDeep.y + layer(q, 7.0) * uDeep.z + layer(q, 8.0) * uDeep.w;
   vec3 x = base * (vec3(1.0, 0.72, 0.44) * layer(q, 0.0) * uRoom + vec3(0.28, 0.56, 1.0) * blue);
+  x += beam((q - 0.5) * uSize, uMouth, uRise.xy, uRise.w) * uRise.z;
   fragColor = vec4(develop(x) * c.a, c.a);
 }

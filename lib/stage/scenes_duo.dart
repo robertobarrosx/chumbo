@@ -93,6 +93,14 @@ extension DuoScenes on Choreography {
     _dropSticks((k) => k.pos + const Offset(0, 0));
   }
 
+  /// Nobody showed a finger: the box goes away with all that was in it.
+  Future<void> shutSticks() async {
+    _dropSticks((k) => k.pos);
+    if (s.held case final box?) await _move(box, .3, scale: .4, alpha: 0, curve: Curves.easeInCubic);
+    s.held = null;
+    await gunHome();
+  }
+
   /// Even: they catch together and lean over to whoever won.
   Future<void> winSticks(int side) async {
     audio.play('sticks_win', vol: 1.1, jitter: 0);

@@ -163,9 +163,10 @@ class VozDaMesa {
     return dizer(Fala.lei, vars: {'lei': l.name});
   }
 
-  /// Itens chegando às bandejas. Fala na primeira vez da partida e quando a casa
-  /// manda um alicate a quem perdeu a rodada anterior.
+  /// Itens chegando às bandejas. Fala na primeira vez da partida, quando a casa manda
+  /// um alicate a quem perdeu a rodada anterior e quando dá uma lupa a quem espera.
   Dito? itens(LoadInfo c) {
+    if (c.tasted case final p?) return dizer(Fala.provinha, vars: {'espera': nomes[p]});
     final primeira = !_servida && c.dealt.any((d) => d.isNotEmpty);
     if (primeira) _servida = true;
     if (c.consoled case final p?) return dizer(Fala.consolo, vars: {'perdedor': nomes[p]});
@@ -175,7 +176,7 @@ class VozDaMesa {
   /// A arma parou em quem joga agora. Fala sempre que sobrou um cartucho, e só
   /// de vez em quando no resto.
   Dito? vez(Match m) {
-    if (m.chamber.length == 1 && m.law != Law.apagao) return dizer(Fala.ultimoCartucho);
+    if (m.chamber.length == 1 && !m.untold) return dizer(Fala.ultimoCartucho);
     return !_casa && _rng.nextInt(3) == 0 ? dizer(Fala.passaVez, vez: m.turn) : null;
   }
 
@@ -449,8 +450,10 @@ class VozDaMesa {
 
   /// "Quem entra na frente?": um cochicho para cada pessoa, nunca o mesmo. Mostre os
   /// dois ao mesmo tempo, cada um virado para quem ele olha. Não sabem o que saiu da
-  /// gaveta, e por isso não entregam.
-  List<Dito> cochichos() => [for (var p = 0; p < 2; p++) dizer(Fala.casaCochicho, vez: p)];
+  /// gaveta, e por isso não entregam. [espelho]: `Match.mirrored`, cada pessoa vê o seu.
+  List<Dito> cochichos({bool espelho = false}) => [
+    for (var p = 0; p < 2; p++) dizer(Fala.casaCochicho, vez: p, vars: {if (espelho) 'caso': 'espelho'}),
+  ];
 
   /// Logo depois de `houseFront`. Null quando a rodada acabou.
   Dito? casa(Match m, HouseResult r) {
@@ -472,7 +475,7 @@ class VozDaMesa {
     }
     if (r.lit > 0 && (!_acendeu || _rng.nextBool())) {
       _acendeu = true;
-      return dizer(Fala.casaAcendeu);
+      return dizer(Fala.casaAcendeu, vars: {if (m.under(Cellar.greed)) 'caso': 'gula'});
     }
     return dizer(
       r.stepped[0] ? Fala.casaTrombada : Fala.casaNinguem,
@@ -481,8 +484,12 @@ class VozDaMesa {
   }
 
   /// Em A Casa Joga, [vencedor] 0 são as duas pessoas e 1 é a Casa.
-  Dito _fimDaCasa(int vencedor, [Match? m]) {
-    if (vencedor == 0) return dizer(Fala.casaPerdeu);
+  Dito _fimDaCasa(int vencedor, [Match? m, bool naSorte = false]) {
+    if (vencedor == 0) {
+      // Depois da última pergunta não há mais vez, nem FALAMOS: quem falou, falou de graça.
+      final calada = m == null || naSorte || m.log.lastWhere((e) => e.deed == Deed.shot || e.deed == Deed.house).deed == Deed.shot;
+      return dizer(Fala.casaPerdeu, vars: {if (!calada && _rng.nextBool()) 'caso': 'pergunta'});
+    }
     final noEscuro = [for (var p = 0; p < 2; p++) if ((m?.lives[p] ?? 1) <= 0) p];
     return dizer(Fala.casaVenceu, alvo: noEscuro.length == 1 ? noEscuro.single : null);
   }
@@ -499,9 +506,10 @@ class VozDaMesa {
   }
 
   /// Com a caderneta à mão: quantas partidas seguidas [vencedor] já levou,
-  /// contando esta, ou se acabou de quebrar três derrotas. [m] é como em [fimRodada].
-  Dito fimPartida(int vencedor, {int seguidas = 1, bool jejum = false, Match? m}) => _casa
-      ? _fimDaCasa(vencedor, m)
+  /// contando esta, ou se acabou de quebrar três derrotas. [m] é como em [fimRodada], e
+  /// [naSorte] diz que as disputas foram por sorteio: ninguém tinha o que contar.
+  Dito fimPartida(int vencedor, {int seguidas = 1, bool jejum = false, Match? m, bool naSorte = false}) => _casa
+      ? _fimDaCasa(vencedor, m, naSorte)
       : dizer(
           jejum ? Fala.jejum : (seguidas >= 3 ? Fala.sequencia : Fala.fimPartida),
           vars: {..._final(vencedor), 'n': '$seguidas'},

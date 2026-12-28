@@ -222,10 +222,19 @@ extension ItemScenes on Choreography {
       if (it == null || it.above == (side == target)) continue;
       final up = side == target, to = up ? vestGuard(side) : vestPos(side);
       it.above = up;
-      _move(it, t, to: to, scale: up ? vestGuardScale : 1, lift: up ? .35 : 0, arc: .3, curve: Curves.easeOutCubic, tag: _guard);
+      final there = _move(it, t, to: to, scale: up ? vestGuardScale : 1, lift: up ? .35 : 0, arc: .3, curve: up ? const Cubic(.25, .45, .75, .8) : Curves.easeOutCubic, tag: _guard);
       if (up) audio.play('item_pick', vol: .7, rate: .8);
-      if (up) s.wait(t).then((_) => hap.tap());
+      if (up) there.then((_) => _plants(it, side));
     }
+  }
+
+  /// All that iron comes to rest, if it is still wanted there.
+  void _plants(PropActor it, int side) {
+    if (!it.above || s.vests[side] != it) return;
+    hap.tap();
+    s
+      ..puff(it.pos + seat(side, const Offset(500, 1181)) - tableCenter, size: 230, life: .9, density: .3)
+      ..run(.24, (v) => it.scale = vestGuardScale * (1 - .09 * sin(v * pi) * (1 - v)), tag: _guard);
   }
 
   static const _guard = 'guard';
@@ -320,8 +329,7 @@ extension ItemScenes on Choreography {
     });
     lid.squash = 1;
     hap.tap();
-    await _move(lid, .4, alpha: 0, delay: .4);
-    s.props.remove(lid);
+    await _overTheEdge(lid, side, delay: .3);
   }
 
   /// Nobody needs it any more: off the table, on the side of who wore it.

@@ -49,6 +49,19 @@ mixin Duo on Core {
         : show.fireBlank(side, keepCut: _staysCut, vest: vest, fate: fate);
   }
 
+  /// Seconds a contest waits for two thumbs. The first time, [d] is still to be read,
+  /// and people have to tell each other what it is.
+  double _waits(Dica d) => hints.contains(d.name) ? RopeTug.patience : 20;
+
+  /// What nobody came for goes back to the tray, but once for each kind: a table left
+  /// alone twice is not a table where people did not understand.
+  final _sentBack = <Item>{};
+  Future<void> _takesBack() async {
+    final (owner, dealt) = match.takeBack();
+    await show.dealItems([for (final s in const [0, 1]) s == sideOf(owner) ? [dealt] : const []]);
+    hint(Dica.ninguemVeio);
+  }
+
   void _open(VoidCallback f, [Dica? d]) {
     set(() {
       phase = Phase.contest;
@@ -69,7 +82,7 @@ mixin Duo on Core {
 
   Future<void> _playSticks(ItemActor box) async {
     final me = _me, over = Completer<void>();
-    final d = SticksDuel(rng: rng, byLuck: setup.byLuck);
+    final d = SticksDuel(rng: rng, byLuck: setup.byLuck, waits: _waits(Dica.palitinho));
     SoundHandle? drum;
     d
       ..onKnock = (n) {
@@ -89,6 +102,16 @@ mixin Duo on Core {
     await over.future;
     final r = match.settleSticks(d.shown[0], d.shown[1]), won = r.winner == me;
     final line = voice.palitinho(match, r);
+    if (r.fingers[0] + r.fingers[1] == 0 && _sentBack.add(Item.sticks)) {
+      set(() {
+        sticks = null;
+        phase = Phase.busy;
+      });
+      speak(line, hold: 1.6);
+      await show.shutSticks();
+      await _takesBack();
+      return _handsOff();
+    }
     await show.countSticks([
       for (final s in const [0, 1])
         for (final p in [personAt(s)])
@@ -134,13 +157,16 @@ mixin Duo on Core {
 
   Future<void> _playRope(ItemActor it) async {
     final me = _me, side = sideOf(me), over = Completer<void>();
-    final r = RopeTug(user: me, rng: rng, byLuck: setup.byLuck, tapHolds: setup.tapToArm);
+    final r = RopeTug(user: me, rng: rng, byLuck: setup.byLuck, tapHolds: setup.tapToArm, waits: _waits(Dica.corda));
     var lucky = false;
     r
       ..onState = (s) {
         switch (s) {
           case RopeState.grip:
-            audio.bed('rope_creak', .45);
+            // Whoever left in the middle of the pull may not come back to it.
+            audio
+              ..hush(false)
+              ..bed('rope_creak', .45);
             for (final p in const [0, 1]) {
               show.taut(sideOf(p), r.held(p));
             }
@@ -174,6 +200,7 @@ mixin Duo on Core {
         phase = Phase.busy;
       });
       speak(line, hold: 1.8);
+      if (!r.broke && _sentBack.add(Item.rope)) await _takesBack();
       return _handsOff();
     }
     final target = sideOf(shot.target);
@@ -196,7 +223,7 @@ mixin Duo on Core {
 
   Future<void> _playBlind(ItemActor it, ItemResult seen) async {
     final side = sideOf(_rival), over = Completer<void>();
-    final b = EyesShut(byLuck: setup.byLuck, tapHolds: setup.tapToArm);
+    final b = EyesShut(byLuck: setup.byLuck, tapHolds: setup.tapToArm, waits: _waits(Dica.venda));
     b.onState = (s) {
       if (s == BlindState.waiting) audio.bed('blind_hush', .7);
       if (s == BlindState.shut) {
@@ -228,7 +255,7 @@ mixin Duo on Core {
 
   Future<void> _playWatch(ItemActor it) async {
     final me = _me, over = Completer<void>();
-    final c = ClockDuel(rng: rng, byLuck: setup.byLuck, tapHolds: setup.tapToArm);
+    final c = ClockDuel(rng: rng, byLuck: setup.byLuck, tapHolds: setup.tapToArm, waits: _waits(Dica.relogio));
     var lucky = false;
     c
       ..onState = (s) {
@@ -282,6 +309,7 @@ mixin Duo on Core {
     speak(line, hold: 1.8);
     if (loser == null) {
       await show.shutWatch();
+      if (!lucky && !c.contested && _sentBack.add(Item.watch)) await _takesBack();
     } else {
       // Whoever has the turn still plays it: it is the next one they lose.
       await show.watchPays(sideOf(loser), later: loser == me);
@@ -319,14 +347,15 @@ mixin Duo on Core {
   /// When somebody keeps the table waiting, after a moment the cord round the
   /// wheel says that it will not wait for ever. It burns towards them.
   void _patience(double dt) {
-    const quiet = 2.0;
     final (double t, double limit, int late) = switch ((sticks, tug, blind, clock)) {
-      (final s?, _, _, _) when s.state == SticksState.waiting => (s.t, SticksDuel.patience, s.ready(_rival) ? _me : _rival),
-      (_, final r?, _, _) when r.state == RopeState.grip => (r.t, RopeTug.patience, r.held(_rival) ? _me : _rival),
-      (_, _, final b?, _) when b.state == BlindState.waiting => (b.t, EyesShut.patience, _rival),
-      (_, _, _, final c?) when c.state == ClockState.grip => (c.waited, ClockDuel.patience, c.held(_rival) ? _me : _rival),
+      (final s?, _, _, _) when s.state == SticksState.waiting => (s.t, s.waits, s.ready(_rival) ? _me : _rival),
+      (_, final r?, _, _) when r.state == RopeState.grip => (r.t, r.waits, r.held(_rival) ? _me : _rival),
+      (_, _, final b?, _) when b.state == BlindState.waiting => (b.t, b.waits, _rival),
+      (_, _, _, final c?) when c.state == ClockState.grip => (c.waited, c.waits, c.held(_rival) ? _me : _rival),
       _ => (0, 1, _rival),
     };
+    // Nobody is hurried through what they are reading for the first time.
+    final quiet = limit > RopeTug.patience ? 8.0 : 2.0;
     if (t <= quiet) {
       if (_keptWaiting) _quench();
       _keptWaiting = false;

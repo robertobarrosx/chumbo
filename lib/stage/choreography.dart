@@ -96,8 +96,31 @@ class Choreography {
     return s.run(t, (v) => s.lamp = _lerp(from, s.lampBase * k, v), tag: _lamp);
   }
 
+  /// Nobody plays here yet. The table shows itself whole, in more light than it will
+  /// ever have again: there is a place for a thumb on each side of it.
+  void waitsForThumbs() {
+    s.stop(_lamp);
+    _showsItself();
+  }
+
+  void _showsItself({double after = 0}) {
+    double? l, f;
+    s.run(1.2, (v) {
+      s
+        ..lamp = _lerp(l ??= s.lamp, 1.5 * s.lampBase, v)
+        ..fill = _lerp(f ??= s.fill, 1.8, v);
+    }, curve: Curves.easeInOutCubic, delay: after, tag: _lamp);
+  }
+
+  /// Now it is between two people. Whatever light there was dies down as the first
+  /// flames take over from it: a candle has to be lit in the dark.
   Future<void> lightCandles(int count, {double seconds = 1.2}) async {
-    s.setCandles(count);
+    final l = s.lamp, f = s.fill;
+    s
+      ..stop(_lamp)
+      ..run(min(.4, seconds * .5), (v) => s.lamp = _lerp(l, min(l, .2 * s.lampBase), v), tag: _lamp)
+      ..run(seconds, (v) => s.fill = _lerp(f, _fill, v))
+      ..setCandles(count);
     final step = seconds / (count + 1);
     for (var i = 0; i < count; i++) {
       for (var p = 0; p < 2; p++) {
@@ -348,16 +371,19 @@ class Choreography {
     }, curve: Curves.easeOutQuart, tag: _aim);
     s.fuse = 1;
     s.fuseAngle = aimAngle(target);
+    // All that weight does not stop where it is told to.
+    s.run(.28, (v) => g.angle = aimAngle(target) + d.sign * .075 * sin(v * pi) * (1 - v), tag: _aim);
     await s.wait(.32);
   }
 
-  /// The held breath between the trigger and the answer. When a live shell would
-  /// end the match, whatever it is, it is a longer one, with the flames down and
-  /// nothing at all to be heard.
+  /// The held breath between the trigger and the answer, long enough for the tail of
+  /// the last sound to be gone. When a live shell would end the match, whatever it
+  /// is, it is a longer one, with the flames down and nothing at all to be heard.
   Future<void> _breath([bool fate = false]) async {
     audio.stop(_riser, fade: .03);
+    audio.brace();
     s.fuse = 1;
-    if (!fate) return s.wait(.10 + s.rng.nextDouble() * .38);
+    if (!fate) return s.wait(.16 + s.rng.nextDouble() * .34);
     audio.still(true, within: .06);
     s.run(.35, (v) => s.cower = .75 * v, tag: _hush);
     await s.wait(.55 + s.rng.nextDouble() * .5);
@@ -398,7 +424,7 @@ class Choreography {
       ..zoom = 1.13
       ..zoomTo = 1;
     s.fire(angle: aim, heavy: heavy);
-    s.impact(target, heavy: heavy, blood: !vest, at: vest ? s.vests[target]?.pos : null);
+    s.impact(target, heavy: heavy, vest: vest ? s.vests[target]?.pos : null);
     if (vest) _vestStruck(target);
     if (!vest) s.blood[target] = 1;
     // Who wears a vest keeps their eyes open, and there is something to see.
@@ -592,6 +618,9 @@ class Choreography {
     }
     if (gone.isNotEmpty) audio.play('cloth', vol: .6, rate: 1.2);
     final scars = [for (final d in s.decals) if (!d.sprite.startsWith('decal_hole') && (d.pos.dy > tableCenter.dy) == (winner == 0)) (d, d.alpha)];
+    for (final (d, _) in scars) {
+      s.stop(d);
+    }
     s.run(.7, (v) {
       for (final (d, a) in scars) {
         d.alpha = a * (1 - v);

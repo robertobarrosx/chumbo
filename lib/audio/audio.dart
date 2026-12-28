@@ -30,6 +30,7 @@ class GameAudio {
     'use_watch', 'watch_go', 'watch_tick', 'watch_run', 'watch_stop',
     'house_breath', 'house_beat_1', 'house_beat_2', 'house_beat_3', 'house_open', 'blue_row', 'blue_lit', 'blue_out', 'cup_break',
     'pair_win', 'house_win', 'shot_last', 'breath_last', 'match_last',
+    'shh', 'house_hears', 'well_open', 'well_step', 'well_close', 'ghost_tap',
   ];
 
   /// Several recordings of the same thing, so nobody hears the same bang twice
@@ -49,9 +50,19 @@ class GameAudio {
     'watch_tick': ['watch_tick', 'watch_tick_2', 'watch_tick_3'],
   };
 
-  /// Brings the takes of one thing to the same loudness, measured by the
-  /// loudest 400 ms of each recording.
-  static const _trim = {'shot_2': .95, 'shot_3': 1.08, 'shot_sawed_2': .99, 'rack_back_2': .95, 'rack_back_3': .91, 'rack_fwd_2': .96, 'rack_fwd_3': .95, 'candle_out_2': .96, 'candle_out_3': 1.08, 'shell_insert_3': .90};
+  /// Brings the takes of one thing to the same loudness: the loudest tenth of a
+  /// second of the guns, and the loudest 400 ms of all the others.
+  static const _trim = {'shot': 1.06, 'shot_2': 1.07, 'shot_3': 1.08, 'shot_last': 1.07, 'shot_sawed_2': .99, 'rack_back_2': .95, 'rack_back_3': .91, 'rack_fwd_2': .96, 'rack_fwd_3': .95, 'candle_out_2': .96, 'candle_out_3': 1.08, 'shell_insert_3': .90};
+
+  /// Nothing is louder than the gun, nor close to it. What may sound in the two
+  /// and a half seconds before a shot stays nine decibels under it, the loudest
+  /// tenth of a second of the one against that of the other: these go no higher
+  /// than this, whatever the scene asks for. See `way` in `tool/audio/check.py`.
+  static const _most = {
+    'rack_back': .61, 'rack_fwd': .59, 'click_empty': .70, 'whip': .50, 'aim_swing': .56, 'spin_ring': .46, 'shell_drop': .50, 'shell_insert': .80, 'gun_down': .42, //
+    'knock': .92, 'rope_snap': .52, 'rope_break': .60, 'rope_slip': .75, 'draw_signal': .62, 'use_cuffs': .58, 'use_pliers': .85, 'fuse_lit': .60, 'fuse_snap': .80, 'blue_lit': .85, 'cup_break': .70,
+    'house_beat_3': .92, 'use_saw': .85, 'item_deal': .70,
+  };
 
   /// Loops that lie under one scene.
   static const beds = ['fuse_loop', 'sticks_wait', 'rope_creak', 'blind_hush'];
@@ -130,20 +141,51 @@ class GameAudio {
     }
   }
 
+  /// The voices of the last effects, and since when a trigger has been down.
+  final _rings = <SoundHandle>[];
+  final _held = Stopwatch();
+
+  /// The trigger is down and the gun has not answered yet. Whatever still rings
+  /// goes out at once and nothing else is let in, so that the answer comes out of
+  /// silence. It must be the same silence for a blank: nobody hears it coming.
+  void brace() {
+    for (final h in _rings) {
+      stop(h, fade: .04);
+    }
+    _rings.clear();
+    _held
+      ..reset()
+      ..start();
+  }
+
+  /// When each recording was last heard, in milliseconds.
+  final _heard = <String, int>{};
+  final _clock = Stopwatch()..start();
+
   /// Plays an effect. [jitter] detunes repeated sounds slightly so they never
   /// come out identical; [skip] leaves out its first seconds.
   SoundHandle? play(String name, {double vol = 1, double pan = 0, double rate = 1, double jitter = .03, double skip = 0}) {
     final take = _take(name), s = _src[take];
     if (name == 'match_last') _answered();
+    if (name == 'click_empty' || name.startsWith('shot')) _held.stop();
     if (!_ready || !_sound || s == null) return null;
+    // Both halves of the screen say the same thing in the same frame. Once is
+    // enough: twice is only twice as loud, and nearly as loud as the gun.
+    final now = _clock.elapsedMilliseconds;
+    if (now - (_heard[take] ?? -99) < 20) return null;
+    _heard[take] = now;
+    // Longer than any held breath: a match somebody has left holds none.
+    final low = _held.isRunning && _held.elapsedMilliseconds < 1300 ? .12 : 1.0;
     try {
-      final h = _so.play(s, volume: vol * (_trim[take] ?? 1), pan: pan.clamp(-1, 1).toDouble(), paused: skip > 0);
+      final h = _so.play(s, volume: min(vol, _most[name] ?? vol) * (_trim[take] ?? 1) * low, pan: pan.clamp(-1, 1).toDouble(), paused: skip > 0);
       if (skip > 0) {
         _so.seek(h, _d(skip));
         _so.setPause(h, false);
       }
       final r = rate * (1 + (_rng.nextDouble() * 2 - 1) * jitter);
       if ((r - 1).abs() > .002) _so.setRelativePlaySpeed(h, r);
+      if (_rings.length > 15) _rings.removeAt(0);
+      _rings.add(h);
       return h;
     } catch (_) {
       return null;
@@ -250,14 +292,14 @@ class GameAudio {
         'amb_room': _still ? .3 : (_hushed ? .35 : .7),
       };
     }
-    final base = _hushed ? .10 : .46 * (1 - _tension * .35);
+    final base = _hushed ? .10 : .41 * (1 - _tension * .35);
     return switch (_scene) {
       _Scene.silence => const {},
       _Scene.menu => const {'music_menu': .55, 'amb_room': .5},
       _Scene.table => {
         'music_${_mode}_a': _second ? 0 : base,
         'music_${_mode}_b': _second ? base : 0,
-        'music_${_mode}_t': (_hushed ? .10 : .60) * _tension,
+        'music_${_mode}_t': (_hushed ? .10 : .54) * _tension,
         'amb_room': _hushed ? .35 : .7,
       },
     };

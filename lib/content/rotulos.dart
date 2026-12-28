@@ -25,7 +25,9 @@ abstract final class Rotulo {
   static const desteLado = 'Deste lado';
   static const doOutroLado = 'Do outro lado';
   static const seuNome = 'Seu nome';
-  static const sortearNomes = 'Sortear apelidos';
+
+  /// Nunca "apelidos": apelido é o que a Mesa dá na conta.
+  static const sortearNomes = 'Sortear nomes', sortear = 'Sortear';
   static const visita = 'Visita';
   static const visitaDetalhe = 'Sem nomes, nada entra na caderneta';
   static const frenteAFrente = 'Frente a frente';
@@ -152,6 +154,9 @@ abstract final class Rotulo {
   static const usar = 'USAR';
   static const guardar = 'GUARDAR';
   static const espiar = 'Segure e cubra com a mão';
+
+  /// O mesmo na vez da casa, com [tocarParaAtirar] ligado.
+  static const espiarToque = 'Toque e cubra com a mão';
   static const espiarCobrir = 'Cubra com a mão';
   static const espiarSoltar = 'Solte para esconder';
   static const algemado = 'Mãos presas';
@@ -238,6 +243,9 @@ abstract final class Rotulo {
   // Venda, no lado de quem usou
   static String espereFechar(String nome) => 'Espere $nome fechar os olhos';
   static const segureEcubra = 'Segure o olho e cubra';
+
+  /// O mesmo na vez da casa, com [tocarParaAtirar] ligado: ali um toque segura e outro solta.
+  static const segureEcubraToque = 'Toque no olho e cubra';
   static String tirouDedo(String nome) => '$nome soltou. Espere voltar';
 
   // Relógio
@@ -292,26 +300,27 @@ abstract final class Rotulo {
   /// O mesmo no espelho, `Match.mirrored`: a janela mostra o seu.
   static const esteEhSeu = 'Este é o seu';
 
-  /// As duas pessoas seguram o olho. Na terceira batida, quem ainda segura entrou. Quando
-  /// decidir, quem diz é [fazEntrar].
-  static const entrarOuFicar = 'Segure para entrar na frente. Solte para ficar de fora.';
-
-  /// Com [tocarParaAtirar] ligado.
-  static const entrarOuFicarToque = 'Toque para entrar na frente. Toque de novo para ficar de fora.';
-
   /// Quem espera, na vez seguinte a uma pergunta: alguém falou ou fez sinal. No plural,
   /// como tudo o que é da dupla.
   static const falamos = 'FALAMOS';
-  static const falamosDetalhe = 'Segure: a casa cobra';
+  static const falamosDetalhe = 'Segure: acende uma chama';
 
   /// Com [tocarParaAtirar] ligado.
-  static const falamosToque = 'Toque: a casa cobra';
+  static const falamosToque = 'Toque: acende uma chama';
 
   /// Na fileira cheia não cabe a chama de quem falou: a casa anota, e acende depois.
-  static const casaAnotou = 'A casa anotou uma';
+  static const casaAnotou = 'A casa anotou uma chama';
+
+  /// O outro caso, quando a Mesa não pode dizer: com a arma procurando alguém ela se cala.
+  static const casaAcendeu = 'A casa acendeu uma chama';
 
   /// Na conta da dupla, só se houve alguma: "Falaram", 2.
   static const estatFalaram = 'Falaram';
+
+  /// Na mesma conta, por onde cada vela foi embora, `HouseBill.lost`. A última é a de quem
+  /// acertou a pergunta: com os dois cartuchos cheios, alguém tinha de pagar.
+  static const velasPerdidas = 'Velas perdidas';
+  static const perdidaEmSi = 'Tiro em si', perdidaNoErro = 'Olhar mal lido', perdidaNoAcerto = 'Dois cheios';
 
   /// Na placa da roleta, no lugar de "SÓ UM SE LEVANTA".
   static const osDoisOuNinguem = 'OS DOIS OU NINGUÉM';
@@ -320,10 +329,25 @@ abstract final class Rotulo {
   static const porao = 'O porão';
   static String degrau(Cellar c) => 'Degrau ${c.index + 1}';
 
+  /// Na tela dos lugares, enquanto só há um degrau aberto.
+  static const vencerAbrePorao = 'Ganhem de mim, e eu abro o porão.';
+
+  /// Na mesma tela, num degrau que ainda não abriu. [c] é o mais fundo dos abertos.
+  static String degrauFechado(Cellar c) => 'Fechado. Primeiro, ganhem no degrau ${c.index + 1}.';
+
+  /// Depois da regra de um degrau: ela vale junto com as [n] de cima.
+  static String somaComAsDeCima(int n) => n == 1 ? 'E mais a de cima' : 'E mais as $n de cima';
+
   /// Na conta de quem abriu um degrau, e na marca da revanche que leva até ele.
-  static const abriuDegrau = 'Abriu um degrau';
+  static const abriuDegrau = 'Abriram um degrau';
   static const descer = 'DESCER';
   static const chegaramAoFundo = 'Chegaram ao fundo';
+
+  /// Na Caderneta, antes do nome do degrau mais fundo em que a dupla venceu.
+  static String venceramNo(Cellar c) => 'Venceram no degrau ${c.index + 1}';
+
+  /// Também ali, ao lado da chama azul que fica acesa para quem venceu no último.
+  static const chamaDoFundo = 'Esta chama fui eu que dei.';
 
   /// Sobre a janela fechada, e só do lado de quem soltou antes da hora e ainda pode voltar.
   static const volte = 'VOLTE';
@@ -410,6 +434,9 @@ abstract final class Rotulo {
   static const fazEsperarMarca = 'Falta o outro lado';
   static const fazSoltar = 'Solte no clarão';
 
+  /// O mesmo, na primeira partida de um aparelho: diz também o que se ganha.
+  static const fazSoltarPrimeira = 'Solte no clarão para sair na frente';
+
   /// O clarão veio e ninguém soltou. Ele vale até alguém soltar.
   static const fazSoltarJa = 'Solte agora';
   static const fazAtirar = 'Use itens ou segure para atirar';
@@ -442,13 +469,14 @@ abstract final class Rotulo {
   /// ordem, e depois da última a placa fica só com o nome. Repetida, vira papel de parede.
   ///
   /// Nenhuma manda falar, porque na lei Silêncio isso custa a vez, nem conta com itens,
-  /// que Duvido não tem. Em A Casa Joga ninguém é rival: ali vale só a primeira.
+  /// que Duvido não tem. As três últimas falam de segredo, e antes da segunda carga do
+  /// Duelo ninguém tem nenhum. Em A Casa Joga ninguém é rival: ali vale só a primeira.
   static const esperas = [
     fazEsperar,
-    'Sorria. Estão lendo a sua cara',
-    'A cara mente. Vigie as mãos',
     'Bata no couro se a mão hesitar',
     'Não ajude. Nem com a sobrancelha',
+    'A cara mente. Vigie as mãos',
+    'Sorria. Estão lendo a sua cara',
     'Faça cara de quem já sabe',
   ];
 
@@ -458,10 +486,16 @@ abstract final class Rotulo {
   /// A Casa Joga, quando a pessoa já segura o olho e a outra não.
   static String falta(String nome) => 'Falta $nome';
 
-  /// A Casa Joga: antes é [fazEspiar]; depois, com o cartucho da outra pessoa à vista,
+  /// A Casa Joga: antes é [segureEcubra]; depois, com o cartucho da outra pessoa à vista,
   /// isto. A escolha é na hora da batida, nem antes nem depois. Igual dos dois lados e do
   /// começo ao fim, para não contar quem já soltou.
   static const fazEntrar = 'Na terceira batida, entre ou solte';
+
+  /// Com [tocarParaAtirar] ligado: quem não faz nada entra.
+  static const fazEntrarToque = 'Para sair, toque na terceira batida';
+
+  /// Para quem espera, enquanto pode usar [falamos].
+  static const fazAssumir = 'Escapou uma palavra? Assuma';
 
   /// Para quem espera, quando [cobrar] aparece.
   static const fazCobrar = 'Demora? Segure COBRAR';
@@ -532,6 +566,11 @@ abstract final class Rotulo {
   static const claraoDetalhe = 'Desligue se luz piscando incomoda';
   static const textoMaior = 'Texto maior';
 
+  /// A lâmpada sobre a mesa, `Ledger.light`, de 0 a 3. O detalhe diz onde vocês estão.
+  static const luzDaMesa = 'Luz da mesa';
+  static String luzDaMesaDetalhe(int n) =>
+      const ['De noite, como deve ser', 'Com um abajur por perto', 'Com a luz da sala acesa', 'De dia, com a janela aberta'][n];
+
   /// Como se decidem o saque, o Palitinho e a Corda. Na sorte ninguém precisa de
   /// pressa nem de dedo, e a Venda só pede que rival olhe para o lado.
   static const disputas = 'Disputas';
@@ -560,7 +599,12 @@ abstract final class Rotulo {
   static String venceuPartida(String nome) => '$nome venceu';
   static const revanche = 'REVANCHE';
   static const trocarModo = 'TROCAR MODO';
-  static const trocarModoDetalhe = 'Quem perdeu escolhe';
+
+  /// No lugar da placa de cima, para quem venceu.
+  static const quemPerdeuTroca = 'Quem perdeu troca o modo';
+
+  /// Em cima do placar da conta: sem isto, 1 × 0 parece a contagem de velas.
+  static const partidas = 'PARTIDAS';
   static const sair = 'SAIR';
   static const proximaRodada = 'Próxima rodada';
   static const placar = 'Placar';
@@ -627,10 +671,11 @@ const comoJogar = <Cartao>[
   ),
 ];
 
-/// Mais um, depois da carta 5.
+/// Mais um, depois da carta 5. O silêncio não está no corpo: tem uma faixa só dele no
+/// cartão, com o texto de [Dica.casaSilencio]. Vale para quem segura e para quem toca.
 const comoJogarNaCasa = Cartao(
-  'Na vez da casa',
-  'Ninguém fala nem faz sinal. Você só vê o cartucho da outra pessoa. Na terceira batida, segure para entrar ou solte. Só uma deve entrar.',
+  'A Casa Joga',
+  'Cada lado vê o cartucho do outro. Na terceira batida, um só entra na frente: leva o seu, e o do outro volta na casa.',
 );
 
 /// Regras da primeira partida, com até oito palavras. Cada uma sai impressa no
@@ -666,8 +711,13 @@ enum Dica {
   /// Primeiros itens na bandeja.
   tocarItem('Toque num item para ver.'),
 
-  /// Primeira lupa. A venda já traz a ordem na tela.
-  espiada('Cubra com a mão e segure.'),
+  /// Nos dois lados, na segunda carga do primeiro Duelo: só um deles ganhou um item.
+  provinha('Quem espera ganha uma Lupa.'),
+
+  /// Primeira lupa: onde pôr o dedo, e o que a outra mão esconde. A venda já traz a ordem
+  /// na tela.
+  espiada('Segure no olho e cubra a resposta.'),
+  espiadaToque('Toque no olho e cubra a resposta.'),
   serra('O corte vale para um tiro só.'),
 
   /// No lado de quem ficou de mãos presas.
@@ -678,6 +728,9 @@ enum Dica {
   /// o cartão e precisa saber o que está em jogo.
   palitinho('Deu par, um item troca de lado.'),
   corda('Quem perder leva o tiro.'),
+
+  /// Nos dois lados, na primeira vez em que ninguém põe o dedo numa disputa.
+  ninguemVeio('Ninguém segurou. O item volta.'),
 
   /// No lado de rival, depois que o pano sai: antes disso ele cobre a placa, e as
   /// ordens já estão nele. Quem fechou os olhos fica sabendo o que perdeu, e pelo nome
@@ -691,18 +744,24 @@ enum Dica {
   /// Nos dois lados, quando o primeiro Relógio começa.
   relogio('Sete segundos. Pior conta perde a vez.'),
 
-  /// Nos dois lados, na primeira vez da casa, antes de tudo, até as duas pessoas segurarem:
-  /// é a regra que faz o modo.
+  /// Nos dois lados, na primeira vez da casa, sozinha, antes de qualquer ordem: é a regra
+  /// que faz o modo. O cartaz, a carta 5, os lugares e "Como jogar" dizem com as mesmas
+  /// palavras.
   casaSilencio('Aqui ninguém fala nem faz sinal.'),
 
-  /// Nos dois lados, assim que a janela abre pela primeira vez.
-  casaOlho('Você vê o cartucho do outro lado.'),
+  /// Nos dois lados, assim que a janela abre pela primeira vez. Diz as duas metades: o
+  /// que você vê, e que o outro lado está vendo o seu.
+  casaOlho('Cada lado vê o cartucho do outro.'),
 
-  /// Logo depois, quando há o que escolher.
+  /// Logo depois, quando há o que escolher. Até aqui as placas mandaram os dois segurarem:
+  /// por isso esta não fala em segurar, fala em quem continua.
   casa('Na terceira batida, só um lado continua.'),
 
+  /// Nos dois lados, na primeira pergunta em que `Match.mirrored`.
+  casaEspelho('Desta vez, cada lado vê o seu.'),
+
   /// Para quem espera, quando [Rotulo.falamos] aparece pela primeira vez.
-  casaFalamos('Falou sem querer? Segure FALAMOS.'),
+  casaFalamos('Falou ou fez sinal? Use o FALAMOS.'),
 
   /// Nos dois lados, na primeira vez em que há item na bandeja da outra pessoa.
   casaItens('Na sua vez, valem as duas bandejas.'),
@@ -711,8 +770,9 @@ enum Dica {
   /// mão. Atirar em si com metade de chance é bom negócio no Duelo, e aqui quase nunca.
   casaVela('Vazio na casa não custa vela.'),
 
-  /// Nos dois lados, na primeira vez em que a Mesa prega um apelido na arma.
-  tacha('Apelido novo vira tacha na coronha.');
+  /// Nos dois lados, na primeira vez em que a Mesa prega um apelido na arma. Diz onde
+  /// ele estava: na conta ninguém chama aquilo de apelido.
+  tacha('Apelido da conta vira tacha na arma.');
 
   const Dica(this.texto, [this._comNome]);
 

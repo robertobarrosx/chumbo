@@ -57,12 +57,24 @@ class SlateBoard extends StatefulWidget {
   static void prepare(double ratio, {String left = '', String right = '', bool lit = false}) {
     _slate(ratio);
     if (lit) _glow(ratio);
-    if ('$left$right'.isNotEmpty) Bakery.get(('slate-words', left, right, lit), _inside, ratio, (c) => _words(c, left, right, lit: lit));
+    if ('$left$right'.isNotEmpty) _big(ratio, left, right, lit);
   }
 
   static final _box = const EdgeInsets.fromLTRB(66, 40, 66, 116).inflateRect(Offset.zero & size), _inside = field.inflate(20);
   static ui.Image _slate(double ratio) => Bakery.get('slate-board', _box, ratio, _board);
-  static ui.Image _glow(double ratio) => Bakery.get('slate-glow', _inside, ratio, _ember);
+
+  /// Nothing but light: half the density is plenty.
+  static ui.Image _glow(double ratio) => Bakery.get('slate-glow', _inside, ratio * .5, _ember);
+
+  // What is chalked on it is kept without the bare stone around: every one of these
+  // stays on the shelf for the whole match.
+
+  /// Both words with what stands over them and, when [lit], the bursts in the corners.
+  static Rect _band(bool lit) => Rect.fromLTRB(_inside.left, lit ? 24 : 88, _inside.right, lit ? 358 : 308);
+  static ui.Image _big(double ratio, String left, String right, bool lit) =>
+      Bakery.get(('slate-words', left, right, lit), _band(lit), ratio, (c) => _words(c, left, right, lit: lit));
+
+  static const _tips = Rect.fromLTRB(304, 176, 616, 420);
 
   @override
   State<SlateBoard> createState() => _SlateBoardState();
@@ -516,7 +528,17 @@ class _SlateBoardState extends State<SlateBoard> with SingleTickerProviderStateM
               painter: _SlatePainter(_since, w.lit, CoreSpace.ratioOf(context), CoreSpace.lightOf(context)),
               child: Stack(
                 children: [
-                  if (w.fingers) Positioned.fill(child: Baked(bakeKey: 'slate-hand', paint: (c, _) => SlateBoard._hand(c))),
+                  if (w.fingers)
+                    Positioned.fromRect(
+                      rect: SlateBoard._tips,
+                      child: Baked(
+                        bakeKey: 'slate-hand',
+                        paint: (c, _) {
+                          c.translate(-SlateBoard._tips.left, -SlateBoard._tips.top);
+                          SlateBoard._hand(c);
+                        },
+                      ),
+                    ),
                   if (result)
                     Positioned.fill(
                       child: Entrance(
@@ -594,8 +616,7 @@ class _WordsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final image = Bakery.get(('slate-words', left, right, lit), SlateBoard._inside, ratio, (c) => SlateBoard._words(c, left, right, lit: lit));
-    Bakery.draw(canvas, image, SlateBoard._inside, light: lit ? const Color(0xFFFFFFFF) : light);
+    Bakery.draw(canvas, SlateBoard._big(ratio, left, right, lit), SlateBoard._band(lit), light: lit ? const Color(0xFFFFFFFF) : light);
   }
 
   @override
@@ -615,13 +636,24 @@ class _Line extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Baked(
-    bakeKey: ('slate-line', text, red, low),
-    paint: (c, s) {
-      if (text.isEmpty) return;
-      final l = set(text, low), mid = Offset(s.width / 2, low ? 378 : 104), at = mid - Offset(l.width / 2, l.height / 2), color = red ? SlateBoard.redChalk : null;
-      l.paint(c, at, Craft.chalk, color: color);
-      if (red) SlateBoard._underline(c, at.dx + 6, at.dx + l.width - 6, at.dy + l.height + (low ? 0 : 2), color);
-    },
-  );
+  Widget build(BuildContext context) {
+    if (text.isEmpty) return const SizedBox.expand();
+    // The strip it is written on, one line high or two.
+    final strip = low ? const Rect.fromLTRB(36, 332, 884, 432) : const Rect.fromLTRB(36, 16, 884, 210);
+    return Stack(
+      children: [
+        Positioned.fromRect(
+          rect: strip,
+          child: Baked(
+            bakeKey: ('slate-line', text, red, low),
+            paint: (c, s) {
+              final l = set(text, low), mid = Offset(s.width / 2, (low ? 378 : 104) - strip.top), at = mid - Offset(l.width / 2, l.height / 2), color = red ? SlateBoard.redChalk : null;
+              l.paint(c, at, Craft.chalk, color: color);
+              if (red) SlateBoard._underline(c, at.dx + 6, at.dx + l.width - 6, at.dy + l.height + (low ? 0 : 2), color);
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }

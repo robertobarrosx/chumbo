@@ -70,6 +70,23 @@ List<Path> eachFan(Rect r, double size) {
 
 Path lozenge(Offset at, double w, double h) => Path()..addPolygon([at.translate(0, -h / 2), at.translate(w / 2, 0), at.translate(0, h / 2), at.translate(-w / 2, 0)], true);
 
+/// The flame of the signs of the house, [h] high from the origin up. Its [heart] is
+/// left empty, or not, where it is too small to have one.
+Path firePath(double h, {bool heart = true}) {
+  Path lick(double h, double foot) => Path()
+    ..moveTo(h * .06, foot - h)
+    ..cubicTo(h * .11, foot - h * .72, h * .4, foot - h * .55, h * .36, foot - h * .22)
+    ..cubicTo(h * .33, foot + h * .03, -h * .33, foot + h * .03, -h * .36, foot - h * .22)
+    ..cubicTo(-h * .39, foot - h * .46, -h * .2, foot - h * .52, -h * .17, foot - h * .7)
+    ..cubicTo(-h * .1, foot - h * .6, -h * .06, foot - h * .62, -h * .05, foot - h * .58)
+    ..cubicTo(-h * .1, foot - h * .78, h * .02, foot - h * .88, h * .06, foot - h)
+    ..close();
+  final p = Path()
+    ..fillType = PathFillType.evenOdd
+    ..addPath(lick(h, 0), Offset.zero);
+  return heart ? (p..addPath(lick(h * .5, -h * .06), Offset.zero)) : p;
+}
+
 /// Spindle rule: two tapered lines meeting at a lozenge, with a dot either side.
 Path rulePath(Offset middle, double width, {double weight = 5}) {
   final p = Path(), half = width / 2, w = weight / 2, gap = weight * 4.2;

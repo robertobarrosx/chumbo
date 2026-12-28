@@ -20,9 +20,142 @@ extension HouseScenes on Choreography {
 
   // ------------------------------------------------------------- the cellar
 
-  /// The leather opens and the flame goes down from step [from] to step [to],
-  /// or only waits at [to] when they are the same. It closes again in the end.
-  Future<void> descends(Cellar from, Cellar to) async {}
+  /// The middle of the table gives, turns away, and there are stairs under it, cold
+  /// air, and one flame. It goes from step [from] to step [to], or only waits when
+  /// they are the same, and leaves a little of itself on each it has been on: what was
+  /// asked of people up there still is. Then the wood falls back into its seat.
+  /// [card] is told when there is something to read by, and when there is not any
+  /// more. However far it goes, all of it is over in five seconds.
+  Future<void> descends(Cellar from, Cellar to, {void Function(bool on)? card}) async {
+    final way = (to.index - from.index).sign, steps = (to.index - from.index).abs(), each = steps == 0 ? 0.0 : min(.7, 1.5 / steps);
+    final f = s.fill, ready = s.assets.holdWell(s);
+    var fire = 1.0, at = from.index + 0.0, air = double.infinity;
+    // Air comes up the stairs. The lowest flame bends first, then each one above it.
+    double stands(double above) {
+      final t = (s.time - air) / .7 - above * .11;
+      return t < 0 || t > 1 ? 1 : 1 - .5 * sin(pow(t, .6) * pi);
+    }
+
+    void burns(double _) {
+      s
+        ..wellAt = at
+        ..wellFire = fire * stands(0);
+      for (var i = 0; i < s.wellFlames.length; i++) {
+        s.wellFlames[i] = .3 * (at - i).clamp(0, 1) * stands(at - i);
+      }
+    }
+
+    s.well = 0;
+    burns(0);
+    s.run(9, burns, tag: _stairs);
+    audio.still(true, within: .6);
+    lampTo(t: .8, k: .12);
+    s.run(.8, (v) => s.fill = _lerp(f, .4, v));
+    await _gunAside();
+    // Two pictures late are not worth a match that waits.
+    await Future.any([ready, s.wait(.5)]);
+    // Stairs that were never drawn cost more than a frame. They are paid for while the
+    // hide is shut over them and nothing was heard yet: the picture may not run behind
+    // its own sound.
+    s.well = .001;
+    await s.wait(.05);
+
+    // It moves as it sounds: the bolt jumps, the hide holds on, and then it turns.
+    audio.play('well_open', jitter: 0);
+    hap.clunk();
+    s
+      ..trauma = max(s.trauma, .26)
+      ..knock(tableCenter, .3)
+      ..zoomTo = 1.03
+      ..run(1.3, (v) => s.well = v < .17 ? .1 * Curves.easeOutCubic.transform(v / .17) : _lerp(.1, 1, Curves.easeInOutSine.transform((v - .17) / .83)));
+    // What has been down there all this time comes out, and then the cellar breathes.
+    for (final (i, t) in const [.45, 1.75, 3.0].indexed) {
+      s.wait(t).then((_) {
+        air = s.time;
+        _coldAir(i.isEven ? 0 : pi);
+        if (i == 0) _coldAir(pi);
+      });
+    }
+    s.wait(.3).then((_) => _dustRises());
+    await s.wait(1.3);
+    final open = s.time;
+    hap.clunk();
+    s
+      ..trauma = max(s.trauma, .28)
+      ..kickLamp(const Offset(0, -170));
+    card?.call(true);
+    await s.wait(.15);
+    for (var n = 1; n <= steps; n++) {
+      final i = at;
+      // It crouches, lets go, and there is hardly any light while it is in the air. The
+      // next step catches with the sound of its heel, and every shadow has turned.
+      await s.run(each * .34, (v) => fire = 1 - .4 * v, curve: Curves.easeOut);
+      await s.run(each * .24, (v) {
+        at = i + way * v;
+        fire = .65 - .15 * v;
+      }, curve: Curves.easeInQuad);
+      audio.play('well_step', rate: 1 - .035 * at);
+      hap.clunk();
+      s
+        ..trauma = max(s.trauma, .24)
+        ..zoomTo = 1.03 + .015 * n / steps;
+      await s.run(each * .42, (v) => fire = 1 + .9 * (1 - v) * (1 - v) * cos(v * 1.5 * pi));
+    }
+    if (steps == 0) await s.run(1.1, (v) => fire = 1 + .4 * sin(v * pi));
+    await s.run(open + 2.2 - s.time, (v) => s.zoomTo = max(s.zoomTo, 1.03 + .015 * v));
+
+    audio.play('well_close', jitter: 0);
+    await s.run(.8, (v) => s.well = 1 - v, curve: const Cubic(.3, .1, .7, .8));
+    s
+      ..stop(_stairs)
+      ..wellFire = 0
+      ..assets.dropWell(s);
+    hap.lock();
+    s
+      ..trauma = max(s.trauma, .52)
+      ..knock(tableCenter, 1)
+      ..zoom += .02
+      ..zoomTo = 1
+      ..kickLamp(const Offset(110, 170));
+    for (var i = 0; i < 8; i++) {
+      final out = s.dir(i * pi / 4 + .3);
+      s.puff(tableCenter + out * 380, size: 330, life: 1.3, density: .26, drift: out);
+    }
+    card?.call(false);
+    audio.still(false, within: 2.5);
+    // The bulb feels it too, and shows the dust.
+    lampTo(t: .15, k: .5);
+    s.run(.8, (v) => s.fill = _lerp(.4, f, v));
+    gunHome();
+    // The paper takes .14 to fall. Then there is a bare table, for a moment, and only
+    // then something to put a thumb on.
+    await s.wait(.34);
+  }
+
+  static const _stairs = 'stairs';
+
+  /// Mist, over the brass on the side of [way] and lost on the wood.
+  void _coldAir(double way) {
+    for (var i = 0; i < 4; i++) {
+      final a = way + (i - 1.5) * .38 + .2 * (s.rng.nextDouble() - .5), out = s.dir(a);
+      s.wait(.1 + i * .08).then(
+        (_) => s.puffs.add(
+          Puff(tableCenter + out * 320, 560 + 160 * s.rng.nextDouble(), 2.4, s.rng.nextDouble(), drift: out * .6, velocity: out * 340 + s.dir(a + pi / 2) * 120, density: .55),
+        ),
+      );
+    }
+  }
+
+  /// The dust of the whole room goes where there is light to be seen in, and up.
+  void _dustRises() {
+    for (final p in s.particles.where((p) => p.kind == Speck.mote)) {
+      final out = s.dir(s.rng.nextDouble() * 2 * pi), far = s.rng.nextDouble();
+      p
+        ..pos = tableCenter + out * (90 + 430 * far)
+        ..vel = out * (16 + 44 * s.rng.nextDouble())
+        ..life = p.maxLife * (.4 + .5 * s.rng.nextDouble());
+    }
+  }
 
   // ------------------------------------------------------------- the flames
 
@@ -74,6 +207,56 @@ extension HouseScenes on Choreography {
       hap.tap();
       await s.wait(.35);
     }
+  }
+
+  /// They told each other, and say so. The house writes it down, and [n] of its
+  /// flames come back: not as when two people do not agree, but slowly, and almost
+  /// asking. The one next to it leans over, and a fire no bigger than a match walks
+  /// round the ring and sits down in the cold cup. With no cup left for it, the whole
+  /// row nods: it will not be forgotten. Nobody has to wait for any of this.
+  Future<void> houseHears(int n) async {
+    final chalk = audio.play('house_hears', jitter: 0), cold = s.cups.where((c) => !c.lit).take(n).toList();
+    hap.tick();
+    if (cold.isEmpty) {
+      _flare(-.5, .75);
+      return s.wait(.34).then((_) => audio.stop(chalk, fade: .06));
+    }
+    final near = s.cups.where((c) => c.lit).toList();
+    for (final (i, c) in cold.indexed) {
+      c
+        ..lit = true
+        ..smoke = 0
+        ..torn = false;
+      _walksTo(c, near, i * .4);
+    }
+    await s.wait(1.1 + .4 * (cold.length - 1));
+  }
+
+  /// It gets there with the flame of its sound, [after] so many seconds, and then takes
+  /// its time.
+  Future<void> _walksTo(CupActor c, List<CupActor> near, double after) async {
+    if (after > 0) await s.wait(after);
+    double off(CupActor k) => turnDelta(c.way, k.way);
+    near.sort((a, b) => off(a).abs().compareTo(off(b).abs()));
+    // From the one beside it, or out of nowhere when that is at the other end.
+    final host = near.firstOrNull, from = (host == null ? .6 : off(host)).clamp(-.6, .6), to = from < 0 ? 1.0 : -1.0;
+    final fire = CupActor(tableCenter, c.seed, bare: true);
+    s.cups.add(fire);
+    await s.run(.6, (v) {
+      final u = Curves.easeInOutSine.transform(v), a = c.way + from * (1 - u);
+      if (host != null && host.lit && off(host).abs() < .7) host.wind = to * 1.1 * sin(min(1, v * 1.4) * pi);
+      fire
+        ..pos = tableCenter + s.dir(a) * (c.pos - tableCenter).distance
+        ..angle = a + pi / 2
+        ..power = .42 * min(1, v * 4)
+        ..wind = -to * .5 * sin(v * pi);
+    }, delay: .06);
+    s.cups.remove(fire);
+    // Somebody may have shot at it before it was there.
+    if (!c.lit) return;
+    if (after > 0) audio.play('blue_lit', vol: .4, pan: _pan(c.pos), jitter: .03);
+    hap.tap();
+    await s.run(1.2, (v) => c.power = _lerp(.42 - .16 * sin(min(1, v * 3) * pi), 1, Curves.easeInOutSine.transform(v)), tag: c);
   }
 
   void _kindle(CupActor c) {

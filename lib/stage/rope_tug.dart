@@ -36,7 +36,9 @@ class RopeTug {
   /// The gun swept past the middle.
   void Function()? onCross;
 
-  RopeTug({required this.user, required Random rng, this.byLuck = false, this.tapHolds = false}) : _rng = Random(rng.nextInt(1 << 31));
+  /// Seconds the table waits for people to come.
+  final double waits;
+  RopeTug({required this.user, required Random rng, this.byLuck = false, this.tapHolds = false, this.waits = patience}) : _rng = Random(rng.nextInt(1 << 31));
 
   static const tying = .85, patience = 8.0, hold = .4;
   static const step = 1 / 60;
@@ -180,7 +182,7 @@ class RopeTug {
         if (_both >= hold) {
           _start = now;
           _go(RopeState.pull);
-        } else if (t >= patience && _both == 0) {
+        } else if (t >= waits && _both == 0) {
           // Alone at the rope: it goes without a fight.
           winner = held(0) == held(1) ? null : (held(0) ? 0 : 1);
           _go(RopeState.done);
