@@ -1,6 +1,6 @@
 # CHUMBO: balanço e uso das regras
 
-Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra lê o resto: o que foi medido, o que mudou em relação aos documentos e como medir de novo. Vale para a v8: seis mesas, onze itens, doze leis, as sete cartas e o porão do `CARTAS.md`.
+Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra lê o resto: o que foi medido, o que mudou em relação aos documentos e como medir de novo. Vale para a v9: seis mesas, onze itens, doze leis, as sete cartas e o porão do `CARTAS.md`, e a folha do dia do `FOLHINHA.md`.
 
 ## Resumo
 
@@ -42,6 +42,8 @@ Quem começa não ganha nem perde com isso, e as partidas duram o mesmo.
 **Com a Corda refeita.** Em 24/12/2026 a Corda mudou, e as cenas do Relógio, da Venda e da Casa foram cronometradas. Todas as mesas com itens foram medidas de novo, e o equilíbrio ficou onde estava: quem começa mudou menos de um ponto em todas as linhas. Com as cartas abertas, a partida ficou de 6 a 11 segundos mais longa. O que mudou de verdade foi o peso da mão: está em *Corda e Relógio*. São de antes, porque a Corda quase não pesa neles: os números entre parênteses em *Quanto vale cada item*, *A última vela*, a conta do Relógio, *Jogar bem compensa* e o treino das pessoas fortes de `classic` com leis.
 
 **Contra a Casa**, um par atento vence de 42% a 59% das partidas, conforme gaste os itens ao acaso ou bem. Um par que só alterna fica 33 pontos abaixo ou mais, e quem entra sempre ou nunca não vence nenhuma. A tabela está em *A Casa Joga*. No porão, o mesmo par, com itens bem usados, desce de 59% no primeiro degrau a 21% no oitavo, e leva de 22 a 34 partidas, em média, para vencer lá embaixo, conforme use os itens: *O porão*.
+
+**Na folha do dia**, metade das descidas desse par acaba até o quinto degrau, e uma em cada dez vê o sol. Quem não se olha nunca passa do quarto. Nenhuma folha é impossível nem de graça, porque cada uma foi jogada antes de impressa: *A descida do dia*.
 
 Metas: de 49% a 53% para quem começa, 2ª pessoa agindo em pelo menos 97% dos rounds, e a duração do `MODOS.md` (Duelo de 4 a 8 minutos, Pavio Curto de 2 a 4, Lei da Casa de 3 a 7). As duas primeiras batem em todas as linhas. A duração típica também, menos no Pavio Curto, que passa dos 4 minutos: 4,3 sem cartas, 4,8 com elas e 5,3 com leis. O Duelo com leis está no limite, em 8,0. As leis são uma escolha do par.
 
@@ -254,6 +256,8 @@ m.finishRound(); m.summary();
 - Depois do tiro de uma pessoa a vez já é da outra. `m.houseTurn` diz se antes disso vem a pergunta: não vem depois de um VAZIO em si, que mantém a vez, nem depois do tiro que apaga a primeira fileira (`m.relit`).
 - **FALAMOS**: `m.canTell` vale da pergunta até a vez passar, uma vez só. `m.houseHears()` devolve quantas chamas acendeu: 1, ou 0 quando a fileira está cheia. O que não coube fica em `m.owedFlames`, atravessa para a fileira seguinte e some com o fim da partida. `m.houseCollects()` acende o que couber: chame depois de cada tiro e de cada pergunta, e anime só se vier mais que zero.
 - **Porão**: `m.depth` é o degrau e `m.under(Cellar.x)` diz se a regra x vale nele. Velas, itens, contagem, chamas e espelho já saem certos das regras. É do palco o tempo da janela: `blink` a fecha na primeira batida, `hurry` troca o compasso para pensar por uma batida.
+- **Folha do dia**: `Match(GameMode.house, gifts: caderneta.gifts, day: Day.today())`, sem `depth`. São oito fileiras curtas (`m.rows`, `m.rowFlames`), uma por degrau: quando `m.relit` acende a seguinte, `m.depth` já é o degrau de baixo, com as regras dele, e no fundo as velas voltam a duas de cada lado (`m.maxLives`). `m.mirrored` recomeça em cada degrau com uma pergunta comum. `m.mark` é até onde foram (`steps`, `flames`, `asked`, `inTune`, `dawn`), a qualquer hora. Cargas, perguntas, itens e a escolha de `houseDraws` saem do dia e do papel de cada pessoa, quem começou e quem não: o `rng` do `Match` não entra em nada disso.
+- **Por conta da casa**: `Match(GameMode.house, treat: true)`. Uma vela de cada lado, uma chama, nada na arma nem na bandeja, `m.houseTurn` já na abertura, e sempre um CHEIO e um VAZIO na mesa. Qualquer resposta acaba com ela, e `houseBill.won` diz se foi a certa. Não passa por `record`: quem guarda é `caderneta.treat`.
 - `HouseResult`: `stepped` e `shells` por pessoa; `alone` (quem entrou sem companhia, ou `null`); `damage` e `vests` por pessoa; `back` (o cartucho que voltou nas chamas) e `flames` (quantas ele apagou, 0 ou 1); `lit` (chamas que a Casa reacendeu porque não entrou exatamente uma pessoa: até uma, ou até duas da gula em diante); `inTune` (entrou só a pessoa certa); `relit` (acabou a primeira fileira, a segunda está acesa); `killed`.
 - `m.summary().house` é a conta única. `won`; `row` e `flames` (onde parou); `asked`, `inTune` e `strangers` (o que duas moedas teriam feito com os mesmos cartuchos); `stepped`, `crashes` e `blanks` (quantas vezes cada pessoa entrou, entraram as duas, ninguém entrou); `tune` (o jeito da dupla); `missed` (quem devia ter entrado na última pergunta); `depth` (o degrau); `talked` (quantas vezes seguraram FALAMOS). `winner` 0 são as duas pessoas, 1 é a Casa.
 - `lost[p]` diz onde ficou cada vela de `p`: `self` (tiro em si), `wrong` (pergunta que deu errado) e `fated` (pergunta certa com dois CHEIOS na mesa, em que alguém tinha de pagar). A soma das três é tudo o que a pessoa perdeu, sem descontar as que a Aspirina reacendeu.
@@ -282,8 +286,11 @@ caderneta[Option.music] = false;                     // já grava
 - `caderneta.owed` (`who`, `what`, `times`) é o que a última partida fez com a aposta, para a conta final: `times` 0 é dívida que acabou de sumir. Vale também para visitas, que não têm página: ponha `null` quando elas levantarem.
 - **Contra a Casa** ninguém ganha de ninguém: não há aposta, e cápsula, sequência e revanche ficam como estavam. A página soma `houseWon`, `houseLost`, `asked` e `inTune`, e `houseBest` é o degrau mais fundo em que aquele par venceu (`null` se nenhum).
 - **Porão**: `cellar` é o degrau mais fundo aberto no aparelho, visitas incluídas. `record` abre o seguinte quando a partida foi vencida no mais fundo, e aí `descended` é o que abriu, até a próxima gravação. No último não há o que abrir: `bottomed` passa a `true` e fica.
+- **Folhinha**: `daily` diz se há uma na parede, o que começa quando se abre o segundo degrau. `tear(nomes, DayMark(dia))` arranca a folha quando a dupla senta, e `tear(nomes, m.mark!)` a cada degrau apagado escreve até onde já foi; `torn(nomes, dia)` devolve isso, ou `null` se ela ainda está lá. No fim, `record` como sempre: a folha soma perguntas e sintonia, mas não vitória nem derrota contra a Casa, e não abre degrau nenhum. Na página, `days` são as folhas da dupla, da mais nova para a mais velha e 400 no máximo, `on(dia)` é uma delas e `run(hoje)` quantos dias seguidos. Visitas só têm a última que arrancaram. Quem arrancou uma folha e foi embora tem página sem partida nenhuma: `last` é `null`.
+- **Relógio do aparelho para trás**: nada se apaga e nenhuma folha volta à parede. Os dias que ainda não chegaram ficam escritos e não entram em `run`.
+- `treats` é a hora da pergunta por conta da casa, e `treat = certa` a gasta para sempre. `morning` fica de pé desde a última chama do fundo até `dusk()`, no começo da partida seguinte.
 - `light` é a luz da mesa, de 0 a `Ledger.brightest`; mudar já grava.
-- **Quem vem da v7** não perde nada. O calendário das cartas encurtou, então as que faltam chegam mais cedo, uma por partida, na mesma ordem. Par que já tinha vencido a Casa entra com o segundo degrau aberto. `test/game/letters_test.dart` abre um arquivo gravado pela v7 e confere campo por campo.
+- **Quem vem da v7** não perde nada. O calendário das cartas encurtou, então as que faltam chegam mais cedo, uma por partida, na mesma ordem. Par que já tinha vencido a Casa entra com o segundo degrau aberto. `test/game/letters_test.dart` abre um arquivo gravado pela v7 e confere campo por campo. Um arquivo da v8 abre e é gravado igual, até alguém arrancar a primeira folha: quem confere é `ledger_test.dart`.
 - `record`, `openLetter`, `settle`, `owners`, `clearPending`, `erase` e as opções gravam sozinhos. Depois de mexer em `hints`, `names` ou `lastMode`, chame `save()`.
 - Dado corrompido nunca derruba o jogo: campo ilegível some sozinho, página ilegível some sem levar as outras.
 
@@ -486,6 +493,58 @@ Para o fundo também foram testados um item sorteado e um Colete certo por filei
 - **Só compensa com a última chama.** Com uma única acesa na segunda fileira, a resposta certa pode acabar com a partida, e aí não sobra vez para assumir nem para a Casa cobrar: contar o que se viu rende ali de 5 pontos, na porta, a 9, no fundo. Na primeira fileira custa sempre, e no resto da segunda, quase sempre. Uma dupla que soubesse sempre a hora ganharia uns 2 pontos (de 0 a 4, conforme o degrau), falando uma vez a cada duas partidas na porta e uma a cada dez no fundo. É pouco, e fechar esse canto pediria mais uma regra para explicar: ficou assim.
 - Falar e não segurar rende tudo e não custa nada. As regras não têm como saber, e não fingem que sabem.
 
+## A descida do dia
+
+Até onde vai cada dupla na folha do dia (`FOLHINHA.md`, seção 3), com itens bem usados: 60 descidas em cada uma das 372 folhas da parede (±0,7).
+
+| Dupla | Metade acaba até o | Vence o 1º | 2º | 3º | 4º | 5º | 6º | 7º | Vê o sol |
+|---|---|---|---|---|---|---|---|---|---|
+| cada pessoa joga uma moeda | 2º degrau | 57% | 20% | 3% | 0,2% | 0% | 0% | 0% | 0% |
+| sempre a mesma pessoa | 3º | 94% | 70% | 26% | 0% | 0% | 0% | 0% | 0% |
+| alternam | 3º | 100% | 91% | 49% | 0% | 0% | 0% | 0% | 0% |
+| entra quem tem mais velas | 4º | 100% | 97% | 60% | 0% | 0% | 0% | 0% | 0% |
+| "entro se o seu é CHEIO", as duas | 2º | 80% | 47% | 16% | 0% | 0% | 0% | 0% | 0% |
+| o melhor combinado possível, sem se olhar | 3º | 94% | 77% | 41% | 0% | 0% | 0% | 0% | 0% |
+| atenta, acerta 80% | 4º | 98% | 91% | 72% | 40% | 20% | 11% | 6% | 3,8% |
+| **atenta, acerta 85%** | **5º** | **99%** | **95%** | **81%** | **55%** | **34%** | **21%** | **13%** | **9,9%** |
+| atenta, acerta 90% | 6º | 100% | 98% | 90% | 71% | 51% | 38% | 27% | 23,2% |
+| atenta, acerta 95% | 8º | 100% | 99% | 97% | 87% | 74% | 64% | 55% | 50,7% |
+| atenta, acerta tudo | vê o sol | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| disputas na sorte | 5º | 100% | 100% | 95% | 72% | 46% | 32% | 23% | 22,3% |
+| *85%, itens ao acaso* | 4º | 98% | 90% | 72% | 47% | 28% | 17% | 10% | 7,0% |
+
+- **As metas batem todas.** Eram: a dupla de 85% parando no quarto ou no quinto degrau em metade dos dias, com sol em 8% a 12% deles; a de 90%, com sol em 20% a 30%; quem não se olha, quase nunca depois do quarto; metade das folhas em até 6 minutos e 99 em cada 100 em até 10. A do tempo bate no relógio da mesa, com mãos rápidas: está mais abaixo.
+- **Nenhuma regra nova.** Valem os cartões do porão ao pé da letra, e a medição só escolheu números: três chamas em cada degrau e quatro no fundo (`dayFlames`); a gaveta mais cheia, dois CHEIOS em três, do começo ao fim; e um item por pessoa a menos do que o porão dá em cada degrau, ou seja, um na porta, um na piscada, nenhum da mesa magra à gula e um no fundo.
+- **O que pesava eram os itens.** Com os 22 que o porão daria numa descida inteira, a dupla de 85% veria o sol em 63% das folhas sorteadas, em vez de 8%, e a descida levaria 7,1 minutos em vez de 4,8. Os seis que ficaram ainda contam: na parede, sem nenhum, ela veria o sol em 2,2% das vezes.
+- **O fundo tem uma chama a mais** porque é o último: quem chega lá ainda perde uma vez em cada quatro. Com três chamas perderia uma em cada oito, e com cinco, uma em cada três.
+
+**Folhas provadas.** Uma folha sorteada não serve. O que decide um dia são as perguntas com dois CHEIOS na mesa, em que alguém paga mesmo com a resposta certa: cada uma a mais nos quatro primeiros degraus custa mais de meio degrau à dupla, e cargas e itens, quase nada. Por isso a parede só tem folhas que o simulador jogou antes (`lib/game/leaves.dart`):
+
+| | Sorteadas | Na parede |
+|---|---|---|
+| a dupla de 85% vê o sol, em média (600 descidas em cada folha) | 8,3% | 9,6% |
+| na folha mais difícil e na mais fácil | 0% e 79% | 3% e 20% |
+| folhas em que ela não viu o sol nem uma vez em 600 | 61% | nenhuma |
+| folhas em que o viu em mais de 30% das vezes | 10% | nenhuma |
+| quem acerta tudo vê o sol | em 39% delas | em todas |
+| o melhor combinado, sem se olhar, passa do quarto degrau | em 38% delas | em nenhuma |
+
+Para entrar na parede, uma folha tem de passar em tudo isto (`Press`, em `tool/sim/leaf.dart`):
+
+1. Quem acerta tudo vê o sol, seja quem tem mais velas ou quem acabou de jogar que entre quando os dois cartuchos são iguais.
+2. Nenhum dos sete combinados sem se olhar passa do quarto degrau, nem o melhor que existe.
+3. Quem deixa a escolha com a arma chega pelo menos ao terceiro.
+4. A dupla de 85% passa do terceiro degrau em metade das vezes ou mais, e do quinto em metade ou menos.
+5. Em 900 descidas de cada uma, o sol vem de 5% a 16% das vezes para a dupla de 85%, de 14% a 36% para a de 90% e de 33% a 75% para a de 95%. Para a de 85% que gasta os itens ao acaso, ou em que entra quem acabou de jogar quando os cartuchos são iguais, de 2% a 18%.
+
+Passam 27 em cada dez mil. `test/game/sim_test.dart` confere as três primeiras em todas as folhas a cada rodada, e se a dupla de 85% continua dentro das metas na parede inteira.
+
+- **Sessenta dias seguidos**, de 1º de janeiro de 2027 em diante, 600 descidas em cada: conforme o dia, a dupla de 85% vê o sol de 3% a 17% das vezes. Metade das descidas acaba no terceiro degrau em 1 dia, no quarto em 27, no quinto em 29 e no sexto em 3.
+- **Com as disputas na sorte**, a arma também já escolheu, e no mesmo dia escolhe igual para todo mundo: quem gasta os itens do mesmo jeito para no mesmo degrau. Ela leva até o sol em 22% das folhas e nunca deixa ninguém antes do terceiro degrau.
+- **Quanto dura.** Metade das descidas da dupla de 85% acaba em até 4,7 minutos e 99% em até 8,4, no relógio da mesa, com mãos rápidas; ir da porta até o sol leva 7,3. Parando para pensar 4,8 segundos por jogada, como nas outras tabelas daqui, são 5,8 e 10,3, e 8,9 até o sol. No fluxo de verdade, com todas as cenas e robôs nas cadeiras (`test/stage/leaf_flow_test.dart`), 200 folhas levaram de 2,6 a 9,1 minutos, e as 90 primeiras da parede, de 2,7 a 8,8.
+- **Escolher não deixou vício que se aprenda.** Quem soubesse de cor com quem o VAZIO costuma estar em cada pergunta acertaria 53% das que têm resposta, o mesmo que em folhas sorteadas. Só o primeiro cartucho dos quatro primeiros degraus sai VAZIO mais vezes: 63 em cada 100, contra 51.
+- **O que é suposição.** O mesmo do porão: os 85%, quanto a piscada, o espelho e a pressa atrapalham a leitura, e o tempo de pensar. Se as duplas de verdade acertarem 80%, o sol cai para um dia em cada 26; se acertarem 90%, sobe para um em cada quatro. O número a trocar é `dayFlames`, no fundo, ou a gaveta, e qualquer dos dois pede folhas novas: *Como medir de novo*.
+
 ## A última vela
 
 `m.finale` diz quando o próximo CHEIO pode ser o último da partida: no round que decide, as duas pessoas só têm as velas que um CHEIO leva (uma; de madrugada, até duas). No Duelo basta uma das duas: aquele round começa com 5 velas de cada lado, e exigir as duas daria 6 ou 7 em cada 100 partidas.
@@ -547,9 +606,9 @@ Com todas as cartas abertas, nenhuma dessas mudou mais que 2 pontos. Contar e pl
 - **As disputas entram pela chance**: Palitinho 50 a 50; Relógio 50 a 50, sem contar o empate, que pela conta do `CARTAS.md` sai em um de cada dez; na Corda, quem usou vence 52%, rival vence 45% e 3% arrebentam, medido em 10 mil disputas da própria `RopeTug`. Ninguém simulado lê a mão do outro lado. Em *Silêncio*, quem espera acusa quando a vez lhe interessa, porque a Mesa acredita.
 - **Sem cartas é a v6, com uma diferença.** `test/game/v6_test.dart` joga 600 partidas com as sementes da v6 e compara cada uma: 457 são idênticas, e nas outras 143 mudou o primeiro Palitinho ou a primeira Corda.
 - **Não depende de quão longe a pessoa pensa**: entre pessoas que olham 2 cartuchos à frente, quem começa vence 52,3% ±0,3 em `quick`, 51,4% ±1,3 em `classic` e 51,7% ±1,3 em `chaos`, com a mesma duração. Em `quick`, elas vencem a pessoa forte em 51% das partidas: pensar mais fundo quase não rende.
-- **Conferido com conta exata**: no round sem itens, o melhor jogo possível dá 54,6% a quem abre; os robôs, 54,7% ±0,5. `bluff` e `wager` são resolvidos por inteiro (equilíbrio de soma zero) e o resultado bate com milhares de partidas nas regras reais. Na Casa sem itens, a conta exata e as partidas jogadas diferem em 1 ponto no máximo, em todos os degraus, falando ou não: `test/game/sim_test.dart` confere a cada vez.
+- **Conferido com conta exata**: no round sem itens, o melhor jogo possível dá 54,6% a quem abre; os robôs, 54,7% ±0,5. `bluff` e `wager` são resolvidos por inteiro (equilíbrio de soma zero) e o resultado bate com milhares de partidas nas regras reais. Na Casa sem itens, a conta exata e as partidas jogadas diferem em 1 ponto no máximo, em todos os degraus, falando ou não, e na folha do dia também, em 8 mil folhas que ninguém escolheu: `test/game/sim_test.dart` confere a cada vez.
 - **A Casa com itens**: as duas pessoas contam em voz alta, dividem as bandejas e, antes de cada tiro, comparam todas as formas de gastar o que têm.
-- **Tempo** (`tool/sim/pace.dart`): as cenas foram cronometradas no palco de verdade, em relógio acelerado e com dedos rápidos: Palitinho 8 s com a escolha, Corda 9 s com o tiro, Venda 7,4 s, Relógio 17,3 s e uma pergunta da Casa 15,6 s. O tempo de pensar é suposição: 4,8 s por jogada, 2,5 s em `quick`, 18 s de conversa e decisão por troca em `bluff`, 5 s por lance em `wager`.
+- **Tempo** (`tool/sim/pace.dart`): as cenas foram cronometradas no palco de verdade, em relógio acelerado e com dedos rápidos: Palitinho 8 s com a escolha, Corda 9 s com o tiro, Venda 7,4 s, Relógio 17,3 s e uma pergunta da Casa 15,6 s. O tempo de pensar é suposição: 4,8 s por jogada, 2,5 s em `quick`, 18 s de conversa e decisão por troca em `bluff`, 5 s por lance em `wager`. Na folha do dia, cada descida leva 6,5 s, o que vem em volta dela 17 s, e o sol 8 s. O *relógio da mesa* conta 0,9 s por jogada em vez de 4,8: as mãos de quem já decidiu, como as dos robôs do palco.
 
 **O que isto não diz.** Ninguém de carne e osso foi medido. "Gente comum" é um modelo, a duração depende do tempo de pensar suposto, e a conversa não entra na conta: em `bluff`, em `wager`, no Palitinho e diante da Casa é justamente ela que deve desequilibrar a mesa entre duas pessoas que se conhecem.
 
@@ -568,8 +627,23 @@ dart tool/sim/sim.dart base house --n=4000
 dart tool/sim/sim.dart itens house --n=12000 --degrau=door
 dart tool/sim/sim.dart porao --n=4000           # os oito degraus, o tempo e o FALAMOS
 dart tool/sim/sim.dart porao greed bottom --n=4000
+dart tool/sim/sim.dart folha --n=60             # a descida do dia, na parede inteira
+dart tool/sim/sim.dart folha --soltas --n=60    # o mesmo, em folhas que ninguém provou
+dart tool/sim/sim.dart imprime --de=0 --ate=140000   # folhas novas: uns cinco minutos
+dart tool/sim/day.dart                          # tudo o que duas folhas trazem, e os dados
 dart tool/sim/sim.dart bots chaos
 dart tool/sim/sim.dart ajuda                  # todas as opções
 ```
 
 Use `dart` puro, não `dart run`. `--cartas` diz que presentes já foram abertos (`todas`, ou nomes de `Gift` separados por vírgula) e `--leis` liga a chave. Os números deste documento usaram `--train=60000` (`chaos`: 40000; `classic` com leis: 20000), que deixa as pessoas mais fortes. Usa 4 núcleos. O treino leva segundos em `quick`, um minuto em `classic`, três em `chaos` e bem mais em `classic` com leis.
+
+**Quando imprimir folhas novas.** Mudou uma regra da Casa, do porão ou de um item, a gaveta, `dayFlames` ou `Dice`: as folhas da parede não foram provadas com isso, e o teste *a parede* avisa. Aí:
+
+1. `imprime` diz os números, que vão para `lib/game/leaves.dart`. Com as mesmas regras, diz sempre os mesmos. Pode ser em pedaços, desde que comecem em múltiplos de 2500.
+2. São precisas mais de 366. Com 365 ou 366, a mesma data traria a mesma folha de um ano para o outro.
+3. `dart tool/sim/day.dart` diz os valores que `test/game/day_test.dart` guarda.
+4. `folha` de novo, e a seção *A descida do dia* daqui.
+
+Isso troca os dias de todo mundo, os de ontem também: um aparelho com a versão velha arranca outra folha. A Caderneta não perde nada, porque só guarda até onde cada dupla foi.
+
+**O navegador diz o mesmo?** `dart compile js -O4 -o <pasta temporária>/dia.js tool/sim/day.dart` e `node <pasta temporária>/dia.js` têm de responder o que `dart tool/sim/day.dart` responde, linha por linha: os dados, duas folhas inteiras e uma conta que passa por 40 cargas e 40 perguntas de cada degrau de todas as folhas. Conferido em 28/12/2026 em oito fusos, de Pago Pago a Kiritimati, com e sem hora de verão.

@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:chumbo/game/leaves.dart';
 import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import '../../tool/sim/bots.dart';
 import '../../tool/sim/eval.dart';
 import '../../tool/sim/exact.dart';
 import '../../tool/sim/house.dart';
+import '../../tool/sim/leaf.dart';
 import '../../tool/sim/solver.dart';
 import '../../tool/sim/wager.dart';
 
@@ -162,5 +164,34 @@ void main() {
       expect(house(pair, depth: depth, talk: Talk.always), lessThan(quiet / 10), reason: depth.name);
       expect(house(pair, depth: depth, talk: Talk.whenItPays) - quiet, inInclusiveRange(0, .03), reason: depth.name);
     }
+  });
+
+  test('a folha: sem itens, a conta exata é a da mesa, nas folhas que ninguém escolheu', () {
+    for (final r in const [.85, .95]) {
+      final players = HousePlayers(HouseSolver.leaf((depth) => Pair.attentive(r, depth: depth)), Random(3)), t = HouseTally();
+      for (var i = 0; i < 8000; i++) {
+        players.play(items: false, day: Proof(1000000 + i), tally: t);
+      }
+      expect(t.past(8), closeTo(players.solver.opener, .012), reason: '$r');
+    }
+  });
+
+  // The rules of the house or its luck have changed, and these leaves were not proved with
+  // the new ones: `docs/BALANCO.md` says how to print others.
+  test('a parede: nenhum dia impossível, nenhum de graça', () {
+    final press = Press(5);
+    expect(dayLeaves.where((leaf) => !press.stands(leaf)), isEmpty);
+  });
+
+  test('a parede: quem acerta 85% vê o sol em um dia de cada dez, em menos de dez minutos', () {
+    final they = seat(readers.first.$1, Random(5)), t = HouseTally();
+    for (final leaf in dayLeaves) {
+      for (var i = 0; i < 25; i++) {
+        they.play(day: Proof(leaf), tally: t);
+      }
+    }
+    expect(t.past(8), inInclusiveRange(.08, .12));
+    expect([t.past(3), t.past(5)], [greaterThan(.5), lessThan(.5)], reason: 'metade acaba no quarto ou no quinto degrau');
+    expect([t.quantile(.5, brisk: true), t.quantile(.99, brisk: true)], [lessThan(6), lessThan(10)]);
   });
 }

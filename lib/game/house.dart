@@ -7,9 +7,13 @@ const houseRows = 2;
 /// two of every three. It never comes from the gun, so nobody can count it.
 const houseDrawer = [1 / 2, 2 / 3];
 
-/// On a leaf of the calendar there is a row for each step of the cellar: how many
-/// flames each has, and how much of the drawer is live there.
-const dayFlames = [3, 3, 3, 3, 3, 3, 3, 4], dayDrawer = [1 / 2, 1 / 2, 1 / 2, 1 / 2, 3 / 5, 3 / 5, 3 / 5, 2 / 3];
+/// On a leaf of the calendar there is a short row for each step of the cellar, all with the
+/// fuller drawer: eight of them in less than ten minutes.
+const dayFlames = [3, 3, 3, 3, 3, 3, 3, 4];
+
+/// What a leaf may bring, in this order: whoever has a calendar has opened the letter of
+/// the vest, and an item to come changes no day unless it is written here.
+const dayItems = [Item.magnifier, Item.aspirin, Item.pliers, Item.saw, Item.coin, Item.vest];
 
 /// With contests left to luck, how often the gun turns to the right person when
 /// the two shells differ: a pair who asked for that wins about as much as one
@@ -45,6 +49,9 @@ mixin _House on _Board {
   int get rowFlames => _flamesOf(row);
   int _flamesOf(int row) => day != null ? dayFlames[row] : (treat ? 1 : mode.flames);
 
+  /// How much of the drawer is live while this row burns.
+  double get drawer => day != null ? houseDrawer.last : houseDrawer[row];
+
   /// Flames between the pair and the end, those of the rows still to come included.
   int get flamesLeft {
     var n = flames;
@@ -57,8 +64,16 @@ mixin _House on _Board {
   /// Flames put out so far, and those that came back put out again.
   int _out = 0;
 
-  /// How often luck was called at this row: what a leaf gives to everybody goes by it.
-  int _loaded = 0, _dealt = 0;
+  /// Who played first. What a leaf brings goes by that and not by seat: the day is the
+  /// same whoever sits where, and whoever the gun points at to begin.
+  int _opener = 0;
+
+  /// At this row: loads so far, questions answered, and questions asked again. On a leaf
+  /// they say which luck comes next, and nothing that happened further up does.
+  int _loaded = 0, _settled = 0, _redone = 0;
+
+  /// Somebody let go too soon, and the house will ask that same question again.
+  bool _again = false;
 
   /// How far they got on their leaf, while they are at it and once it is over.
   DayMark? get mark => switch (day) {
@@ -105,8 +120,9 @@ mixin _House on _Board {
   bool get untold => law == Law.apagao || under(Cellar.mute);
 
   /// The question about to be asked, or being asked, shows each person their own
-  /// shell instead of the one of the other.
-  bool get mirrored => under(Cellar.mirror) && asked.isOdd;
+  /// shell instead of the one of the other. On a leaf each step begins with a plain one,
+  /// or it would depend on how many it took to get there.
+  bool get mirrored => under(Cellar.mirror) && (day == null ? asked : _settled).isOdd;
 
   /// Times these two owned up to having talked.
   int talked = 0;
@@ -150,18 +166,21 @@ mixin _House on _Board {
   /// Items come with the first load of each row and never again: two for each
   /// person, and one when the house lights the second. From [Cellar.lean] on the
   /// first row brings one as well. With a candle less, at the [Cellar.bottom],
-  /// both bring two. Down a leaf every step is a first row.
+  /// both bring two. A leaf brings one less than that at each step: one, none at all from
+  /// [Cellar.lean] on, and one again at the bottom.
   bool _served = false;
   int _ration() {
     if (_served) return 0;
     _served = true;
-    return row == 0 || day != null || under(Cellar.bottom) ? config.itemsPerLoad : 1;
+    if (day != null) return config.itemsPerLoad - 1;
+    return row == 0 || under(Cellar.bottom) ? config.itemsPerLoad : 1;
   }
 
-  void _startHouse() {
-    row = _out = _loaded = _dealt = 0;
+  void _startHouse(int first) {
+    _opener = first;
+    row = _out = _loaded = _settled = _redone = 0;
     flames = rowFlames;
-    relit = _served = _tookBack = _mayTell = false;
+    relit = _served = _tookBack = _again = _mayTell = false;
     // Nothing else is asked of who stays for the one on the house.
     houseTurn = treat;
     owedFlames = 0;
@@ -219,17 +238,18 @@ mixin _House on _Board {
   List<Shell> houseAsks() {
     assert(houseTurn && phase == MatchPhase.idle && !roundOver);
     phase = MatchPhase.front;
-    _dice = day?.dice(DayLuck.question, depth, _dealt++);
+    _dice = _again ? day?.dice(DayLuck.again, depth, _redone++) : day?.dice(DayLuck.question, depth, _settled);
     if (treat) {
       _drawn.addAll([Shell.live, Shell.blank]..shuffle(rng));
     } else {
-      final live = day != null ? dayDrawer[row] : houseDrawer[row];
-      for (var p = 0; p < 2; p++) {
-        _drawn.add(rng.nextDouble() < live ? Shell.live : Shell.blank);
-      }
+      final two = [for (var i = 0; i < 2; i++) rng.nextDouble() < drawer ? Shell.live : Shell.blank];
+      _drawn.addAll(_seated(two));
     }
     return List.of(_drawn);
   }
+
+  /// What is for whoever played first and for the other one, by person.
+  List<T> _seated<T>(List<T> two) => day != null && _opener == 1 ? [two[1], two[0]] : two;
 
   /// Somebody let go before it was time to. Once in a match the house takes both
   /// shells back and will ask again, with two others: returns whether it did. The
@@ -241,6 +261,8 @@ mixin _House on _Board {
     if (!lesson && (_tookBack || under(Cellar.hurry))) return false;
     if (!lesson) _tookBack = true;
     _drawn.clear();
+    _dice = null;
+    _again = true;
     phase = MatchPhase.idle;
     return true;
   }
@@ -251,7 +273,7 @@ mixin _House on _Board {
     assert(phase == MatchPhase.front && _drawn.length == 2);
     final int front;
     if (_drawn[0] == _drawn[1]) {
-      front = lives[0] == lives[1] ? rng.nextInt(2) : (lives[0] > lives[1] ? 0 : 1);
+      front = lives[0] == lives[1] ? _seated(const [0, 1])[rng.nextInt(2)] : (lives[0] > lives[1] ? 0 : 1);
     } else {
       final blank = _drawn[0] == Shell.blank ? 0 : 1;
       front = rng.nextDouble() < houseLuck ? blank : Match.other(blank);
@@ -270,11 +292,12 @@ mixin _House on _Board {
     _drawn.clear();
     _dice = null;
     phase = MatchPhase.idle;
-    houseTurn = relit = false;
+    houseTurn = relit = _again = false;
     _mayTell = true;
 
     final tuned = alone && (same || shells[front] == Shell.blank);
     asked++;
+    _settled++;
     if (tuned) inTune++;
     strangers += same ? .5 : .25;
     for (final p in const [0, 1]) {
@@ -335,7 +358,7 @@ mixin _House on _Board {
     if (row + 1 < rows) {
       row++;
       flames = rowFlames;
-      _loaded = _dealt = 0;
+      _loaded = _settled = _redone = 0;
       relit = true;
       _served = false;
       if (day != null && under(Cellar.bottom)) lives.fillRange(0, 2, maxLives = config.lives);

@@ -376,6 +376,62 @@ void main() {
     });
   });
 
+  group('por conta da casa', () {
+    Match treat(int seed) => Match(GameMode.house, rng: Random(seed), treat: true)..startRound(first: seed % 2);
+
+    test('uma vela para cada pessoa, uma chama, nada na bandeja, e a pergunta já vem', () {
+      for (var i = 0; i < 20; i++) {
+        final m = treat(i);
+        expect([m.lives, m.maxLives, m.flames, m.rowFlames, m.flamesLeft, m.rows], [[1, 1], 1, 1, 1, 1, 1]);
+        expect([m.houseTurn, m.roundOver, m.canTell, m.mirrored, held(m, 0) + held(m, 1), m.mark], [true, false, false, false, 0, null]);
+      }
+    });
+
+    test('sempre um cheio e um vazio, metade das vezes de cada jeito', () {
+      var left = 0;
+      for (var i = 0; i < 2000; i++) {
+        final s = treat(i).houseAsks();
+        expect({...s}, {C, V});
+        if (s[0] == C) left++;
+      }
+      expect(left / 2000, closeTo(.5, .04));
+    });
+
+    test('qualquer resposta acaba com ela, e só uma está certa', () {
+      final seen = <String>{};
+      for (var i = 0; i < 60; i++) {
+        for (final steps in const [[true, false], [false, true], [true, true], [false, false]]) {
+          for (final slips in const [0, 1]) {
+            final m = treat(i);
+            var s = m.houseAsks();
+            if (slips == 1) {
+              expect(m.houseTakesBack(), true);
+              s = m.houseAsks();
+              expect(m.houseTakesBack(), false, reason: 'uma vez só');
+              expect({...s}, {C, V}, reason: 'outros dois, e ainda um de cada');
+            }
+            final right = steps[0] != steps[1] && s[steps.indexOf(true)] == V, r = m.houseFront(steps[0], steps[1]);
+            expect((r.killed, m.roundOver, r.inTune, m.flames), (true, true, right, right ? 0 : 1));
+            expect(m.finishRound(), right ? 0 : 1);
+            expect((m.matchOver, m.houseBill.won, m.summary().leaf), (true, right, null));
+            seen.add('$s $steps $slips');
+          }
+        }
+      }
+      expect(seen, hasLength(16));
+    });
+
+    test('quem ainda aprende pode soltar quantas vezes for', () {
+      final m = treat(3);
+      for (var i = 0; i < 5; i++) {
+        expect({...m.houseAsks()}, {C, V});
+        expect(m.houseTakesBack(lesson: true), true);
+      }
+      m.houseAsks();
+      expect(m.houseFront(false, false).killed, true);
+    });
+  });
+
   test('a conta diz onde ficou cada vela', () {
     List<Object> lost(Match m) => [for (final (:self, :wrong, :fated) in m.houseBill.lost) [self, wrong, fated]];
     expect(lost(table(GameMode.house, [C, V])..shoot(0)), [[1, 0, 0], [0, 0, 0]]);

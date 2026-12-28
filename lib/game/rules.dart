@@ -30,7 +30,7 @@ abstract class _Board {
   /// Luck. What a leaf of the calendar brings has one of its own.
   Random get rng => _dice ?? _luck;
   final Random _luck;
-  Random? _dice;
+  Dice? _dice;
 
   /// What the letters opened so far bring to this match. With none, it is dealt
   /// and drawn exactly like before there were letters.
@@ -322,7 +322,8 @@ class Match extends _Board with _Bluff, _Wager, _House {
 
   /// What [receive] will say of [gift], before anybody has opened it.
   bool reaches(Gift gift) => switch (gift) {
-    Gift.vest => _hasPlace(Item.vest),
+    // A leaf brings the same to everybody, whatever they have just been given.
+    Gift.vest => day == null && _hasPlace(Item.vest),
     Gift.watch => _hasPlace(Item.watch),
     Gift.laws => mode.laws || mode.plain,
     Gift.lawful => mode.plain,
@@ -338,7 +339,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
       items[p].fillRange(0, slots, null);
       cuffed[p] = immune[p] = vests[p] = accused[p] = false;
     }
-    _startHouse();
+    _startHouse(first);
     chamber.clear();
     sawed = flipped = drawPending = false;
     loads = 0;
@@ -400,7 +401,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
     chamber
       ..clear()
       ..addAll(shown);
-    if (law != Law.decor) chamber.shuffle(rng);
+    if (law != Law.decor) _dice == null ? chamber.shuffle(rng) : _dice!.mix(chamber);
 
     final gift = _newItem;
     _newItem = null;
@@ -446,7 +447,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
   /// Shells of a new load, live first unless the order is to be shown.
   List<Shell> _shells() {
     final opening = round == 0 && loads == 1;
-    if (opening && lesson) return [Shell.live, Shell.blank, Shell.blank];
+    if (opening && lesson && day == null) return [Shell.live, Shell.blank, Shell.blank];
     final (lo, hi) = switch (law) {
       Law.garrafa => (3, 4),
       Law.decor => (6, 8),
@@ -472,7 +473,7 @@ class Match extends _Board with _Bluff, _Wager, _House {
     for (; n > 0; n--) {
       final slot = items[p].indexOf(null);
       if (slot < 0) break;
-      final it = what ?? _drawItem(p);
+      final it = what ?? (day == null ? _drawItem(p) : _dayItem(p, n));
       items[p][slot] = it;
       out.add((slot, it));
     }
@@ -511,6 +512,16 @@ class Match extends _Board with _Bluff, _Wager, _House {
           it,
     ];
     return free[rng.nextInt(free.length)];
+  }
+
+  /// On a leaf: the [n]th item of this step for [p]. It has an order of its own to try
+  /// them in, the same for everybody, and is the first that finds a place on the tray.
+  Item _dayItem(int p, int n) {
+    final order = day!.dice(DayLuck.items, depth, (p == _opener ? 0 : 8) + n);
+    while (true) {
+      final it = dayItems[order.nextInt(dayItems.length)];
+      if (items[p].where((e) => e == it).length < 2) return it;
+    }
   }
 
   /// Whether [it] is out of the drawer and has a place at this table.

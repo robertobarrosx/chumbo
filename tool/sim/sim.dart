@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print
 import 'dart:math';
 
+import 'package:chumbo/game/leaves.dart';
 import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 
@@ -11,6 +12,7 @@ import 'crew.dart';
 import 'eval.dart';
 import 'exact.dart';
 import 'house.dart';
+import 'leaf.dart';
 import 'pace.dart';
 import 'solver.dart';
 import 'wager.dart';
@@ -27,13 +29,18 @@ dart tool/sim/sim.dart [relatório] [modo] [--n=] [--train=] [--depth=] [--round
   presente  quem recebe Colete, ou Relógio, contra quem nunca recebe
   porao     os degraus da Casa, todos ou só os que se escrevem depois: quanto
             cada dupla vence, quanto dura, e quanto custa falar e dizer FALAMOS
+  folha     a descida do dia, em todas as folhas da parede: até onde cada dupla
+            vai, quanto dura, e quanto um dia é mais difícil que o outro
+  imprime   folhas novas para `lib/game/leaves.dart`: as que passam na prova,
+            de `--de` até `--ate`. Lê umas 450 por segundo, e passam 3 em mil
 
 Na mesa `house` são duas pessoas contra a Casa: `base` compara jeitos de
 responder a ela, e `itens` diz quanto vale cada item para um par atento.
 
   --cartas  presentes já abertos, como vest,watch,laws; ou `todas`
   --leis    com a chave das leis ligada, em quick e classic
-  --n       partidas (ou rounds) por medida
+  --n       partidas (ou rounds) por medida; em `folha`, por folha
+  --soltas  em `folha`, folhas que ninguém provou
   --train   rounds de treino dos robôs
   --depth   cartuchos que a pessoa forte olha à frente: 1, ou 2, que demora
             minutos em classic e chaos. Em `bots`, põe também essa rival
@@ -68,6 +75,8 @@ Future<void> main(List<String> args) async {
     final steps = [for (final w in words.skip(1)) Cellar.values.byName(w)];
     return cellar(steps.isEmpty ? Cellar.values : steps, option('n', 2000));
   }
+  if (report == 'folha') return leaves(option('n', 40), loose: args.contains('--soltas'));
+  if (report == 'imprime') return press(option('de', 0), option('ate', 12000));
   final modes = words.length > 1
       ? [GameMode.values.byName(words[1])]
       : (report == 'base' && gifts.isEmpty ? GameMode.values : _guns);
@@ -452,6 +461,66 @@ Future<void> houseItems(int n, Cellar depth) async {
   double odds(double p) => log(p / (1 - p));
   print('house, ${depth.name}: par atento que lê 85%, ${pct(won[0])} ${margin(n)}; com um item a mais:');
   print('  ${[for (var i = 1; i < kinds.length; i++) '${kinds[i]!.name} ${signed(won[i] - won[0])} (${(odds(won[i]) - odds(won[0])).toStringAsFixed(2)})'].join(', ')}');
+}
+
+/// The descent of the day, on every leaf that hangs on the wall, or on as many [loose]
+/// ones: how far each kind of pair gets, how long it takes, and how much a day weighs.
+Future<void> leaves(int n, {bool loose = false}) async {
+  final days = [for (final (i, leaf) in dayLeaves.indexed) Proof(loose ? 1000003 + i : leaf)];
+  final couples = <Couple>[
+    ...blind,
+    (name: 'na moeda', pair: (_) => Pair.fixed[2], careful: true),
+    lucky,
+    (name: 'lê 80%', pair: (d) => Pair.attentive(.8, depth: d), careful: true),
+    for (final (who, least: _, most: _) in readers) who,
+    ...sure,
+  ];
+  final all = await spread(couples.length, (i) {
+    final they = seat(couples[i], Random(70 + i));
+    return [
+      for (final day in days)
+        () {
+          final t = HouseTally();
+          for (var g = 0; g < n; g++) {
+            they.play(day: day, tally: t);
+          }
+          return t;
+        }(),
+    ];
+  });
+  print('== folha: $n partidas de cada par em cada uma de ${days.length} folhas${loose ? ' sem prova' : ''} ${margin(n * days.length)}');
+  print('  ${''.padRight(30)}metade acaba   vencem o degrau 1 a 8                                   amanhece  min (p99)   sem pensar  itens  perguntas');
+  final whole = [for (final each in all) HouseTally()..mergeAll(each)];
+  String f(num x, [int width = 5]) => x.toStringAsFixed(1).padLeft(width);
+  for (final (i, t) in whole.indexed) {
+    final stop = [for (var k = 1; k < 8; k++) k].firstWhere((k) => t.past(k) < .5, orElse: () => 8);
+    print('  ${couples[i].name.padRight(30)}no $stopº degrau  ${[for (var k = 1; k <= 8; k++) f(100 * t.past(k))].join(' ')}   ${f(100 * t.won / t.games)}%  '
+        '${f(t.quantile(.5), 4)} (${f(t.quantile(.99), 4)})  ${f(t.quantile(.5, brisk: true), 4)} (${f(t.quantile(.99, brisk: true), 4)}) ${f(t.used / t.games)} ${f(t.asked / t.games)}');
+  }
+  print('  de uma folha para outra: menor, 10%, metade, 90% e maior');
+  for (final (i, each) in all.indexed) {
+    if (i < blind.length) continue;
+    String over(double Function(HouseTally t) of) {
+      final x = [for (final t in each) of(t)]..sort();
+      return [for (final q in const [0, .1, .5, .9, 1]) f(x[min(x.length - 1, (x.length * q).floor())])].join(' ');
+    }
+
+    print('  ${couples[i].name.padRight(30)}amanhece ${over((t) => 100 * t.won / t.games)}   degraus ${over((t) => [for (var k = 1; k <= 8; k++) t.past(k)].reduce((a, b) => a + b))}');
+  }
+}
+
+/// Which leaves [from]..[to] are neither impossible nor free, as `dayLeaves` wants them.
+Future<void> press(int from, int to) async {
+  const batch = 2500;
+  final good = await spread(((to - from) / batch).ceil(), (i) {
+    final first = from + i * batch, at = Press(first);
+    return [for (var leaf = first; leaf < min(to, first + batch); leaf++) if (at.proves(leaf)) leaf];
+  });
+  final out = [for (final some in good) ...some];
+  print('$from a $to: ${out.length} folhas, ${pct(out.length / (to - from), 2)}');
+  for (var i = 0; i < out.length; i += 20) {
+    print('  ${out.skip(i).take(20).join(', ')},');
+  }
 }
 
 /// The way down: how often each kind of pair wins at each of [steps], how long

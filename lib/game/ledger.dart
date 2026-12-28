@@ -189,7 +189,7 @@ class Page {
   /// more is a drought worth a line. Not saved.
   int broken = 0;
 
-  /// Null only when a damaged save lost it.
+  /// Null when these two have only torn a leaf and left, or when a damaged save lost it.
   LastMatch? last;
 
   /// What is still owed, newest first.
@@ -246,21 +246,28 @@ class Page {
   DayMark? on(Day day) => _days.where((m) => m.day == day).firstOrNull;
 
   /// Days in a row they have torn a leaf, up to [today]. One that is still there today
-  /// does not break it.
+  /// does not break it, and neither do days to come: somebody had set the clock ahead.
   int run(Day today) {
-    var n = 0, day = on(today) == null ? today + -1 : today;
-    for (; on(day) != null; day += -1) {
+    final last = today.number;
+    var n = 0, due = last;
+    for (final mark in _days) {
+      final day = mark.day.number;
+      if (day > last) continue;
+      if (n == 0 && day == last - 1) due = day;
+      if (day != due) break;
       n++;
+      due--;
     }
     return n;
   }
 
   void _mark(DayMark mark) {
-    _days
-      ..removeWhere((m) => m.day == mark.day)
-      ..insert(0, mark)
-      ..sort((a, b) => b.day.compareTo(a.day));
-    if (_days.length > _mostDays) _days.removeRange(_mostDays, _days.length);
+    _days.removeWhere((m) => m.day == mark.day);
+    // The oldest one makes room, and never the one being written: the clock may have been
+    // set back, and this leaf was torn all the same.
+    if (_days.length >= _mostDays) _days.removeRange(_mostDays - 1, _days.length);
+    final at = _days.indexWhere((m) => m.day.compareTo(mark.day) < 0);
+    _days.insert(at < 0 ? _days.length : at, mark);
   }
 
   bool _is(String a, String b) => _pair(people[0].name, people[1].name) == _pair(a, b);
@@ -664,7 +671,8 @@ class Ledger {
     String? stake,
     DateTime? at,
   }) {
-    assert(m.matchOver);
+    // The one on the house belongs to the match before it, already written down.
+    assert(m.matchOver && !m.treat);
     at ??= DateTime.now();
     final guest = guests(names[0], names[1]);
     final loser = 1 - m.matchWinner, before = owed;

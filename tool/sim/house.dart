@@ -81,11 +81,13 @@ class Pair {
   ]), (lead) => lead, lucky: true);
 
   /// They read their own shell on the other face, and get it right [r] of the
-  /// time at the door: see [reading]. With two equal shells, who has more candles
-  /// takes it.
-  factory Pair.attentive(double r, {Cellar depth = Cellar.door, double toll = 1}) => Pair._('atento, lê ${(r * 100).round()}%', [
+  /// time at the door: see [reading]. With two equal shells, who comes first takes it.
+  factory Pair.attentive(double r, {Cellar depth = Cellar.door, double toll = 1, bool byCandles = true}) => Pair._('atento, lê ${(r * 100).round()}%', [
     for (final mirrored in const [false, true]) _read(reading(r, depth, mirrored: mirrored, toll: toll)),
-  ], (lead) => lead);
+  ], (lead) => lead, byCandles: byCandles);
+
+  /// Always the same person, whatever is on the table.
+  factory Pair.shield(int p) => Pair._('sempre a mesma pessoa', List.filled(2, _led((_, _) => 1, (_, _) => 0)), (_) => p);
 
   static List<Steps> _read(double r) {
     double blank(bool own) => own ? 1 - r : r;
@@ -102,7 +104,8 @@ class Pair {
   ];
 
   /// The best there is for who gets their own shell right [r] of the time,
-  /// everything agreed beforehand. At .5 it is the best without looking up.
+  /// everything agreed beforehand. At .5 it is the best without looking up: what they
+  /// read is a coin, and nobody gains by tossing it instead of making up their mind.
   factory Pair.best(double r) {
     // What a person does by what they see and what they read: four bits.
     List<double> person(int p, int does) => [
@@ -112,9 +115,10 @@ class Pair {
             (does >> ((_live(x, 1 - p) ? 2 : 0) + says) & 1) * (says == (_live(x, p) ? 1 : 0) ? r : 1 - r),
         ].reduce((a, b) => a + b),
     ];
-    return Pair._('o melhor possível, lendo ${(r * 100).round()}%', List.filled(2, [
-      for (var a = 0; a < 16; a++)
-        for (var b = 0; b < 16; b++) _apart([person(0, a), person(1, b)]),
+    final does = r == .5 ? const [0, 3, 12, 15] : [for (var i = 0; i < 16; i++) i];
+    return Pair._(r == .5 ? 'o melhor combinado' : 'o melhor possível, lendo ${(r * 100).round()}%', List.filled(2, [
+      for (final a in does)
+        for (final b in does) _apart([person(0, a), person(1, b)]),
     ]), null);
   }
 
@@ -148,9 +152,10 @@ class Count {
   /// Chance of each state after the first load of a match, and after any other.
   late final Map<int, double> opening, later;
   final _index = <String, int>{};
-  static final _loads = [for (final load in const [1, 2]) loadsOf(GameMode.house, load)];
+  static final _loads = [for (final load in const [1, 2]) loadsOf(GameMode.house, load)], _both = <bool, Count>{};
 
-  Count({required this.told}) {
+  factory Count({required bool told}) => _both[told] ??= Count._(told);
+  Count._(this.told) {
     Map<int, double> starts(Map<(int, int), double> loads) {
       final out = <int, double>{};
       loads.forEach((mix, p) => out.update(loaded(mix.$1, mix.$2), (x) => x + p, ifAbsent: () => p));
@@ -197,73 +202,100 @@ class Count {
 /// When two people tell each other what they see, and own up to it (`Match.houseHears`).
 enum Talk { never, always, whenItPays }
 
+/// What the rules say of a row of flames, the one [m] is at, and who is there.
+class HouseRow {
+  final Cellar depth;
+  final int flames, candles, stake;
+  final double live;
+  final bool mirrors;
+  final Count count;
+  final Pair pair;
+
+  /// How likely each way out of a question is, by mirror and way of answering, and by
+  /// who leads for who has talked.
+  late final odds = [
+    for (final ways in pair.ways) [for (final way in ways) _oddsOf(way, live)],
+  ];
+  late final clear = [for (final way in Pair._read(1)) _oddsOf(way, live)];
+  HouseRow(Match m, Pair Function(Cellar depth) who)
+    : depth = m.depth,
+      flames = m.rowFlames,
+      candles = m.config.lives,
+      stake = m.under(Cellar.greed) ? 2 : 1,
+      live = m.drawer,
+      mirrors = m.under(Cellar.mirror),
+      count = Count(told: !m.untold),
+      pair = who(m.depth);
+
+  static Float64List _oddsOf(Steps way, double live) => Float64List.fromList([
+    for (var i = 0; i < 12; i++) way[i] * [for (final p in const [0, 1]) Pair._live(i ~/ 3, p) ? live : 1 - live].reduce((a, b) => a * b),
+  ]);
+}
+
 /// `house` without items, worked out in full for a [Pair] that shoots as well as
 /// can be. A vest is part of the table, because the next shot takes it down.
 class HouseSolver {
-  final Pair pair;
-  final Cellar depth;
   final Talk talk;
-  final Count count;
+
+  /// The rows of a match, first to last: two of them, or a step each down a leaf.
+  final List<HouseRow> rows;
+  final bool leaf;
 
   /// Chance of winning for each table, with every state of the gun. The place of
   /// the empty gun holds the average over the loads that may come.
-  late final _value = Float64List(_boards * _states);
+  late final _value = Float64List(rows.length * _boards * _states);
 
   /// Way of answering, by table and state of the gun.
-  late final _pick = Uint8List(_boards * _states);
+  late final _pick = Uint8List(rows.length * _boards * _states);
 
   /// Where the question leads from each table: for each pair of shells, person 0
   /// alone in front, person 1 alone, or not one person. Then the same for who
   /// has talked.
-  final _leads = Int32List(_boards * 24);
-
-  /// How likely each of those is, by mirror, row of flames and way of answering,
-  /// and by row and who leads for who has talked.
-  late final List<List<List<Float64List>>> _odds = [
-    for (final ways in pair.ways) [for (final live in houseDrawer) [for (final way in ways) _oddsOf(way, live)]],
-  ];
-  late final _clear = [
-    for (final live in houseDrawer) [for (final way in Pair._read(1)) _oddsOf(way, live)],
-  ];
-  late final int _states = count.live.length;
-  final int _candles, _stake;
+  late final _leads = Int32List(rows.length * _boards * 24);
+  late final int _states = [for (final r in rows) r.count.live.length].reduce(max);
 
   // Flames that are owed count as flames of a row that has more than it should:
   // they are lit as soon as there is room.
-  static final _flames = GameMode.house.flames;
-  static const _most = 13, _boards = 2 * houseRows * _most * 4 * 4 * 4 * 2, _lost = -1, _won = -2, _fresh = 1 << 16;
+  static const _most = 13, _boards = 2 * _most * 4 * 4 * 4 * 2, _lost = -1, _won = -2, _fresh = 1 << 16;
 
-  HouseSolver(this.pair, {this.depth = Cellar.door, this.talk = Talk.never})
-    : count = Count(told: !depth.under(Cellar.mute)),
-      _candles = Match(GameMode.house, depth: depth).config.lives,
-      _stake = depth.under(Cellar.greed) ? 2 : 1 {
-    final boards = [
-      for (var odd = 0; odd < (depth.under(Cellar.mirror) ? 2 : 1); odd++)
-        for (var row = 0; row < houseRows; row++)
-          for (var f = 1; f < (talk == Talk.never ? _flames + 1 : _most); f++)
-            for (var a = 1; a <= _candles; a++)
-              for (var b = 1; b <= _candles; b++)
+  HouseSolver(Pair pair, {Cellar depth = Cellar.door, Talk talk = Talk.never}) : this._(Match(GameMode.house, depth: depth), (_) => pair, talk);
+
+  /// All the way down a leaf of the calendar: the same two people at each step, as they
+  /// are there.
+  HouseSolver.leaf(Pair Function(Cellar depth) pair, {Talk talk = Talk.never}) : this._(Match(GameMode.house, day: const Day(2026, 1, 1)), pair, talk);
+
+  HouseSolver._(Match m, Pair Function(Cellar depth) pair, this.talk)
+    : leaf = m.day != null,
+      rows = [for (var r = 0; r < m.rows; r++) HouseRow(m..row = r, pair)] {
+    // What comes after a row is worked out before it.
+    for (final (row, it) in rows.indexed.toList().reversed) {
+      final boards = [
+        for (var odd = 0; odd < (it.mirrors ? 2 : 1); odd++)
+          for (var f = 1; f < (talk == Talk.never ? it.flames + 1 : _most); f++)
+            for (var a = 1; a <= it.candles; a++)
+              for (var b = 1; b <= it.candles; b++)
                 for (var s = 0; s < 4; s++)
                   for (final t in const [0, 1]) board(odd, row, f, a, b, s, t),
-    ];
-    for (final b in boards) {
-      _lead(b);
-    }
-    final free = pair.pick == null;
-    for (var lap = 0; lap < (free ? 12 : 1); lap++) {
-      if (free && lap > 0) boards.forEach(_choose);
-      for (var sweep = 0; sweep < 4000; sweep++) {
-        var moved = 0.0;
-        for (final b in boards) {
-          moved = max(moved, _settle(b));
+      ];
+      for (final b in boards) {
+        _lead(b);
+      }
+      final free = it.pair.pick == null;
+      for (var lap = 0; lap < (free ? 12 : 1); lap++) {
+        if (free && lap > 0) boards.forEach(_choose);
+        for (var sweep = 0; sweep < 4000; sweep++) {
+          var moved = 0.0;
+          for (final b in boards) {
+            moved = max(moved, _settle(b));
+          }
+          if (moved < 1e-9) break;
         }
-        if (moved < 1e-9) break;
       }
     }
   }
 
   static int board(int odd, int row, int f, int a, int b, int vests, int turn) =>
-      (((((odd * houseRows + row) * _most + f) * 4 + a) * 4 + b) * 4 + vests) * 2 + turn;
+      (((((row * 2 + odd) * _most + f) * 4 + a) * 4 + b) * 4 + vests) * 2 + turn;
 
   static int of(Match m) => board(
     m.mirrored ? 1 : 0,
@@ -276,7 +308,7 @@ class HouseSolver {
   );
 
   /// Chance of winning a match, before the first load.
-  double get opener => _mean(count.opening, board(0, 0, _flames, _candles, _candles, 0, 0));
+  double get opener => _mean(rows.first.count.opening, board(0, 0, rows.first.flames, rows.first.candles, rows.first.candles, 0, 0));
 
   double _mean(Map<int, double> loads, int b) {
     var sum = 0.0;
@@ -307,15 +339,15 @@ class HouseSolver {
   /// How the question may come out, now that the house asked in [m].
   Steps steps(Match m, int gun) {
     final b = of(m);
-    return talks(m, gun) ? Pair._read(1)[_first(b)] : pair.ways[m.mirrored ? 1 : 0][_pick[b * _states + gun]];
+    return talks(m, gun) ? Pair._read(1)[_first(b)] : rows[m.row].pair.ways[m.mirrored ? 1 : 0][_pick[b * _states + gun]];
   }
 
   double _ask(int b, int gun, int way) {
     final (odd, row, _, _, _, _, _) = _read(b);
-    return _sum(b * 24, gun, _odds[odd][row][way]);
+    return _sum(b * 24, gun, rows[row].odds[odd][way]);
   }
 
-  double _told(int b, int gun) => _sum(b * 24 + 12, gun, _clear[_read(b).$2][_first(b)]);
+  double _told(int b, int gun) => _sum(b * 24 + 12, gun, rows[_read(b).$2].clear[_first(b)]);
 
   double _sum(int from, int gun, Float64List odds) {
     var sum = 0.0;
@@ -330,12 +362,8 @@ class HouseSolver {
     return sum;
   }
 
-  static Float64List _oddsOf(Steps way, double live) => Float64List.fromList([
-    for (var i = 0; i < 12; i++) way[i] * [for (final p in const [0, 1]) Pair._live(i ~/ 3, p) ? live : 1 - live].reduce((a, b) => a * b),
-  ]);
-
   static (int odd, int row, int f, int a, int b, int vests, int turn) _read(int b) =>
-      (b ~/ (_boards ~/ 2), b ~/ (128 * _most) % houseRows, b ~/ 128 % _most, b ~/ 32 % 4, b ~/ 8 % 4, b ~/ 2 % 4, b & 1);
+      (b ~/ (128 * _most) & 1, b ~/ _boards, b ~/ 128 % _most, b ~/ 32 % 4, b ~/ 8 % 4, b ~/ 2 % 4, b & 1);
 
   /// Who comes first at [b]: see [Pair.byCandles].
   int _first(int b, {bool byCandles = true}) {
@@ -346,7 +374,8 @@ class HouseSolver {
 
   void _lead(int b) {
     final (odd, row, f, c0, c1, up, t) = _read(b);
-    final then = depth.under(Cellar.mirror) ? 1 - odd : 0;
+    final HouseRow(:mirrors, flames: full, :stake, :pair) = rows[row];
+    final then = mirrors ? 1 - odd : 0;
     for (final talked in const [0, 1]) {
       for (var x = 0; x < 4; x++) {
         for (var how = 0; how < 3; how++) {
@@ -360,7 +389,7 @@ class HouseSolver {
           if (lives[0] == 0 || lives[1] == 0) {
             to = _lost;
           } else {
-            how == 2 ? flames = max(f, min(_flames, f + _stake)) : flames -= Pair._live(x, 1 - how) ? 1 : 0;
+            how == 2 ? flames = max(f, min(full, f + stake)) : flames -= Pair._live(x, 1 - how) ? 1 : 0;
             to = after(then, row, flames, lives[0], lives[1], vests, t, owed: talked);
           }
           _leads[b * 24 + talked * 12 + x * 3 + how] = to;
@@ -371,16 +400,22 @@ class HouseSolver {
   }
 
   /// The table after the flames went down to [f], and up again by what is [owed]:
-  /// a row that ends clears the gun.
-  static int after(int odd, int row, int f, int a, int b, int vests, int turn, {int owed = 0}) => f > 0
-      ? board(odd, row, min(_most - 1, f + owed), a, b, vests, turn)
-      : (row + 1 < houseRows ? board(odd, row + 1, _flames + owed, a, b, vests, turn) | _fresh : _won);
+  /// a row that ends clears the gun. Down a leaf, the next step starts the questions over,
+  /// and the last one says how many candles there are.
+  int after(int odd, int row, int f, int a, int b, int vests, int turn, {int owed = 0}) {
+    if (f > 0) return board(odd, row, min(_most - 1, f + owed), a, b, vests, turn);
+    if (row + 1 == rows.length) return _won;
+    final HouseRow(:candles, :flames) = rows[row + 1];
+    final same = candles == rows[row].candles;
+    return board(leaf ? 0 : odd, row + 1, flames + owed, same ? a : candles, same ? b : candles, vests, turn) | _fresh;
+  }
 
   /// Takes the best way of answering at [b], with every state of the gun.
   void _choose(int b) {
+    final ways = rows[_read(b).$2].pair.ways.first.length;
     for (var gun = 0; gun < _states; gun++) {
       var top = -1.0;
-      for (var way = 0; way < pair.ways.first.length; way++) {
+      for (var way = 0; way < ways; way++) {
         final v = _ask(b, gun, way);
         if (v > top + 1e-12) {
           top = v;
@@ -393,7 +428,7 @@ class HouseSolver {
   /// One step towards the right values of [b]. Returns the widest change.
   double _settle(int b) {
     final (odd, row, f, c0, c1, up, t) = _read(b);
-    final won = after(odd, row, f - 1, c0, c1, up, 1 - t);
+    final count = rows[row].count, won = after(odd, row, f - 1, c0, c1, up, 1 - t);
     final vest = up >> t & 1 == 1, mine = t == 0 ? c0 : c1;
     final hurt = vest
         ? board(odd, row, f, c0, c1, up & ~(1 << t), 1 - t)
@@ -407,7 +442,7 @@ class HouseSolver {
     // The other person plays next, or the same one without the vest, which even
     // a blank knocks down.
     final next = b ^ 1, still = vest ? board(odd, row, f, c0, c1, up & ~(1 << t), t) : b;
-    for (var gun = _states - 1; gun > 0; gun--) {
+    for (var gun = count.live.length - 1; gun > 0; gun--) {
       final p = count.live[gun], live = count.ifLive[gun], blank = count.ifBlank[gun];
       final hit = p == 0
           ? 0.0
@@ -469,13 +504,14 @@ class HousePlayers {
   static const shootHouse = -1, shootSelf = -2;
   List<(int, double)> _options(int b, int gun, bool? seen, bool turned, bool cut, int items) {
     final (odd, row, f, c0, c1, up, t) = HouseSolver._read(b);
-    final p = seen == null ? solver.count.live[gun] : (seen ? 1.0 : 0.0);
+    final HouseRow(:count, :candles) = solver.rows[row];
+    final p = seen == null ? count.live[gun] : (seen ? 1.0 : 0.0);
 
     /// Averages over what the current shell was loaded as, given what is then in
     /// the gun.
     double each(double Function(bool was, int left) then) =>
-        (p == 0 ? 0 : p * then(true, solver.count.ifLive[gun])) + (p == 1 ? 0 : (1 - p) * then(false, solver.count.ifBlank[gun]));
-    int table({int? flames, int? mine, int? vests, int? turn}) => HouseSolver.after(
+        (p == 0 ? 0 : p * then(true, count.ifLive[gun])) + (p == 1 ? 0 : (1 - p) * then(false, count.ifBlank[gun]));
+    int table({int? flames, int? mine, int? vests, int? turn}) => solver.after(
       odd,
       row,
       flames ?? f,
@@ -515,7 +551,7 @@ class HousePlayers {
         Item.pliers => each((_, then) => _turn(b, then, null, false, cut, left)),
         Item.coin => _turn(b, gun, seen, !turned, cut, left),
         Item.saw when !cut => _turn(b, gun, seen, turned, true, left),
-        Item.aspirin when mine < solver._candles => _turn(table(mine: mine + 1), gun, seen, turned, cut, left),
+        Item.aspirin when mine < candles => _turn(table(mine: mine + 1), gun, seen, turned, cut, left),
         Item.vest when !vest => _turn(table(vests: up | 1 << t), gun, seen, turned, cut, left),
         _ => null,
       };
@@ -524,13 +560,14 @@ class HousePlayers {
     return out;
   }
 
-  /// Plays a match against the real rules. [items]: false takes them all away.
-  /// [onAnswer] is called once each question is settled, with what they know of
-  /// the gun: they may still own up to having talked.
-  Match play({bool items = true, void Function(Match m)? onStart, void Function(Match m, int gun)? onAnswer, HouseTally? tally}) {
-    final m = Match(GameMode.house, rng: rng, record: false, gifts: const {Gift.vest}, depth: solver.depth)..startRound(first: rng.nextInt(2));
-    final count = solver.count, front = Pace.front - (m.under(Cellar.hurry) ? Pace.hurried : 0);
-    var gun = 0, secs = Pace.match, used = 0;
+  /// Plays a match against the real rules, or goes down the leaf of a [day], any day when
+  /// it does not say which. [items]: false takes them all away. [first] begins, or either
+  /// person. [onAnswer] is called once each question is settled, with what they know of the
+  /// gun: they may still own up to having talked.
+  Match play({bool items = true, Day? day, int? first, void Function(Match m)? onStart, void Function(Match m, int gun)? onAnswer, HouseTally? tally}) {
+    if (solver.leaf) day ??= const Day(2026, 1, 1) + rng.nextInt(1 << 16);
+    final m = Match(GameMode.house, rng: rng, record: false, gifts: const {Gift.vest}, depth: solver.rows.first.depth, day: day)..startRound(first: first ?? rng.nextInt(2));
+    var gun = 0, secs = solver.leaf ? Pace.leaf : Pace.match, used = 0, moves = 0;
     bool? seen;
     var turned = false;
     while (!m.roundOver) {
@@ -538,10 +575,11 @@ class HousePlayers {
         final how = solver.steps(m, gun), told = solver.talks(m, gun), shells = m.houseAsks();
         final at = (shells[0] == Shell.live ? 6 : 0) + (shells[1] == Shell.live ? 3 : 0), luck = rng.nextDouble();
         final first = luck < how[at], second = !first && luck < how[at] + how[at + 1];
-        final [a, b] = solver.pair.lucky ? m.houseDraws() : [first || !second, second || !first];
+        final [a, b] = solver.rows[m.row].pair.lucky ? m.houseDraws() : [first || !second, second || !first];
+        secs += Pace.front - (m.under(Cellar.hurry) ? Pace.hurried : 0);
         final r = m.houseFront(a, b);
-        secs += front;
         if (r.relit) gun = 0;
+        if (r.relit && solver.leaf) secs += Pace.step;
         m.houseCollects();
         if (told && m.canTell) m.houseHears();
         if (!m.roundOver) onAnswer?.call(m, gun);
@@ -549,7 +587,7 @@ class HousePlayers {
       }
       if (m.chamber.isEmpty) {
         final info = m.load();
-        (gun, seen, turned) = (count.loaded(info.live, info.blank), null, false);
+        (gun, seen, turned) = (solver.rows[m.row].count.loaded(info.live, info.blank), null, false);
         secs += Pace.load;
         if (!items) {
           for (final tray in m.items) {
@@ -571,8 +609,9 @@ class HousePlayers {
         if (spend.isNotEmpty) move = spend[rng.nextInt(spend.length)];
       }
       secs += Pace.think(GameMode.house);
+      moves++;
       // As it was loaded, whatever the coins did.
-      final was = (m.chamber.first == Shell.live) != turned, left = was ? count.ifLive[gun] : count.ifBlank[gun];
+      final count = solver.rows[m.row].count, was = (m.chamber.first == Shell.live) != turned, left = was ? count.ifLive[gun] : count.ifBlank[gun];
       if (move >= 0) {
         final kind = kinds[move], from = m.items[m.turn].contains(kind) ? m.turn : 1 - m.turn;
         m.use(from, m.items[from].indexOf(kind));
@@ -591,11 +630,12 @@ class HousePlayers {
         final r = m.shoot(move == shootSelf ? m.turn : Match.house);
         (gun, seen, turned) = (m.relit ? 0 : left, null, false);
         m.houseCollects();
-        secs += r.shell == Shell.live ? Pace.live : Pace.blank;
+        secs += (r.shell == Shell.live ? Pace.live : Pace.blank) + (m.relit && solver.leaf ? Pace.step : 0);
       }
     }
     m.finishRound();
-    tally?.add(m, secs, used);
+    if (solver.leaf && m.roundWinner == 0) secs += Pace.dawn;
+    tally?.add(m, secs, used, moves);
     if (_known.length > 2000000) _known.clear();
     return m;
   }
@@ -604,16 +644,23 @@ class HousePlayers {
 class HouseTally {
   int games = 0, won = 0, asked = 0, inTune = 0, second = 0, used = 0, talked = 0;
 
+  /// Matches by rows beaten: down a leaf, by step.
+  final beaten = List.filled(Cellar.values.length + 1, 0);
+
   /// Candles lost by either person, as in `HouseBill.lost`: to themselves, to a
   /// question that went wrong, and to one that went right.
   final lost = [0, 0, 0];
   double seconds = 0;
   final minutes = <double>[], victories = <double>[];
-  void add(Match m, double secs, int items) {
+
+  /// The same, for two people who never stop to think.
+  final brisk = <double>[];
+  void add(Match m, double secs, int items, int moves) {
     final b = m.houseBill;
     games++;
     if (b.won) won++;
     if (b.row > 0) second++;
+    beaten[b.row + (b.won ? 1 : 0)]++;
     asked += b.asked;
     inTune += b.inTune;
     talked += b.talked;
@@ -625,9 +672,11 @@ class HouseTally {
     used += items;
     seconds += secs;
     minutes.add(secs / 60);
+    brisk.add((secs - moves * Pace.pause) / 60);
     if (b.won) victories.add(secs / 60);
   }
 
+  void mergeAll(Iterable<HouseTally> all) => all.forEach(merge);
   void merge(HouseTally o) {
     games += o.games;
     won += o.won;
@@ -635,18 +684,25 @@ class HouseTally {
     inTune += o.inTune;
     second += o.second;
     talked += o.talked;
+    for (var i = 0; i < beaten.length; i++) {
+      beaten[i] += o.beaten[i];
+    }
     for (var i = 0; i < 3; i++) {
       lost[i] += o.lost[i];
     }
     used += o.used;
     seconds += o.seconds;
     minutes.addAll(o.minutes);
+    brisk.addAll(o.brisk);
     victories.addAll(o.victories);
   }
 
-  /// Minutes, of every match or only of the ones they won.
-  double quantile(double q, {bool won = false}) {
-    final all = (won ? victories : minutes)..sort();
+  /// How often they got past the [k]th row, or step.
+  double past(int k) => beaten.skip(k).reduce((a, b) => a + b) / games;
+
+  /// Minutes, of every match, only of the ones they won, or with [brisk] people.
+  double quantile(double q, {bool won = false, bool brisk = false}) {
+    final all = (won ? victories : (brisk ? this.brisk : minutes))..sort();
     return all.isEmpty ? 0 : all[min(all.length - 1, (all.length * q).floor())];
   }
 }

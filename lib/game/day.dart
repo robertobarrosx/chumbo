@@ -5,10 +5,12 @@ library;
 import 'dart:math' show Random;
 
 import 'cellar.dart';
+import 'leaves.dart';
 
 /// What of a day is drawn on its own. The third question of a step is the same for every
-/// pair, however many loads each of them needed to get there.
-enum DayLuck { load, items, question }
+/// pair, however many loads each of them needed to get there, and however many times
+/// somebody let go too soon: what the house asks [again] has a luck of its own.
+enum DayLuck { load, items, question, again }
 
 /// A day of the calendar, as it is where the phone is.
 class Day implements Comparable<Day> {
@@ -17,9 +19,12 @@ class Day implements Comparable<Day> {
   factory Day.of(DateTime t) => Day(t.year, t.month, t.day);
   factory Day.today() => Day.of(DateTime.now());
 
+  /// The day that [toString] wrote, and nothing else: there is no 31st of February.
   static Day? read(Object? s) {
     final t = s is String ? DateTime.tryParse('${s}T12:00:00Z') : null;
-    return t == null || t.year < 2000 || t.year > 2200 ? null : Day.of(t);
+    if (t == null || t.year < 2000 || t.year > 2200) return null;
+    final day = Day.of(t);
+    return '$day' == s ? day : null;
   }
 
   /// Days since the first of 2000, which was a Saturday.
@@ -30,8 +35,12 @@ class Day implements Comparable<Day> {
 
   Day operator +(int days) => Day.of(DateTime.utc(year, month, day + days));
 
-  /// The luck of the [n]th [what] at [step].
-  Random dice(DayLuck what, Cellar step, int n) => Dice(number * 100003 + step.index * 4099 + what.index * 1021 + n);
+  /// Which of [dayLeaves] hangs on the wall that day. After the last one, the first again.
+  int get leaf => dayLeaves[number % dayLeaves.length];
+
+  /// The luck of the [n]th [what] at [step], from 0. Up to a thousand of each, no two of a
+  /// day begin at the same place.
+  Dice dice(DayLuck what, Cellar step, int n) => Dice(leaf * 100003 + step.index * 4099 + what.index * 1021 + n);
 
   @override
   int compareTo(Day other) => number - other.number;
@@ -69,6 +78,15 @@ class Dice implements Random {
   double nextDouble() => _next() / 4294967296;
   @override
   bool nextBool() => _next() < 0x80000000;
+
+  /// What `shuffle` does, which does not promise to do it the same way forever.
+  void mix<T>(List<T> cards) {
+    for (var i = cards.length - 1; i > 0; i--) {
+      final j = nextInt(i + 1), card = cards[i];
+      cards[i] = cards[j];
+      cards[j] = card;
+    }
+  }
 }
 
 /// How far a pair got on the leaf of [day]. Written down from the first step on, so
@@ -89,14 +107,16 @@ class DayMark {
   /// The step they were at when it ended.
   Cellar get at => Cellar.values[dawn ? Cellar.values.length - 1 : steps];
 
+  /// What [toJson] wrote, as far as it can be read. A leaf that was torn stays torn, and
+  /// more than there can be of anything is junk, and not the most there can be.
   static DayMark? read(Object? j) {
-    if (j is! List || j.length < 5) return null;
-    final day = Day.read(j[0]);
-    int n(int i, int most) => switch (j[i]) {
-      final num x when x > 0 => x.toInt().clamp(0, most),
+    if (j is! List || j.isEmpty) return null;
+    int n(int i, int most) => switch (j.elementAtOrNull(i)) {
+      final num x when x > 0 && x <= most => x.toInt(),
       _ => 0,
     };
-    return day == null ? null : DayMark(day, steps: n(1, Cellar.values.length), flames: n(2, 999), asked: n(3, 999), inTune: n(4, n(3, 999)));
+    final day = Day.read(j[0]), asked = n(3, 999);
+    return day == null ? null : DayMark(day, steps: n(1, Cellar.values.length), flames: n(2, 999), asked: asked, inTune: n(4, asked));
   }
 
   List<Object> toJson() => ['$day', steps, flames, asked, inTune];

@@ -8,6 +8,10 @@ import 'package:chumbo/game/rules.dart';
 /// fuse where every move has one.
 abstract final class Pace {
   static double think(GameMode m) => m.fuse.isEmpty ? 4.8 : 2.5;
+
+  /// How much of that is only thinking: the hands of who has already made up their mind,
+  /// like the bots of the real stage, take the other .9.
+  static const pause = 3.9;
   static const item = 1.7, blank = 2.0, live = 3.7, load = 4.9, law = 3.0, draw = 4.0;
 
   /// Items for two, from the moment they are used to the next decision, with
@@ -29,6 +33,10 @@ abstract final class Pace {
   /// question, then two shots. From `Cellar.hurry` on that clock is [hurried]
   /// seconds shorter: a beat to think instead of a bar.
   static const front = 15.6, hurried = 2.0;
+
+  /// Down a leaf: the leather opens, the flame goes down one step and the row is lit. Then
+  /// what goes around it, from the seats to the bill, and the sun for who gets to see it.
+  static const step = 6.5, leaf = 17.0, dawn = 8.0;
 
   /// Between two rounds, and around the match: the opening ritual and the end.
   static const round = 3.9, match = 8.0;
