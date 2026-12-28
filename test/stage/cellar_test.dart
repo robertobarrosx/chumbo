@@ -198,7 +198,7 @@ void main() {
   });
 
   test('o fim conta o degrau que abriu, e o fundo tem a sua fala', () async {
-    for (final (depth, opens, f) in const [(Cellar.lean, Cellar.mirror, Fala.degrauAbriu), (Cellar.bottom, null, Fala.fundo), (Cellar.lean, null, Fala.casaPerdeu)]) {
+    for (final (depth, opens, f) in const [(Cellar.lean, Cellar.mirror, Fala.degrauAbriu), (Cellar.bottom, null, Fala.amanhece), (Cellar.lean, null, Fala.casaPerdeu)]) {
       final s = await seated(depth), d = s.d..descent = (() => opens), said = <String>{};
       s.m.row = 1;
       s

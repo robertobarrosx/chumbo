@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../content/rotulos.dart';
 import '../../game/cellar.dart';
+import '../../game/day.dart';
 import '../../game/results.dart';
 import '../bakery.dart';
 import '../core_space.dart';
@@ -49,6 +50,12 @@ class PairResult extends EndBill {
   /// down there, so its label has to say so.
   final Cellar? opened;
 
+  /// How far they got on the leaf of the day, when that is what it was, how many days in a
+  /// row they have torn one, and the way to tell somebody else.
+  final DayMark? leaf;
+  final int run;
+  final VoidCallback? onShare;
+
   const PairResult({
     super.key,
     required this.bill,
@@ -61,6 +68,9 @@ class PairResult extends EndBill {
     required this.won,
     required this.lost,
     this.opened,
+    this.leaf,
+    this.run = 0,
+    this.onShare,
     super.mark,
     super.markProgress,
     super.markLabel,

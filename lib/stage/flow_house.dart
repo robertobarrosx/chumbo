@@ -113,7 +113,7 @@ mixin House on Core, Duo, Turns {
     await there;
     show.lightCandles(match.config.lives, seconds: 1);
     await stage.wait(.8);
-    await show.houseSits(match.mode.flames);
+    await show.houseSits(match.rowFlames);
     final w = rng.nextInt(2);
     await show.bottle(sideOf(w), 1.6);
     await stage.wait(.25);
@@ -162,12 +162,29 @@ mixin House on Core, Duo, Turns {
     if (owed > 0) await show.houseHears(owed);
   }
 
-  /// The first row is gone. It gets dark, and the house lights the second.
+  /// The first row is gone. It gets dark, and the house lights the second. Down a leaf of
+  /// the calendar, it lights it one step below.
   Future<void> _nextRow() async {
     stage.lampBase = lampRest;
+    if (match.day != null) await _nextStep();
     await show.houseRow(match.flames);
     _mood();
   }
+
+  /// They have beaten a step of the day, and the leather opens over the next one. At the
+  /// bottom both have two candles, whatever they had left.
+  Future<void> _nextStep() async {
+    final to = match.depth;
+    onStep?.call();
+    await stage.wait(reading(0, 2));
+    _hush();
+    await show.descends(Cellar.values[to.index - 1], to, card: (on) => set(() => stepCard = on ? to : null));
+    if (stage.candles.any((row) => row.length != match.maxLives)) await show.lightCandles(match.maxLives, seconds: .8);
+    speak(voice.dizer(Fala.degrau, vars: {'degrau': to.name}), hold: 2.4);
+  }
+
+  /// They are one step further down their leaf, or about to begin it.
+  VoidCallback? onStep;
 
   // ------------------------------------------------------------- the question
 

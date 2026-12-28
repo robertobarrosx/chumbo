@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../../content/rotulos.dart';
+import '../../game/day.dart';
 import '../bakery.dart';
 import '../buttons.dart';
 import '../core_space.dart';
@@ -33,8 +34,12 @@ class TitleScreen extends StatelessWidget {
 
   /// The two names of `Ledger.owners`: their sign hangs where the motto was.
   final List<String>? owners;
+
+  /// The leaf of today, while nobody of the last pair has torn it, and the way down.
+  final Day? leaf;
+  final VoidCallback? onLeaf;
   final VoidCallback onPlay, onHowTo, onOptions, onLedger;
-  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.owners, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
+  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.owners, this.leaf, this.onLeaf, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
 
   @override
   Widget build(BuildContext context) => CoreFit(

@@ -101,6 +101,10 @@ class Stage extends ChangeNotifier {
   // Lights, 1 = normal.
   double lamp = 1, fill = 1, muzzle = 0, red = 0;
 
+  /// How much of the day has come in through the blinds, 0..1. It is still night
+  /// everywhere but at the end of a cellar: `DawnScenes`.
+  double dawn = 0;
+
   /// What the lamp comes back to: lower in the small hours, out in a blackout.
   double lampBase = 1;
   double _buzz = 1;
@@ -660,7 +664,7 @@ class Stage extends ChangeNotifier {
     sticks.clear();
     rope = null;
     watch = null;
-    cower = vigil = grey = 0;
+    cower = vigil = grey = dawn = 0;
     well = wellFire = 0;
     castFrom = null;
     cuffs[0] = cuffs[1] = 0;

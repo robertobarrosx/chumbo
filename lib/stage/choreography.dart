@@ -16,6 +16,8 @@ part 'scenes_clock.dart';
 part 'scenes_duo.dart';
 part 'scenes_finale.dart';
 part 'scenes_house.dart';
+part 'scenes_treat.dart';
+part 'scenes_dawn.dart';
 part 'scenes_items.dart';
 part 'scenes_letter.dart';
 part 'scenes_modes.dart';

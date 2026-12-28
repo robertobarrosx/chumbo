@@ -31,6 +31,7 @@ part 'flow_turns.dart';
 part 'flow_bluff.dart';
 part 'flow_wager.dart';
 part 'flow_house.dart';
+part 'flow_treat.dart';
 part 'flow_letter.dart';
 part 'flow_stake.dart';
 
@@ -217,9 +218,12 @@ abstract class Core extends ChangeNotifier {
   final Choreography show;
   final GameAudio audio;
   final Haptics hap;
-  final Match match;
+
+  /// The match people are at. While the house asks its one question between two of them,
+  /// it is that one: see [Treat].
+  Match match;
   final List<String> names;
-  final VozDaMesa voice;
+  VozDaMesa voice;
   final TableSetup setup;
   final Random rng;
 
@@ -1367,7 +1371,7 @@ abstract class Core extends ChangeNotifier {
 
 /// Runs a match: asks the rules what happens, tells the choreography to show
 /// it, and exposes to the interface what can be touched.
-class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stakes {
+class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters, Stakes {
   Director({
     required super.stage,
     required super.show,
@@ -1511,23 +1515,31 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
     }
     // Everything at once, so the bill is there three seconds and a half after
     // the shot: nobody should cool down on the way to a rematch.
-    final over = together ? show.houseOver(wins(0, match.matchWinner)) : show.roundOver(sideOf(match.matchWinner), last: true);
+    final won = wins(0, match.matchWinner), dawn = won && match.under(Cellar.bottom);
+    final over = !together ? show.roundOver(sideOf(match.matchWinner), last: true) : (dawn ? show.dawnBreaks() : show.houseOver(won));
     onOver?.call();
     final s = streak?.call(), debt = worth == null ? null : owed?.call(), step = descent?.call();
     speak(
-      debt != null
+      dawn
+          // Nobody says a word until it is day.
+          ? null
+          : debt != null
           ? voice.fiado(debt.times == 0 ? Fala.fiadoSumiu : Fala.fiadoDeve, match.matchWinner)
           : _vigil
           ? voice.fimDaVigilia(match)
           : step != null
           ? voice.dizer(Fala.degrauAbriu, vars: {'degrau': step.name})
-          : match.under(Cellar.bottom) && wins(0, match.matchWinner)
-          ? voice.dizer(Fala.fundo)
+          : match.day != null
+          ? voice.dizer(Fala.folhinhaFim, vars: {'degrau': match.depth.name})
           : voice.fimPartida(match.matchWinner, seguidas: s?.run ?? 1, jejum: (s?.broken ?? 0) >= 3, m: match, naSorte: setup.byLuck),
       hold: 2.6,
     );
     if (together) {
       await over;
+      if (dawn) {
+        cutIn(voice.dizer(Fala.amanhece), hold: 2.6);
+        await stage.wait(reading(1.6, 3.6));
+      }
     } else {
       // They sit in what is left of the light: nobody turns the lamp on just yet.
       await stage.wait(_vigil ? 2.8 : .2);
@@ -1535,10 +1547,16 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
       verdicts[0].clear();
       verdicts[1].clear();
       await stage.wait(.6);
+      if (treats?.call() ?? false) {
+        // The lamp has been waiting for the last of them to look up.
+        if (_vigil) audio.finale(_vigil = false);
+        await _treat();
+      }
     }
     final m = Marks(bigMark, bigMarkRadius, Rotulo.revanche.toUpperCase(), need: .6);
     final sum = match.summary();
-    tally[sum.winner]++;
+    // A leaf is as far as they got, and no match won nor lost.
+    if (match.day == null) tally[sum.winner]++;
     if (hints.add(_learnt)) onHint?.call();
     if (!together) {
       // The capsule changes hands before the bill covers the table.

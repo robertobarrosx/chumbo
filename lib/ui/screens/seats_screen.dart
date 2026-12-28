@@ -59,6 +59,13 @@ class SeatsScreen extends StatefulWidget {
   final ValueChanged<Cellar>? onDepth;
   final Stairs? well;
 
+  /// `house`: the leaf of today on the wall by the stairs, what these two did with it if
+  /// they have torn it, and whether it is what they are about to sit down to.
+  final Day? leaf;
+  final DayMark? torn;
+  final bool leafChosen;
+  final ValueChanged<bool>? onLeaf;
+
   /// Both people on the same edge of the phone: nothing is upside down.
   final bool sideBySide;
   const SeatsScreen({
@@ -76,6 +83,10 @@ class SeatsScreen extends StatefulWidget {
     this.cellar = Cellar.door,
     this.onDepth,
     this.well,
+    this.leaf,
+    this.torn,
+    this.leafChosen = false,
+    this.onLeaf,
     this.sideBySide = false,
   });
 

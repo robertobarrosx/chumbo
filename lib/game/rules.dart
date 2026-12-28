@@ -7,12 +7,14 @@ library;
 import 'dart:math' show Random, max, min, sqrt;
 
 import 'cellar.dart';
+import 'day.dart';
 import 'letters.dart';
 import 'modes.dart';
 import 'results.dart';
 import 'stats.dart';
 
 export 'cellar.dart';
+export 'day.dart';
 export 'modes.dart';
 export 'results.dart';
 export 'stats.dart';
@@ -24,7 +26,11 @@ part 'wager.dart';
 /// What every mode shares: people, candles, trays and the gun.
 abstract class _Board {
   final GameMode mode;
-  final Random rng;
+
+  /// Luck. What a leaf of the calendar brings has one of its own.
+  Random get rng => _dice ?? _luck;
+  final Random _luck;
+  Random? _dice;
 
   /// What the letters opened so far bring to this match. With none, it is dealt
   /// and drawn exactly like before there were letters.
@@ -87,7 +93,7 @@ abstract class _Board {
   final _seen = [0, 0];
 
   _Board(this.mode, {Random? rng, this.lesson = false, this.record = true, Set<Gift> gifts = const {}})
-    : rng = rng ?? Random(),
+    : _luck = rng ?? Random(),
       gifts = {...gifts};
 
   RoundConfig get config => mode.rounds[min(round, mode.rounds.length - 1)];
@@ -253,12 +259,20 @@ class Match extends _Board with _Bluff, _Wager, _House {
   static const house = 2;
   static int other(int p) => 1 - p;
 
-  /// [gifts] is `Ledger.gifts`, and [depth] only matters to `house`.
-  Match(super.mode, {super.rng, super.lesson, super.record, super.gifts, bool lawful = false, this.depth = Cellar.door})
-    : _lawful = lawful && mode.plain;
+  /// [gifts] is `Ledger.gifts`, and the others only matter to `house`: the step people
+  /// sit at, the leaf they tore, which goes by all of them, or one question on the house.
+  Match(super.mode, {super.rng, super.lesson, super.record, super.gifts, bool lawful = false, this._depth = Cellar.door, this.day, this.treat = false})
+    : assert(mode == GameMode.house || day == null && !treat),
+      _lawful = lawful && mode.plain;
 
   @override
-  final Cellar depth;
+  Cellar get depth => day == null ? _depth : Cellar.values[row];
+  final Cellar _depth;
+
+  @override
+  final Day? day;
+  @override
+  final bool treat;
 
   bool _lawful;
 
@@ -354,12 +368,20 @@ class Match extends _Board with _Bluff, _Wager, _House {
     blow: _blow,
     stats: MatchStats.of(log),
     house: mode == GameMode.house ? houseBill : null,
+    leaf: mark,
   );
 
   // ---------------------------------------------------------------- loading
 
   /// Refills the empty gun. The turn never changes because of it.
   LoadInfo load() {
+    _dice = day?.dice(DayLuck.load, depth, _loaded++);
+    final info = _load();
+    _dice = null;
+    return info;
+  }
+
+  LoadInfo _load() {
     loads++;
     final mended = sawed;
     sawed = flipped = drawPending = false;

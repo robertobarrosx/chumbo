@@ -1,0 +1,95 @@
+# A folhinha: a noite tem fim
+
+**Atenção: este arquivo conta o segredo do jogo.** Quem só quer jogar para aqui.
+
+Três coisas que faltavam depois do porão (`CARTAS.md`, seção 5):
+
+1. **Por conta da casa.** Quem está na primeira noite vê a Casa de relance, muito antes da carta dela.
+2. **Amanhece.** Vencer no fundo do porão tem uma cena só sua: a noite acaba.
+3. **A descida do dia.** Uma folha por dia, a mesma escada para todo mundo. É o que sobe depois do oitavo degrau.
+
+## 1. Por conta da casa
+
+**Quando.** No fim da segunda partida da vida do aparelho (`Ledger.treats`), depois do último tiro e antes da conta. Uma vez só. Não vem para quem já tem a mesa da Casa, nem com as disputas na sorte. Quem levanta no meio encontra a pergunta no fim da próxima partida.
+
+**O que é.** Duas pessoas acabaram de brigar até a última vela, e a Mesa propõe que, por uma pergunta, fiquem do mesmo lado. A luz morre e volta azul. Uma vela para cada pessoa, uma chama só, e a pergunta da Casa: *quem entra na frente?* Sempre há um cartucho cheio e um vazio, então sempre há uma resposta certa.
+
+| | O que acontece | A conta |
+| --- | --- | --- |
+| **Acertaram** | o cheio volta na Casa e apaga a chama. As velas dos dois lados acendem: hoje ninguém fica no escuro | na conta de quem perdeu, por cima de PAGA A CONTA, cai o carimbo **POR CONTA DA CASA** |
+| **Erraram** | a Casa fica com as velas | na conta de quem perdeu, ao lado do carimbo, **+ 10%** |
+
+- Nada muda no placar, nas tachas, na sequência nem no fiado. A dívida combinada continua: a Casa paga a conta, não a louça.
+- As regras vêm nos papéis de sempre, na ordem de sempre, e continuam por ensinar quando a carta da Casa chegar.
+- Do último tiro até a conta, com a pergunta no meio: 35 a 45 segundos, uma vez na vida.
+
+Código: `lib/stage/flow_treat.dart`, `lib/stage/scenes_treat.dart`, `Match(treat: true)`, `Ledger.treat`, `Director.treated`. Entrada de ensaio: `demo-classic+treat~end`.
+
+## 2. Amanhece
+
+Só quando uma dupla apaga a última chama do **fundo**, no porão ou na folha do dia. São nove segundos, sem nada para tocar, e a conta desce na luz do dia.
+
+| Segundo | O que se vê | O que se ouve |
+| --- | --- | --- |
+| 0,0 | a última chama azul apaga, e todas as velas junto. Tudo escuro | `dawn_hush`: um fôlego que vem de baixo, e silêncio |
+| 1,0 | o couro se abre sobre a escada. Lá no fundo acende uma chama pequena, **dourada** | `well_open` |
+| 1,6 a 5,0 | ela sobe os oito degraus, cada vez mais depressa. Em cada um fica uma vela dourada | `dawn_climb`: oito notas, em 1,60 2,30 2,92 3,46 3,92 4,32 4,66 4,94 |
+| 5,4 | salta do poço e estoura sobre a mesa. O couro se fecha embaixo dela | `dawn_burst` |
+| 5,4 a 8,4 | a lâmpada apaga com um estalo do cordão. Pela persiana entra o sol: listras de luz atravessam a mesa e sobem devagar pela madeira, com pó dentro | persiana, asas, os primeiros passarinhos |
+| 8,4 | as velas, pálidas no sol, viram fumaça uma a uma. A Mesa fala | `dawn_bed`, em laço: passarinhos, a rua longe, um ônibus |
+
+- **A luz é a prova.** Listras de sol com sombra de verdade nos cartuchos, no latão do anel e nas tachas do couro: um passe a mais do mesmo render da mesa. Quem viu os dois finais tem de saber na hora qual é o do fundo.
+- Até a próxima partida começar (`Ledger.morning`), o bar da tela de título também está de manhã.
+- `Stage.dawn`, de 0 a 1, é quanto do dia já entrou. Volta a 0 quando a mesa é limpa.
+
+Código: `lib/stage/scenes_dawn.dart` (`dawnBreaks`). Entrada de ensaio: `demo-house+step8+dawn~end`.
+
+## 3. A descida do dia
+
+Uma folhinha de parede, dessas de arrancar, pendurada ao lado da escada. **Uma folha por dia para cada dupla. A escada é a mesma para todo mundo**: as mesmas perguntas, as mesmas cargas e os mesmos itens em qualquer aparelho, naquele dia.
+
+### Regras
+
+- Começa sempre na porta e vai descendo, com **as mesmas velas**, três para cada pessoa.
+- Cada degrau tem **uma fileira só**, curta (`dayFlames`). Apagou, o couro abre, a chama desce um degrau, e a regra de lá passa a valer com as de cima.
+- Valem as regras impressas nos cartões do porão, ao pé da letra: na mesa magra vem um item a menos, no fundo as duas pessoas ficam com duas velas e os itens voltam.
+- Cada degrau traz a sua carga e os seus itens. O que sobrou na bandeja desce junto.
+- Acaba quando alguém fica no escuro, ou no fundo, vencido, e aí amanhece.
+- FALAMOS vale como sempre.
+- A folha é arrancada quando a dupla senta (`Ledger.tear`), e o que ela já desceu fica escrito a cada degrau. Fechar o jogo no meio não devolve o dia.
+- A folhinha aparece quando o segundo degrau do porão se abre no aparelho (`Ledger.daily`). Descer por ela não abre degrau nenhum do porão, nem conta como partida ganha ou perdida contra a Casa.
+- Depois da folha do dia, a revanche é uma partida comum da Casa.
+
+### A mesma sorte
+
+`Day.dice(o quê, degrau, número)` dá uma sorte própria para cada carga, cada pergunta e os itens de cada degrau. A terceira pergunta do espelho é a mesma para todo mundo, por mais cargas que cada dupla tenha gastado até lá. A conta é a mesma em qualquer aparelho e no navegador (`Dice`), e não muda entre versões do jogo sem que alguém queira: há testes com os valores escritos.
+
+### Onde aparece
+
+- **Tela de título**: enquanto a folha de hoje não foi arrancada pela última dupla, e se não há carta esperando, a ponta da folhinha aparece atrás da placa JOGAR. Tocar nela leva direto à escada.
+- **Escada** (tela das cadeiras da Casa): a folha do dia pendurada na boca do poço. Tocar escolhe a descida do dia; tocar num degrau volta ao porão. Já arrancada, mostra até onde a dupla foi e que amanhã tem outra.
+- **Conta**: até que degrau, oito chamas em fila, sintonia, quantos dias seguidos, e **Contar para alguém**, que abre o compartilhar do aparelho com um texto curto.
+- **Caderneta**: na página de cada dupla, a folhinha: um dia, uma chama, na altura do degrau. Dourada quando amanheceu.
+
+Código: `lib/game/day.dart`, `Match(day:)`, `Match.mark`, `Page.days`, `Ledger.torn`. Entradas de ensaio: `seats-house+day`, `play-house+day`, `demo-house+day24~60`.
+
+## 4. Quem faz o quê
+
+| Área | Arquivos |
+| --- | --- |
+| Regras, saldo, Caderneta | `lib/game/**`, `test/game/**`, `tool/sim/**`, `docs/BALANCO.md` |
+| Arte | `tool/blender/**`, `assets/img/**` |
+| Luz e cena | `shaders/**`, `lib/stage/scenes_dawn.dart`, `lib/stage/stage.dart`, `lib/stage/stage_painter.dart`, `lib/stage/backdrop.dart`, `lib/stage/assets.dart`, `lib/stage/lens.dart` |
+| Telas | `lib/ui/**`, `test/ui/**`, `lib/stage/hud.dart` |
+| Som | `tool/audio/**`, `assets/audio/**`, `lib/audio/**` |
+| Texto | `lib/content/**`, `test/content/**`, `docs/ROTEIRO.md` |
+| Costura, fluxo na mesa, provas, publicação | coordenação: `lib/app/**`, `lib/stage/director.dart`, `lib/stage/flow_*.dart`, `lib/stage/game_screen.dart`, `lib/stage/prebake.dart`, `lib/stage/scenes_treat.dart`, `test/stage/**`, `android/**` |
+
+## 5. Pronto quando
+
+- Todo par que joga com as disputas na mão responde uma pergunta da Casa antes da terceira partida, e quem abre a carta dela depois ainda aprende tudo de novo.
+- O final do fundo não se confunde com nenhum outro, nem visto de longe, nem ouvido de costas.
+- Dois aparelhos no mesmo dia dão as mesmas perguntas, as mesmas cargas e os mesmos itens.
+- Uma dupla atenta, que acerta 85%, chega na metade dos dias ao quarto ou quinto degrau, e vê o sol em cerca de um dia em cada dez.
+- Nenhuma folha dura mais de dez minutos.
+- Nada do que se lê passa das medidas de sempre (`ROTEIRO.md`), e tudo se lê dos dois lados.

@@ -202,6 +202,13 @@ class Page {
   /// The deepest step of the cellar these two ever won at, or null.
   Cellar? houseBest;
 
+  /// Leaves of the calendar these two tore together, newest first.
+  List<DayMark> get days => List.unmodifiable(_days);
+  final List<DayMark> _days;
+
+  /// A year of them, and a bit: nobody turns back further than that.
+  static const _mostDays = 400;
+
   Page._(
     this.people, {
     this._holder = 0,
@@ -214,7 +221,9 @@ class Page {
     this.asked = 0,
     this.inTune = 0,
     this.houseBest,
-  }) : debts = debts ?? [];
+    List<DayMark>? days,
+  }) : debts = debts ?? [],
+       _days = days ?? [];
 
   /// Who won the last match: the capsule is on their side, with a notch for
   /// every other match of the [streak].
@@ -233,6 +242,27 @@ class Page {
   /// Matches won by [name], in total or in one [mode].
   int wins(String name, [GameMode? mode]) => mode == null ? this[name].wins : this[name].winsByMode[mode] ?? 0;
 
+  /// What they did on [day], or null.
+  DayMark? on(Day day) => _days.where((m) => m.day == day).firstOrNull;
+
+  /// Days in a row they have torn a leaf, up to [today]. One that is still there today
+  /// does not break it.
+  int run(Day today) {
+    var n = 0, day = on(today) == null ? today + -1 : today;
+    for (; on(day) != null; day += -1) {
+      n++;
+    }
+    return n;
+  }
+
+  void _mark(DayMark mark) {
+    _days
+      ..removeWhere((m) => m.day == mark.day)
+      ..insert(0, mark)
+      ..sort((a, b) => b.day.compareTo(a.day));
+    if (_days.length > _mostDays) _days.removeRange(_mostDays, _days.length);
+  }
+
   bool _is(String a, String b) => _pair(people[0].name, people[1].name) == _pair(a, b);
 
   void _add(MatchSummary s, List<String> names, List<int?> draws, DateTime at) {
@@ -249,9 +279,11 @@ class Page {
     // Side by side against the house nobody beats anybody: the capsule, the
     // streak and the rematch wait for the next duel.
     if (s.house case final bill?) {
-      bill.won ? houseWon++ : houseLost++;
       asked += bill.asked;
       inTune += bill.inTune;
+      // A leaf is as far as one gets, and next to nobody gets to the end of it.
+      if (s.leaf case final leaf?) return _mark(leaf);
+      bill.won ? houseWon++ : houseLost++;
       if (bill.won && bill.depth.index > (houseBest?.index ?? -1)) houseBest = bill.depth;
       return;
     }
@@ -294,8 +326,17 @@ class Page {
       inTune: min(_count(j['inTune']), _count(j['asked'])),
       // Before there was a cellar, whoever beat the house did it at the door.
       houseBest: _named(Cellar.values, j['houseBest']) ?? (_count(j['houseWon']) > 0 ? Cellar.door : null),
+      days: _readDays(j['days']),
       last: mode == null || blow == null || at == null ? null : (mode: mode, blow: blow, at: at),
     );
+  }
+
+  static List<DayMark> _readDays(Object? j) {
+    final seen = <Day>{};
+    return [
+      for (final it in _list(j))
+        if (DayMark.read(it) case final m? when seen.add(m.day)) m,
+    ]..sort((a, b) => b.day.compareTo(a.day));
   }
 
   Map<String, Object?> toJson() => {
@@ -304,7 +345,8 @@ class Page {
     'streak': streak,
     'owed': _owed,
     if (debts.isNotEmpty) 'debts': [for (final d in debts) d.toJson()],
-    if (houseWon + houseLost > 0) ...{
+    if (_days.isNotEmpty) 'days': [for (final m in _days) m.toJson()],
+    if (houseWon + houseLost > 0 || asked > 0) ...{
       'houseWon': houseWon,
       'houseLost': houseLost,
       'asked': asked,
@@ -360,6 +402,27 @@ class Ledger {
     _light = n.clamp(0, brightest);
     save();
   }
+
+  /// The house has had its one question answered, after a match at another table, and
+  /// whether it was right. It asks once in the life of a device.
+  bool get treated => _treat != null;
+  bool? get treat => _treat;
+  bool? _treat;
+  set treat(bool? right) {
+    _treat = right;
+    save();
+  }
+
+  /// It is time for that question: the second match is over, or a later one, and nobody
+  /// here has ever sat against the house.
+  bool get treats => !treated && matches >= 2 && !gifts.contains(Gift.house) && lastMode != GameMode.house;
+
+  /// The last match ended with the sun coming in, and it is still morning.
+  bool get morning => _morning;
+  bool _morning = false;
+
+  /// What guests, who have no page, did with the last leaf they tore.
+  DayMark? _guestDay;
 
   /// When the last of the seven was opened: it has no other date.
   DateTime? get night => _night;
@@ -417,7 +480,10 @@ class Ledger {
       .._openedAt = min(_count(json['openedAt']), l.matches)
       .._cellar = _named(Cellar.values, json['cellar']) ?? Cellar.door
       .._bottomed = json['bottomed'] == true || l._pages.any((p) => p.houseBest == Cellar.bottom)
-      .._light = min(_count(json['light']), brightest);
+      .._light = min(_count(json['light']), brightest)
+      .._treat = json['treat'] is bool ? json['treat'] as bool : null
+      .._morning = json['morning'] == true
+      .._guestDay = DayMark.read(json['guestDay']);
     // A step once won keeps the one below it open, whatever became of the field.
     for (final p in l._pages) {
       if (p.houseBest case final best? when best.index >= l._cellar.index) l._cellar = best.next ?? best;
@@ -453,6 +519,9 @@ class Ledger {
     if (_cellar != Cellar.door) 'cellar': _cellar.name,
     if (_bottomed) 'bottomed': true,
     if (_light > 0) 'light': _light,
+    'treat': ?_treat,
+    if (_morning) 'morning': true,
+    'guestDay': ?_guestDay?.toJson(),
     'night': ?_night?.toIso8601String(),
     'owners': ?_owners,
     'options': {for (final MapEntry(:key, :value) in _options.entries) key.name: value},
@@ -508,6 +577,40 @@ class Ledger {
   List<String>? get owners => _owners;
   set owners(List<String>? two) {
     _owners = two == null ? null : [for (final n in two) n.trim()];
+    save();
+  }
+
+  // ---------------------------------------------------------------- the leaf
+
+  /// Whether there is a calendar on the wall: somebody here has beaten the house.
+  bool get daily => _cellar != Cellar.door;
+
+  /// What these two, or whoever gives no name, did with the leaf of [day]. Null while it
+  /// is still there to be torn.
+  DayMark? torn(List<String> names, Day day) =>
+      guests(names[0], names[1]) ? (_guestDay?.day == day ? _guestDay : null) : page(names[0], names[1])?.on(day);
+
+  /// These two are as far as [mark] on their leaf. Written at each step, and before the
+  /// first: a phone that is put away in the middle does not give the day back.
+  void tear(List<String> names, DayMark mark) {
+    _tear(names, mark);
+    save();
+  }
+
+  void _tear(List<String> names, DayMark mark) {
+    if (guests(names[0], names[1])) {
+      _guestDay = mark;
+      return;
+    }
+    var page = this.page(names[0], names[1]);
+    if (page == null) _pages.insert(0, page = Page._([for (final n in names) Account(n.trim())]));
+    page._mark(mark);
+  }
+
+  /// The next match begins, and it is night again.
+  void dusk() {
+    if (!_morning) return;
+    _morning = false;
     save();
   }
 
@@ -567,7 +670,9 @@ class Ledger {
     final loser = 1 - m.matchWinner, before = owed;
     owed = null;
     descended = null;
-    if (m.mode == GameMode.house && m.houseBill.won && m.depth == _cellar) {
+    final leaf = m.mark, won = m.mode == GameMode.house && m.houseBill.won;
+    _morning = won && m.depth == Cellar.bottom;
+    if (won && leaf == null && m.depth == _cellar) {
       descended = _cellar.next;
       _cellar = _cellar.next ?? _cellar;
       if (descended == null) _bottomed = true;
@@ -582,6 +687,8 @@ class Ledger {
       _pages
         ..remove(page)
         ..insert(0, page);
+    } else if (leaf != null) {
+      _guestDay = leaf;
     }
     if (stake != null && stake.trim().isNotEmpty && m.mode != GameMode.house) {
       final int times;

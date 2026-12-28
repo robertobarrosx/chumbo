@@ -1332,6 +1332,27 @@ const falas = <Fala, List<String>>{
     'Cem anos descendo aqui sem companhia.',
     'Esta sou eu com tudo apagado.',
   ],
+  Fala.folhinha: [
+    'Folha nova. A escada é a mesma para todo mundo.',
+    'Hoje é só hoje. Vamos descer.',
+  ],
+  Fala.folhinhaFim: [
+    'Até aqui, hoje. Amanhã tem outra folha.',
+    'A folha acabou antes da escada.',
+  ],
+  Fala.amanhece: [
+    'Olhem só. Tem um dia lá fora.',
+    'Eu não via o sol desde a primeira conta.',
+  ],
+  Fala.cortesia: [
+    'Ninguém levanta. Uma pergunta só, e é para vocês dois.',
+  ],
+  Fala.cortesiaPaga: [
+    'Então hoje é por conta da casa.',
+  ],
+  Fala.cortesiaCobra: [
+    'Então são mais dez por cento.',
+  ],
   Fala.casaAcendeu: [
     'caso=gula|Desencontro, aqui, conta em dobro.',
     'caso=gula|Obrigada. Eu estava com fome.',

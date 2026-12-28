@@ -1,0 +1,103 @@
+/// The descent of the day (`docs/FOLHINHA.md`): one leaf of the calendar, and the same
+/// luck for everybody who tears it.
+library;
+
+import 'dart:math' show Random;
+
+import 'cellar.dart';
+
+/// What of a day is drawn on its own. The third question of a step is the same for every
+/// pair, however many loads each of them needed to get there.
+enum DayLuck { load, items, question }
+
+/// A day of the calendar, as it is where the phone is.
+class Day implements Comparable<Day> {
+  final int year, month, day;
+  const Day(this.year, this.month, this.day);
+  factory Day.of(DateTime t) => Day(t.year, t.month, t.day);
+  factory Day.today() => Day.of(DateTime.now());
+
+  static Day? read(Object? s) {
+    final t = s is String ? DateTime.tryParse('${s}T12:00:00Z') : null;
+    return t == null || t.year < 2000 || t.year > 2200 ? null : Day.of(t);
+  }
+
+  /// Days since the first of 2000, which was a Saturday.
+  int get number => DateTime.utc(year, month, day).difference(DateTime.utc(2000)).inDays;
+
+  /// 1 is Monday, as in [DateTime].
+  int get weekday => DateTime.utc(year, month, day).weekday;
+
+  Day operator +(int days) => Day.of(DateTime.utc(year, month, day + days));
+
+  /// The luck of the [n]th [what] at [step].
+  Random dice(DayLuck what, Cellar step, int n) => Dice(number * 100003 + step.index * 4099 + what.index * 1021 + n);
+
+  @override
+  int compareTo(Day other) => number - other.number;
+  @override
+  bool operator ==(Object other) => other is Day && other.number == number;
+  @override
+  int get hashCode => number;
+  @override
+  String toString() => '$year-${'$month'.padLeft(2, '0')}-${'$day'.padLeft(2, '0')}';
+}
+
+/// Luck that is the same on every phone, in every version of the language and in a
+/// browser, which `Random(seed)` does not promise. Every product stays under 2^53.
+class Dice implements Random {
+  int _state;
+  Dice(int seed) : _state = seed & 0xFFFFFFFF {
+    // Two seeds next to each other have nothing in common after this.
+    _next();
+    _next();
+  }
+
+  static int _times(int a, int b) => ((((a >>> 16) * b) & 0xFFFF) * 0x10000 + (a & 0xFFFF) * b) & 0xFFFFFFFF;
+
+  int _next() {
+    _state = (_state + 0x6D2B79F5) & 0xFFFFFFFF;
+    var t = _state;
+    t = _times(t ^ (t >>> 15), t | 1);
+    t = (t ^ (t + _times(t ^ (t >>> 7), t | 61))) & 0xFFFFFFFF;
+    return (t ^ (t >>> 14)) & 0xFFFFFFFF;
+  }
+
+  @override
+  int nextInt(int max) => (nextDouble() * max).floor();
+  @override
+  double nextDouble() => _next() / 4294967296;
+  @override
+  bool nextBool() => _next() < 0x80000000;
+}
+
+/// How far a pair got on the leaf of [day]. Written down from the first step on, so
+/// that leaving in the middle does not give the day back.
+class DayMark {
+  final Day day;
+
+  /// Steps they beat, 0 to 8, and the blue flames they put out on the way.
+  final int steps, flames;
+
+  /// Questions of the house, and times the right person stepped in front.
+  final int asked, inTune;
+  const DayMark(this.day, {this.steps = 0, this.flames = 0, this.asked = 0, this.inTune = 0});
+
+  /// They beat the last one, and saw the sun.
+  bool get dawn => steps >= Cellar.values.length;
+
+  /// The step they were at when it ended.
+  Cellar get at => Cellar.values[dawn ? Cellar.values.length - 1 : steps];
+
+  static DayMark? read(Object? j) {
+    if (j is! List || j.length < 5) return null;
+    final day = Day.read(j[0]);
+    int n(int i, int most) => switch (j[i]) {
+      final num x when x > 0 => x.toInt().clamp(0, most),
+      _ => 0,
+    };
+    return day == null ? null : DayMark(day, steps: n(1, Cellar.values.length), flames: n(2, 999), asked: n(3, 999), inTune: n(4, n(3, 999)));
+  }
+
+  List<Object> toJson() => ['$day', steps, flames, asked, inTune];
+}

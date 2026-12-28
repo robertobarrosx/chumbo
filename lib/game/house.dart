@@ -7,6 +7,10 @@ const houseRows = 2;
 /// two of every three. It never comes from the gun, so nobody can count it.
 const houseDrawer = [1 / 2, 2 / 3];
 
+/// On a leaf of the calendar there is a row for each step of the cellar: how many
+/// flames each has, and how much of the drawer is live there.
+const dayFlames = [3, 3, 3, 3, 3, 3, 3, 4], dayDrawer = [1 / 2, 1 / 2, 1 / 2, 1 / 2, 3 / 5, 3 / 5, 3 / 5, 2 / 3];
+
 /// With contests left to luck, how often the gun turns to the right person when
 /// the two shells differ: a pair who asked for that wins about as much as one
 /// whose people read each other well.
@@ -28,8 +32,39 @@ mixin _House on _Board {
   /// The shot or the question just settled put out the first row.
   bool relit = false;
 
-  /// Flames between the pair and the end, the row still to come included.
-  int get flamesLeft => flames + (houseRows - 1 - row) * mode.flames;
+  /// The leaf of the calendar these two are at, if any (`docs/FOLHINHA.md`): one row at
+  /// each step, from the first to as far as the same candles go.
+  Day? get day;
+
+  /// One question on the house, after a match at another table: a candle each, one flame,
+  /// and for sure one live shell.
+  bool get treat;
+
+  /// How many rows the house has to light in all, and the flames of the one that burns.
+  int get rows => day != null ? Cellar.values.length : (treat ? 1 : houseRows);
+  int get rowFlames => _flamesOf(row);
+  int _flamesOf(int row) => day != null ? dayFlames[row] : (treat ? 1 : mode.flames);
+
+  /// Flames between the pair and the end, those of the rows still to come included.
+  int get flamesLeft {
+    var n = flames;
+    for (var r = row + 1; r < rows; r++) {
+      n += _flamesOf(r);
+    }
+    return n;
+  }
+
+  /// Flames put out so far, and those that came back put out again.
+  int _out = 0;
+
+  /// How often luck was called at this row: what a leaf gives to everybody goes by it.
+  int _loaded = 0, _dealt = 0;
+
+  /// How far they got on their leaf, while they are at it and once it is over.
+  DayMark? get mark => switch (day) {
+    final it? => DayMark(it, steps: flames <= 0 ? rows : row, flames: _out, asked: asked, inTune: inTune),
+    null => null,
+  };
 
   /// Times the house asked, and times the right person stepped in front, alone.
   int asked = 0, inTune = 0;
@@ -59,7 +94,9 @@ mixin _House on _Board {
   bool under(Cellar rule) => mode == GameMode.house && depth.under(rule);
 
   @override
-  RoundConfig get config => under(Cellar.bottom)
+  RoundConfig get config => treat
+      ? const RoundConfig(1, 0)
+      : under(Cellar.bottom)
       ? const RoundConfig(2, 2)
       : (under(Cellar.lean) ? const RoundConfig(3, 1) : super.config);
 
@@ -98,7 +135,7 @@ mixin _House on _Board {
   /// the next row, and is forgiven once there is no other.
   int houseCollects() {
     if (roundOver) return 0;
-    final n = min(owedFlames, mode.flames - flames);
+    final n = min(owedFlames, rowFlames - flames);
     flames += n;
     owedFlames -= n;
     return n;
@@ -113,18 +150,20 @@ mixin _House on _Board {
   /// Items come with the first load of each row and never again: two for each
   /// person, and one when the house lights the second. From [Cellar.lean] on the
   /// first row brings one as well. With a candle less, at the [Cellar.bottom],
-  /// both bring two.
+  /// both bring two. Down a leaf every step is a first row.
   bool _served = false;
   int _ration() {
     if (_served) return 0;
     _served = true;
-    return row == 0 || under(Cellar.bottom) ? config.itemsPerLoad : 1;
+    return row == 0 || day != null || under(Cellar.bottom) ? config.itemsPerLoad : 1;
   }
 
   void _startHouse() {
-    flames = mode.flames;
-    row = 0;
-    houseTurn = relit = _served = _tookBack = _mayTell = false;
+    row = _out = _loaded = _dealt = 0;
+    flames = rowFlames;
+    relit = _served = _tookBack = _mayTell = false;
+    // Nothing else is asked of who stays for the one on the house.
+    houseTurn = treat;
     owedFlames = 0;
     _drawn.clear();
   }
@@ -180,8 +219,14 @@ mixin _House on _Board {
   List<Shell> houseAsks() {
     assert(houseTurn && phase == MatchPhase.idle && !roundOver);
     phase = MatchPhase.front;
-    for (var p = 0; p < 2; p++) {
-      _drawn.add(rng.nextDouble() < houseDrawer[row] ? Shell.live : Shell.blank);
+    _dice = day?.dice(DayLuck.question, depth, _dealt++);
+    if (treat) {
+      _drawn.addAll([Shell.live, Shell.blank]..shuffle(rng));
+    } else {
+      final live = day != null ? dayDrawer[row] : houseDrawer[row];
+      for (var p = 0; p < 2; p++) {
+        _drawn.add(rng.nextDouble() < live ? Shell.live : Shell.blank);
+      }
     }
     return List.of(_drawn);
   }
@@ -223,6 +268,7 @@ mixin _House on _Board {
     final shells = List.of(_drawn), steps = [step0, step1], alone = step0 != step1;
     final front = step0 ? 0 : 1, other = Match.other(front), same = shells[0] == shells[1];
     _drawn.clear();
+    _dice = null;
     phase = MatchPhase.idle;
     houseTurn = relit = false;
     _mayTell = true;
@@ -251,7 +297,7 @@ mixin _House on _Board {
       damageDealt[other] += out;
       _note(Deed.house, turn, target: Match.house, shell: shells[other], amount: out, credit: other);
     } else if (!alone && !roundOver) {
-      flames += lit = min(under(Cellar.greed) ? 2 : 1, mode.flames - flames);
+      flames += lit = min(under(Cellar.greed) ? 2 : 1, rowFlames - flames);
     }
     if (roundOver && flames > 0 && !same && !tuned) _missed = shells[0] == Shell.blank ? 0 : 1;
     return HouseResult(
@@ -279,16 +325,20 @@ mixin _House on _Board {
   }
 
   /// Puts out [n] flames. After the last one of a row the house lights the next,
-  /// with a new load; after the last row it has lost.
+  /// with a new load; after the last row it has lost. Down a leaf the next one is a step
+  /// below, and at the [Cellar.bottom] everybody has the two candles of that step.
   void _douse(int n, FinalBlow how) {
     flames -= n;
+    _out += n;
     if (flames > 0) return;
     chamber.clear();
-    if (row + 1 < houseRows) {
+    if (row + 1 < rows) {
       row++;
-      flames = mode.flames;
+      flames = rowFlames;
+      _loaded = _dealt = 0;
       relit = true;
       _served = false;
+      if (day != null && under(Cellar.bottom)) lives.fillRange(0, 2, maxLives = config.lives);
     } else {
       _blow = how;
     }

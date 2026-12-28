@@ -52,10 +52,16 @@ class Prebake extends StatefulWidget {
   /// There are letters still to be opened: one may come in any match of the night.
   final bool letters;
 
+  /// `house`: it is the leaf of the day, which goes down every step there is.
+  final bool leaf;
+
+  /// The question of the house may come before the bill of this match: `Treat`.
+  final bool treat;
+
   /// How much of it is ready, up to 1.
   final ValueChanged<double>? onProgress;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.letters = false, this.onProgress, required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.letters = false, this.leaf = false, this.treat = false, this.onProgress, required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -91,7 +97,7 @@ class _PrebakeState extends State<Prebake> {
   });
 
   List<(Offset, Size, Widget)> _list() {
-    final m = widget.mode, step = widget.depth, items = m.rounds.any((r) => r.itemsPerLoad > 0);
+    final m = widget.mode, step = widget.leaf ? Cellar.bottom : widget.depth, asks = m == GameMode.house || widget.treat, items = m.rounds.any((r) => r.itemsPerLoad > 0);
     void none([Object? _]) {}
     (Offset, Size, Widget) card(Item it) =>
         (const Offset(40, 1240), ItemCard.size, ItemCard(name: it.texto.nome, effect: it.texto.efeito, flavour: it.texto.sabor, onUse: none, onClose: none));
@@ -140,25 +146,26 @@ class _PrebakeState extends State<Prebake> {
           for (final bid in const [1, 2, 3]) (const Offset(190, 930), BidPlaque.size, BidPlaque(n: bid, by: Rotulo.aguenta(n), unit: bid == 1 ? 'clique' : 'cliques')),
         for (final left in const [1, 2]) (const Offset(265, 1250), PullCounter.size, PullCounter(left: left)),
       ],
-      if (m == GameMode.house) ...[
+      if (asks) ...[
         for (final (inFront, text) in [(true, Rotulo.entrou), (false, Rotulo.ficou), (null, '${Rotulo.soltaramCedo.$1} ${Rotulo.soltaramCedo.$2}')])
           (FrontPlate.origin, FrontPlate.size, FrontPlate(inFront: inFront, text: text)),
         (BeatMarks.origin, BeatMarks.size, const BeatMarks(beat: 0)),
         // All that the lid of either window ever says.
         for (final (whose, hint) in [
           for (final n in widget.names) (n, Rotulo.esteEhDe(n)),
-          for (final whose in [widget.names[0], if (step.under(Cellar.mirror)) Rotulo.esteEhSeu]) ...[
+          for (final whose in [widget.names[0], if (m == GameMode.house && step.under(Cellar.mirror)) Rotulo.esteEhSeu]) ...[
             if (whose == Rotulo.esteEhSeu) (whose, whose),
             (whose, Rotulo.volte),
             if (step.under(Cellar.blink)) (whose, Rotulo.quemEntra),
           ],
         ])
           (PeekPad.origin, PeekPad.size, PeekPad(known: const [], open: false, boxed: true, mirror: whose == Rotulo.esteEhSeu, whose: whose, hint: hint, onHold: none)),
-        if (step != Cellar.door) ...[
-          (StepCard.origin, StepCard.size, StepCard(step: step)),
-          (StepSeal.origin, StepSeal.size, StepSeal(step: step)),
-          (StepNote.origin, StepNote.sizeOf(step), StepNote(depth: step)),
-        ],
+        if (m == GameMode.house && step != Cellar.door)
+          for (final c in widget.leaf ? Cellar.values.skip(1) : [step]) ...[
+            (StepCard.origin, StepCard.size, StepCard(step: c)),
+            (StepSeal.origin, StepSeal.size, StepSeal(step: c)),
+            (StepNote.origin, StepNote.sizeOf(c), StepNote(depth: c)),
+          ],
       ],
       // Last of all, what the last candle leaves in front of people.
       for (final won in const [true, false]) (EndBill.origin, EndBill.sheet, m == GameMode.house ? PairResult.blank(won) : SeatResult.blank(won)),

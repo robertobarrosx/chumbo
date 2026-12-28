@@ -79,6 +79,9 @@ class GameScreen extends StatefulWidget {
   /// For rehearsals too: the round that decides, with so many candles each.
   final List<int>? brink;
 
+  /// And the last flame of the last row, with a live shell in the gun: what comes after.
+  final bool dawn;
+
   /// What the letters opened so far bring to a match, and the one that waits in
   /// the drawer when people sit down or ask for a rematch.
   final Set<Gift> Function()? gifts;
@@ -99,6 +102,15 @@ class GameScreen extends StatefulWidget {
   /// step, [descent], they go down to it.
   final Cellar depth;
   final Cellar? Function()? descent;
+
+  /// `house`: the leaf of the calendar this match is, if it is one, and where it is told
+  /// how far down it they are. Another match after it is one like any other.
+  final Day? leaf;
+  final void Function(DayMark mark)? onTear;
+
+  /// The house has a question for them once this match is over: `Treat`.
+  final bool Function()? treats;
+  final void Function(bool right)? onTreat;
 
   /// `Stage.daylight`.
   final double daylight;
@@ -140,6 +152,7 @@ class GameScreen extends StatefulWidget {
     this.skip = 0,
     this.tray = const [],
     this.brink,
+    this.dawn = false,
     this.lite = false,
     this.gifts,
     this.letter,
@@ -149,6 +162,10 @@ class GameScreen extends StatefulWidget {
     this.midway,
     this.depth = Cellar.door,
     this.descent,
+    this.leaf,
+    this.onTear,
+    this.treats,
+    this.onTreat,
     this.daylight = 0,
     this.lawful = false,
     this.stakes,
@@ -243,6 +260,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
         gifts: widget.gifts?.call() ?? const {},
         lawful: widget.lawful,
         depth: _depth,
+        day: before == null && _mode == GameMode.house ? widget.leaf : null,
       ),
       names: widget.names,
       setup: widget.setup,
@@ -262,6 +280,9 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       ..next = widget.letter
       ..midway = widget.midway
       ..descent = widget.descent
+      ..onStep = (() => widget.onTear?.call(director.match.mark!))
+      ..treats = widget.treats
+      ..onTreat = widget.onTreat
       ..streak = widget.streak
       ..resting = _resting;
     if (widget.brink != null) {
@@ -280,9 +301,10 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
 
   Future<void> _run(Director d, int? before, Gift? sealed, GameMode chosen, Cellar? from) async {
     final fresh = sealed == Gift.tab, stakes = before == null || fresh ? widget.stakes?.call(letter: fresh) : null;
-    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty && widget.brink == null ? null : 0, sealed: sealed, guise: chosen, stakes: stakes, from: from);
+    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty && widget.brink == null && !widget.dawn ? null : 0, sealed: sealed, guise: chosen, stakes: stakes, from: from);
     if (widget.brink case final left?) _burnDown(d, left);
     if (widget.tray.isNotEmpty) _rehearse(d);
+    if (widget.dawn && before == null) _lastFlame(d);
     final after = await d.after;
     if (!mounted) return;
     _worth = d.worth;
@@ -306,6 +328,29 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       d.match.lives[p] = min(left[p], d.match.maxLives);
       stage.candles[d.sideOf(p)].where((c) => c.index >= left[p]).forEach(stage.snuff);
     }
+  }
+
+  Future<void> _lastFlame(Director d) async {
+    while (mounted && !(d.phase == Phase.turn && d.open)) {
+      await stage.wait(.05);
+    }
+    bot = null;
+    d.match
+      ..row = d.match.rows - 1
+      ..flames = 1
+      ..chamber[0] = Shell.live;
+    for (final c in stage.cups.skip(1)) {
+      c
+        ..lit = false
+        ..power = 0;
+    }
+    await stage.wait(.6);
+    final p = d.asked;
+    d.padDown(p, 0);
+    while (mounted && d.phase == Phase.turn) {
+      await stage.wait(.05);
+    }
+    d.padUp(p);
   }
 
   Future<void> _rehearse(Director d) async {

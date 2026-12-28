@@ -526,6 +526,26 @@ enum Fala {
   /// chega nesta mesa, e a única hora em que ela não faz pose.
   fundo(Olhar.ambos, 3),
 
+  /// A dupla rasga a folha de hoje, antes da primeira carga da descida do dia. `{'caso': …}`
+  /// é o dia da semana: `seg`, `ter`, `qua`, `qui`, `sex`, `sab`, `dom`.
+  folhinha(Olhar.ambos, 3),
+
+  /// A descida do dia acabou antes do fundo: `{'degrau': 'mute'}`, aquele em que pararam.
+  folhinhaFim(Olhar.ambos, 3),
+
+  /// A dupla venceu no fundo, no lugar de [casaPerdeu]: a noite acabou, e entra o sol.
+  amanhece(Olhar.ambos, 3),
+
+  /// No fim da segunda partida da vida do aparelho, antes da conta: a Mesa propõe uma
+  /// pergunta só, as duas pessoas do mesmo lado, e, se acertarem, é ela quem paga.
+  cortesia(Olhar.ambos, 3),
+
+  /// Acertaram: a conta é por conta da casa.
+  cortesiaPaga(Olhar.ambos, 3),
+
+  /// Erraram: a conta vem com os dez por cento.
+  cortesiaCobra(Olhar.ambos, 3),
+
   /// As chamas acabaram: a dupla venceu. `{'caso': 'pergunta'}`, às vezes, quando foi uma
   /// pergunta que apagou a última: depois dela ninguém mais tem como segurar FALAMOS.
   casaPerdeu(Olhar.ambos, 3),

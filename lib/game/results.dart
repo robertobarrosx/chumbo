@@ -1,4 +1,5 @@
 import 'cellar.dart';
+import 'day.dart';
 import 'modes.dart';
 import 'stats.dart';
 
@@ -346,6 +347,9 @@ class MatchSummary {
   /// How it went for the pair, in [GameMode.house] and only there. [winner] is
   /// then 0 for both people and 1 for the house.
   final HouseBill? house;
+
+  /// How far they got on the leaf of the day, when that is what it was.
+  final DayMark? leaf;
   const MatchSummary({
     required this.mode,
     required this.winner,
@@ -354,6 +358,7 @@ class MatchSummary {
     required this.blow,
     required this.stats,
     this.house,
+    this.leaf,
   });
 
   /// Lies told and lies the rival paid for, per person (`bluff`).
