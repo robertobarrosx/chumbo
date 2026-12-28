@@ -1,14 +1,14 @@
 """Menu hero shot: the same table seen from one seat, in the back room of a boteco.
 
-    blender -b --factory-startup -P tool/blender/hero.py -- [draft] [px=360] [spp=..] [only=lamp,near,far,red,depth] [crop=x0,y0,x1,y1]
+    blender -b --factory-startup -P tool/blender/hero.py -- [draft] [px=360] [spp=..] [only=lamp,near,far,red,sun,depth] [crop=x0,y0,x1,y1]
 
 Writes one linear, full-colour render per light group (build/raw/hero_*.npy), a planar depth pass and hero.json (camera and
 light positions) so tool/pack_cenario.py can add analytic haze and glare per layer before encoding.
 """
 import sys, os, json; sys.path.insert(0, os.path.dirname(__file__))
 from lib import *
-import table, gun
-VERSION = source_version(__file__, table.__file__, gun.__file__, px=arg('px'))
+import table, gun, morning
+VERSION = source_version(__file__, table.__file__, gun.__file__, morning.__file__, px=arg('px'))
 from mathutils import Matrix
 import random
 F = np.float32
@@ -182,7 +182,8 @@ def build():
 
 # ================================================================ light layers
 def light_layer(k, near_p, far_p):
-    no_lights(); world((0, 0, 0), 0)
+    no_lights(); world((0, 0, 0), 0); morning.away()
+    if k == 'sun': day()
     if k == 'lamp':
         x, y, z = LAMP
         for e, col, grp in ((1150, (1., .66, .36), 'rest'), (430, (1., .56, .27), 'wax')):                          # less lamp on the candles: they should look lit from inside
@@ -199,6 +200,27 @@ def light_layer(k, near_p, far_p):
     if k == 'red':
         area((0, 39.5, 1.5), 8, 1700, (1., .035, .020), size_y=5, target=(0, 0, 1)); area((-13, 10, 9), 3.0, 1300, (1., .030, .018), size_y=5, target=(0, 1, 0)); area((12.5, 20, 9), 3, 420, (1., .035, .020), target=(0, 6, 0)); area((0, -20, 13), 5, 90, (1., .04, .02), target=(0, -4, 0))
 
+# The morning after (docs/FOLHINHA.md, 2). The window is out of the picture, far back on the left, and turned so that the sheets of light stand on
+# edge along the diagonal that goes from the left of the shelves, over the gun, to the right hand of who looks: anywhere else they would only be fog.
+WINDOW = dict(way=106.5, off=11., u0=-24, u1=34, z0=-3., z1=24., pitch=1.68, deep=.76, thick=.05, tapes=(-19, -11, -3, 5, 13, 21, 29), tape=.34, slipped={9: (4., -1, 1.1)}, seed=5)
+SUN = (-47., 25.)
+def clear(names):
+    """Glass lets the sun through with a little of its own colour, instead of throwing the shadow of a stone."""
+    for n, c in names.items():
+        t = MATS[n].node_tree; p = t.nodes['BEAUTY']; p.name = 'GLASS'; mx = t.nodes.new('ShaderNodeMixShader'); mx.name = 'BEAUTY'; tr = t.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (*c, 1)
+        t.links.new(t.nodes.new('ShaderNodeLightPath').outputs['Is Shadow Ray'], mx.inputs[0]); t.links.new(p.outputs[0], mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2])
+def day():
+    old = bpy.data.collections.new('room'); [old.objects.link(o) for o in bpy.data.objects if o.type in ('MESH', 'CURVE', 'FONT')]
+    morning.hang(morning.Window(**WINDOW))
+    for e, c, grp in ((46., (1., .70, .40), 'rest'), (15., (1., .80, .56), 'wax')):                              # wax lets so much of it in that a candle in full sun would look lit
+        o = morning.sun(SUN, e); o.data.color = c; o.light_linking.receiver_collection = COLL[grp]
+    p = MATS['wax'].node_tree.nodes['BEAUTY'].inputs; p['Subsurface Weight'].default_value *= .45; p['Subsurface Radius'].default_value = (1., .74, .52); p['Subsurface Scale'].default_value = .11; mx = MATS['wax'].node_tree; c = p['Base Color'].links[0].from_socket; q = mx.nodes.new('ShaderNodeMix'); q.data_type = 'RGBA'; q.inputs[0].default_value = .75; mx.links.new(c, q.inputs[6]); q.inputs[7].default_value = (.85, .765, .68, 1); mx.links.new(q.outputs[2], p['Base Color'])          # out: cold ivory. Red that travels far inside the wax is what makes a candle look lit
+    clear(dict(glass=(.96, .97, .95), pinga=(.98, .90, .62), ga=(.62, .30, .07), gb=(.20, .50, .25), gc=(.86, .88, .80), gd=(.80, .52, .20)))
+    sky = [area((-17, 6, 9), 22, 1500, (.46, .66, 1.), size_y=10, target=(0, 4, 0)), area((0, 39.5, 5.), 9, 3600, (1., .87, .68), size_y=9, target=(0, 20, 1)), area((15, -3, 7), 9, 300, (1., .66, .38), size_y=6, target=(0, 2, 0)), area((0, 14, 20), 16, 420, (.60, .74, 1.), target=(0, 14, 0)),
+           area((-13, 21, 13), 7, 1500, (1., .80, .55), target=(1, 34, 4)), area((-9, 2, 6), 6, 90, (1., .86, .66), target=(0, 0, 1))]          # the sky, the open door, what the boards throw back, the ceiling, and the wall with the bottles
+    for o in sky: o.light_linking.blocker_collection = old                                   # the blind stands in the way of the sun only
+    for o in (sky[0], sky[3]): o.light_linking.receiver_collection = COLL['nowax']           # blue on yellow wax turns green
+
 def camera(scale):
     sc = bpy.context.scene; c = bpy.data.cameras.new('hc'); o = bpy.data.objects.new('hc', c); sc.collection.objects.link(o); sc.camera = o
     c.sensor_fit = 'VERTICAL'; c.sensor_height = 36; c.lens = CAM['lens']; c.shift_y = CAM['shift']; c.clip_end = 200; o.location = CAM['loc']; o.rotation_euler = (math.radians(90 + CAM['pitch']), 0, 0); bpy.context.view_layer.update()
@@ -209,18 +231,18 @@ def depth_material():
     s = NT('zz_depth'); z = s.n('CameraData').outputs['View Z Depth']; e = s.n('Emission'); s.link(z, e.inputs[0]); o = s.n('OutputMaterial'); s.t.links.new(e.outputs[0], o.inputs[0]); return s.m
 
 if __name__ == '__main__':
-    scale = float(arg('px', 360 if DRAFT else CW)) / CW; only = (arg('only') or 'lamp,near,far,red,depth').split(',')
+    scale = float(arg('px', 360 if DRAFT else CW)) / CW; only = (arg('only') or 'lamp,near,far,red,sun,depth').split(',')
     sc = reset(); sc.cycles.max_bounces = 10; sc.cycles.transparent_max_bounces = 16; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False; sc.cycles.sample_clamp_indirect = 6.; sc.render.use_persistent_data = True; sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = .018
     nf, ff, np_, fp = build(); cam = camera(scale); cr = arg('crop')
     if cr: crop(*(float(v) for v in cr.split(',')))
-    json.dump(dict(cam=[list(r) for r in cam.matrix_world], lens=CAM['lens'], shift=CAM['shift'], near=np_, far=fp, lamp=LAMP, door=(0, 33.5, 6)), open(os.path.join(OUT, 'hero.json'), 'w'))
-    for k in ('lamp', 'near', 'far', 'red'):
+    json.dump(dict(cam=[list(r) for r in cam.matrix_world], lens=CAM['lens'], shift=CAM['shift'], near=np_, far=fp, lamp=LAMP, door=(0, 33.5, 6), window=WINDOW, sun=SUN), open(os.path.join(OUT, 'hero.json'), 'w'))
+    for k in ('lamp', 'near', 'far', 'red', 'sun'):
         if k not in only: continue
         light_layer(k, np_, fp)
         for obs, n in ((nf, 'near'), (ff, 'far')):
             for o in obs: o.hide_render = n != k
         MATS['bulb'].node_tree.nodes['Emission'].inputs[1].default_value = 42. if k == 'lamp' else 0.
-        render('hero_' + k, spp=int(arg('spp', 420)), alpha=False); stamp(VERSION, 'hero_' + k)
+        n = 'hero_' + k + arg('tag', ''); render(n, spp=int(arg('spp', 420)), alpha=False); stamp(VERSION, n)
     if 'depth' in only:
         for o in nf + ff: o.hide_render = False                                              # flames count as solid, so parallax carries them with their candles
         no_lights(); world((0, 0, 0), 0); cam.data.dof.use_dof = False; bpy.context.view_layer.material_override = depth_material(); sc.cycles.samples = 16; render('hero_depth', spp=64 if DRAFT else 16, alpha=False, denoise=False); stamp(VERSION, 'hero_depth')

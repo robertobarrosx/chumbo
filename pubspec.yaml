@@ -49,5 +49,9 @@ flutter:
     - shaders/glass.frag
     - shaders/stock.frag
     - shaders/well.frag
+    - shaders/table_day.frag
+    - shaders/sprite_day.frag
+    - shaders/shade_day.frag
+    - shaders/menu_day.frag
     - shaders/post.frag
     - shaders/menu.frag

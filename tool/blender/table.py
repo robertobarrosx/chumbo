@@ -7,13 +7,14 @@ are real geometry. Units: origin at the roulette axis, player 1 at -y, player 2 
 """
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from lib import *
+import morning
 import random
 W, H, R = 14, 26, 4.18
 TRAY_Y, TRAY_H = 6.34, 3.72   # centre distance and height of the item trays
 CELL_W, CELL_H = 2.34, 1.80
 CAN_Y = 9.0                   # candle row
 TX, TY = 7.3, 13.3            # half size of the painted wood
-MAP_PX = int(arg('map', 110 if DRAFT else 210)); VERSION = source_version(__file__, map=MAP_PX, px=arg('px'))
+MAP_PX = int(arg('map', 110 if DRAFT else 210)); VERSION = source_version(__file__, morning.__file__, map=MAP_PX, px=arg('px'))
 F = np.float32
 
 # ================================================================ painted wood
@@ -436,7 +437,21 @@ def L_can(s):
     for k in range(6): point(((k - 2.5) * 1.22, s * CAN_Y, 1.55), 44, .16)
     area((0, s * 9.6, 5.2), 7, 260, size_y=1.6, target=(0, s * 4.5, 0))                                               # the glow the smoky air adds
 def L_red(): area((-10, 12, 4.5), 4, 1700, target=(0, 0, 0)); area((10, -12, 4.5), 4, 1700, target=(0, 0, 0))
-LIGHTS = dict(lamp=L_lamp, fill=L_fill, muzzle=L_muzzle, can1=lambda: L_can(-1), can2=lambda: L_can(1), red=L_red)
+
+# The night ends (docs/FOLHINHA.md, 2): the sun comes in over one of the long sides, low, and then higher; the shadows of all that stands up get
+# shorter between the two. The blind is not in these: the shader hangs it, by the sums of morning.Window.through() and the numbers of WINDOW,
+# because only there can its slats open and its stripes climb, over the wood and over whatever lies on it alike.
+WINDOW = dict(way=35, off=15.4, u0=-34, u1=12, z0=.35, z1=17.5, tapes=(-31.5, -25, -18.5, -12, -5.5, 1, 7.5), slipped={11: (-12., -1, .62)})
+SUN = dict(low=(-22., 19.), high=(-22., 26.))
+def patina(metal):
+    """Brass that nobody polished takes the light like paint does, or the stripes would stop at the ring."""
+    for n in ('latao', 'pivo'): bpy.data.materials[n].node_tree.nodes['BEAUTY'].inputs['Metallic'].default_value = metal
+def L_sun(k):
+    morning.away(); morning.sun(SUN[k], math.pi / math.sin(math.radians(SUN[k][1]))); patina(.45)
+def L_sky():
+    morning.away(); patina(.9); w = morning.Window(**WINDOW); c = w.out * (w.off - .5) + w.t * -9 + Vector((0, 0, 7.5)); area(c, 26, 5200, size_y=11, target=(0, 0, 0)); world((1, 1, 1), .10)
+LIGHTS = dict(lamp=L_lamp, fill=L_fill, muzzle=L_muzzle, can1=lambda: L_can(-1), can2=lambda: L_can(1), red=L_red,
+              sun_low=lambda: L_sun('low'), sun_high=lambda: L_sun('high'), sky=L_sky)
 
 def shoot(name, *a, **kw):
     """render(), or with `patch crop=...` re-render only that rectangle and blend it into the existing full raw image."""

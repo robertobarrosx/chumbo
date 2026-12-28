@@ -14,8 +14,9 @@ uniform vec3 uSpotColor;
 uniform vec2 uDark;      // per-side darkness (top, bottom), 0..1
 uniform vec3 uHide;      // leather of the wheel, linear
 uniform vec3 uFelt;      // cloth of the trays, linear
-uniform vec4 uWell;      // the leather over the cellar: how far it has sunk (0..1) and turned (0..60 degrees), the blue light from below, and how far the stud has dropped
+uniform vec4 uWell;      // the leather over the cellar: how far it has sunk (0..1) and turned (0..60 degrees), the light of the fire below, and how far the stud has dropped
 uniform vec4 uRise;      // where that light comes from, off the centre; how much of it hangs in the air; time
+uniform float uGold;     // what fire that is: 0 the blue one, 1 the one of the morning
 uniform sampler2D tAlbedo;
 uniform sampler2D tL1;
 uniform sampler2D tL2;
@@ -105,6 +106,6 @@ void main() {
   light *= 1.0 - mix(uDark.x, uDark.y, side);
   vec3 x = a * light * shade;
   // Blue light on brass would come out green: what shines back is its own colour.
-  if (uWell.z > 0.0) x += mix(a, vec3(dot(a, vec3(0.4, 0.5, 0.1))), 0.8) * COLD * uWell.z * blue * 3.0 + beam(c, mouth, uRise.xy, uRise.w) * uRise.z;
+  if (uWell.z > 0.0) x += (mix(a, vec3(dot(a, vec3(0.4, 0.5, 0.1))), 0.8 - 0.8 * uGold) * uWell.z * blue * 3.0 + beam(c, mouth, uRise.xy, uRise.w) * uRise.z) * mix(COLD, GOLD, uGold);
   fragColor = vec4(develop(x) * dim * cover, cover);
 }

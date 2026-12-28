@@ -62,5 +62,6 @@
   ]
  },
  "decode": "linear = srgb_to_linear(texel) * scale[layer]; add the four layers, then tone map",
- "depth": "menu_depth: 1 = near (11 units), 0 = far (58 units), linear in 1/z"
+ "depth": "menu_depth: 1 = near (11 units), 0 = far (58 units), linear in 1/z",
+ "menu_sun": 1.7223
 }
