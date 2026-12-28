@@ -18,6 +18,7 @@ import 'assets.dart';
 import 'bot.dart';
 import 'choreography.dart';
 import 'director.dart';
+import 'glass.dart';
 import 'hud.dart';
 import 'layout.dart';
 import 'lens.dart';
@@ -27,6 +28,9 @@ import 'stage_painter.dart';
 
 /// One sitting: a match and its rematches at the same table.
 class GameScreen extends StatefulWidget {
+  /// With it, the table begins in the dark: until [GameScreenState.seen] the fingers
+  /// that are already there wait.
+  final Glass? glass;
   final GameAssets assets;
   final GameAudio audio;
   final Haptics haptics;
@@ -113,6 +117,7 @@ class GameScreen extends StatefulWidget {
   final Ledger? ledger;
   const GameScreen({
     super.key,
+    this.glass,
     required this.assets,
     required this.audio,
     required this.haptics,
@@ -182,6 +187,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     if (stage.tacks != widget.assets.tacks) widget.assets.nail(stage.tacks).ignore();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_key);
+    WidgetsBinding.instance.pointerRouter.addGlobalRoute(_lifted);
     _open(from: _depth);
     _ticker = createTicker(_tick);
     widget.skip > 0 ? _hurry().then((_) => _ticker.start()) : _ticker.start();
@@ -353,6 +359,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_key);
+    WidgetsBinding.instance.pointerRouter.removeGlobalRoute(_lifted);
     _ticker.dispose();
     director.dispose();
     stage.dispose();
@@ -378,8 +385,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   void _down(PointerDownEvent e, Size size) {
     final d = director, c = _core(e.localPosition, size), marks = d.paused ? d.pauseMarks : d.marks;
     if (marks != null) {
-      for (final s in [0, 1]) {
-        if ((seat(s, c) - marks.at).distance > marks.radius + 26) continue;
+      if (_on(marks, c) case final s?) {
         _thumbs[e.pointer] = (s, marks.at);
         d.paused ? d.pauseThumb(d.personAt(s), true) : d.thumbDown(d.personAt(s), e.timeStamp + _ahead);
         return;
@@ -429,11 +435,48 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     }
   }
 
-  /// Thumbs left on a mark that has given way to another in the same place.
-  List<int> _resting(Marks m) => [
-    for (final (side, at) in _thumbs.values)
-      if (at == m.at) director.personAt(side),
-  ];
+  /// The side whose mark is under [c], if any.
+  int? _on(Marks m, Offset c) {
+    for (final s in const [0, 1]) {
+      if ((seat(s, c) - m.at).distance <= m.radius + 26) return s;
+    }
+    return null;
+  }
+
+  /// Thumbs that are where a mark has just come up: left there by another in the same
+  /// place, or there before anybody could see one.
+  List<int> _resting(Marks m) {
+    if (widget.glass case final g? when _seen) {
+      final box = context.findRenderObject()! as RenderBox;
+      g.fingers.forEach((pointer, at) {
+        if (_thumbs.containsKey(pointer) || _fielders.containsKey(pointer) || pointer == _hand) return;
+        if (_on(m, _core(box.globalToLocal(at), box.size)) case final s?) _thumbs[pointer] = (s, m.at);
+      });
+    }
+    return [
+      for (final (side, at) in _thumbs.values)
+        if (at == m.at) director.personAt(side),
+    ];
+  }
+
+  late bool _seen = widget.glass == null;
+
+  /// The light comes up over the table. Whoever already has a thumb on a mark has it
+  /// there, and does not have to find out that it must be lifted and put down again.
+  void seen() {
+    _seen = true;
+    final m = director.marks;
+    if (m == null || director.paused) return;
+    for (final p in _resting(m)) {
+      if (m.fingers[p] == 0) director.thumbDown(p, _clock());
+    }
+  }
+
+  /// A finger that landed on the dark is not lifted from the table, as far as the
+  /// table is told.
+  void _lifted(PointerEvent e) {
+    if (e is PointerUpEvent || e is PointerCancelEvent) _up(e, cancelled: e is PointerCancelEvent);
+  }
 
   void _move(PointerMoveEvent e, Size size) {
     if (_fielders[e.pointer] case final s?) director.fieldMove(e.pointer, seat(s, _core(e.localPosition, size)));

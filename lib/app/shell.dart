@@ -18,6 +18,7 @@ import '../stage/assets.dart';
 import '../stage/backdrop.dart';
 import '../stage/director.dart';
 import '../stage/game_screen.dart';
+import '../stage/glass.dart';
 import '../stage/prebake.dart';
 import '../stage/stock_view.dart';
 import '../stage/well_view.dart';
@@ -83,6 +84,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   final audio = GameAudio(), haptics = Haptics(), keeper = FrameKeeper();
   final _curtain = GlobalKey<CurtainState>(), _table = GlobalKey<GameScreenState>(), _book = GlobalKey<LedgerScreenState>();
+  final _glass = Glass();
   GameAssets? _assets;
   Ledger _ledger = Ledger();
   double _loaded = 0;
@@ -214,7 +216,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       audio.menuMusic();
       debugPrint('CHUMBO READY');
     }
-    _curtain.currentState?.open();
+    _lightsUp();
+  }
+
+  /// At the table people put their thumbs down as soon as they see where, or before.
+  void _lightsUp({bool slow = false}) {
+    final table = _place == Place.table;
+    _curtain.currentState?.open(slow: slow, touch: table);
+    if (table) _table.currentState?.seen();
   }
 
   // ------------------------------------------------------------- options
@@ -313,7 +322,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
     _walking = false;
     keeper.watching = to == Place.table;
-    _curtain.currentState?.open(slow: table);
+    _lightsUp(slow: table);
   }
 
   /// Fingers rest and pull all over the glass at the table: there, a swipe that
@@ -463,6 +472,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     keeper.watching = false;
+    _glass.dispose();
     super.dispose();
   }
 
@@ -552,6 +562,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final o = _options, demo = widget.entry.startsWith('demo');
     return GameScreen(
       key: _table,
+      glass: _glass,
       assets: a,
       audio: audio,
       haptics: haptics,
@@ -631,6 +642,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     leftHanded: _options.leftHanded,
                     plate: _plate ?? (_mode == GameMode.house || _ledger.due == Gift.house ? Rotulo.osDoisOuNinguem : null),
                     depth: stepFor(_ledger, _names, _depth),
+                    letters: _ledger.opened < Gift.values.length,
                     onProgress: (t) => setState(() => _laid = t),
                     onDone: b.complete,
                   )

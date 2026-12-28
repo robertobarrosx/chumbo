@@ -49,10 +49,13 @@ class Prebake extends StatefulWidget {
   /// How far down the cellar they sit, in [GameMode.house].
   final Cellar depth;
 
+  /// There are letters still to be opened: one may come in any match of the night.
+  final bool letters;
+
   /// How much of it is ready, up to 1.
   final ValueChanged<double>? onProgress;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.onProgress, required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.letters = false, this.onProgress, required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -118,6 +121,7 @@ class _PrebakeState extends State<Prebake> {
           for (final lefty in widget.leftHanded.toSet()) _ahead((ratio) => CountTag.prepare(ratio, leftHanded: lefty)),
       ],
       if (widget.plate case final text?) _ahead((ratio) => OwnersPlate.image(text, ratio)),
+      if (widget.letters) _ahead((ratio) => ThumbMark.prepare(ratio, radius: bigMarkRadius, label: Rotulo.quebrem)),
       if (m.laws) ...[
         _ahead(LawCard.prepare),
         for (final law in Law.values) (const Offset(0, 1122), LawSeal.size, LawSeal(emblem: law.index, nome: law.texto.nome, onTap: none)),

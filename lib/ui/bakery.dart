@@ -117,6 +117,35 @@ abstract final class Bakery {
   }
 }
 
+/// Paints what will be needed next while nothing on the table moves, one piece a
+/// frame: whatever is painted costs a phone a part of the frame that it is painted in.
+class Meanwhile extends StatefulWidget {
+  final List<void Function(double ratio)> pieces;
+  const Meanwhile(this.pieces, {super.key});
+
+  @override
+  State<Meanwhile> createState() => _MeanwhileState();
+}
+
+class _MeanwhileState extends State<Meanwhile> {
+  int _at = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _next();
+  }
+
+  void _next() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || _at >= widget.pieces.length) return;
+    widget.pieces[_at++](CoreSpace.ratioOf(context));
+    _next();
+  });
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 /// Paints [paint] once into an image and shows that image. [bakeKey] must name
 /// everything the painting depends on except its size.
 class Baked extends StatelessWidget {

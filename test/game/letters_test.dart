@@ -390,6 +390,11 @@ void main() {
         Gift.lawful: {GameMode.quick, GameMode.classic},
         Gift.owners: {...GameMode.values},
       });
+      for (final MapEntry(key: g, value: modes) in now.entries) {
+        for (final mode in GameMode.values) {
+          expect(Match(mode, rng: Random(1)).reaches(g), modes.contains(mode), reason: 'e diz antes de abrir: ${g.name}, ${mode.name}');
+        }
+      }
     });
 
     test('item novo vai para as duas bandejas na primeira carga, e só nela', () {

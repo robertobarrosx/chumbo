@@ -22,6 +22,9 @@ class CurtainState extends State<Curtain> with TickerProviderStateMixin {
   final _fuse = _Fuse();
   Duration _last = Duration.zero;
 
+  /// Whoever touches the glass now touches what is under it.
+  bool _through = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,9 +52,15 @@ class CurtainState extends State<Curtain> with TickerProviderStateMixin {
     if (_dark.value == 0) _clock.stop();
   }
 
-  Future<void> close({bool slow = false}) => _dark.animateTo(1, duration: Duration(milliseconds: slow ? 420 : 170), curve: Curves.easeIn);
+  Future<void> close({bool slow = false}) {
+    setState(() => _through = false);
+    return _dark.animateTo(1, duration: Duration(milliseconds: slow ? 420 : 170), curve: Curves.easeIn);
+  }
 
-  Future<void> open({bool slow = false}) async {
+  /// With [touch] fingers go through it from now on. Otherwise they wait for the
+  /// light: two quick taps on a button would press another on the next screen.
+  Future<void> open({bool slow = false, bool touch = false}) async {
+    setState(() => _through = touch);
     // Whoever saw it burn sees it get to the end.
     if (widget.progress == null && _clock.isActive && _fuse.time > 0) await Future<void>.delayed(const Duration(milliseconds: 260));
     if (mounted) await _dark.animateTo(0, duration: Duration(milliseconds: slow ? 700 : 320), curve: Curves.easeOut);
@@ -74,9 +83,12 @@ class CurtainState extends State<Curtain> with TickerProviderStateMixin {
         animation: _dark,
         builder: (context, child) => _dark.value == 0
             ? const SizedBox.shrink()
-            : Opacity(
-                opacity: _dark.value,
-                child: ColoredBox(color: const Color(0xFF000000), child: _clock.isActive || widget.progress != null ? child : null),
+            : IgnorePointer(
+                ignoring: _through,
+                child: Opacity(
+                  opacity: _dark.value,
+                  child: ColoredBox(color: const Color(0xFF000000), child: _clock.isActive || widget.progress != null ? child : null),
+                ),
               ),
         child: CustomPaint(painter: _FusePainter(_fuse), size: Size.infinite),
       ),

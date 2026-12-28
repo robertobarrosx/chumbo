@@ -51,6 +51,9 @@ class _GiftCardState extends State<GiftCard> with SingleTickerProviderStateMixin
   /// The thing drops, the gold flashes from where it fell.
   late final _show = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
 
+  /// Nothing of that, and all of it at once: `BackSide.soon`.
+  static const _none = AlwaysStoppedAnimation(0.0), _all = AlwaysStoppedAnimation(.3);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -70,7 +73,7 @@ class _GiftCardState extends State<GiftCard> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.gift.carta, note = widget.note, up = BackSide.of(context)?.up ?? true, plan = _Face(widget.gift, note);
+    final c = widget.gift.carta, note = widget.note, side = BackSide.of(context), up = side?.up ?? true, plan = _Face(widget.gift, note);
     return Semantics(
       // Until its side comes up nobody sees it, and nobody is told what it is.
       label: up ? '${c.presente}. ${c.regra} ${note ?? ''}'.trim() : null,
@@ -81,7 +84,7 @@ class _GiftCardState extends State<GiftCard> with SingleTickerProviderStateMixin
           every: const Duration(milliseconds: 4800),
           phase: .1,
           builder: (context, sweep) => CustomPaint(
-            painter: _GiftPainter(plan, widget.picture, _show, sweep, CoreSpace.ratioOf(context), CoreSpace.lightOf(context)),
+            painter: _GiftPainter(plan, widget.picture, up ? _show : (side!.soon ? _all : _none), sweep, CoreSpace.ratioOf(context), CoreSpace.lightOf(context)),
           ),
         ),
       ),
@@ -260,5 +263,5 @@ class _GiftPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GiftPainter old) => old.face.key != face.key || old.picture != picture || old.ratio != ratio || old.light != light;
+  bool shouldRepaint(_GiftPainter old) => old.face.key != face.key || old.picture != picture || old.show != show || old.ratio != ratio || old.light != light;
 }

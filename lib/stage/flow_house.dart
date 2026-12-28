@@ -256,6 +256,9 @@ mixin House on Core, Duo, Turns {
               for (final it in seats) {
                 it.eyeTime = Core.eyeSeconds;
               }
+              // Down there the beats come up along with the window, over the words of
+              // whatever happened before.
+              if (match.under(Cellar.hurry)) _hush();
               // Told again from the first word if it has to start over.
               hints.removeAll([for (final d in news) d.name]);
               news.forEach(hint);

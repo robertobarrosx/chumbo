@@ -277,6 +277,7 @@ class LetterSheet extends StatelessWidget {
                     light: dim,
                     child: BackSide(
                       up: over,
+                      soon: warming && ink > 0,
                       child: over && fold.open < 1
                           ? _FoldedBack(fold, ratio, dim, gift)
                           : Transform(
@@ -314,14 +315,19 @@ class LetterSheet extends StatelessWidget {
 class BackSide extends InheritedWidget {
   final bool up;
 
+  /// It lies under the paper while somebody reads, and nothing on the table moves:
+  /// the time to draw what has never been drawn, which costs a frame. The one in
+  /// which the sheet turns would be seen.
+  final bool soon;
+
   /// Already seen: no celebration any more.
   final bool old;
-  const BackSide({super.key, required this.up, this.old = false, required super.child});
+  const BackSide({super.key, required this.up, this.soon = false, this.old = false, required super.child});
 
   static BackSide? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<BackSide>();
 
   @override
-  bool updateShouldNotify(BackSide old) => old.up != up || old.old != this.old;
+  bool updateShouldNotify(BackSide old) => old.up != up || old.soon != soon || old.old != this.old;
 }
 
 class _Hidden extends CustomClipper<Rect> {

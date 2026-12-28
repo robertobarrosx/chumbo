@@ -1,5 +1,7 @@
 import 'package:chumbo/content/roteiro.dart';
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
+import 'package:chumbo/stage/director.dart';
 import 'package:chumbo/stage/hud.dart';
 import 'package:chumbo/stage/layout.dart';
 import 'package:chumbo/stage/prebake.dart';
@@ -27,12 +29,18 @@ bool said(Object key) => switch (key) {
   _ => '$key'.startsWith('(text,') || '$key'.startsWith('(glyph,'),
 };
 
+/// The word on the mark that a painting is for.
+String? marked(Object key) => switch (key) {
+  ('thumb', _, final String word) || ('mask', ('thumb-word', _, final String word)) => word,
+  _ => null,
+};
+
 /// Pixels on the phone of a surface that these tests paint at a quarter.
 int onPhone(int pixels) => (pixels / (coarse * coarse)).round();
 
-Future<void> bake(WidgetTester tester, GameMode mode, [Cellar depth = Cellar.door]) async {
+Future<void> bake(WidgetTester tester, GameMode mode, {Cellar depth = Cellar.door, bool letters = false}) async {
   var done = false;
-  await show(tester, Prebake(mode: mode, names: names, tools: tools, depth: depth, onDone: () => done = true));
+  await show(tester, Prebake(mode: mode, names: names, tools: tools, depth: depth, letters: letters, onDone: () => done = true));
   for (var i = 0; i < 100 && !done; i++) {
     await tester.pump(const Duration(milliseconds: 16));
   }
@@ -49,7 +57,7 @@ void main() {
     testWidgets('${mode.name}, ${depth.name}: the first turn and the first pause find everything painted', (tester) async {
       await prepare(tester, sharp: false);
       Bakery.clear();
-      await bake(tester, mode, depth);
+      await bake(tester, mode, depth: depth);
       final ready = onPhone(Bakery.bytes) / 1048576;
 
       final s = Sim(mode, 3, depth: depth), d = s.d, late = <String>{};
@@ -106,6 +114,48 @@ void main() {
       await tester.pump(const Duration(seconds: 9));
     });
   }
+
+  testWidgets('a letter is painted while it is still sealed, on both sides, and nothing of it when it turns', (tester) async {
+    await prepare(tester, sharp: false);
+    for (final gift in const [Gift.vest, Gift.tab, Gift.laws, Gift.house]) {
+      Bakery.clear();
+      final mode = gift == Gift.house ? GameMode.house : GameMode.classic;
+      await bake(tester, mode, letters: true);
+      final s = Sim(mode, 3), d = s.d, late = <String>{};
+      await show(
+        tester,
+        FittedBox(
+          child: SizedBox.fromSize(
+            size: coreSize,
+            child: CoreSpace(pixelRatio: tester.view.physicalSize.width / 1000, child: Hud(d, tools: tools)),
+          ),
+        ),
+      );
+      var watching = false;
+      // Of the marks that take turns under it, one a frame.
+      final marks = <String>{}, all = <String>{};
+      Bakery.onPaint = (key, pixels) {
+        if (marked(key) case final word?) marks.add(word);
+        if (watching && onPhone(pixels) > 20000 && !said(key)) late.add('$key in ${d.letter?.step}, turned ${d.letter?.turn.value.toStringAsFixed(2)}: ${onPhone(pixels) ~/ 1000}k');
+      };
+      d.play(sealed: gift, guise: GameMode.classic);
+      while (d.letter?.step != LetterStep.leaving && s.t < 90) {
+        watching = d.letter?.step == LetterStep.opening || d.letter?.step == LetterStep.reading && d.letter!.ink.value > .3 || d.letter?.step == LetterStep.gift;
+        await s.step();
+        marks.clear();
+        await tester.pump(const Duration(milliseconds: 33));
+        expect(marks.length, lessThan(2), reason: '${d.letter?.step}: $marks');
+        all.addAll(marks);
+      }
+      // The first was painted behind the curtain.
+      expect(all, {Rotulo.virem, Rotulo.guardem});
+      expect(d.letter?.step, LetterStep.leaving);
+      expect(late, isEmpty, reason: '${gift.name}:\n${late.join('\n')}');
+      Bakery.onPaint = null;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 9));
+    }
+  });
 
   testWidgets('what was painted for a match stays, whatever comes and goes', (tester) async {
     await prepare(tester, sharp: false);

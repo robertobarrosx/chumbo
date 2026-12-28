@@ -1,9 +1,11 @@
+import 'package:chumbo/app/curtain.dart';
 import 'package:chumbo/audio/haptics.dart';
 import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/assets.dart';
 import 'package:chumbo/stage/director.dart';
 import 'package:chumbo/stage/game_screen.dart';
+import 'package:chumbo/stage/glass.dart';
 import 'package:chumbo/stage/layout.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,50 @@ import 'sim.dart';
 
 /// Fingers on the glass, through the screen that receives them all.
 void main() {
+  testWidgets('o polegar que chega antes da luz vale quando ela sobe, e deixa de valer quando sai', (tester) async {
+    await prepare(tester, sharp: false);
+    final view = tester.view.physicalSize / tester.view.devicePixelRatio, k = view.width / 1000;
+    Offset on(int side, Offset o) => view.center(Offset.zero) + (seat(side, o) - tableCenter) * k;
+    Future<void> run(double seconds) async {
+      for (var t = 0.0; t < seconds; t += .05) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    for (final mode in const [GameMode.classic, GameMode.house]) {
+      final glass = Glass(), curtain = GlobalKey<CurtainState>(), table = GlobalKey<GameScreenState>();
+      Future<void> place(Widget child) => show(tester, Curtain(key: curtain, progress: null, child: Opacity(opacity: 0, child: child)));
+      await place(const SizedBox.expand());
+      // One of them knows where the mark will be, and does not wait for the table either.
+      final near = await tester.startGesture(on(0, bigMark));
+      await place(
+        GameScreen(key: table, glass: glass, assets: GameAssets(), audio: Ears(), haptics: Haptics(), mode: mode, names: const ['Brasa', 'Cinza'], hints: {for (final d in Dica.values) d.name}, seed: 3),
+      );
+      await run(.5);
+      final d = table.currentState!.director, m = d.marks!, me = d.personAt(0), other = d.personAt(1);
+      final far = await tester.startGesture(on(1, bigMark));
+      await run(.3);
+      expect(m.fingers, [0, 0], reason: 'nothing begins in the dark');
+
+      curtain.currentState!.open(slow: true, touch: true);
+      table.currentState!.seen();
+      expect((m.held(me), m.held(other)), (true, true), reason: '$mode');
+      await far.up();
+      expect((m.held(me), m.held(other)), (true, false));
+      // While the light comes up they land on the table itself.
+      await run(.1);
+      final again = await tester.startGesture(on(1, bigMark));
+      expect((m.held(me), m.held(other)), (true, true));
+      await near.up();
+      expect((m.held(me), m.held(other)), (false, true));
+      await again.up();
+      expect(m.fingers, [0, 0]);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 20));
+      glass.dispose();
+    }
+  });
+
   testWidgets('um toque na lista dos degraus só a dobra, e o item de baixo fica como estava', (tester) async {
     await prepare(tester, sharp: false);
     // It takes touches without being painted: the pictures of the table are not here.

@@ -337,6 +337,22 @@ void main() {
     expect(l.d.hints, isNot(anyOf(contains(Dica.casaOlho.name), contains(Dica.casa.name))));
   });
 
+  test('do sexto degrau em diante, o que a Mesa dizia sai da frente das batidas', () async {
+    for (final depth in const [Cellar.mute, Cellar.hurry, Cellar.bottom]) {
+      final s = await seated(3, depth: depth), d = s.d;
+      await s.fire(0);
+      await s.until(() => d.front?.state == StepState.invite, within: 20);
+      d
+        ..eyeDown(0)
+        ..eyeDown(1);
+      await s.until(() => d.front?.state == StepState.ready, within: 6);
+      d.speak(d.voice.dizer(Fala.casaCobra), hold: 6, now: true);
+      expect(d.caption, isNotNull);
+      await s.until(() => d.front?.state == StepState.asking, within: 6);
+      expect(d.caption, d.match.under(Cellar.hurry) ? isNull : isNotNull, reason: depth.name);
+    }
+  });
+
   test('o papel do FALAMOS é só de quem espera, sai com o gesto, e volta se ninguém pôde ler', () async {
     final s = await seated(3, news: const [Dica.casaFalamos]), d = s.d, rule = Dica.casaFalamos;
     // There is another one to be read first, and the shot does not wait for either.

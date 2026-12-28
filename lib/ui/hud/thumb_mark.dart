@@ -37,6 +37,11 @@ class ThumbMark extends StatelessWidget {
   final String? label;
   const ThumbMark({super.key, this.radius = 130, this.state = ThumbState.idle, this.progress = 0, this.label});
 
+  /// Paints beforehand all of it that is painted only once, for a mark that will come
+  /// up in the middle of something that moves.
+  static void prepare(double ratio, {double radius = 130, String? label}) =>
+      _MarkPainter(radius, ThumbState.idle, 0, label, 0, 0, ratio, const Color(0xFFFFFFFF)).prepare();
+
   @override
   Widget build(BuildContext context) => Semantics(
     label: label,
@@ -177,11 +182,18 @@ class _MarkPainter extends CustomPainter {
     _word(c, text, Paint()..color = const Color(0xFFE6CB95));
   }
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(radius, radius), box = EdgeInsets.fromLTRB(28, 18, 28, 42).inflateRect(Offset.zero & size), inner = radius - band;
-    final base = Bakery.get(('thumb', radius, label), box, ratio, (cv) {
-      final ring = PlateShape(Offset.zero & size, corner: radius, cut: Cut.round);
+  Rect get _box => const EdgeInsets.fromLTRB(28, 18, 28, 42).inflateRect(Offset.zero & Size.square(radius * 2));
+
+  void prepare() {
+    _base();
+    _glowing();
+    if (label case final t?) _burning(t);
+  }
+
+  ui.Image _base() {
+    final c = Offset(radius, radius), inner = radius - band;
+    return Bakery.get(('thumb', radius, label), _box, ratio, (cv) {
+      final ring = PlateShape(Offset.zero & Size.square(radius * 2), corner: radius, cut: Cut.round);
       paintShadow(cv, ring.at(), lift: 11);
       paintMetal(cv, ring, metal: Metal.brass, depth: 6, seed: 61, groove: false);
       // Leather well.
@@ -194,7 +206,21 @@ class _MarkPainter extends CustomPainter {
       _print(cv, Paint()..color = const Color(0xFF9C7136));
       if (label case final t?) _enamel(cv, t);
     });
+  }
 
+  ui.Image _glowing() => maskOf(('thumb', radius), _box, ratio, (cv, p) {
+    _print(cv, Paint()..color = p.color.withValues(alpha: .6)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    _print(cv, Paint()..color = p.color);
+  });
+
+  ui.Image _burning(String word) => maskOf(('thumb-word', radius, word), _box, ratio, (cv, p) {
+    _word(cv, word, Paint()..color = p.color.withValues(alpha: .55)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    _word(cv, word, p);
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(radius, radius), box = _box, base = _base();
     final live = state != ThumbState.off, warn = state == ThumbState.warning;
     if (live) {
       final a = warn ? .3 + .4 * breath : (.16 + .2 * breath) * (1 - held) + .5 * held;
@@ -214,18 +240,10 @@ class _MarkPainter extends CustomPainter {
     canvas.translate(-c.dx, -c.dy);
     Bakery.draw(canvas, base, box, light: live ? light : Color.lerp(light, const Color(0xFF57504A), .8)!);
     if (live) {
-      final mask = maskOf(('thumb', radius), box, ratio, (cv, p) {
-        _print(cv, Paint()..color = p.color.withValues(alpha: .6)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-        _print(cv, Paint()..color = p.color);
-      });
-      Bakery.draw(canvas, mask, box, opacity: (warn ? .5 + .5 * breath : .18 + .42 * breath * (1 - held) + .8 * held).clamp(0, 1), light: warn ? const Color(0xFFFF6A4A) : heatColor(.55 + .4 * held));
+      Bakery.draw(canvas, _glowing(), box, opacity: (warn ? .5 + .5 * breath : .18 + .42 * breath * (1 - held) + .8 * held).clamp(0, 1), light: warn ? const Color(0xFFFF6A4A) : heatColor(.55 + .4 * held));
       if (label case final t?) {
-        final word = maskOf(('thumb-word', radius, t), box, ratio, (cv, p) {
-          _word(cv, t, Paint()..color = p.color.withValues(alpha: .55)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-          _word(cv, t, p);
-        });
         // It never dims as far as the print does: it is there to be read.
-        Bakery.draw(canvas, word, box, opacity: (.88 + .12 * (breath + held)).clamp(0, 1), light: warn ? const Color(0xFFFF9A7C) : heatColor(.86 + .1 * held));
+        Bakery.draw(canvas, _burning(t), box, opacity: (.88 + .12 * (breath + held)).clamp(0, 1), light: warn ? const Color(0xFFFF9A7C) : heatColor(.86 + .1 * held));
       }
     }
     final rim = Rect.fromCircle(center: c, radius: radius - 4);

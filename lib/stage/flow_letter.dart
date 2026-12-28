@@ -16,9 +16,10 @@ class LetterView {
   /// The one written tonight has no other date.
   final night = DateTime.now();
 
-  /// What came along is already on this table.
-  bool here = false;
-  LetterView(this.gift);
+  /// What came along is already on this table. The other side of the sheet says so, and
+  /// is painted long before anybody turns it.
+  final bool here;
+  LetterView(this.gift, {required this.here});
 
   bool get written => ink.value >= 1;
 }
@@ -53,7 +54,7 @@ mixin Letters on Core {
   static const _writing = 'letter ink', _letterSeconds = .026;
 
   Future<void> openLetter(Gift gift) async {
-    final v = LetterView(gift), last = gift == Gift.owners;
+    final v = LetterView(gift, here: match.reaches(gift)), last = gift == Gift.owners;
     void step(LetterStep s) => set(() => v.step = s);
     set(() => letter = v);
     stage.wait(1.1).then((_) => cutIn(voice.dizer(Fala.cartaChega, vars: {'carta': '${gift.index + 1}'}), hold: 2.4));
@@ -80,7 +81,7 @@ mixin Letters on Core {
     }
     await thumbs(Rotulo.virem, seconds: .6);
     _finishInk();
-    v.here = match.receive(gift);
+    match.receive(gift);
     audio.play('paper_turn');
     await stage.run(.5, (x) => v.turn.value = x, curve: Curves.easeInOutCubic);
 

@@ -771,6 +771,15 @@ class _Seat extends _Side {
               child: AnimatedBuilder(animation: it.pages, builder: (context, _) => _letter(it)),
             ),
           ),
+        // The next marks of the ceremony, while the seal waits for people.
+        if (d.letter case final it? when it.step != LetterStep.coming)
+          Meanwhile(
+            key: const ValueKey('letter marks'),
+            [
+              for (final word in [Rotulo.virem, it.gift == Gift.owners ? Rotulo.assinem : Rotulo.guardem])
+                (ratio) => ThumbMark.prepare(ratio, radius: bigMarkRadius, label: word),
+            ],
+          ),
         _at('stake', StakeSheet.origin, StakeSheet.size, HudSlot(child: d.staking == null ? null : _stake(d.staking!))),
         if (marks != null && d.ending == null)
           Positioned.fromRect(

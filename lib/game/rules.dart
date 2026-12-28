@@ -291,24 +291,30 @@ class Match extends _Board with _Bluff, _Wager, _House {
   bool receive(Gift gift) {
     assert(!matchOver && (loads == 0 || round > 0));
     gifts.add(gift);
+    final here = reaches(gift);
     switch (gift) {
-      case Gift.vest || Gift.watch:
-        final item = gift == Gift.vest ? Item.vest : Item.watch;
-        if (!_dealable(item)) return false;
-        _newItem = item;
-        return true;
-      case Gift.laws:
-        if (!mode.laws && !mode.plain) return false;
+      case Gift.vest when here:
+        _newItem = Item.vest;
+      case Gift.watch when here:
+        _newItem = Item.watch;
+      case Gift.laws when here:
         _newLaws.addAll([Law.troco, Law.silencio]);
-        return true;
       case Gift.lawful:
-        return _lawful = mode.plain;
-      case Gift.house:
-        return mode == GameMode.house;
-      case Gift.tab || Gift.owners:
-        return true;
+        _lawful = here;
+      case _:
     }
+    return here;
   }
+
+  /// What [receive] will say of [gift], before anybody has opened it.
+  bool reaches(Gift gift) => switch (gift) {
+    Gift.vest => _hasPlace(Item.vest),
+    Gift.watch => _hasPlace(Item.watch),
+    Gift.laws => mode.laws || mode.plain,
+    Gift.lawful => mode.plain,
+    Gift.house => mode == GameMode.house,
+    Gift.tab || Gift.owners => true,
+  };
 
   void startRound({required int first}) {
     turn = first;
@@ -490,12 +496,13 @@ class Match extends _Board with _Bluff, _Wager, _House {
       switch (it) {
         Item.vest => gifts.contains(Gift.vest),
         Item.watch => gifts.contains(Gift.watch),
-        // They would take away the one question that table is about.
-        Item.cuffs => mode != GameMode.house,
         _ => true,
       } &&
-      mode.rounds.any((r) => r.itemsPerLoad > 0) &&
-      (!it.duo || mode.duos > 0);
+      _hasPlace(it);
+
+  bool _hasPlace(Item it) =>
+      // They would take away the one question that table is about.
+      (it != Item.cuffs || mode != GameMode.house) && mode.rounds.any((r) => r.itemsPerLoad > 0) && (!it.duo || mode.duos > 0);
 
   // ------------------------------------------------------------------- turns
 
