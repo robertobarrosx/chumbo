@@ -64,6 +64,7 @@ Set<String> ditosDe(Fala f) {
     Fala.cartaChega => const [{'carta': '7'}, {'carta': '1'}],
     Fala.relogioSegurou || Fala.relogioFaltou => const [{'caso': 'ambos'}, <String, String>{}],
     Fala.falou => const [{'caso': 'algema'}, <String, String>{}],
+    Fala.ultimaVela => const [{'caso': 'casa'}, <String, String>{}],
     Fala.casaChama => const [{'humor': 'calma'}, {'humor': 'aflita'}, {'caso': 'duas'}, <String, String>{}],
     Fala.casaItem => const [{'item': 'saw'}, {'item': 'magnifier'}, {'item': 'aspirin'}, {'item': 'coin'}],
     Fala.casaPagou => const [{'caso': 'troca'}, {'caso': 'errada'}, <String, String>{}],
@@ -429,7 +430,7 @@ void main() {
       expect(curtas, greaterThan(1));
       expect(saem.take(curtas).every((s) => s.length <= Narrador.curta), isTrue);
       final fortes = {for (var i = 0; i < 40; i++) Narrador(Random(i)).falar(Fala.ultimaVela, vars: gente)};
-      expect(fortes, hasLength(falas[Fala.ultimaVela]!.length));
+      expect(fortes, hasLength(falas[Fala.ultimaVela]!.where((l) => !l.startsWith('caso=')).length));
     });
 
     test('números por extenso, com maiúscula e plural no lugar', () {
@@ -1182,6 +1183,24 @@ void main() {
         final dito = l.replaceFirst('caso=espelho|', '');
         expect(dito, isNot(matches(RegExp(r'\||chei|vazi|chumbo|cliqu|vela|sorte|azar|perig', caseSensitive: false))), reason: l);
       }
+    });
+
+    test('com as velas acesas, a casa nunca convida ninguém a falar', () {
+      final convite = RegExp(r'\bfal(em|e|ar)\b|\bconvers(em|e|ar)\b|\bdig(am|a)\b|\bperguntem?\b|\brespond(am|a)\b|\bcontem\b|\bavis(em|e)\b|combinaram\?|falou\?', caseSensitive: false);
+      expect('Última vela de Brasa. Falem baixo.', matches(convite));
+      final ditas = <String>{};
+      for (var i = 0; i < 160; i++) {
+        narra(GameMode.house, i, (m, d) {
+          if (!m.roundOver && d.fala != Fala.inicioModo) ditas.add(d.texto);
+        }, cartas: Gift.values.toSet(), afinada: i.isOdd);
+      }
+      // E o que o palco diz por conta própria.
+      for (final f in const [Fala.casaDesconfia, Fala.casaFalou, Fala.casaCobra, Fala.degrau]) {
+        ditas.addAll(ditosDe(f));
+      }
+      expect(ditas.length, greaterThan(150));
+      expect(ditas.where(convite.hasMatch), isEmpty);
+      expect(ditas, containsAll([for (final l in soEm(Fala.ultimaVela, 'casa')) if (!l.contains('{')) l]));
     });
 
     test('no espelho, a casa só cochicha o que é verdade ali, e fora dele nunca isso', () {

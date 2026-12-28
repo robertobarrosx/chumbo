@@ -93,7 +93,7 @@ void main() {
     void none([Object? _]) {}
     PeekPad lid(bool mirror, String hint) => PeekPad(known: const [], open: false, boxed: true, mirror: mirror, whose: hint, hint: hint, onHold: none);
     final pairs = [(Choices.rival, Choices.self), (Choices.house, Choices.vested(Choices.self)), (Choices.full, Choices.empty), (Choices.giveBack, Choices.face), (Choices.tell, null), (Choices.spin, null)];
-    final shot = await lay(tester, const Size(1600, 1500), const Color(0xFF3A0E0C), [
+    final shot = await lay(tester, const Size(1860, 1500), const Color(0xFF3A0E0C), [
       for (final (i, (mirror, hint)) in [(false, Rotulo.esteEhDe('Cinza')), (false, Rotulo.volte), (true, Rotulo.esteEhSeu), (true, Rotulo.volte)].indexed) (Offset(10 + i * 395, 40), PeekPad.size, .4, lid(mirror, hint)),
       for (final (i, (left, right)) in pairs.indexed) (Offset(20 + (i % 2) * 790, 480 + (i ~/ 2) * 330), MoonPads.size, Hud.leastLight, MoonPads(left: left, right: right, onStart: none, onCancel: none)),
     ]);
@@ -116,6 +116,25 @@ void main() {
         ],
       ]) {
         expect(shot.contrast(onScreen(box, r), pale: choice.tone.letter != null), greaterThan(4.5), reason: '$what of ${choice.label}');
+      }
+    }
+  });
+
+  testWidgets('the secret behind both lids, at night and with the light of the room on the glass', (tester) async {
+    void none([Object? _]) {}
+    PeekPad open(bool mirror, List<(int, Shell)> known, double day) => PeekPad(known: known, open: true, boxed: true, mirror: mirror, whose: known.length > 1 ? null : 'Cinza', day: day, onHold: none);
+    const days = [0.0, 1 / 3, 2 / 3, 1.0], some = [(0, Shell.live)], more = [(1, Shell.blank), (3, Shell.live), (4, Shell.blank)];
+    final shot = await lay(tester, const Size(1860, 1500), const Color(0xFF3A0E0C), [
+      for (final (i, day) in days.indexed)
+        for (final (j, (mirror, known)) in const [(false, some), (true, some), (false, more)].indexed) (Offset(10 + i * 395, 40 + j * 480), PeekPad.size, .4, open(mirror, known, day)),
+    ]);
+    await snap(tester, 'v8_secret');
+    for (final (i, day) in days.indexed) {
+      for (var j = 0; j < 3; j++) {
+        final r = onScreen(tester.renderObject<RenderBox>(find.descendant(of: find.byKey(ValueKey(i * 3 + j)), matching: find.byType(PeepBox))), const Rect.fromLTWH(30, 40, 240, 72));
+        expect(shot.contrast(r, pale: true), greaterThan(4.5), reason: 'window $j, day $day');
+        // A white wall in the glass gives back 4% of what falls on it.
+        if (day > .5) expect(shot.contrast(r, pale: true, glare: .04), greaterThan(4.5), reason: 'window $j, day $day, with the room in the glass');
       }
     }
   });
@@ -161,7 +180,7 @@ void main() {
     for (final (mood, bill) in [
       (
         Mood.house,
-        PairResult(bill: pair, seat: 0, blow: 'Faltavam duas chamas. Com dois cheios, alguém sempre paga.', title: 'Mão na Consciência', reason: 'Falaram 3 vezes e contaram. Que gente honesta.', won: 0, lost: 1, onChangeMode: nop, onLeaveStart: nop, onLeaveCancel: nop, arrived: letter, arrivedHint: opens),
+        PairResult(bill: pair, seat: 0, names: const ['Brasa', 'Cinza'], blow: 'Faltavam duas chamas. Com dois cheios, alguém sempre paga.', title: 'Mão na Consciência', reason: 'Falaram 3 vezes e contaram. Que gente honesta.', won: 0, lost: 1, onChangeMode: nop, onLeaveStart: nop, onLeaveCancel: nop, arrived: letter, arrivedHint: opens),
       ),
       (
         Mood.quick,

@@ -29,8 +29,10 @@ class PairResult extends EndBill {
   /// The figures: `MatchSummary.house`.
   final HouseBill bill;
 
-  /// Who reads this side, 0 or 1: their number comes first.
+  /// Who reads this side, 0 or 1: their figures come first. Each person's stand under
+  /// their name of [names].
   final int seat;
+  final List<String> names;
 
   /// `golpeFinal`, up to 60 characters.
   final String blow;
@@ -51,6 +53,7 @@ class PairResult extends EndBill {
     super.key,
     required this.bill,
     required this.seat,
+    required this.names,
     required this.blow,
     required this.title,
     required this.reason,
@@ -108,25 +111,34 @@ class PairResult extends EndBill {
   /// Down the cellar, the stamp says how far.
   String? get _where => bill.depth == Cellar.door ? null : Rotulo.degrau(bill.depth).toUpperCase();
 
-  /// Where their candles went, each person's own number first.
+  /// Where their candles went, as on a scoreboard: the figures of each person at their
+  /// end of the line, under their name. A few lines further down the pair has figures
+  /// against the house. What took nobody's candle is not there.
   Widget _gone() {
     final mine = bill.lost[seat], theirs = bill.lost[1 - seat];
+    final lines = [
+      for (final l in [
+        (Rotulo.perdidaEmSi, mine.self, theirs.self),
+        (Rotulo.perdidaNoErro, mine.wrong, theirs.wrong),
+        (Rotulo.perdidaNoAcerto, mine.fated, theirs.fated),
+      ])
+        if (l.$2 + l.$3 > 0) l,
+    ];
+    Widget press(String text, [int weight = 680, double? most]) => WorkedText(text, style: Face.body(35, weight: weight), craft: Craft.letterpress, maxWidth: most ?? double.infinity, capBox: true);
+    Widget row(Widget a, Widget b, [Widget? between]) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [a, ?between, b]);
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 9,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      // All three leave the red pencil above them just enough.
+      spacing: lines.length > 2 ? 9 : 12,
       children: [
-        WorkedText(Rotulo.velasPerdidas, style: Face.title(46), craft: Craft.letterpress, color: _head, capBox: true),
-        BillStats(
-          [
-            StatLine(Rotulo.perdidaEmSi, mine.self, theirs.self),
-            StatLine(Rotulo.perdidaNoErro, mine.wrong, theirs.wrong),
-            StatLine(Rotulo.perdidaNoAcerto, mine.fated, theirs.fated),
-          ],
-          ringed: false,
-          pitch: 39,
-          maxLines: 1,
-        ),
+        Align(alignment: Alignment.centerLeft, heightFactor: 1, child: WorkedText(Rotulo.velasPerdidas, style: Face.title(46), craft: Craft.letterpress, color: _head, capBox: true)),
+        if (lines.isEmpty)
+          press(Rotulo.nenhumaVela)
+        else ...[
+          row(press(names[seat], 820, _right / 2 - 10), press(names[1 - seat], 820, _right / 2 - 10)),
+          for (final (what, a, b) in lines) row(press('$a', 780), press('$b', 780), press(what)),
+        ],
       ],
     );
   }
@@ -235,7 +247,7 @@ class _InTuneState extends State<_InTune> with SingleTickerProviderStateMixin {
   static const _wait = 1060, _each = 115, _rest = 180, _stroke = 420;
 
   /// The figure itself, what it is out of, and the width kept for the coins.
-  static const _big = 112.0, _small = 58.0, _note = 170.0;
+  static const _big = 100.0, _small = 54.0, _note = 170.0;
   late final _c = AnimationController(vsync: this);
   int _count = 0;
   bool _drawn = false;
@@ -355,7 +367,7 @@ class _Underline extends CustomPainter {
   void paint(Canvas c, Size s) {
     final red = Paint()..color = color.withValues(alpha: .86);
     for (var i = 0; i < lines; i++) {
-      final k = t * lines - i, y = s.height + 9 + i * 7, x0 = -5.0 + i * 7, x1 = s.width + 8 - i * 12;
+      final k = t * lines - i, y = s.height + 7 + i * 6, x0 = -5.0 + i * 7, x1 = s.width + 8 - i * 12;
       if (k <= 0) continue;
       c.drawPath(penLine([for (var j = 0; j <= 24; j++) Offset(x0 + (x1 - x0) * j / 24, y - 3.0 * j / 24 + 1.1 * math.sin(j * .5 + i * 2))], 4.6, k), red);
     }

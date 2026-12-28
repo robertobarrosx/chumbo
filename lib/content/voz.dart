@@ -429,8 +429,12 @@ class VozDaMesa {
     if (m.roundOver) return null;
     if (r.target != eu) return cheio ? _apagou(m, r.damage, vez: eu) : dizer(Fala.casaVazio, vez: eu);
     if (r.vest != null) return _colete(r);
-    return dizer(marco?.$1 ?? (cheio ? Fala.casaAgradece : Fala.casaSorte), vez: eu, alvo: eu);
+    if (marco != null) return _porUmPavio(marco);
+    return dizer(cheio ? Fala.casaAgradece : Fala.casaSorte, vez: eu, alvo: eu);
   }
+
+  /// A última vela de alguém, dita por quem está ali para apagá-la.
+  Dito _porUmPavio((Fala, int?) marco) => dizer(marco.$1, alvo: marco.$2, vars: const {'caso': 'casa'});
 
   /// [vez] apagou uma chama ou mais. Na segunda fileira, a Mesa perde a compostura.
   Dito _apagou(Match m, int chamas, {required int vez}) =>
@@ -466,7 +470,7 @@ class VozDaMesa {
       final p = r.vests.indexOf(fim);
       if (p >= 0) return dizer(fala, alvo: p);
     }
-    if (marco case (final fala, final p)?) return dizer(fala, alvo: p);
+    if (marco != null) return _porUmPavio(marco);
     if (r.alone case final p?) {
       final voltou = r.back == Shell.live;
       return r.shells[p] == Shell.live

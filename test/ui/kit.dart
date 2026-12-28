@@ -96,8 +96,9 @@ class Shot {
 
   /// WCAG contrast between the lettering and what is behind it inside [r]
   /// (logical pixels): the extreme 3% against the calm middle of the other
-  /// side. [pale] letters are lighter than their ground.
-  double contrast(Rect r, {bool pale = false}) {
+  /// side. [pale] letters are lighter than their ground. [glare] is how much of the
+  /// room the glass adds to both.
+  double contrast(Rect r, {bool pale = false, double glare = 0}) {
     final l = <double>[];
     for (var y = math.max(0, (r.top * ratio).round()); y < math.min(height, (r.bottom * ratio).round()); y++) {
       for (var x = math.max(0, (r.left * ratio).round()); x < math.min(width, (r.right * ratio).round()); x++) {
@@ -113,7 +114,7 @@ class Shot {
     }
 
     final ink = pale ? mean(.97, 1) : mean(0, .03), ground = pale ? mean(.15, .55) : mean(.45, .85);
-    return (math.max(ink, ground) + .05) / (math.min(ink, ground) + .05);
+    return (math.max(ink, ground) + glare + .05) / (math.min(ink, ground) + glare + .05);
   }
 }
 

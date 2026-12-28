@@ -319,7 +319,7 @@ abstract final class Rotulo {
 
   /// Na mesma conta, por onde cada vela foi embora, `HouseBill.lost`. A última é a de quem
   /// acertou a pergunta: com os dois cartuchos cheios, alguém tinha de pagar.
-  static const velasPerdidas = 'Velas perdidas';
+  static const velasPerdidas = 'Velas perdidas', nenhumaVela = 'Nenhuma';
   static const perdidaEmSi = 'Tiro em si', perdidaNoErro = 'Olhar mal lido', perdidaNoAcerto = 'Dois cheios';
 
   /// Na placa da roleta, no lugar de "SÓ UM SE LEVANTA".

@@ -394,8 +394,12 @@ void main() {
       }
       for (final (p, sheet) in each<PairResult>(tester, d).indexed) {
         final (mine, theirs) = (how[p], how[1 - p]);
-        final figures = [for (final e in find.descendant(of: find.byWidget(sheet), matching: find.byType(InkText)).evaluate()) (e.widget as InkText).text].join();
-        expect(figures, contains('${mine.$1}:${theirs.$1}${mine.$2}:${theirs.$2}${mine.$3}:${theirs.$3}'), reason: 'seed $seed, as person $p reads it');
+        final words = [for (final e in find.descendant(of: find.byWidget(sheet), matching: find.byType(WorkedText)).evaluate()) (e.widget as WorkedText).text];
+        expect(words, containsAllInOrder([
+          d.names[p], d.names[1 - p],
+          for (final (what, a, b) in [(Rotulo.perdidaEmSi, mine.$1, theirs.$1), (Rotulo.perdidaNoErro, mine.$2, theirs.$2), (Rotulo.perdidaNoAcerto, mine.$3, theirs.$3)])
+            if (a + b > 0) ...['$a', what, '$b'],
+        ]), reason: 'seed $seed, as person $p reads it');
       }
       await leave(tester);
     }

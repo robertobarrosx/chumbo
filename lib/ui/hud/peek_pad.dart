@@ -59,6 +59,9 @@ class PeekPad extends StatelessWidget {
 
   /// One tap holds the disc and the next one lets go of it.
   final bool taps;
+
+  /// How much of the day there is over the table, 0..1: see [PeepBox.glow].
+  final double day;
   const PeekPad({
     super.key,
     required this.known,
@@ -72,6 +75,7 @@ class PeekPad extends StatelessWidget {
     this.whose,
     this.mirror = false,
     this.taps = false,
+    this.day = 0,
   });
 
   @override
@@ -106,7 +110,7 @@ class PeekPad extends StatelessWidget {
                                   opacity: v,
                                   child: Transform.scale(scale: .9 + .1 * v, child: child),
                                 ),
-                          child: PeepBox(open: open, known: known, hint: hint, whose: whose, mirror: mirror),
+                          child: PeepBox(open: open, known: known, hint: hint, whose: whose, mirror: mirror, day: day),
                         ),
                       ),
                     ),
@@ -212,10 +216,15 @@ class PeepBox extends StatefulWidget {
   final String hint;
   final String? whose;
   final bool mirror;
-  const PeepBox({super.key, required this.open, required this.known, required this.hint, this.whose, this.mirror = false});
+  final double day;
+  const PeepBox({super.key, required this.open, required this.known, required this.hint, this.whose, this.mirror = false, this.day = 0});
 
-  /// About 40% brightness: enough under a hand, not across a table.
-  static const glow = Color(0xFF6B583B);
+  /// What burns behind the shutter. It is read in a second, under a hand that keeps it
+  /// from the other side of the table: at night it glows, and it grows with the [day],
+  /// which lies on the glass as well.
+  static Color glow(double day, {bool mirror = false}) => mirror
+      ? Color.lerp(const Color(0xFF6E7D8C), const Color(0xFFC4D3E1), day)!
+      : Color.lerp(const Color(0xFF8E774F), const Color(0xFFE3C48C), day)!;
 
   @override
   State<PeepBox> createState() => _PeepBoxState();
@@ -284,7 +293,7 @@ class _PeepBoxState extends State<PeepBox> with SingleTickerProviderStateMixin {
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (t > 0) _Secret(widget.known, widget.whose, widget.mirror ? _Glass.dusk : PeepBox.glow),
+                  if (t > 0) _Secret(widget.known, widget.whose, PeepBox.glow(widget.day, mirror: widget.mirror)),
                   if (t < 1) _lid(t),
                   // The frame throws a shadow into the window.
                   IgnorePointer(child: CustomPaint(painter: _Reveal())),
@@ -360,10 +369,6 @@ class _Glass extends StatelessWidget {
   /// Out of the way, or on its way out.
   final bool still;
   const _Glass(this.hint, {required this.still});
-
-  /// What it shows once it is out of the way glows like the moon, and no more than
-  /// the other window does.
-  static const dusk = Color(0xFF55626F);
 
   @override
   Widget build(BuildContext context) => SweepClock(
@@ -529,7 +534,7 @@ class _Secret extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: const Color(0xFF070403),
     child: known.length > 2
-        ? CustomPaint(painter: _Signs(known), size: Size.infinite)
+        ? CustomPaint(painter: _Signs(known, glow), size: Size.infinite)
         : Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -545,15 +550,16 @@ class _Secret extends StatelessWidget {
 
 class _Signs extends CustomPainter {
   final List<(int, Shell)> known;
-  _Signs(this.known);
+  final Color glow;
+  _Signs(this.known, this.glow);
 
   @override
   void paint(Canvas canvas, Size s) {
-    final p = Paint()..color = PeepBox.glow, n = known.length, rows = n > 3 ? 2 : 1, columns = (n / rows).ceil();
+    final p = Paint()..color = glow, n = known.length, rows = n > 3 ? 2 : 1, columns = (n / rows).ceil();
     final cell = Size((s.width - 12) / columns, (s.height - 8) / rows), high = rows == 1 ? 70.0 : 46.0;
     // A hairline between columns: each number belongs to the shell on its right.
     for (var i = 1; i < columns; i++) {
-      canvas.drawRect(Rect.fromCenter(center: Offset(6 + cell.width * i, s.height / 2), width: 2, height: s.height - 30), Paint()..color = PeepBox.glow.withValues(alpha: .5));
+      canvas.drawRect(Rect.fromCenter(center: Offset(6 + cell.width * i, s.height / 2), width: 2, height: s.height - 30), Paint()..color = glow.withValues(alpha: .5));
     }
     for (final (i, (at, shell)) in known.indexed) {
       final mid = Offset(6 + cell.width * (i % columns + .5), 4 + cell.height * (i ~/ columns + .5));
@@ -564,5 +570,5 @@ class _Signs extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Signs old) => old.known != known;
+  bool shouldRepaint(_Signs old) => old.known != known || old.glow != glow;
 }

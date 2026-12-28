@@ -306,16 +306,10 @@ class StatLine {
   const StatLine(this.label, this.mine, [this.theirs]);
 }
 
-/// Itemised column, like a bar tab: the better number is boxed in pencil, unless
-/// nobody plays against the other ([ringed]).
+/// Itemised column, like a bar tab: the better number is boxed in pencil.
 class BillStats extends StatelessWidget {
   final List<StatLine> lines;
-  final bool ringed;
-
-  /// The most each line may take, and in how many lines of type.
-  final double pitch;
-  final int maxLines;
-  const BillStats(this.lines, {super.key, this.ringed = true, this.pitch = 87, this.maxLines = 2});
+  const BillStats(this.lines, {super.key});
 
   @override
   Widget build(BuildContext context) => Column(
@@ -324,7 +318,7 @@ class BillStats extends StatelessWidget {
     children: [
       for (final l in lines)
         ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: pitch),
+          constraints: const BoxConstraints(maxHeight: 87),
           child: CustomPaint(
             painter: _Dots(),
             child: Row(
@@ -335,7 +329,7 @@ class BillStats extends StatelessWidget {
                     // label of the column has the same size.
                     builder: (context, box) => Align(
                       alignment: Alignment.centerLeft,
-                      child: WorkedText(l.label, style: Face.body(34, weight: 680, height: 1.04), craft: Craft.letterpress, maxWidth: box.maxWidth, maxHeight: 82, maxLines: maxLines),
+                      child: WorkedText(l.label, style: Face.body(34, weight: 680, height: 1.04), craft: Craft.letterpress, maxWidth: box.maxWidth, maxHeight: 82, maxLines: 2),
                     ),
                   ),
                 ),
@@ -345,7 +339,7 @@ class BillStats extends StatelessWidget {
                   // Clear of the pencil on either side.
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: _level(InkText(':', style: Face.body(35, weight: 700, color: Tone.inkSoft))),
+                    child: InkText(':', style: Face.body(35, weight: 700, color: Tone.inkSoft)),
                   ),
                   _number(theirs, theirs > l.mine),
                 ],
@@ -358,17 +352,12 @@ class BillStats extends StatelessWidget {
 
   Widget _number(int n, bool best) => SizedBox(
     width: 52,
-    height: math.min(50, pitch),
+    height: 50,
     child: CustomPaint(
-      painter: best && ringed ? _Ringed() : null,
-      child: Center(
-        child: _level(InkText('$n', style: Face.body(best && ringed ? 40 : 36, weight: best && ringed ? 860 : (ringed ? 600 : 780), height: 1))),
-      ),
+      painter: best ? _Ringed() : null,
+      child: Center(child: InkText('$n', style: Face.body(best ? 40 : 36, weight: best ? 860 : 600, height: 1))),
     ),
   );
-
-  /// On one line the figures stand on the line of their label.
-  Widget _level(Widget child) => maxLines > 1 ? child : Transform.translate(offset: const Offset(0, -5), child: child);
 }
 
 class _Dots extends CustomPainter {

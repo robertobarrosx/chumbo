@@ -33,6 +33,7 @@ void main() {
     return PairResult(
       bill: b,
       seat: seat,
+      names: names,
       blow: golpeFinal(summary, seat, names),
       title: name.nome,
       reason: name.motivo,
@@ -68,7 +69,7 @@ void main() {
       await loadTable(tester);
       EndBill side(int seat) {
         final r = bill(b, seat, names, arrived: letter, opened: opened, mark: i == 0 && seat == 0 ? ThumbState.held : ThumbState.idle, title: [...facanhasDaDupla(b), apelidoDaDupla(b)].first);
-        return PairResult(bill: b, seat: seat, blow: r.blow, title: r.title, reason: r.reason, tack: i.isEven ? null : tack, won: b.won ? 4 : 3, lost: 5, opened: opened, mark: r.mark, markProgress: r.markProgress, markLabel: r.markLabel, onChangeMode: nothing, onLeaveStart: nothing, onLeaveCancel: nothing, arrived: r.arrived, arrivedHint: r.arrivedHint, seal: seal);
+        return PairResult(bill: b, seat: seat, names: names, blow: r.blow, title: r.title, reason: r.reason, tack: i.isEven ? null : tack, won: b.won ? 4 : 3, lost: 5, opened: opened, mark: r.mark, markProgress: r.markProgress, markLabel: r.markLabel, onChangeMode: nothing, onLeaveStart: nothing, onLeaveCancel: nothing, arrived: r.arrived, arrivedHint: r.arrivedHint, seal: seal);
       }
 
       await show(
@@ -126,15 +127,40 @@ void main() {
 
   Iterable<String> words() => [for (final e in find.byType(WorkedText).evaluate()) (e.widget as WorkedText).text];
 
-  testWidgets('where every candle went, and each side reads its own first', (tester) async {
+  testWidgets('where every candle went: the figures of each person under their own name', (tester) async {
     await prepare(tester);
     final b = house(lost: const [(self: 1, wrong: 0, fated: 2), (self: 0, wrong: 3, fated: 0)]);
-    for (final (seat, told) in [(0, '1:0 0:3 2:0'), (1, '0:1 3:0 0:2')]) {
+    for (final (seat, told) in const [(0, [('1', '0'), ('0', '3'), ('2', '0')]), (1, [('0', '1'), ('3', '0'), ('0', '2')])]) {
       await alone(tester, bill(b, seat, short));
-      final lines = [for (final e in find.descendant(of: find.byType(BillStats), matching: find.byType(InkText)).evaluate()) (e.widget as InkText).text];
-      expect(lines.join(), told.replaceAll(' ', ''));
-      expect(words(), containsAllInOrder([Rotulo.velasPerdidas, Rotulo.perdidaEmSi, Rotulo.perdidaNoErro, Rotulo.perdidaNoAcerto]));
+      expect(words(), containsAllInOrder([
+        Rotulo.velasPerdidas, short[seat], short[1 - seat],
+        for (final (i, what) in const [Rotulo.perdidaEmSi, Rotulo.perdidaNoErro, Rotulo.perdidaNoAcerto].indexed) ...[told[i].$1, what, told[i].$2],
+      ]));
       expect(words(), containsAll([Rotulo.sintonia, Rotulo.naMoeda(4), 'A DUPLA', 'A CASA', '3 × 5']));
+      // Nothing but the place says whose each figure is.
+      Finder said(String word) => find.byWidgetPredicate((w) => w is WorkedText && w.text == word);
+      final (mine, theirs) = (onScreen(tester.renderObject<RenderBox>(said(short[seat]))), onScreen(tester.renderObject<RenderBox>(said(short[1 - seat]))));
+      for (final (i, what) in const [Rotulo.perdidaEmSi, Rotulo.perdidaNoErro, Rotulo.perdidaNoAcerto].indexed) {
+        final row = find.ancestor(of: said(what), matching: find.byType(Row)).first;
+        final figures = [for (final e in find.descendant(of: row, matching: find.byType(WorkedText)).evaluate()) onScreen(e.renderObject! as RenderBox)];
+        expect(figures, hasLength(3), reason: 'line $i');
+        expect(figures.first.left, moreOrLessEquals(mine.left, epsilon: 2));
+        expect(figures.last.right, moreOrLessEquals(theirs.right, epsilon: 2));
+      }
+    }
+  });
+
+  testWidgets('what took nobody a candle is not on the bill', (tester) async {
+    await prepare(tester);
+    const all = [Rotulo.perdidaEmSi, Rotulo.perdidaNoErro, Rotulo.perdidaNoAcerto];
+    for (final (lost, left) in const <(List<Lost>, List<String>)>[
+      ([(self: 0, wrong: 0, fated: 3), (self: 0, wrong: 0, fated: 0)], [Rotulo.perdidaNoAcerto]),
+      ([(self: 0, wrong: 0, fated: 0), (self: 0, wrong: 0, fated: 0)], []),
+    ]) {
+      await alone(tester, bill(house(lost: lost), 0, short));
+      expect(words().where(all.contains), left);
+      expect(words().contains(Rotulo.nenhumaVela), left.isEmpty);
+      expect(words().contains(short.first), left.isNotEmpty);
     }
   });
 

@@ -683,6 +683,7 @@ class _Seat extends _Side {
               taps: asks && d.setup.tapToArm,
               whose: asks ? _whose : null,
               hint: asks ? _lid(front) : Rotulo.espiarCobrir,
+              day: d.stage.daylight,
             ),
           ),
         _at('beats', BeatMarks.origin, BeatMarks.size, IgnorePointer(child: HudSlot(instant: true, child: front == null || !_counting(front, speaks) ? null : BeatMarks(beat: front.beats)))),
@@ -1063,6 +1064,7 @@ class _Result extends _Side {
       return PairResult(
         bill: house,
         seat: p,
+        names: d.names,
         blow: bill.blow,
         title: bill.title.nome,
         reason: bill.title.motivo,
