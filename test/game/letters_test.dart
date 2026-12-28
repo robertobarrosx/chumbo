@@ -18,8 +18,8 @@ Match won(int winner) {
 }
 
 /// The bill of a match against the house, won or lost.
-Match housed({required bool won, int asked = 0, int inTune = 0}) {
-  final m = Match(GameMode.house, rng: Random(1))..startRound(first: 0);
+Match housed({required bool won, int asked = 0, int inTune = 0, Cellar depth = Cellar.door}) {
+  final m = Match(GameMode.house, rng: Random(1), depth: depth)..startRound(first: 0);
   won ? m.flames = 0 : m.lives[0] = 0;
   m
     ..asked = asked
@@ -30,25 +30,96 @@ Match housed({required bool won, int asked = 0, int inTune = 0}) {
 
 Ledger reopened(Ledger l) => Ledger.fromJson(jsonDecode(jsonEncode(l.toJson())) as Map);
 
+/// What a phone kept after thirteen matches of v7, written by the rules of v7.
+const _v7 = '''
+{"version":1,"pages":[{"people":[{"name":"Bia","wins":{"chaos":1,"bluff":1,"quick":1},"best":3,"draw":204,"lies":1,"stuck":1},{"name":"Ana","wins":{},
+"best":0,"lies":2,"stuck":0}],"holder":0,"streak":3,"owed":true,"debts":[{"who":1,"what":"passar o café","times":1,"at":"2026-12-24T21:36:00.000"}],
+"houseWon":0,"houseLost":1,"asked":7,"inTune":3,"mode":"house","blow":"rival","at":"2026-12-24T22:48:00.000"},{"people":[{"name":"Ana",
+"wins":{"wager":1,"classic":2},"best":3,"draw":200,"lies":0,"stuck":0},{"name":"Zé","wins":{"classic":1,"quick":2},"best":3,"lies":0,"stuck":0}],
+"holder":0,"streak":3,"owed":true,"debts":[{"who":0,"what":"lavar a louça","times":2,"at":"2026-12-24T21:18:00.000"}],"houseWon":1,"houseLost":1,
+"asked":19,"inTune":12,"mode":"house","blow":"rival","at":"2026-12-24T22:39:00.000"}],"matches":13,"mode":"house","names":["Bia","Ana"],
+"hints":["cheio","vazioEmSi","pavio","casa"],"opened":5,"openedAt":11,"options":{"vibration":false,"lawful":true}}
+''';
+
+/// Everything in [old] is still in [now], maybe with more around it.
+void kept(Object? old, Object? now, [String at = '']) {
+  if (old is Map && now is Map) {
+    for (final MapEntry(:key, :value) in old.entries) {
+      expect(now, contains(key), reason: at);
+      kept(value, now[key], '$at/$key');
+    }
+  } else if (old is List && now is List) {
+    expect(now, hasLength(old.length), reason: at);
+    for (var i = 0; i < old.length; i++) {
+      kept(old[i], now[i], '$at/$i');
+    }
+  } else {
+    expect(now, old, reason: at);
+  }
+}
+
 void main() {
   group('gaveta', () {
-    test('cada carta chega na sua partida, uma de cada vez', () {
-      expect([for (final g in Gift.values) g.after], [1, 2, 4, 7, 11, 16, 22]);
-      final l = Ledger(), opened = <int, Gift>{};
-      expect([l.due, l.matchesToNext, l.gifts], [null, 1, <Gift>{}]);
-      for (var n = 1; n <= 30; n++) {
-        l.record(won(0), const ['', '']);
+    /// Plays [n] matches and opens each letter as soon as it may be: what came, by
+    /// how many matches were over by then.
+    Map<int, Gift> letters(Ledger l, int n) {
+      final opened = <int, Gift>{}, had = l.gifts;
+      while (true) {
         if (l.due case final g?) {
-          opened[n] = g;
-          expect(l.matchesToNext, 0);
+          expect([opened, l.matchesToNext], [isNot(contains(l.matches)), 0]);
+          opened[l.matches] = g;
           l.openLetter();
-          expect([l.due, l.gifts], [null, {...opened.values}]);
+          expect([l.due, l.gifts], [null, {...had, ...opened.values}]);
         }
+        if (n-- == 0) return opened;
+        l.record(won(0), const ['', '']);
       }
-      expect(opened, {for (final g in Gift.values) g.after: g});
+    }
+
+    test('cada carta chega na sua partida, uma de cada vez', () {
+      final l = Ledger();
+      expect([l.due, l.matchesToNext, l.gifts], [null, 1, <Gift>{}]);
+      expect(letters(l, 30), {1: Gift.vest, 2: Gift.tab, 3: Gift.watch, 5: Gift.laws, 8: Gift.house, 12: Gift.lawful, 17: Gift.owners});
       expect((l.opened, l.matchesToNext), (7, null));
       l.openLetter();
       expect(l.opened, 7);
+    });
+
+    test('a primeira pode chegar no meio da primeira partida, e a segunda no fim dela', () {
+      final l = Ledger();
+      expect([l.midway, l.due], [Gift.vest, null]);
+      l.openLetter();
+      expect([l.opened, l.gifts, l.midway, l.due, l.matchesToNext], [1, {Gift.vest}, null, null, 1]);
+      l.openLetter();
+      expect(l.opened, 1, reason: 'a partida ainda não acabou');
+      final again = reopened(l);
+      expect([again.midway, again.due], [null, null], reason: 'levantaram sem terminar: ela não volta');
+      expect(letters(again, 30), {1: Gift.tab, 3: Gift.watch, 5: Gift.laws, 8: Gift.house, 12: Gift.lawful, 17: Gift.owners});
+      final late = Ledger()..record(won(0), const ['', '']);
+      expect([late.midway, late.due], [null, Gift.vest], reason: 'a primeira partida não tinha meio');
+    });
+
+    test('a caderneta da v7 abre inteira, com as mesmas cartas', () {
+      final old = jsonDecode(_v7) as Map, l = Ledger.fromJson(old);
+      kept(old, jsonDecode(jsonEncode(l.toJson())));
+      expect([l.matches, l.opened, l.gifts], [13, 5, {...Gift.values.take(5)}]);
+      expect([l.midway, l.due], [null, Gift.lawful], reason: 'a sexta agora chega antes');
+      expect(letters(l, 10), {13: Gift.lawful, 17: Gift.owners});
+      // Ana and Zé had beaten the house, and its first step was the only one.
+      expect([l.cellar, l.bottomed, l.page('Ana', 'Zé')!.houseBest, l.page('Ana', 'Bia')!.houseBest], [Cellar.blink, false, Cellar.door, null]);
+    });
+
+    test('de qualquer ponto da v7, nenhuma carta se repete nem se pula', () {
+      const before = [1, 2, 4, 7, 11, 16, 22];
+      for (var n = 0; n <= 30; n++) {
+        // With the last letter read at once, or still waiting on the table.
+        for (final slack in const [0, 1]) {
+          final had = max(0, before.where((after) => after <= n).length - slack);
+          final l = Ledger.fromJson({'version': 1, 'matches': n, if (had > 0) ...{'opened': had, 'openedAt': before[had - 1]}});
+          expect(l.gifts, {...Gift.values.take(had)}, reason: '$n partidas');
+          expect(letters(l, 40).values, Gift.values.skip(had), reason: '$n partidas');
+        }
+      }
     });
 
     test('quem já jogava antes recebe uma por partida até pôr em dia', () {
@@ -66,7 +137,7 @@ void main() {
         l.record(won(0), const ['Ana', 'Bia']);
       }
       expect(got, Gift.values.take(5));
-      expect((l.matches, l.due, l.matchesToNext), (14, null, 2));
+      expect((l.matches, l.due, l.matchesToNext), (14, Gift.lawful, 0));
     });
 
     test('carta que ninguém terminou de ler continua lacrada, e nada se perde ao salvar', () {
@@ -246,6 +317,59 @@ void main() {
     expect((again.houseWon, again.houseLost, again.asked, again.inTune), (1, 1, 11, 6));
   });
 
+  group('o porão do aparelho', () {
+    const two = ['Ana', 'Zé'];
+
+    test('vencer no mais fundo abre o seguinte, e no último é chegar ao fundo', () {
+      final l = Ledger();
+      for (final d in Cellar.values) {
+        expect([l.cellar, l.bottomed], [d, false]);
+        l.record(housed(won: false, depth: d), two);
+        expect([l.cellar, l.descended], [d, null]);
+        // Whoever has no page goes down too.
+        final page = l.record(housed(won: true, depth: d), d == Cellar.lean ? const ['', ''] : two);
+        expect([l.cellar, l.descended, l.bottomed], [d.next ?? d, d.next, d == Cellar.bottom]);
+        expect(page?.houseBest, d == Cellar.lean ? null : d);
+        final again = reopened(l);
+        expect([again.cellar, again.descended, again.bottomed], [l.cellar, null, l.bottomed]);
+      }
+      l.record(housed(won: true, depth: Cellar.bottom), two);
+      expect([l.cellar, l.descended, l.bottomed], [Cellar.bottom, null, true]);
+    });
+
+    test('vencer mais acima não abre nada nem apaga o mais fundo da dupla', () {
+      final l = Ledger();
+      for (final d in const [Cellar.door, Cellar.blink, Cellar.door]) {
+        l.record(housed(won: true, depth: d), two);
+      }
+      expect([l.cellar, l.descended, l.page('Ana', 'Zé')!.houseBest], [Cellar.lean, null, Cellar.blink]);
+      l.record(won(0), two);
+      expect([l.cellar, l.descended], [Cellar.lean, null]);
+    });
+
+    test('com o campo estragado, vale o que as páginas contam', () {
+      final l = Ledger();
+      for (final d in Cellar.values) {
+        l.record(housed(won: true, depth: d), two);
+      }
+      final json = jsonDecode(jsonEncode(l.toJson())) as Map
+        ..['cellar'] = 'sótão'
+        ..['bottomed'] = 7;
+      expect([Ledger.fromJson(json).cellar, Ledger.fromJson(json).bottomed], [Cellar.bottom, true]);
+      ((json['pages'] as List).single as Map)['houseBest'] = 3;
+      expect([Ledger.fromJson(json).cellar, Ledger.fromJson(json).bottomed], [Cellar.blink, false]);
+    });
+
+    test('a luz da mesa fica guardada, dentro do que existe', () {
+      final l = Ledger();
+      for (final (set, got) in const [(2, 2), (9, Ledger.brightest), (-1, 0)]) {
+        l.light = set;
+        expect([l.light, reopened(l).light], [got, got]);
+      }
+      expect(Ledger.fromJson(const {'light': 'sol'}).light, 0);
+    });
+  });
+
   group('presente na mesa', () {
     final turns = {GameMode.quick, GameMode.classic, GameMode.chaos};
 
@@ -283,6 +407,21 @@ void main() {
           m.chamber.clear();
           expect(m.load().gift, null);
         }
+      }
+    });
+
+    test('no meio da partida, vai com a primeira carga da rodada seguinte', () {
+      for (final mode in turns.where((m) => m.winsNeeded > 1)) {
+        final m = Match(mode, rng: Random(2))..startRound(first: 0);
+        while (!m.roundOver) {
+          if (m.chamber.isEmpty) m.load();
+          randomMove(m, m.rng);
+        }
+        m.finishRound();
+        expect(m.receive(Gift.vest), true);
+        m.startRound(first: m.nextStarter!);
+        final l = m.load();
+        expect([l.gift, for (final d in l.dealt) d.first], [Item.vest, (0, Item.vest), (0, Item.vest)], reason: mode.name);
       }
     });
 

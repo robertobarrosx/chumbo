@@ -11,6 +11,7 @@ import 'package:chumbo/ui/hud/question_card.dart';
 import 'package:chumbo/ui/hud/round_banner.dart';
 import 'package:chumbo/ui/hud/rule_strip.dart';
 import 'package:chumbo/ui/hud/slate.dart';
+import 'package:chumbo/ui/hud/step_card.dart';
 import 'package:chumbo/ui/hud/shell_count.dart';
 import 'package:chumbo/ui/hud/wager.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,22 @@ void main() {
       await type.table(tester, LawNote.size, LawNote(emblem: l.index, nome: name, frase: l.texto.frase, regra: l.texto.detalhe), 100);
     }
     expect(type.under(onTable), isEmpty);
+  });
+
+  testWidgets('the steps down', (tester) async {
+    await prepare(tester);
+    for (final step in Cellar.values) {
+      await type.table(tester, StepCard.size, StepCard(step: step), 600);
+      await type.table(tester, StepNote.sizeOf(step), StepNote(depth: step), 600);
+      expect(type.under(onTable), isEmpty, reason: step.name);
+    }
+    for (final step in Cellar.values.skip(1)) {
+      await type.table(tester, StepSeal.size, StepSeal(step: step));
+      for (final beside in [false, true]) {
+        await type.table(tester, StepTag.size, StepTag(opened: step, beside: beside), 600);
+      }
+      expect(type.under(onTable), isEmpty, reason: 'the coin and the tag of ${step.name}');
+    }
   });
 
   testWidgets('slates, tickets and tags', (tester) async {

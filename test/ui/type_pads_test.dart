@@ -44,7 +44,7 @@ void main() {
     for (final (r, labels) in [
       (handMarkRadius, [Rotulo.segure]),
       (midMarkRadius, [Rotulo.segure, Rotulo.maoNaMarca, Rotulo.girem, Rotulo.soltemNoClarao, Rotulo.umDedoSo, Rotulo.queimou, Rotulo.empate]),
-      (bigMarkRadius, [Rotulo.segure, Rotulo.revanche, Rotulo.girem, Rotulo.soltemNoClarao, Rotulo.umDedoSo, Rotulo.queimou, Rotulo.empate]),
+      (bigMarkRadius, [Rotulo.segure, Rotulo.revanche, Rotulo.descer, Rotulo.girem, Rotulo.soltemNoClarao, Rotulo.umDedoSo, Rotulo.queimou, Rotulo.empate]),
     ]) {
       for (final l in labels) {
         await type.table(tester, Size.square(r * 2), ThumbMark(radius: r, label: l), 100);
@@ -61,6 +61,13 @@ void main() {
         await type.table(tester, PeekPad.size, PeekPad(known: load.sublist(load.length - n), open: open, hint: open ? Rotulo.espiarSoltar : 'Cubra com a mão', onHold: (_) {}), 600);
       }
       expect(type.under(toAct), isEmpty, reason: '$n shells known');
+    }
+    // While the house asks: whose shell it is, on the lid and inside, in either window.
+    for (final (mirror, whose, lid) in [(false, longA, Rotulo.esteEhDe(longA)), (true, Rotulo.esteEhSeu, Rotulo.esteEhSeu), (false, longB, Rotulo.quemEntra), (true, Rotulo.esteEhSeu, Rotulo.volte)]) {
+      for (final open in [false, true]) {
+        await type.table(tester, PeekPad.size, PeekPad(known: const [(1, Shell.live)], open: open, boxed: true, mirror: mirror, taps: mirror, whose: whose, hint: lid, onHold: (_) {}), 600);
+      }
+      expect(type.under(onTable), isEmpty, reason: '$lid, mirror $mirror');
     }
   });
 }

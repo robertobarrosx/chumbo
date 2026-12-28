@@ -26,8 +26,9 @@ abstract final class Pace {
   static const word = 2.5;
 
   /// `house`: a whole question. The shells come, thumbs down, the clock of the
-  /// question, then two shots.
-  static const front = 15.6;
+  /// question, then two shots. From `Cellar.hurry` on that clock is [hurried]
+  /// seconds shorter: a beat to think instead of a bar.
+  static const front = 15.6, hurried = 2.0;
 
   /// Between two rounds, and around the match: the opening ritual and the end.
   static const round = 3.9, match = 8.0;

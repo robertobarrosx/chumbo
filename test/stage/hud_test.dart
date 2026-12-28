@@ -14,14 +14,18 @@ import 'package:chumbo/stage/quick_draw.dart';
 import 'package:chumbo/stage/rope_tug.dart';
 import 'package:chumbo/stage/sticks_duel.dart';
 import 'package:chumbo/stage/stage.dart';
+import 'package:chumbo/ui/core_space.dart';
 import 'package:chumbo/ui/hud/bluff.dart';
 import 'package:chumbo/ui/hud/caption.dart';
 import 'package:chumbo/ui/hold.dart';
+import 'package:chumbo/ui/hud/ghost_thumb.dart';
 import 'package:chumbo/ui/hud/moon_pads.dart';
 import 'package:chumbo/ui/hud/pause.dart';
 import 'package:chumbo/ui/hud/question_card.dart';
 import 'package:chumbo/ui/hud/rule_strip.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
+import 'package:chumbo/ui/hud/shell_count.dart';
+import 'package:chumbo/ui/hud/thumb_mark.dart';
 import 'package:chumbo/ui/hud/wager.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -298,7 +302,8 @@ void main() {
     d.thumbDown(1, s.now);
     await s.until(() => d.draw!.state == DrawState.steady);
     await tester.pump();
-    expect(orders(tester, d), [Rotulo.fazSoltar, Rotulo.fazSoltar]);
+    final release = d.guided ? Rotulo.fazSoltarPrimeira : Rotulo.fazSoltar;
+    expect(orders(tester, d), [release, release]);
     await s.until(() => d.draw!.state == DrawState.signal);
     // However long it takes them, the order stands.
     for (var i = 0; i < 4; i++) {
@@ -398,5 +403,159 @@ void main() {
       expect(w.prompt, Rotulo.pausaDepoisDoTiro);
     }
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('with nobody at the marks two hands come down at once, and are gone at the first touch of anybody', (tester) async {
+    for (final (mode, taps) in const [(GameMode.classic, false), (GameMode.classic, true), (GameMode.house, false)]) {
+      final s = await table(tester, mode, setup: TableSetup(tapToArm: taps)), d = s.d..play();
+      List<double> hands() => [for (final w in tester.widgetList<GhostThumb>(find.byType(GhostThumb))) w.clock.value];
+      List<(double, ThumbState)> marks() => [for (final w in tester.widgetList<ThumbMark>(find.byType(ThumbMark))) (w.progress, w.state)];
+      await s.until(() => d.marks != null);
+      await s.run(Core.lonelySeconds - .3);
+      await tester.pump();
+      expect(hands(), [-1, -1]);
+      expect(marks(), [(0.0, ThumbState.idle), (0.0, ThumbState.idle)]);
+
+      // Held is what a mark takes, whatever the pads take.
+      var pressed = 0, full = 0.0;
+      await s.until(() => d.lonely);
+      for (final end = s.t + GhostThumb.round * 4; s.t < end;) {
+        await s.step();
+        await tester.pump(const Duration(milliseconds: 33));
+        final [near, far] = hands();
+        final [mine, theirs] = marks();
+        expect((near, mine), (far, theirs), reason: 'one of them came first');
+        expect(near, greaterThanOrEqualTo(0));
+        if (mine.$2 == ThumbState.held) pressed++;
+        if (mine.$1 > full) full = mine.$1;
+      }
+      expect(pressed * dt, closeTo((GhostThumb.lifts - GhostThumb.lands) * 4, .5));
+      expect(full, inInclusiveRange(.35, .5), reason: 'the ring starts to fill, and nobody takes it for done');
+      expect(s.ears.played.where((n) => n == 'ghost_tap'), hasLength(3), reason: 'it can be heard until somebody has understood, and not all night');
+
+      await s.until(() => GhostThumb.presses(hands().first));
+      d.thumbDown(1, s.now);
+      await s.step();
+      await tester.pump();
+      expect(hands(), [-1, -1]);
+      expect(marks().map((it) => it.$2), unorderedEquals([ThumbState.idle, ThumbState.held]));
+      expect(marks().map((it) => it.$1), everyElement(lessThan(.1)), reason: 'nothing was held yet');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+  });
+
+  testWidgets('with one candle each, what people read keeps the light it needs, and gives it up while the gun is on somebody', (tester) async {
+    await prepare(tester, sharp: false);
+    final s = Sim(GameMode.classic, 3, setup: const TableSetup(alwaysCount: true)), d = s.d;
+    await show(tester, SizedBox.fromSize(size: coreSize, child: Hud(d)));
+    await s.brink(1, 1);
+    await s.until(() => d.open && d.phase == Phase.turn);
+    s.hands = false;
+    await s.run(5);
+    await tester.pump();
+    List<double> light(Type piece) => [for (final e in find.byType(piece).evaluate()) CoreSpace.lightOf(e).r];
+    expect(s.stage.edgeLight(0), lessThan(Hud.leastLight - .15), reason: 'the table itself is dim');
+    // `hud_light_test` has what can be read by it.
+    for (final piece in const [MoonPads, SeatPlate, CountTag]) {
+      expect(light(piece), everyElement(greaterThanOrEqualTo(Hud.leastLight)), reason: '$piece');
+    }
+    s.load([Shell.live, Shell.live, Shell.blank]);
+    d.padDown(d.asked, 0);
+    await s.until(() => s.stage.gun.aim > .95);
+    await tester.pump();
+    expect(light(CountTag), everyElement(lessThan(Hud.leastLight * .75)), reason: 'the brightest thing on the table is not a tag');
+    await s.run(4);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('over somebody in a vest, the pad says what will take the shot', (tester) async {
+    for (final mode in const [GameMode.classic, GameMode.quick, GameMode.chaos, GameMode.house]) {
+      final s = await table(tester, mode), d = s.d..play(first: 0);
+      await s.until(() => d.phase == Phase.turn && d.open);
+      d.set(() => s.m.law = null);
+      await tester.pump();
+      final me = d.asked;
+      (Choice?, Choice?) pads() => switch (tester.widgetList<MoonPads>(find.byType(MoonPads)).elementAt(1 - d.sideOf(me))) { final w => (w.left, w.right) };
+      final (rival, self) = pads();
+      for (final (mine, theirs) in const [(true, false), (false, true), (true, true), (false, false)]) {
+        d.set(() => s.m.vests
+          ..[me] = mine
+          ..[1 - me] = theirs);
+        await tester.pump();
+        // Nobody aims at the other one in the house.
+        final (left, right) = pads();
+        final minds = theirs && mode != GameMode.house;
+        expect((left!.label, left.detail), (rival!.label, minds ? Rotulo.coleteLeva : rival.detail), reason: mode.name);
+        expect((right!.label, right.detail), (self!.label, mine ? Rotulo.coleteLeva : self.detail), reason: mode.name);
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+  });
+
+  testWidgets('no paper lies over a vest that stands for somebody, and the plate has the rule meanwhile', (tester) async {
+    for (final (taps, pad, shell) in const [(false, 1, Shell.live), (false, 1, Shell.blank), (true, 1, Shell.live), (false, 0, Shell.live)]) {
+      final s = await table(tester, GameMode.classic, setup: TableSetup(tapToArm: taps)), d = s.d..play(first: 0);
+      double? paper(int p) => switch (tester.widgetList<NarratorCaption>(find.byType(NarratorCaption)).elementAt(1 - d.sideOf(p))) { final w => w.text == null ? null : w.distance };
+      await s.until(() => d.phase == Phase.turn && d.open);
+      await s.run(6);
+      final me = d.asked, who = pad == 1 ? me : 1 - me, side = d.sideOf(who), rule = Dica.colete.texto;
+      // Both trays are empty, and one of them has put a vest on.
+      for (final p in const [0, 1]) {
+        s.m.items[p].fillRange(0, Match.slots, null);
+        s.stage.items[p].fillRange(0, Match.slots, null);
+      }
+      s
+        ..load([shell, Shell.live, Shell.blank])
+        ..m.vests[who] = true
+        ..stage.held = ItemActor(Item.vest, slotPos(side, 0));
+      var worn = false;
+      d.show.useVest(s.stage.held!, side).then((_) => worn = true);
+      await s.until(() => worn, within: 3);
+      d
+        ..hints.remove(Dica.colete.name)
+        ..hint(Dica.colete);
+      await tester.pump();
+      expect(d.caption?.text, rule);
+      expect(paper(me), greaterThan(600), reason: 'it lies on the tray while the pads are on the leather');
+      expect(orders(tester, d)[who], isNot(rule));
+
+      // It comes to the middle, and the paper goes; and back, when the thumb leaves.
+      Future<void> aims() async {
+        d.padDown(me, pad);
+        await s.run(.15);
+        await tester.pump();
+        expect(paper(who), isNull);
+        expect(paper(1 - who), greaterThan(600), reason: 'only one side has a vest to look at');
+        expect(orders(tester, d)[who], taps ? Rotulo.fazConfirmar : rule);
+      }
+
+      if (!taps) {
+        await aims();
+        await s.run(Core.touch);
+        d.padUp(me);
+        await s.run(.15);
+        await tester.pump();
+        expect(paper(me), greaterThan(600));
+        expect(orders(tester, d)[who], isNot(rule));
+      }
+      await aims();
+      if (taps) d.padDown(me, pad);
+      bool there() => s.stage.props.any((it) => it.above && it.sprite.startsWith('vest'));
+      var seen = 0, told = 0;
+      while (there()) {
+        await s.run(.1);
+        await tester.pump();
+        if (!there()) break;
+        seen++;
+        expect(paper(who) ?? 0, lessThan(600), reason: 'over what is left of it, ${s.stage.vests}');
+        if (d.caption?.text == rule && orders(tester, d)[who] == rule) told++;
+      }
+      expect((s.m.vests[who], seen > 10, told > 10), (false, true, true), reason: '$seen looks, $told with the rule on the plate');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
   });
 }

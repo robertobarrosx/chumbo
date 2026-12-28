@@ -7,6 +7,7 @@ import 'package:chumbo/ui/hud/end_bill.dart';
 import 'package:chumbo/ui/hud/pair_result.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
 import 'package:chumbo/ui/hud/seat_result.dart';
+import 'package:chumbo/ui/hud/step_card.dart';
 import 'package:chumbo/ui/hud/thumb_mark.dart';
 import 'package:chumbo/ui/letters/arrived_tag.dart';
 import 'package:chumbo/ui/sounds.dart';
@@ -17,16 +18,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'kit.dart';
 import 'type_kit.dart';
 
+typedef Lost = ({int self, int wrong, int fated});
+
 /// The bill of A Casa Joga, in front of both people.
 void main() {
   final type = TypeAudit()..listen();
   void nothing() {}
 
-  HouseBill house({bool won = true, int row = 1, int flames = 0, int asked = 9, int inTune = 7, int strangers = 4, (int, int) stepped = (4, 5), int crashes = 1, int blanks = 1, Tune tune = Tune.tuned, int? missed}) =>
-      (won: won, row: row, flames: flames, asked: asked, inTune: inTune, strangers: strangers, stepped: [stepped.$1, stepped.$2], crashes: crashes, blanks: blanks, tune: tune, missed: missed, depth: Cellar.door, talked: 0);
+  HouseBill house({bool won = true, int row = 1, int flames = 0, int asked = 9, int inTune = 7, int strangers = 4, (int, int) stepped = (4, 5), int crashes = 1, int blanks = 1, Tune tune = Tune.tuned, int? missed, Cellar depth = Cellar.door, int talked = 0, List<Lost> lost = const [(self: 1, wrong: 0, fated: 0), (self: 0, wrong: 1, fated: 0)]}) =>
+      (won: won, row: row, flames: flames, asked: asked, inTune: inTune, strangers: strangers, stepped: [stepped.$1, stepped.$2], crashes: crashes, blanks: blanks, tune: tune, missed: missed, depth: depth, talked: talked, lost: lost);
 
-  PairResult bill(HouseBill b, int seat, List<String> names, {FinalBlow blow = FinalBlow.rival, Gift? arrived, ThumbState mark = ThumbState.idle, VoidCallback? onChange}) {
-    final summary = MatchSummary(mode: GameMode.house, winner: b.won ? 0 : 1, rounds: 1, wins: b.won ? const [1, 0] : const [0, 1], blow: blow, stats: MatchStats.of(const []), house: b), name = apelidoDaDupla(b);
+  PairResult bill(HouseBill b, int seat, List<String> names, {FinalBlow blow = FinalBlow.rival, Gift? arrived, Cellar? opened, ThumbState mark = ThumbState.idle, VoidCallback? onChange, Titulo? title}) {
+    final summary = MatchSummary(mode: GameMode.house, winner: b.won ? 0 : 1, rounds: 1, wins: b.won ? const [1, 0] : const [0, 1], blow: blow, stats: MatchStats.of(const []), house: b), name = title ?? apelidoDaDupla(b);
     return PairResult(
       bill: b,
       seat: seat,
@@ -35,8 +38,10 @@ void main() {
       reason: name.motivo,
       won: 3,
       lost: 5,
+      opened: opened,
       mark: mark,
       markProgress: mark == ThumbState.held ? .6 : 0,
+      markLabel: opened == null ? Rotulo.revanche : Rotulo.descer,
       onChangeMode: onChange ?? nothing,
       onLeaveStart: nothing,
       onLeaveCancel: nothing,
@@ -50,18 +55,20 @@ void main() {
   testWidgets('proof', (tester) async {
     Widget at(PairResult r) => Positioned(left: PairResult.origin.dx, top: PairResult.origin.dy, child: r);
     Widget plate(String name, bool won) => Positioned(left: 60, top: 2080, child: SeatPlate(name: name, mood: won ? SeatMood.winner : SeatMood.out, state: won ? 'Venceu' : 'No escuro'));
-    final seal = await picture(tester, 'seal');
-    for (final (i, (b, names, letter)) in [
-      (house(), short, null),
-      (house(won: false, flames: 2, asked: 12, inTune: 5, strangers: 6, stepped: (6, 8), crashes: 4, blanks: 2, tune: Tune.strangers, missed: 1), const [longA, longB], null),
-      (house(won: false, flames: 5, asked: 14, inTune: 1, strangers: 7, stepped: (12, 13), crashes: 12, blanks: 0, tune: Tune.heroes, missed: 0), const [longB, longA], Gift.lawful),
-      (house(asked: 10, inTune: 10, strangers: 5, stepped: (5, 5), crashes: 0, blanks: 0, tune: Tune.breath), short, Gift.owners),
+    final seal = await picture(tester, 'seal'), tack = await picture(tester, 'tack');
+    for (final (i, (b, names, letter, opened)) in [
+      (house(), short, null, Cellar.blink),
+      // Ten out of eleven and lost all the same: the bill has to say why.
+      (house(won: false, flames: 1, asked: 11, inTune: 10, strangers: 5, stepped: (6, 8), crashes: 1, depth: Cellar.lean, lost: const [(self: 0, wrong: 0, fated: 3), (self: 1, wrong: 1, fated: 1)]), const [longA, longB], null, null),
+      (house(won: false, flames: 5, asked: 14, inTune: 1, strangers: 7, stepped: (12, 13), crashes: 12, blanks: 0, tune: Tune.heroes, missed: 0, talked: 4, depth: Cellar.greed, lost: const [(self: 0, wrong: 4, fated: 1), (self: 1, wrong: 3, fated: 0)]), const [longB, longA], Gift.lawful, null),
+      (house(asked: 10, inTune: 10, strangers: 5, stepped: (5, 5), crashes: 0, blanks: 0, tune: Tune.breath, depth: Cellar.mirror), short, Gift.owners, Cellar.mute),
+      (house(asked: 24, inTune: 21, strangers: 11, depth: Cellar.bottom, talked: 2), short, null, null),
     ].indexed) {
       await prepare(tester);
       await loadTable(tester);
       EndBill side(int seat) {
-        final r = bill(b, seat, names, arrived: letter, mark: i == 0 && seat == 0 ? ThumbState.held : ThumbState.idle);
-        return PairResult(bill: b, seat: seat, blow: r.blow, title: r.title, reason: r.reason, won: b.won ? 4 : 3, lost: 5, mark: r.mark, markProgress: r.markProgress, onChangeMode: nothing, onLeaveStart: nothing, onLeaveCancel: nothing, arrived: r.arrived, arrivedHint: r.arrivedHint, seal: seal);
+        final r = bill(b, seat, names, arrived: letter, opened: opened, mark: i == 0 && seat == 0 ? ThumbState.held : ThumbState.idle, title: [...facanhasDaDupla(b), apelidoDaDupla(b)].first);
+        return PairResult(bill: b, seat: seat, blow: r.blow, title: r.title, reason: r.reason, tack: i.isEven ? null : tack, won: b.won ? 4 : 3, lost: 5, opened: opened, mark: r.mark, markProgress: r.markProgress, markLabel: r.markLabel, onChangeMode: nothing, onLeaveStart: nothing, onLeaveCancel: nothing, arrived: r.arrived, arrivedHint: r.arrivedHint, seal: seal);
       }
 
       await show(
@@ -76,11 +83,11 @@ void main() {
       );
       if (i == 0) {
         await settle(tester, 1500);
-        await snap(tester, 'v7_pair_count');
+        await snap(tester, 'v8_pair_count');
       }
       await settle(tester, 4200);
       expect(tester.takeException(), isNull);
-      await snap(tester, 'v7_pair_${i + 1}');
+      await snap(tester, 'v8_pair_${i + 1}');
     }
   });
 
@@ -119,14 +126,57 @@ void main() {
 
   Iterable<String> words() => [for (final e in find.byType(WorkedText).evaluate()) (e.widget as WorkedText).text];
 
-  testWidgets('each side reads its own number first, and one number for what both did', (tester) async {
+  testWidgets('where every candle went, and each side reads its own first', (tester) async {
     await prepare(tester);
-    final b = house(stepped: (3, 6), crashes: 2, blanks: 0);
-    for (final (seat, first) in [(0, '3:6'), (1, '6:3')]) {
+    final b = house(lost: const [(self: 1, wrong: 0, fated: 2), (self: 0, wrong: 3, fated: 0)]);
+    for (final (seat, told) in [(0, '1:0 0:3 2:0'), (1, '0:1 3:0 0:2')]) {
       await alone(tester, bill(b, seat, short));
       final lines = [for (final e in find.descendant(of: find.byType(BillStats), matching: find.byType(InkText)).evaluate()) (e.widget as InkText).text];
-      expect(lines.join(), '${first}20');
+      expect(lines.join(), told.replaceAll(' ', ''));
+      expect(words(), containsAllInOrder([Rotulo.velasPerdidas, Rotulo.perdidaEmSi, Rotulo.perdidaNoErro, Rotulo.perdidaNoAcerto]));
       expect(words(), containsAll([Rotulo.sintonia, Rotulo.naMoeda(4), 'A DUPLA', 'A CASA', '3 × 5']));
+    }
+  });
+
+  testWidgets('how often they talked is there for whoever did, and how far down it was', (tester) async {
+    await prepare(tester);
+    for (final (talked, depth) in const [(0, Cellar.door), (3, Cellar.mirror), (12, Cellar.bottom)]) {
+      await alone(tester, bill(house(talked: talked, depth: depth), 0, short));
+      expect(words().where((w) => w.startsWith(Rotulo.estatFalaram)), [if (talked > 0) '${Rotulo.estatFalaram} $talked']);
+      expect(words().where((w) => w.startsWith('DEGRAU')), [if (depth != Cellar.door) Rotulo.degrau(depth).toUpperCase()]);
+    }
+  });
+
+  testWidgets('the step that has just been opened lies under the bill, clear of the buttons, and the mark leads there', (tester) async {
+    await prepare(tester);
+    final low = <Rect>{};
+    for (final (gift, opened, b) in [
+      (null, Cellar.mute, house(depth: Cellar.mirror)),
+      (Gift.owners, Cellar.mute, house(depth: Cellar.mirror)),
+      // Won at the bottom there is nothing left to open, and that is something too.
+      (null, null, house(depth: Cellar.bottom)),
+      (Gift.laws, null, house(depth: Cellar.bottom)),
+      (Gift.laws, null, house()),
+    ]) {
+      await alone(tester, bill(b, 0, short, arrived: gift, opened: opened));
+      final tag = find.byType(StepTag), deep = b.depth == Cellar.bottom;
+      expect(tag, opened != null || deep ? findsOne : findsNothing);
+      expect(find.byType(ArrivedTag), gift == null ? findsNothing : findsOne);
+      expect(tester.widget<ThumbMark>(find.byType(ThumbMark)).label, opened == null ? Rotulo.revanche : Rotulo.descer);
+      low.add(tester.getRect(find.byType(PlateButton)));
+      if (tag.evaluate().isEmpty) continue;
+      final shown = tester.widget<StepTag>(tag), at = tester.getRect(tag);
+      expect((shown.opened, shown.beside), (opened, gift != null));
+      expect(tester.getRect(find.byType(PlateButton)).top - tester.getRect(find.byType(PaperSheet)).bottom, greaterThan(90), reason: 'that is all there is to read it in');
+      expect(at.top, lessThan(tester.getRect(find.byType(PaperSheet)).bottom));
+    }
+    expect(low, hasLength(1), reason: 'the buttons make the same room for a letter and for a step');
+
+    // Lost, or on a step they had already opened, there is nothing new.
+    for (final b in [house(won: false, flames: 3, depth: Cellar.bottom), house(depth: Cellar.mirror)]) {
+      await alone(tester, bill(b, 0, short));
+      expect(find.byType(StepTag), findsNothing);
+      expect(tester.getRect(find.byType(PlateButton)), isNot(low.single));
     }
   });
 
@@ -165,12 +215,24 @@ void main() {
     await prepare(tester);
     await alone(tester, bill(house(), 0, short));
     expect(find.semantics.byLabel(RegExp('^Sintonia: 7 de 9')), findsOne);
+    await alone(tester, bill(house(talked: 2, depth: Cellar.mirror), 0, short, opened: Cellar.mute));
+    expect(find.semantics.byLabel(RegExp('^Sintonia: 7 de 9.*Falaram 2\$')), findsOne);
+    expect(find.semantics.byLabel('${Rotulo.abriuDegrau}. Degrau 5, ${Cellar.mute.texto.nome}'), findsOne);
     handle.dispose();
   });
 
   testWidgets('everything the house can say about a pair is printed large enough', (tester) async {
     await prepare(tester);
     final said = <String>{};
+    Future<void> read(HouseBill b, int n, {FinalBlow blow = FinalBlow.rival}) async {
+      for (final title in [...facanhasDaDupla(b), apelidoDaDupla(b)]) {
+        final r = bill(b, n % 2, const [longA, longB], blow: blow, arrived: n.isOdd ? Gift.lawful : null, opened: b.won ? b.depth.next : null, title: title);
+        // Each sentence and each name once is enough.
+        if (!{said.add(r.blow), said.add(r.reason)}.contains(true)) continue;
+        await alone(tester, r, 3200);
+      }
+    }
+
     for (final tune in Tune.values) {
       for (final (n, asked) in const [(0, 9), (1, 10), (2, 11), (3, 12), (4, 13), (5, 14)]) {
         final b = house(
@@ -187,14 +249,30 @@ void main() {
           missed: n == 1 || n == 3 || n == 5 ? n ~/ 2 % 2 : null,
         );
         for (final blow in FinalBlow.values) {
-          final r = bill(b, n % 2, const [longA, longB], blow: blow, arrived: n.isOdd ? Gift.lawful : null);
-          // Each sentence and each name once is enough.
-          if (!{said.add(r.blow), said.add(r.reason)}.contains(true)) continue;
-          await alone(tester, r, 3200);
+          await read(b, n, blow: blow);
         }
       }
     }
     expect(said.length, greaterThan(22), reason: '$said');
+
+    // Those who read each other well and lost: what took their candles, by how much.
+    final before = said.length;
+    for (final lost in const <List<Lost>>[
+      [(self: 3, wrong: 0, fated: 0), (self: 2, wrong: 1, fated: 1)],
+      [(self: 0, wrong: 0, fated: 3), (self: 1, wrong: 1, fated: 2)],
+      [(self: 0, wrong: 3, fated: 0), (self: 1, wrong: 2, fated: 1)],
+    ]) {
+      for (final (n, flames) in const [(0, 1), (1, 2), (2, 5), (3, 5)]) {
+        await read(house(won: false, flames: flames, asked: 24 + n, inTune: 22, strangers: 12, lost: lost, depth: Cellar.values[n * 2], talked: n * 4), n);
+      }
+    }
+    // And those who won with something to tell, all the way down.
+    for (final depth in Cellar.values) {
+      for (final talked in const [0, 12]) {
+        await read(house(asked: 24 + talked ~/ 12, inTune: 21, strangers: 11, depth: depth, talked: talked), depth.index);
+      }
+    }
+    expect(said.length - before, greaterThan(14), reason: '$said');
     expect(type.under(onTable), isEmpty);
-  });
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

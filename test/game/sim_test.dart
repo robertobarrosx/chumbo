@@ -132,17 +132,35 @@ void main() {
     expect(t.first / t.matches, closeTo(wagerMatch(openers, 3, 3), .01));
   });
 
-  test('a casa joga: sem itens, a conta exata é a da mesa, e só vence quem se lê', () {
-    double value(Pair pair) {
-      final players = HousePlayers(HouseSolver(pair), Random(3)), t = HouseTally();
-      for (var i = 0; i < 8000; i++) {
-        players.play(items: false, tally: t);
-      }
-      expect(t.won / t.games, closeTo(players.solver.opener, .015), reason: pair.name);
-      return players.solver.opener;
+  /// What [pair] wins without items: worked out, and checked against the real rules.
+  double house(Pair pair, {Cellar depth = Cellar.door, Talk talk = Talk.never}) {
+    final players = HousePlayers(HouseSolver(pair, depth: depth, talk: talk), Random(3)), t = HouseTally();
+    for (var i = 0; i < 8000; i++) {
+      players.play(items: false, tally: t);
     }
+    expect(t.won / t.games, closeTo(players.solver.opener, .015), reason: '${pair.name}, ${depth.name}, ${talk.name}');
+    return players.solver.opener;
+  }
 
+  test('a casa joga: sem itens, a conta exata é a da mesa, e só vence quem se lê', () {
     final alternate = Pair.fixed.singleWhere((p) => p.name == 'alternam');
-    expect(value(alternate), lessThan(value(Pair.attentive(.85)) - .15));
+    expect(house(alternate), lessThan(house(Pair.attentive(.85)) - .15));
+  });
+
+  test('o porão: nenhum degrau é mais fácil que o de cima, na conta e na mesa', () {
+    var above = 1.0;
+    for (final depth in Cellar.values) {
+      final won = house(Pair.attentive(.85, depth: depth), depth: depth);
+      expect(won, lessThan(above + 1e-9), reason: depth.name);
+      above = won;
+    }
+  });
+
+  test('quem conversa e diz que conversou perde mais do que ganhou com a conversa', () {
+    for (final depth in const [Cellar.door, Cellar.greed]) {
+      final pair = Pair.attentive(.85, depth: depth), quiet = house(pair, depth: depth);
+      expect(house(pair, depth: depth, talk: Talk.always), lessThan(quiet / 10), reason: depth.name);
+      expect(house(pair, depth: depth, talk: Talk.whenItPays) - quiet, inInclusiveRange(0, .03), reason: depth.name);
+    }
   });
 }

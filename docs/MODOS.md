@@ -142,7 +142,7 @@ O ritual inteiro é do palco. As regras só recebem o resultado, em `startRound(
 **A sorte carrega. Você escolhe o alvo.** O modo canônico e a porta de entrada.
 
 **Regras**
-- Melhor de 3. Round 1: 2 velas, sem itens. Round 2: 4 velas, 2 itens por carga. Round 3: 5 velas, 4 itens por carga.
+- Melhor de 3. Round 1: 2 velas e nenhum item, menos um: na segunda carga, quem **não** está na vez ganha uma *lupa*. É o primeiro segredo da noite, e chega no primeiro minuto. Round 2: 4 velas, 2 itens por carga. Round 3: 5 velas, 4 itens por carga.
 - Cartuchos por carga: 2 a 8 (a primeira da partida, 3 ou 4).
 - Turno da seção 1.2. Todos os 9 itens.
 
@@ -519,7 +519,7 @@ A marca grande (ritual, pausa, revanche, confirmação de *Vira a mesa*) aparece
 
 ## 7. Primeira vez
 
-Sem tutorial separado: a primeira partida do aparelho é `classic` com `lesson: true`, e o round 1 ensina tudo. Regras das dicas: no máximo 8 palavras, uma de cada vez, nos dois lados, só no momento em que servem, uma vez por aparelho, e somem com a ação.
+Sem tutorial separado: a primeira partida do aparelho é `classic` com `lesson: true`, e o round 1 ensina tudo. Regras das dicas: no máximo 8 palavras, uma de cada vez, nos dois lados, só no momento em que servem, uma vez por aparelho, e somem com a ação. Uma dica só conta como vista depois de dar tempo de ler: quem levanta da mesa ou fecha o jogo antes disso a encontra de novo.
 
 | Tempo | O que acontece | Dica |
 |---|---|---|

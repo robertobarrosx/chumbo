@@ -71,6 +71,42 @@ void main() {
     });
   }
 
+  test('home and back while it waits for whoever reads, and it goes on waiting without a hiss', () async {
+    final s = sit(GameMode.quick, known: {for (final h in Dica.values) if (h != Dica.pavioEspera) h.name}), d = s.d..play(first: 0);
+    await s.until(() => d.open && d.phase == Phase.turn);
+    s.deal(0, 0, Item.magnifier);
+    d.tapItem(0, 0);
+    await s.run(1);
+    final left = d.fuseLeft;
+    expect(s.ears.beds, isNot(contains('fuse_loop')));
+    d.interrupted();
+    await s.run(1);
+    d.resume();
+    await s.run(1);
+    expect((d.seats[0].card, d.fuseLeft), ((0, 0), left), reason: 'the card is still open');
+    expect(s.ears.beds, isNot(contains('fuse_loop')));
+    d.closeCard(0);
+    await s.run(.5);
+    expect(s.ears.beds, contains('fuse_loop'));
+    expect(d.fuseLeft, lessThan(left));
+  });
+
+  test('the paper that says so leaves with the card, closed or used', () async {
+    for (final used in const [false, true]) {
+      final s = sit(GameMode.quick, known: {for (final h in Dica.values) if (h != Dica.pavioEspera) h.name}), d = s.d..play(first: 0);
+      await s.until(() => d.open && d.phase == Phase.turn);
+      s.deal(0, 0, Item.magnifier);
+      d.tapItem(0, 0);
+      await s.run(.6);
+      expect(d.caption?.text, Dica.pavioEspera.texto);
+      used ? d.useCard() : d.closeCard(0);
+      await s.run(.1);
+      expect(d.caption?.text, isNot(Dica.pavioEspera.texto));
+      expect(d.hints, contains(Dica.pavioEspera.name));
+      if (!used) expect(s.ears.beds, {'fuse_loop'}, reason: 'it hisses again');
+    }
+  });
+
   Future<Sim> table(WidgetTester tester, GameMode mode) async {
     await prepare(tester, physical: const Size(500, 1111), dpr: .5);
     final s = sit(mode);

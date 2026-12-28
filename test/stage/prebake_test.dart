@@ -30,9 +30,9 @@ bool said(Object key) => switch (key) {
 /// Pixels on the phone of a surface that these tests paint at a quarter.
 int onPhone(int pixels) => (pixels / (coarse * coarse)).round();
 
-Future<void> bake(WidgetTester tester, GameMode mode) async {
+Future<void> bake(WidgetTester tester, GameMode mode, [Cellar depth = Cellar.door]) async {
   var done = false;
-  await show(tester, Prebake(mode: mode, names: names, tools: tools, onDone: () => done = true));
+  await show(tester, Prebake(mode: mode, names: names, tools: tools, depth: depth, onDone: () => done = true));
   for (var i = 0; i < 100 && !done; i++) {
     await tester.pump(const Duration(milliseconds: 16));
   }
@@ -45,15 +45,14 @@ void main() {
     Bakery.clear();
   });
 
-  for (final mode in GameMode.values) {
-    testWidgets('${mode.name}: the first turn and the first pause find everything painted', (tester) async {
+  for (final (mode, depth) in [for (final m in GameMode.values) (m, Cellar.door), (GameMode.house, Cellar.bottom)]) {
+    testWidgets('${mode.name}, ${depth.name}: the first turn and the first pause find everything painted', (tester) async {
       await prepare(tester, sharp: false);
       Bakery.clear();
-      await bake(tester, mode);
+      await bake(tester, mode, depth);
       final ready = onPhone(Bakery.bytes) / 1048576;
-      expect(ready, lessThan(Bakery.budget / 1048576), reason: 'too much to keep on a phone');
 
-      final s = Sim(mode, 3), d = s.d, late = <String>{};
+      final s = Sim(mode, 3, depth: depth), d = s.d, late = <String>{};
       var when = 'on the way';
       Bakery.onPaint = (key, pixels) {
         if (onPhone(pixels) > 20000 && !said(key)) late.add('$key $when at ${s.t.toStringAsFixed(1)}: ${onPhone(pixels) ~/ 1000}k');
@@ -100,6 +99,7 @@ void main() {
       when = 'in the first pause';
       await run(1.5);
       expect(late, isEmpty, reason: 'painted while people play:\n${late.join('\n')}');
+      expect(ready, lessThan(Bakery.budget / 1048576), reason: 'too much to keep on a phone');
 
       Bakery.onPaint = null;
       await tester.pumpWidget(const SizedBox());

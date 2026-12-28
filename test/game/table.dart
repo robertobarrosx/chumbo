@@ -17,8 +17,9 @@ Match table(
   List<Item> his = const [],
   int seed = 1,
   Set<Gift> gifts = const {},
+  Cellar depth = Cellar.door,
 }) {
-  final m = Match(mode, rng: Random(seed), gifts: gifts)..startRound(first: 0);
+  final m = Match(mode, rng: Random(seed), gifts: gifts, depth: depth)..startRound(first: 0);
   m
     ..loads = 1
     ..law = law

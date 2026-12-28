@@ -118,7 +118,7 @@ void main() {
 
   test('nobody comes: it shuts, and nobody pays', () async {
     final s = await wound(), d = s.d;
-    await s.until(() => d.phase == Phase.turn && d.open, within: 20);
+    await s.until(() => d.phase == Phase.turn && d.open, within: 34);
     expect((s.m.cuffed.join(), s.stage.cuffs.join(), s.stage.watch, d.asked), ('falsefalse', '0.00.0', null, 0));
   });
 

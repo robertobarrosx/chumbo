@@ -76,6 +76,34 @@ void main() {
     }
   });
 
+  testWidgets('plate: against the house, the motto of the ring and not a trophy', (tester) async {
+    await prepare(tester);
+    await loadTable(tester);
+    const text = Rotulo.osDoisOuNinguem;
+    expect(OwnersPlate.lettering(text), greaterThan(onTable));
+    await show(tester, TableScene(gun: null, candles: 3, shared: [Positioned.fill(child: OwnersPlate(text: text))]));
+    await settle(tester, 100);
+    await snap(tester, 'v8_motto');
+    final k = tester.view.physicalSize.width / tester.view.devicePixelRatio / 1000, top = (tester.view.physicalSize.height / tester.view.devicePixelRatio - 2222 * k) / 2;
+    Rect seen(Rect r) => Rect.fromLTRB(r.left * k, r.top * k + top, r.right * k, r.bottom * k + top);
+    final shot = await pixels(tester), dark = [for (final r in const [Rect.fromLTRB(430, 1500, 570, 1545), Rect.fromLTRB(430, 677, 570, 722)]) shot.contrast(seen(r))];
+    // ignore: avoid_print
+    print('motto: ${dark.map((d) => d.toStringAsFixed(1))} to 1, letters of ${OwnersPlate.lettering(text).toStringAsFixed(1)}');
+    expect(dark, everyElement(greaterThan(4.5)));
+
+    // Nobody's lamp runs along it, as along the names of the owners.
+    Future<int> glow(String text) async {
+      await show(tester, TableScene(key: UniqueKey(), gun: null, shared: [Positioned.fill(child: OwnersArrival(text: text))]));
+      await settle(tester, 1770);
+      final lit = (await pixels(tester)).brightest(seen(const Rect.fromLTRB(430, 1500, 570, 1545)));
+      await settle(tester, 700);
+      return lit - (await pixels(tester)).brightest(seen(const Rect.fromLTRB(430, 1500, 570, 1545)));
+    }
+
+    expect(await glow(text), 0);
+    expect(await glow(Rotulo.casaDe('Ana', 'Beto')), greaterThan(0));
+  });
+
   testWidgets('plate: falls, is screwed down and stays', (tester) async {
     await prepare(tester);
     final text = Rotulo.casaDe('Ana', 'Beto'), said = <String>[];

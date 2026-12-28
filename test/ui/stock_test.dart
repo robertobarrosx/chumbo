@@ -1,6 +1,5 @@
 import 'dart:ui' as ui;
 
-import 'package:chumbo/app/options.dart';
 import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/ledger.dart';
 import 'package:chumbo/stage/assets.dart';

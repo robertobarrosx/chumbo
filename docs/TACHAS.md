@@ -9,7 +9,7 @@ Cada apelido que a Mesa dá pela primeira vez neste aparelho vira uma tacha de l
 3. **Durante a partida**, as tachas ficam na arma, pegam a luz das velas e do tiro e rolam com ela na mira.
 4. **Na Caderneta**, o botão com um sol de tachas abre a coronha de perto. O dedo leva uma chama sobre a madeira, e a etiqueta diz o apelido, a razão, quem ganhou e em que dia.
 
-São 82 apelidos: 28 de toda noite, 28 de vez em quando, 19 de uma vez na vida e 7 de uma mesa que vem com as cartas. A tela conta quantos faltam de cada tipo, mas não diz quais.
+São 86 apelidos: 28 de toda noite, 28 de vez em quando, 20 de uma vez na vida e 10 de uma mesa que vem com as cartas. A tela conta quantos faltam de cada tipo, mas não diz quais.
 
 ## Qual apelido sai
 
@@ -23,14 +23,15 @@ Os dois lados nunca recebem o mesmo, a não ser quando jogam juntos. Visita tamb
 
 ## Os lugares
 
-São 82 pontos fixos, preenchidos sempre na mesma ordem, para que o desenho cresça à vista de todos:
+São 86 pontos fixos, preenchidos sempre na mesma ordem, para que o desenho cresça à vista de todos:
 
 | Tachas | O que fecha |
 | --- | --- |
 | 16 | o sol em volta da medalha |
 | 27 | a estrela |
 | 36 | o losango |
-| 82 | a borda e as fileiras: a coronha inteira |
+| 82 | a beirada: a borda e as fileiras |
+| 86 | os quatro degraus do porão: a coronha inteira |
 
 Quando um desenho fecha, a Mesa tem uma frase só para ele.
 

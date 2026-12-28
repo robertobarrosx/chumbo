@@ -209,6 +209,69 @@ void main() {
     }
   });
 
+  group('os primeiros itens da partida', () {
+    bool hands(Iterable<Dealt> d) => d.any((d) => d.$2 == Item.sticks || d.$2 == Item.rope);
+
+    /// Plays on until a load brings items. Classic has none in its first round.
+    LoadInfo served(Match m) {
+      while (true) {
+        m.startRound(first: 0);
+        final l = m.load();
+        if (l.dealt.any((d) => d.isNotEmpty)) return l;
+        m
+          ..lives[m.round.isEven ? 1 : 0] = 0
+          ..finishRound();
+      }
+    }
+
+    test('trazem Palitinho ou Corda a uma bandeja, pelo menos, e os seguintes são só sorte', () {
+      for (final mode in [GameMode.quick, GameMode.classic, GameMode.chaos]) {
+        for (final gifts in [const <Gift>{}, all]) {
+          var left = 0, right = 0, sticks = 0, rope = 0, later = 0;
+          const n = 1500;
+          for (var seed = 0; seed < n; seed++) {
+            final m = Match(mode, rng: Random(seed), gifts: gifts), l = served(m);
+            expect(hands(l.dealt.expand((d) => d)), true, reason: '${mode.name}, semente $seed');
+            for (var p = 0; p < 2; p++) {
+              expect(l.dealt[p], hasLength(m.config.itemsPerLoad + (l.consoled == p ? 1 : 0) + (l.tasted == p ? 1 : 0)));
+              expect([for (final (slot, _) in l.dealt[p]) m.items[p][slot]], [for (final (_, item) in l.dealt[p]) item]);
+              final duos = m.items[p].nonNulls.where((e) => e.duo).toList();
+              expect([duos.length <= mode.duos, duos.toSet().length], [true, duos.length]);
+            }
+            if (hands(l.dealt[0])) left++;
+            if (hands(l.dealt[1])) right++;
+            sticks += l.dealt.expand((d) => d).where((d) => d.$2 == Item.sticks).length;
+            rope += l.dealt.expand((d) => d).where((d) => d.$2 == Item.rope).length;
+            m.chamber.clear();
+            for (final tray in m.items) {
+              tray.fillRange(0, Match.slots, null);
+            }
+            if (hands(m.load().dealt.expand((d) => d))) later++;
+          }
+          expect(left / right, closeTo(1, .1), reason: mode.name);
+          expect(sticks / rope, closeTo(1, .1), reason: mode.name);
+          expect(later / n, lessThan(.8), reason: mode.name);
+        }
+      }
+    });
+
+    test('nem por isso mexem no presente de uma carta', () {
+      for (final mode in [GameMode.quick, GameMode.classic, GameMode.chaos]) {
+        for (final (gift, item) in const [(Gift.vest, Item.vest), (Gift.watch, Item.watch)]) {
+          for (var seed = 0; seed < 200; seed++) {
+            final m = Match(mode, rng: Random(seed))
+              ..receive(gift)
+              ..round = min(1, mode.rounds.length - 1);
+            final l = served(m);
+            expect([for (final d in l.dealt) d.first], [(0, item), (0, item)]);
+            // The watch is all the room there is for two in `quick`.
+            expect(hands(l.dealt.expand((d) => d)), mode != GameMode.quick || gift != Gift.watch, reason: '${mode.name}, semente $seed');
+          }
+        }
+      }
+    });
+  });
+
   test('um item para dois ganho no palitinho não conta para o limite, que é da entrega', () {
     final m = table(GameMode.quick, [V], mine: [Item.sticks, Item.rope], his: [Item.rope])
       ..use(0, 0)

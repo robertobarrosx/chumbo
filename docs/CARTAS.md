@@ -10,15 +10,17 @@ A sétima conta a verdade: nunca houve dono nenhum. As seis primeiras cartas com
 
 | Carta | Partidas no aparelho | Quem assina | Presente |
 | --- | --- | --- | --- |
-| 1 (C) | 1 | quem fez a mesa | **Colete caseiro**, item novo |
-| 2 (H) | 2 | quem abriu o fiado | **Fiado**, a partida vale alguma coisa de verdade |
-| 3 (U) | 4 | quem consertava relógio | **Relógio**, disputa nova |
-| 4 (M) | 7 | quem era a lei | duas leis: **Chumbo trocado** e **Silêncio** |
-| 5 (B) | 11 | quem jogou do mesmo lado | **A Casa Joga**, mesa nova: os dois contra a Mesa |
-| 6 (O) | 16 | quem queria lei para tudo | **Com leis**, a chave que põe lei em qualquer mesa de turnos |
-| 7 | 22 | a Mesa | **o bar é de vocês**: os dois nomes gravados no anel |
+| 1 (C) | no meio da primeira | quem fez a mesa | **Colete caseiro**, item novo |
+| 2 (H) | 1 | quem abriu o fiado | **Fiado**, a partida vale alguma coisa de verdade |
+| 3 (U) | 3 | quem consertava relógio | **Relógio**, disputa nova |
+| 4 (M) | 5 | quem era a lei | duas leis: **Chumbo trocado** e **Silêncio** |
+| 5 (B) | 8 | quem jogou do mesmo lado | **A Casa Joga**, mesa nova: os dois contra a Mesa |
+| 6 (O) | 12 | quem queria lei para tudo | **Com leis**, a chave que põe lei em qualquer mesa de turnos |
+| 7 | 17 | a Mesa | **o bar é de vocês**: os dois nomes gravados no anel |
 
 - Conta-se partida terminada no aparelho (`Ledger.matches`), com ou sem nome. Quem já jogava antes recebe uma carta por partida, até pôr em dia.
+- **A primeira não espera a partida acabar.** Num aparelho onde ninguém terminou partida nenhuma, ela chega entre a primeira e a segunda rodada (`Ledger.midway`), e o Colete cai nas duas bandejas com a carga seguinte: quem está conhecendo o jogo vê a gaveta abrir na primeira noite. Isso vale no Duelo e no Pavio Curto. As outras mesas têm uma rodada só, e ali ela espera o começo da partida seguinte.
+- Quem vem de uma versão anterior não perde nada: carta aberta continua aberta, e as que faltam chegam na mesma ordem, sem repetir nem pular nenhuma.
 - No máximo uma carta por partida.
 - Na conta final em que uma carta passa a esperar, os dois lados leem **Chegou carta**. É o gancho: ela só abre no começo da próxima partida, nesta noite ou em outra.
 - Na abertura, a carta que espera aparece em cima da mesa, lacrada.
@@ -26,7 +28,7 @@ A sétima conta a verdade: nunca houve dono nenhum. As seis primeiras cartas com
 
 ## 2. O ritual
 
-Acontece na própria mesa, antes do saque. A arma fica de lado, como nas disputas.
+Acontece na própria mesa, antes do saque, ou entre as duas primeiras rodadas se for a primeira carta de todas. A arma fica de lado, como nas disputas.
 
 1. **Chega** (1,6 s). Três batidas vêm de baixo da mesa. A gaveta range. O envelope desliza até o centro (500, 1111), com o lacre no meio e o endereço escrito nas duas pontas, um para cada pessoa.
 2. **Lacre.** Um anel de polegar para cada lado em (500, 1745). Com um polegar só, a cera esquenta daquele lado e a placa da outra pessoa avisa. Com os dois, por 0,9 s, a cera estala e quebra. Soltar antes esfria.
@@ -95,10 +97,11 @@ O par contra a Mesa. Couro preto, chamas azuis.
 - Cada pessoa tem 3 velas. A Casa tem oito chamas azuis em taças de latão **sobre o anel**, quatro de cada lado da arma. Quando as oito apagam, ela acende mais uma fileira de oito.
 - Se uma pessoa ficar sem velas, a dupla perde. Se as duas fileiras apagarem, a dupla vence.
 - **Vez de uma pessoa:** itens das duas bandejas, e **NA CASA** (cheio apaga uma chama, a vez passa) ou **EM VOCÊ** (vazio joga de novo).
-- **Vez da Casa**, depois de cada pessoa: ela põe um cartucho em pé diante de cada uma e pergunta **Quem entra na frente?** As duas seguram o olho, tapam com a mão, e cada uma vê só o cartucho **da outra**. São três batidas. Na terceira, quem ainda segura entrou, quem soltou ficou de fora. Vale olhar para a pessoa. Não vale falar nem combinar sinal.
+- **Vez da Casa**, depois de cada pessoa: ela põe um cartucho em pé diante de cada uma e pergunta **Quem entra na frente?** As duas seguram o olho, tapam com a mão, e cada uma vê só o cartucho **da outra**. São três batidas. Na terceira, quem ainda segura entrou, quem soltou ficou de fora. Vale olhar para a pessoa. **Aqui ninguém fala nem faz sinal.**
   - **uma pessoa entrou:** ela leva o próprio cartucho, e o de quem ficou volta nas chamas. Cheio nela apaga uma vela, cheio na Casa apaga uma chama.
   - **as duas entraram, ou ninguém:** cada pessoa leva o seu, e a Casa reacende uma chama.
 - Quem solta antes da hora ainda pode voltar. Se não voltar, a Casa recolhe os dois cartuchos e dá outros, uma vez por partida. Depois disso, conta como se ninguém tivesse entrado. Na primeira pergunta de todas, errar não custa a vez.
+- **FALAMOS.** Escapou uma palavra ou um sinal? Na vez logo depois da pergunta, quem espera segura FALAMOS, em nome das duas pessoas, e a Casa acende uma chama. Com a fileira cheia, ela anota e acende assim que couber, nem que seja na fileira seguinte. Uma vez por pergunta, e o que sobrar no fim está perdoado. O celular não escuta ninguém: é questão de honra, e a Mesa sabe disso.
 - Os cartuchos da pergunta saem da gaveta da Casa, não da arma: metade cheios na primeira fileira, dois em cada três na segunda. Não há o que contar.
 - No fim, uma conta só, para as duas pessoas: a **sintonia**, quantas vezes entrou exatamente a pessoa certa, ao lado do que duas moedas teriam feito.
 
@@ -112,6 +115,8 @@ O par contra a Mesa. Couro preto, chamas azuis.
 | olham um para o outro e acertam 85% | não havia o que ler | **42%** | **59%** |
 
 A escolha é na terceira batida, para as duas ao mesmo tempo, porque quem soltasse antes já estaria dizendo à outra o que fazer.
+
+**Quanto custa falar.** Contar o que se viu numa pergunta rende uns 3 pontos de vitória. Segurar FALAMOS depois custa de 5 a 7, o que vale um Colete na primeira carga. Quem fala em todas as perguntas e assume todas quase não vence: 2 partidas em cada 100. E uma palavra que escapou não estraga a noite de quem a assume.
 
 **O costume que mais custa é o do Duelo.** Atirar em si com metade de chance, ali, é bom negócio. Aqui, errar na Casa não custa vela nenhuma: a mesma dupla vence 42% atirando sempre na Casa, 50% atirando em si só com vazio certo, e 6% com o hábito do Duelo. A Mesa agradece a primeira vela dada, e na vez seguinte um papel diz a regra: *Vazio na casa não custa vela.*
 
@@ -137,7 +142,36 @@ Os dois assinam com o polegar. Uma placa curva de latão, parafusada sobre a fra
 | Som | `tool/audio/**`, `assets/audio/**` |
 | Costura, ritual, provas e publicação | coordenação |
 
-## 5. Pronto quando
+## 5. O porão
+
+A sétima carta era a última coisa que havia para abrir. O porão é o que vem depois: a mesma mesa da Casa, mais embaixo. São oito degraus. **Quem vence no mais fundo que está aberto abre o seguinte, e cada degrau soma uma regra às de cima.**
+
+| | Degrau | O que muda dali para baixo | Dupla atenta vence |
+| --- | --- | --- | --- |
+| 1 | **A porta** (`door`) | nada: é a mesa da quinta carta | 59% |
+| 2 | **A piscada** (`blink`) | a janela com o cartucho fecha na primeira batida: 3 segundos em vez de 5 | 57% |
+| 3 | **A mesa magra** (`lean`) | a primeira fileira traz um item para cada pessoa, em vez de dois; a segunda continua trazendo um | 47% |
+| 4 | **O espelho** (`mirror`) | uma pergunta sim, uma não, cada pessoa vê o **próprio** cartucho. A primeira é a de sempre | 45% |
+| 5 | **A conta calada** (`mute`) | a carga mostra quantos cartuchos tem, e não quantos são cheios | 39% |
+| 6 | **A pressa** (`hurry`) | uma batida para pensar em vez de um compasso: a janela fica aberta 1 segundo, a escolha é 2 depois. E a Casa não refaz pergunta nenhuma | 32% |
+| 7 | **A gula** (`greed`) | pergunta em que não entrou exatamente uma pessoa acende duas chamas, se couberem | 27% |
+| 8 | **O fundo** (`bottom`) | duas velas para cada pessoa, em vez de três. Em troca, dois itens para cada uma em cada fileira | 21% |
+
+- O degrau é do aparelho (`Ledger.cellar`): quem abre um, abre para todo mundo que jogar ali. A página de cada par guarda o mais fundo em que aquele par venceu (`Page.houseBest`).
+- Dá para voltar a qualquer degrau aberto. Só a vitória no mais fundo abre outro.
+- Quem já tinha vencido a Casa antes de haver porão encontra o segundo degrau aberto.
+- Quem vence no fundo chegou ao fundo: não há nono degrau.
+- Os nomes e as frases que as pessoas leem estão em `lib/content/porao.dart`.
+
+**Descer é para levar umas noites.** Uma dupla que acerta 85% das vezes, lendo o rosto e sem código, vence no fundo na 22ª partida em média, umas duas horas de mesa somadas; metade das duplas consegue em até 21, e nove em cada dez em até 31. Se acerta 80%, são 33 partidas. Se acerta 90%, são 16. Isso usando bem os itens: gastando ao acaso, são 34 partidas em vez de 22, e uma dupla de verdade fica entre as duas contas.
+
+**O que cada regra pede.** A piscada, o espelho e a pressa mexem com quem lê: menos tempo para ver, uma pergunta ao contrário da outra, menos tempo para olhar. A mesa magra e a conta calada mexem com o plano. A gula cobra o desencontro. O fundo tira a folga: com duas velas, um azar já deixa a pessoa por um fio, e é por isso que ele devolve os itens. Com um item só por fileira, a mesma dupla venceria ali 5 partidas em cada 100, em vez de 21.
+
+**Na matemática, o espelho é a mesma pergunta.** Vendo o próprio cartucho cheio, fico de fora e conto que a outra pessoa entre; vendo o vazio, entro. O que muda é a cabeça: quem decorou "se é cheio, eu entro" faz exatamente o contrário do que devia. Por isso a janela diz "Este é o seu", em outra moldura.
+
+**O que falta saber.** Ninguém mediu quanto um par de verdade perde com menos tempo e com o espelho. A conta supõe que a pessoa erra 5% mais vezes na piscada, 20% mais no espelho e 15% mais na pressa. Se for o dobro disso, o fundo cai de 21% para 12%; se não for nada, sobe para 30%. A sintonia de cada partida é que vai dizer. Os números todos estão em `BALANCO.md`, *O porão*.
+
+## 6. Pronto quando
 
 - Uma pessoa que nunca viu o jogo abre a primeira carta sem ajuda, só pelo que está na mesa.
 - Nenhuma carta segura quem quer jogar por mais de cinco segundos.
@@ -145,4 +179,6 @@ Os dois assinam com o polegar. Uma placa curva de latão, parafusada sobre a fra
 - Toda regra nova cabe em duas linhas no cartão e é aprendida na primeira vez em que aparece.
 - Colete e Relógio ficam entre 45% e 55% de vitórias para quem usa bem contra quem não tem.
 - A Casa Joga dá de 40% a 55% de vitórias para um par atento, e pelo menos 15 pontos a menos para um par que entra sempre ou nunca.
-- O jogo sem nenhuma carta aberta continua igual ao da v6, partida por partida, com a mesma semente.
+- No porão, um par atento vence perto de 60% no primeiro degrau e de 20% a 25% no último, e nenhum degrau é mais fácil que o de cima.
+- Falar em toda pergunta e assumir não compensa, e quem assume uma vez ainda pode vencer.
+- O jogo sem nenhuma carta aberta continua igual ao da v6, com a mesma semente, menos onde a sorte não pôs Palitinho nem Corda entre os primeiros itens da partida: ali, um dos dois entra no lugar de um deles.

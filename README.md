@@ -22,7 +22,7 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 | Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
 | Duvido | Quantos cliques você aguenta? | 2 a 4 min |
 
-Na parede há ainda um sexto cartaz, lacrado. Ele se abre com o tempo.
+Na parede há ainda um sexto cartaz, lacrado. Ele se abre com o tempo, e é o mais fundo de todos.
 
 Cada modo tem a sua mesa e a sua música. Quando o próximo cheio pode decidir a partida, a luminária se apaga e sobra a luz das velas.
 
@@ -36,17 +36,17 @@ Entre um tiro e outro há nove itens, e outros chegam depois. Três dos primeiro
 - **Corda.** Cabo de guerra no toque. A arma atira em quem perder.
 - **Venda.** O outro lado tapa os olhos e você vê os próximos dois cartuchos.
 
-Quem não quiser ou não puder disputar no toque troca tudo por sorteio em Opções, em **Disputas**. Ali também dá para tocar em vez de segurar e para deixar a contagem de cartuchos sempre à vista.
+Quem não quiser ou não puder disputar no toque troca tudo por sorteio em Opções, em **Disputas**. Ali também dá para tocar em vez de segurar, para deixar a contagem de cartuchos sempre à vista e para acertar a **Luz da mesa**, se vocês jogam de dia. Essa última também está na pausa.
 
 ## Cartas
 
-A mesa tem uma gaveta com sete cartas lacradas. Elas chegam uma de cada vez, conforme vocês jogam, e só abrem com os dois polegares ao mesmo tempo. Cada uma traz um presente que muda o jogo, e as abertas ficam guardadas na Caderneta.
+A mesa tem uma gaveta com sete cartas lacradas. Elas chegam uma de cada vez, conforme vocês jogam, a primeira já no meio da primeira partida, e só abrem com os dois polegares ao mesmo tempo. Cada uma traz um presente que muda o jogo, e as abertas ficam guardadas na Caderneta.
 
 Quem só tem uma noite pode ligar **Abrir a gaveta** em Opções e usar todos os presentes na hora. As cartas continuam chegando no tempo delas.
 
 ## Tachas
 
-No fim de cada partida, a Mesa dá um apelido a cada pessoa, conforme o que ela fez. Um apelido que ninguém ganhou ainda vira uma tacha de latão, pregada na coronha da arma antes da partida seguinte. São 82. Na Caderneta dá para ver a coronha de perto e passar o dedo em cada tacha para lembrar quem ganhou, quando e por quê.
+No fim de cada partida, a Mesa dá um apelido a cada pessoa, conforme o que ela fez. Um apelido que ninguém ganhou ainda vira uma tacha de latão, pregada na coronha da arma antes da partida seguinte. São 86. Na Caderneta dá para ver a coronha de perto e passar o dedo em cada tacha para lembrar quem ganhou, quando e por quê.
 
 ## Na mesa
 
@@ -70,6 +70,9 @@ Atalhos de teste, na barra de endereço do navegador (`/#demo-chaos~40`) ou com 
 - `play-<modo>`: senta direto à mesa. Os modos são `classic`, `quick`, `bluff`, `chaos`, `wager` e `house`.
 - `play-classic+rope,sticks,blindfold~10`: os dois lados já começam com esses itens.
 - `+luck`, `+tap` e `+count`, depois do modo: disputas por sorteio, tocar em vez de segurar e contagem sempre à vista.
+- `+light0` a `+light3`: a posição da Luz da mesa, em qualquer tela.
+- `play-house+step4`: o sexto modo numa dificuldade mais alta, de 1 a 8.
+- `play-classic+midway`: a primeira partida de um aparelho, com a carta no meio dela.
 - `+tacks12`: a arma já tem 12 tachas, e as duas últimas são pregadas na hora. `ledger+tacks40` mostra a Caderneta de quem tem 40.
 - `+letter1` a `+letter7`: a partida começa com essa carta. `+gifts` traz os presentes de todas, `+lawful` põe uma lei em cada carga, `+stakes` pergunta o que a partida vale e `+owned` mostra o jogo com as sete já abertas.
 - `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela. Aceitam as mesmas marcas, como `ledger+owned`.

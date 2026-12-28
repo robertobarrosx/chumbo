@@ -1,6 +1,6 @@
 # CHUMBO: os itens de duas pessoas
 
-Palitinho, Corda, Venda e Relógio só fazem sentido com duas pessoas e um celular na mesa. As seções 1 a 9 tratam dos três primeiros, que estão no jogo desde o começo. O **Relógio** chega com a terceira carta (`CARTAS.md`) e está na seção 10; a seção 1 vale também para ele. Nos outros itens, vale o `MODOS.md`. Números com **(b)** podem ser ajustados no balanceamento. O resto é decisão fechada em 24/12/2026.
+Palitinho, Corda, Venda e Relógio só fazem sentido com duas pessoas e um celular na mesa. As seções 1 a 9 tratam dos três primeiros, que estão no jogo desde o começo. O **Relógio** chega com a terceira carta (`CARTAS.md`) e está na seção 10; a seção 1 vale também para ele. A seção 11 é da mesa em que as duas pessoas jogam do mesmo lado: o que acontece a cada segundo da pergunta da Casa, do FALAMOS, da descida ao porão e da carta que chega no meio. Nos outros itens, vale o `MODOS.md`. Números com **(b)** podem ser ajustados no balanceamento. O resto é decisão fechada em 24/12/2026.
 
 **Quem usou** é a pessoa na vez. **Rival** é a outra.
 
@@ -21,13 +21,13 @@ Depois de qualquer um dos três **a vez continua com quem usou**, que ainda usa 
 
 ## 1. O que vale para os três
 
-1. **O item se gasta em USAR.** Nada do que acontece na cena o devolve.
+1. **O item se gasta em USAR.** Nada do que acontece na cena o devolve, com a exceção do ponto 7: ninguém veio.
 2. **Campo.** Cada pessoa tem um: x 60 a 940, y 1560 a 1960, visto por ela. Fica por cima da bandeja, que é coberta e não responde. Entre os dois campos sobram 898 unidades (uns 6 cm): não existe dedo em dúvida.
 3. **De quem é o dedo.** Do campo onde desceu, até sair do vidro, mesmo que escorregue. Toque que desce fora dos campos é ignorado, então a mão que cobre não atrapalha. Duas exceções: o disco do olho de quem usou a Venda e os itens da bandeja rival na escolha do Palitinho.
 4. **Só toque e dedo parado.** Nada de arrastar, nada de três dedos da mesma pessoa: em aparelhos Xiaomi, três dedos descendo tiram foto da tela.
 5. **O sistema cancelou o toque** (`PointerCancel`, ligação, app em segundo plano): ninguém é punido, a tentativa é anulada e a disputa recomeça da preparação. Depois de duas recomeçadas na mesma cena, a mesa decide como na opção *sorte*. Sem esse limite, um aparelho teimoso prenderia a partida, e quem está perdendo poderia cancelar para sempre.
 6. **Algemas prendem a vez, não a mão.** Rival nas algemas disputa normalmente e continua nas algemas depois.
-7. **Tempo para aparecer**: 8 s **(b)**. A seção 5 diz o que acontece com quem não vem.
+7. **Tempo para aparecer**: 8 s **(b)**. A seção 5 diz o que acontece com quem não vem. **Na primeira vez** de cada disputa no aparelho são 20 s, e o pavio que avisa só acende depois do oitavo: há uma dica para ler, e uma pessoa que precisa explicar à outra o que é aquilo. Se **as duas** faltam, o item volta para a bandeja como se não tivesse saído (`Match.takeBack`) e a mesa diz por quê: "Ninguém segurou. O item volta." Vale uma vez por partida para cada item; na segunda, ele se gasta. Na Venda, quem usou olha do mesmo jeito.
 8. **Pavio e *Cobrar*.** Os dois param em USAR. Quando a mesa volta a responder, o pavio reacende inteiro e a contagem de 25 s que libera *Cobrar* recomeça, como depois de qualquer outro item. Nada de código especial (seção 9).
 9. **Pausa** pedida no meio espera a cena acabar. A mais longa possível dura uns 25 s.
 10. **Durante a cena nada mais responde**: itens, outras espiadas, alvos, COBRAR, batida na mesa.
@@ -206,7 +206,7 @@ Rival fecha os olhos de verdade. **Quem usou decide a hora**: só abre a caixa q
 | Cartucho já conhecido | tanto faz | vale: usar sabendo o que vem é jogada | mostra de novo |
 | Um dedo escorrega | antes do sinal, volta e conta | nada: soltar e bater é o gesto. Ao segurar, os 400 ms recomeçam | a caixa fecha; segurar abre de novo |
 | Só um lado aparece | as três batidas vêm mesmo assim; quem não mostrou perde | quem segurou vence, sem cabo de guerra | seção 4, travas |
-| Ninguém aparece | nada, só a caixinha se vai | a corda cai, sem tiro; o cartucho fica | o pano sai; dá para ler depois, na espiada |
+| Ninguém aparece | a caixinha fecha e volta para a bandeja, uma vez por partida; depois, só se vai | a corda cai, sem tiro; o cartucho fica, e a corda volta para a bandeja, uma vez por partida | o pano sai; dá para ler depois, na espiada |
 | Dedos demais | três no campo apagam o PRONTO ("Só 1 ou 2 dedos"); no sinal, contam como não mostrar | cada toque é um puxão, até o teto | vale o primeiro dedo |
 | Pausa no meio | espera, inclusive a escolha | espera, inclusive o tiro | espera o pano sair |
 | Ligação ou app em segundo plano | recomeça da caixinha aberta; na escolha, recomeçam os 8 s | recomeça de "Segure a corda"; se a arma já travou em alguém, está decidido | o pano volta com o tempo que sobrou, no mínimo 1,5 s |
@@ -235,6 +235,7 @@ Rival fecha os olhos de verdade. **Quem usou decide a hora**: só abre a caixa q
 - **Olho no Olho e Duvido**: nenhum. Lá a disputa já é o modo.
 - **Entrega**: no máximo 1 de cada por bandeja **(b)**. Em `quick`, no máximo 1 dos três por bandeja **(b)**: cada cena dura de 6 a 9 s, e a partida foi feita para 2 a 4 minutos.
 - **Ajuda da casa** a quem perdeu o round: era Remédio, agora é **Alicate**.
+- **Os primeiros itens da partida** trazem sempre um Palitinho ou uma Corda, em pelo menos uma das bandejas. Quem joga uma partida só já põe a mão na mesa junto com a outra pessoa.
 
 ---
 
@@ -316,7 +317,7 @@ Decisão da coordenação em 24/12/2026: depois de Palitinho, Corda ou Venda o p
 | Soltou antes de 1,5 s | foi sem querer: recomeça, uma vez por disputa. A segunda vale |
 | Soltou antes do sinal | volta a esperar os dois dedos |
 | Só uma pessoa aparece em 8 s | quem não veio perde a vez, sem contagem |
-| Ninguém aparece | nada; o relógio se vai |
+| Ninguém aparece | nada; o relógio fecha e volta para a bandeja, uma vez por partida |
 | Ainda segurando aos 14 s | perde. Se forem as duas pessoas, ninguém perde |
 | Dois dedos na marca | não conta como pronto: ninguém saberia qual deles soltou |
 | O sistema cancelou o toque ou o app saiu da tela | recomeça; na segunda vez, a mesa sorteia |
@@ -330,3 +331,60 @@ r.times; r.loser;                   // o que mostrar; quem fica nas algemas, ou 
 ```
 
 A lógica está em `lib/stage/clock_duel.dart`, sem tela, com os testes em `test/stage/clock_duel_test.dart`; a cena, em `scenes_clock.dart`.
+
+---
+
+## 11. A Casa, segundo a segundo
+
+O que cada regra faz e quanto custa está em `CARTAS.md` (*A Casa Joga* e *O porão*). Aqui está a ordem em que as coisas chegam às duas pessoas. A regra que manda em todas: **a mesa nunca pede duas coisas ao mesmo tempo**, e o que se lê tem tempo de ser lido (um segundo, mais um para cada 18 letras).
+
+### A pergunta
+
+**Quem entra na frente?** Os tempos contam de quando a Casa acorda.
+
+| | Primeira de todas no aparelho | As outras |
+|---|---|---|
+| antes | *Psiu*, a música cala, e só um papel na mesa: *Aqui ninguém fala nem faz sinal.* Uns 4 s, sem ordem nenhuma | nada |
+| os cartuchos | 1,7 s | 1,7 s |
+| a ordem | a mesma nas duas placas: **Segure o olho e cubra** | igual |
+| a janela abre | depois que as duas pessoas seguram por 0,3 s, na batida seguinte da música | igual |
+| o que se lê | *Cada lado vê o cartucho do outro.* Depois, *Na terceira batida, só um lado continua.* | um cochicho para cada pessoa |
+| primeira batida | 9 s depois da janela: um compasso para cada papel, e um para pensar | 3 s |
+| a escolha | na terceira batida, 2 s depois da primeira, com 0,3 s de folga antes e 0,35 s depois | igual |
+| errar | não custa a vez | uma vez por partida a Casa refaz |
+
+- **Quem vem da versão anterior** já viu a lição, com outras palavras, e não vê de novo. O papel do silêncio aparece uma vez para todo mundo.
+- **Quem solta antes da hora** e volta não perde nada. Quem sai da tela no meio começa de novo, com os mesmos cartuchos e com os papéis desde o primeiro.
+- **No porão.** A primeira pergunta do espelho ganha um compasso a mais, com *Desta vez, cada lado vê o seu.* Na piscada a janela fecha na primeira batida. Na pressa a primeira batida vem 1 s depois da janela, sem cochicho e sem a Casa tomar fôlego, menos quando há papel para ler; e ali nada se refaz.
+- Uma pergunta comum dura 15,6 s: 1,7 s de cartuchos, 5,4 s de janela, 6 a 6,4 s até a arma contar o que era cada um, e o resto para a mesa voltar.
+
+### FALAMOS
+
+O celular não escuta ninguém, então quem conta é o par.
+
+1. Vale na vez logo depois da pergunta, uma vez por pergunta. Quem joga tem os dois alvos de sempre, e **quem espera** tem **FALAMOS** no lugar deles.
+2. Segura-se por 0,9 s, como o FALOU. Não tira a vez de ninguém, não fecha o cartão que a outra pessoa lê e não atrasa o tiro.
+3. A Casa acende uma chama na hora. Com a fileira cheia, a placa diz **A casa anotou uma chama**, e ela cobra no primeiro tiro ou na primeira pergunta que abrir espaço. Se a arma já estava girando a Mesa não pode falar, e é a placa que diz **A casa acendeu uma chama**.
+4. Se a outra pessoa atira enquanto o dedo já estava lá havia 0,3 s, vale: ninguém perde a chance por meio segundo.
+5. Três perguntas certas seguidas sem FALAMOS, e a Mesa desconfia em voz alta. No máximo duas vezes por partida, e nunca com as disputas na sorte.
+
+Na primeira vez um papel explica, só para quem espera: *Falou ou fez sinal? Use o FALAMOS.*
+
+### A descida
+
+Do degrau 2 em diante, a partida começa pelo poço: o couro abre, a chama desce até o degrau, e um cartão para cada lado diz o nome e a regra. São 4,4 s, e o cartão fica 3,1 s. Nenhuma ordem aparece enquanto ele está lá.
+
+- Uma vez por sentada. Na revanche, só se a partida anterior abriu um degrau, e aí a chama desce de um para o outro.
+- Quem quer reler toca na moeda do degrau, no anel: a lista traz todas as regras que valem, e fica 6 s, mais 1,4 s por degrau. Um toque nela a dobra, e a pergunta da Casa também.
+- Se antes da descida vier uma tacha ou uma carta, a mesa espera dar tempo de ler o papel e só então abre o couro. Ninguém lê por cima do poço.
+- Quem levanta com o poço aberto não deixa nada para trás: nem som, nem luz, nem a imagem na memória.
+
+### A carta no meio
+
+Na primeira partida de um aparelho, entre a primeira rodada e a segunda (`CARTAS.md`, seção 1). A mesa limpa os cartuchos, as placas passam de quem venceu para o placar, a música volta ao normal, três batidas vêm de baixo e a gaveta abre. O Colete cai nas duas bandejas com a carga seguinte. Com robôs, no Duelo, ela chega aos 43 s em metade das partidas e antes de 1 min em nove de cada dez.
+
+- **Pausa ou aplicativo em segundo plano**: a carta para onde está, com a pena em silêncio, e continua dali.
+- **Quem levanta antes de virar a folha** acha a carta lacrada outra vez, no meio da próxima partida. Folha virada é carta aberta, e ela não volta.
+- **Ninguém no polegar**: depois de 6 s a mesa mostra como se faz. Quem está lendo tem 30 s antes disso, e quem olha o presente, 15.
+
+A lógica da pergunta está em `lib/stage/step_in.dart`, sem tela; o resto, em `flow_house.dart` e `flow_letter.dart`. Os testes são `step_in_test`, `house_flow_test`, `cellar_test` e `letter_test`, em `test/stage`.

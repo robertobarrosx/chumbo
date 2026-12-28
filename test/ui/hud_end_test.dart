@@ -1,4 +1,6 @@
 import 'package:chumbo/content/rotulos.dart';
+import 'package:chumbo/ui/buttons.dart';
+import 'package:chumbo/ui/hold.dart';
 import 'package:chumbo/ui/hud/pause.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
 import 'package:chumbo/ui/hud/seat_result.dart';
@@ -90,5 +92,55 @@ void main() {
     await snap(tester, 'pause_flying');
     await settle(tester);
     await snap(tester, 'pause_cloth');
+  });
+
+  testWidgets('on the cloth nothing touches anything else, face to face or side by side, and it is as light as the table', (tester) async {
+    await prepare(tester, physical: const Size(500, 1111), dpr: .5);
+    final bright = <double>[];
+    for (final (faceToFace, light) in const [(true, 0), (false, 1), (true, 3)]) {
+      await show(
+        tester,
+        SizedBox.fromSize(
+          size: const Size(1000, 2222),
+          child: PauseCloth(
+            key: UniqueKey(),
+            shown: true,
+            faceToFace: faceToFace,
+            day: light / 3,
+            leaveLabel: Rotulo.levantar.toUpperCase(),
+            onLeaveStart: (_) {},
+            onLeaveCancel: (_) {},
+            tools: [...tools, PauseTool.lamp(light: light, label: Rotulo.luzDaMesa, onTap: nothing)],
+          ),
+        ),
+      );
+      List<Rect> pieces() => [for (final t in const [StudButton, HoldPad, ThumbMark]) for (final e in find.byType(t).evaluate()) onScreen(e.renderObject! as RenderBox)];
+      // Not on their way there either.
+      for (var ms = 0; ms < 1600; ms += 30) {
+        final all = pieces();
+        for (final (i, a) in all.indexed) {
+          expect([for (final b in all.skip(i + 1)) if (a.deflate(1).overlaps(b.deflate(1))) b], isEmpty, reason: '$a after $ms ms');
+        }
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      final all = pieces();
+      expect(all, hasLength(2 * (4 + 1 + 1)));
+      for (final (i, a) in all.indexed) {
+        expect(a.width >= 110 && a.height >= 110, true, reason: '$a is too small for a finger');
+        // Inside the hem, which runs 58 from the edge.
+        expect(a.left >= 60 && a.right <= 940, true, reason: '$a lies on the hem');
+        for (final b in all.skip(i + 1)) {
+          expect(a.inflate(5).overlaps(b.inflate(5)), false, reason: '$a and $b, ${faceToFace ? 'face to face' : 'side by side'}');
+        }
+      }
+      final shot = await pixels(tester);
+      var sum = 0.0;
+      for (var y = 640; y < 800; y += 4) {
+        sum += shot.light(45, y) + shot.light(455, y);
+      }
+      bright.add(sum);
+    }
+    expect(bright[1], greaterThan(bright[0] * 1.2));
+    expect(bright[2], greaterThan(bright[1] * 1.5));
   });
 }

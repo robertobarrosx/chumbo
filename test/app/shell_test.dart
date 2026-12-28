@@ -1,0 +1,56 @@
+import 'package:chumbo/app/sample_pages.dart';
+import 'package:chumbo/app/shell.dart' show stepFor;
+import 'package:chumbo/game/ledger.dart';
+import 'package:chumbo/game/rules.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  /// A phone open down to [open], where Ana and Beto have won at [best].
+  Ledger phone(Cellar open, [Cellar? best]) => Ledger.fromJson({
+    'cellar': open.name,
+    'pages': [
+      {
+        'people': [
+          {'name': 'Ana'},
+          {'name': 'Beto'},
+        ],
+        if (best != null) ...{'houseWon': 1, 'houseBest': best.name},
+      },
+    ],
+  });
+  const pair = ['Beto', 'ana'], guests = ['', 'Visita'], others = ['Lia', 'Caio'];
+
+  test('a pair sits one step below the deepest it won at', () {
+    expect(stepFor(phone(Cellar.hurry, Cellar.lean), pair), Cellar.mirror);
+    expect(stepFor(phone(Cellar.bottom, Cellar.bottom), pair), Cellar.bottom, reason: 'there is nothing below that');
+  });
+
+  test('a pair that never won against the house begins at the door, however deep the phone goes', () {
+    expect(stepFor(phone(Cellar.hurry), pair), Cellar.door);
+    expect(stepFor(phone(Cellar.hurry), others), Cellar.door);
+  });
+
+  test('nobody knows how far guests have been: they go as deep as there is', () {
+    expect(stepFor(phone(Cellar.hurry, Cellar.lean), guests), Cellar.hurry);
+  });
+
+  test('where they point comes first, and a shut step is never where anybody sits', () {
+    final ledger = phone(Cellar.mirror, Cellar.lean);
+    expect(stepFor(ledger, pair, Cellar.door), Cellar.door);
+    expect(stepFor(ledger, guests, Cellar.blink), Cellar.blink);
+    expect(stepFor(ledger, pair, Cellar.greed), Cellar.mirror);
+  });
+
+  test('the pages of a rehearsal are read as they were meant', () {
+    for (final best in Cellar.values) {
+      final ledger = Ledger.fromJson({'pages': samplePages(best)}), pages = ledger.recent;
+      expect(pages, hasLength(3));
+      expect(pages.first.houseBest, best);
+      expect(pages.first.debts, hasLength(1));
+      expect(pages[1].streak, 0, reason: 'these two only ever sat against the house');
+      expect(pages[2].houseWon + pages[2].houseLost, 0);
+      expect(ledger.bottomed, best == Cellar.bottom);
+      expect(ledger.cellar, best.next ?? best);
+    }
+  });
+}

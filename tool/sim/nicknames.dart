@@ -52,7 +52,7 @@ List<String> _night(Random rng, int n, Set<String> have) {
       : const [GameMode.classic, GameMode.classic, GameMode.classic, GameMode.quick, GameMode.quick, GameMode.quick, GameMode.chaos, GameMode.chaos, GameMode.bluff, GameMode.wager][rng.nextInt(10)];
   final m = Match(mode, rng: rng, gifts: gifts, lawful: gifts.contains(Gift.lawful) && rng.nextInt(4) == 0);
   _play(m, rng, [for (var p = 0; p < 2; p++) _Habit(rng)]);
-  if (mode == GameMode.house) return [titulosPara(0, m).single.nome];
+  if (mode == GameMode.house) return [escolheApelido(titulosPara(0, m), have.contains).nome];
   final w = m.matchWinner, best = escolheApelido(titulosPara(w, m), have.contains);
   final other = escolheApelido([for (final t in titulosPara(1 - w, m)) if (t.nome != best.nome) t], have.contains);
   return [best.nome, other.nome];

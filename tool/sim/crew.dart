@@ -57,7 +57,7 @@ Future<Float64List> weightsFor(Table table, {int rounds = 24000, bool quiet = fa
 }
 
 /// Files that cannot change how a round is played or learnt.
-const _harmless = ['ledger', 'sim.dart', 'pace', 'exact', 'bluff', 'wager', 'house', 'letters'];
+const _harmless = ['ledger', 'sim.dart', 'pace', 'exact', 'bluff', 'wager', 'house', 'cellar', 'letters', 'nicknames'];
 
 /// FNV-1a over everything that changes what a bot should learn.
 String _fingerprint(int rounds) {

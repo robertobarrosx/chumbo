@@ -1,5 +1,6 @@
 import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/ledger.dart';
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/tacks.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,10 +30,9 @@ void main() {
 
     final b = sit(l)..hands = false;
     b.d.play();
-    await b.until(() => b.d.caption != null, within: 1);
+    await b.until(() => l.driven == 2 || b.d.caption != null, within: 3);
+    expect((b.stage.tacks, b.stage.tackUp), (2, 0), reason: 'it is seen before anything is said');
     expect(b.d.caption!.text, Dica.tacha.texto, reason: 'the first time, it is explained');
-    await b.until(() => l.driven == 2, within: 2);
-    expect((b.stage.tacks, b.stage.tackUp), (2, 0));
 
     // The table is the same from then on.
     await b.until(() => b.d.marks != null, within: 2);
@@ -47,8 +47,51 @@ void main() {
     s.d
       ..hints.add(Dica.tacha.name)
       ..play();
-    await s.until(() => s.d.caption != null, within: 1);
+    await s.until(() => s.d.caption != null, within: 3);
     expect([for (final t in falas[Fala.tacha]!) t.split('|').last], contains(s.d.caption!.text));
+  });
+
+  test('back from a pause, the table only speaks when what it says fits on the screen', () async {
+    final l = Ledger()..nail('Na Mosca', ''), s = sit(l)..hands = false, d = s.d;
+    d
+      ..hints.addAll([for (final h in Dica.values) h.name])
+      ..play();
+    Future<bool> spoke() async {
+      d.interrupted();
+      await s.run(.5);
+      expect(d.paused, isTrue);
+      d.resume();
+      var heard = false;
+      for (var i = 0; i < 10; i++) {
+        await s.step();
+        heard |= says(Fala.voltaDaPausa, d.caption?.text);
+      }
+      return heard;
+    }
+
+    await s.until(() => s.stage.zoom > 1.8, within: 4);
+    expect(await spoke(), isFalse, reason: 'somebody is leaning over the stock');
+    await s.until(() => d.marks != null, within: 6);
+    await s.until(() => d.caption == null, within: 6);
+    await s.run(5);
+    expect(await spoke(), isTrue);
+  });
+
+  test('what comes next waits until the paper about them could be read', () async {
+    for (final mode in const [GameMode.quick, GameMode.house]) {
+      final l = Ledger()..nail('Na Mosca', ''), s = Sim(mode, 4, depth: Cellar.lean)..hands = false, d = s.d;
+      s.stage.tacks = 0;
+      d
+        ..ledger = l
+        ..play(sealed: mode == GameMode.quick ? Gift.tab : null, from: Cellar.lean);
+      await s.until(() => d.caption != null, within: 3);
+      expect(d.caption!.text, Dica.tacha.texto);
+      while (d.letter == null && s.stage.well == 0) {
+        expect(s.t, lessThan(8), reason: mode.name);
+        await s.step();
+      }
+      expect(d.reading(0, 9), 0, reason: mode.name);
+    }
   });
 
   test('of the nicknames that fit, a new one comes first', () async {

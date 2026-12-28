@@ -1,16 +1,16 @@
 # CHUMBO: balanço e uso das regras
 
-Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra lê o resto: o que foi medido, o que mudou em relação aos documentos e como medir de novo. Vale para a v7: seis mesas, onze itens, doze leis e as sete cartas do `CARTAS.md`.
+Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra lê o resto: o que foi medido, o que mudou em relação aos documentos e como medir de novo. Vale para a v8: seis mesas, onze itens, doze leis, as sete cartas e o porão do `CARTAS.md`.
 
 ## Resumo
 
-**Sem carta nenhuma aberta**, a mesa é a da v6, partida por partida com a mesma semente:
+**Sem carta nenhuma aberta**, a mesa é a da v6, com uma regra a mais: os primeiros itens da partida trazem sempre um Palitinho ou uma Corda.
 
 | Modo | Quem começa vence a partida | Metade acaba em até | 95% em até | A mais longa | Quem vence o round esteve atrás | 2ª pessoa age antes do fim do round |
 |---|---|---|---|---|---|---|
-| `classic` | 51,8% (52,8%) | 7,0 min (6,5) | 11,3 min | 20 min | 48% das vezes (45%) | 99,7% |
-| `quick` | 52,1% (52,4%) | 4,3 min (4,0) | 6,0 min | 10 min | 53% (48%) | 99,3% |
-| `chaos` | 50,7% (50,6%) | 5,0 min (5,3) | 7,5 min | 15 min | 77% (71%) | 100% |
+| `classic` | 51,6% (51,7%) | 7,0 min (6,8) | 11,3 min | 21 min | 48% das vezes (45%) | 99,8% |
+| `quick` | 52,1% (51,6%) | 4,3 min (4,0) | 6,0 min | 9 min | 53% (48%) | 99,5% |
+| `chaos` | 51,4% (50,9%) | 5,0 min (5,3) | 7,5 min | 15 min | 76% (71%) | 100% |
 | `bluff` | 52,4% (53,0%) | 3,6 min (3,1) | 5,7 min | 11 min | 45% (41%) | sempre |
 | `wager` | 51,5% (52,6%) | 3,0 min em média (2,9) | sempre de 3 a 5 cargas | 7 min | 38% (37%) | sempre |
 
@@ -18,17 +18,30 @@ Quem programa o palco lê **Como o palco usa**. Quem mexe em número de regra l�
 
 | Modo | Quem começa vence a partida | Metade acaba em até | 95% em até | A mais longa | Quem vence o round esteve atrás | 2ª pessoa age antes do fim do round |
 |---|---|---|---|---|---|---|
-| `classic` | 52,2% (52,2%) | 7,5 min (7,5) | 12,8 min | 23 min | 47% (45%) | 99,9% |
-| `quick` | 52,0% (51,9%) | 4,8 min (4,5) | 6,8 min | 11 min | 52% (48%) | 99,8% |
-| `chaos` | 51,6% (51,3%) | 5,5 min (5,8) | 8,5 min | 16 min | 74% (70%) | 100% |
+| `classic` | 52,3% (52,8%) | 7,5 min (7,3) | 12,8 min | 24 min | 46% (44%) | 99,8% |
+| `quick` | 52,1% (51,8%) | 4,8 min (4,5) | 6,8 min | 12 min | 51% (48%) | 99,8% |
+| `chaos` | 51,4% (50,8%) | 5,5 min (5,8) | 8,5 min | 15 min | 73% (69%) | 100% |
 | `classic` com leis | 51,2% (51,7%) | 8,0 min (8,0) | 14,3 min | 26 min | 53% (50%) | 99,4% |
 | `quick` com leis | 50,3% (50,7%) | 5,3 min (5,3) | 8,3 min | 16 min | 58% (53%) | 98,9% |
 
-Fora dos parênteses, duas pessoas igualmente **fortes**: contam tudo e escolhem bem. Dentro, duas pessoas **comuns**: erram a conta em um de cada dez tiros, têm medo de mirar em si, escolhem por impulso e às vezes deixam o pavio acabar. Margem de erro para quem começa: 0,3 ponto em `bluff` e `wager`, 0,4 a 0,6 nos outros, 0,9 em `classic` com leis. "A mais longa" é a pior de todas as partidas medidas, 12 mil ou mais; em `wager`, o máximo que as regras permitem.
+Fora dos parênteses, duas pessoas igualmente **fortes**: contam tudo e escolhem bem. Dentro, duas pessoas **comuns**: erram a conta em um de cada dez tiros, têm medo de mirar em si, escolhem por impulso e às vezes deixam o pavio acabar. Margem de erro para quem começa: 0,3 ponto sem cartas (0,5 em `classic`, medido de novo com a Lupa abaixo), 0,4 com elas, 0,9 em `classic` com leis. As duas linhas com leis são de antes do Palitinho ou da Corda garantidos. "A mais longa" é a pior de todas as partidas medidas, 12 mil ou mais; em `wager`, o máximo que as regras permitem.
+
+**Um Palitinho ou uma Corda, sempre.** O que o jogo tem de seu são as disputas em que as duas pessoas põem a mão no aparelho, e em quase 4 de cada 10 partidas os primeiros itens não traziam nenhuma. Agora, quando a sorte não traz, um dos dois entra no lugar de um item sorteado, de um lado qualquer. A mudança em quem começa, em pontos, com as mesmas sementes e as mesmas pessoas, com a regra e sem ela:
+
+| | `quick` | `classic` | `chaos` |
+|---|---|---|---|
+| partidas em que a regra age | 40% | 36% | 36% |
+| quem começa, pessoas fortes (e comuns) | +0,0 ±0,3 (−0,2 ±0,3) | −0,2 ±0,2 (+0,0 ±0,2) | −0,1 ±0,3 (−0,1 ±0,3) |
+| o mesmo, com todas as cartas | −0,1 ±0,4 (−0,1 ±0,4) | +0,1 ±0,4 (+0,0 ±0,4) | −0,1 ±0,4 (−0,3 ±0,4) |
+| partidas com Palitinho ou Corda, com a regra e sem ela | 99% e 97% | 99% e 96% | 99% e 96% |
+
+Quem começa não ganha nem perde com isso, e as partidas duram o mesmo.
+
+**Uma Lupa no primeiro minuto.** No round 1 do Duelo não há itens, e um par novo só conhecia o primeiro segredo da noite perto do quinto minuto. Agora, na segunda carga desse round, quem **não** está na vez ganha uma Lupa (`RoundConfig.taste`, `LoadInfo.tasted`). Medido em 32 mil partidas, quem começa vence 51,6% ±0,5 entre pessoas fortes e 51,7% ±0,5 entre comuns; antes eram 51,9% e 52,7%. A partida dura o mesmo. Dar uma Lupa a cada lado foi testado e não ficou: a de quem está na vez vale mais, e quem começa subia para 53,9%. As linhas com cartas e com leis são de antes dela.
 
 **Com a Corda refeita.** Em 24/12/2026 a Corda mudou, e as cenas do Relógio, da Venda e da Casa foram cronometradas. Todas as mesas com itens foram medidas de novo, e o equilíbrio ficou onde estava: quem começa mudou menos de um ponto em todas as linhas. Com as cartas abertas, a partida ficou de 6 a 11 segundos mais longa. O que mudou de verdade foi o peso da mão: está em *Corda e Relógio*. São de antes, porque a Corda quase não pesa neles: os números entre parênteses em *Quanto vale cada item*, *A última vela*, a conta do Relógio, *Jogar bem compensa* e o treino das pessoas fortes de `classic` com leis.
 
-**Contra a Casa**, um par atento vence de 42% a 59% das partidas, conforme gaste os itens ao acaso ou bem. Um par que só alterna fica 33 pontos abaixo ou mais, e quem entra sempre ou nunca não vence nenhuma. A tabela está em *A Casa Joga*.
+**Contra a Casa**, um par atento vence de 42% a 59% das partidas, conforme gaste os itens ao acaso ou bem. Um par que só alterna fica 33 pontos abaixo ou mais, e quem entra sempre ou nunca não vence nenhuma. A tabela está em *A Casa Joga*. No porão, o mesmo par, com itens bem usados, desce de 59% no primeiro degrau a 21% no oitavo, e leva de 22 a 34 partidas, em média, para vencer lá embaixo, conforme use os itens: *O porão*.
 
 Metas: de 49% a 53% para quem começa, 2ª pessoa agindo em pelo menos 97% dos rounds, e a duração do `MODOS.md` (Duelo de 4 a 8 minutos, Pavio Curto de 2 a 4, Lei da Casa de 3 a 7). As duas primeiras batem em todas as linhas. A duração típica também, menos no Pavio Curto, que passa dos 4 minutos: 4,3 sem cartas, 4,8 com elas e 5,3 com leis. O Duelo com leis está no limite, em 8,0. As leis são uma escolha do par.
 
@@ -64,11 +77,11 @@ final fim = m.summary();                        // resultado, caderneta
 - `m.thought(tempo)`: chame antes de cada `use`, `shoot`, `raise`, `bluffSay` etc. com o tempo que a pessoa levou. Alimenta "maior hesitação".
 - Reinicie o pavio depois de **cada** `use` e **cada** tiro. *Cobrar* (modos sem relógio): `claimAfterSeconds` (25) e `claimFuseSeconds` (10), depois `timeout()`.
 - Caixa da espiada: `m.knownBy(p)` lista `(posição a partir de 1, tipo atual)` de tudo o que `p` já viu e ainda está na arma. Já anda com a câmara e já inverte com a moeda.
-- "Contagem sempre à vista": `m.liveLeft` (CHEIOS como foram carregados) e `m.chamber.length`; se `m.flipped`, o cartucho da vez foi invertido por moeda e ninguém sabe para que lado a conta foi. Não mostre em *Apagão*.
+- "Contagem sempre à vista": `m.liveLeft` (CHEIOS como foram carregados) e `m.chamber.length`; se `m.flipped`, o cartucho da vez foi invertido por moeda e ninguém sabe para que lado a conta foi. `m.untold` diz que ninguém ouviu quantos são CHEIOS (*Apagão*, conta calada do porão): aí só o total pode aparecer.
 
 #### Cartas e presentes
 
-O que cada carta abriu entra na partida por `gifts`. Sem presente nenhum, a mesma semente dá a mesma partida da v6, jogada por jogada: `test/game/v6_test.dart` confere 600.
+O que cada carta abriu entra na partida por `gifts`. Sem presente nenhum, a mesma semente dá a mesma partida da v6, jogada por jogada, menos onde os primeiros itens não traziam Palitinho nem Corda: `test/game/v6_test.dart` confere 600, das quais 457 são idênticas e 143 mudam por isso.
 
 ```dart
 if (caderneta.due case final carta?) {          // uma por partida, antes do saque
@@ -77,9 +90,11 @@ if (caderneta.due case final carta?) {          // uma por partida, antes do saq
 }
 ```
 
+A primeira carta não espera a partida acabar. Num aparelho onde ninguém terminou partida nenhuma, em mesa de mais de uma rodada (`mode.rounds.length > 1`), ela vem entre a primeira e a segunda: depois de `m.finishRound()` e antes do `m.startRound` seguinte, com o mesmo código e `caderneta.midway` no lugar de `due`. O Colete cai na primeira carga da rodada 2.
+
 | Carta aberta agora | `receive` devolve `true` em | Nesta partida |
 |---|---|---|
-| Colete caseiro | `quick`, `classic`, `chaos`, `house` | um em cada bandeja já na primeira carga, mesmo no round sem itens: `LoadInfo.gift` |
+| Colete caseiro | `quick`, `classic`, `chaos`, `house` | um em cada bandeja já na carga seguinte, mesmo no round sem itens: `LoadInfo.gift` |
 | Relógio | `quick`, `classic`, `chaos` | o mesmo |
 | Chumbo trocado e Silêncio | `quick`, `classic`, `chaos` | uma em cada uma das duas primeiras cargas, nessa ordem. Depois a mesa volta ao normal: em `chaos`, o primeiro baralho não repete as duas |
 | A Casa Joga | `house` | é outra mesa: vale na partida que for jogada nela |
@@ -126,11 +141,12 @@ switch (m.phase) {
 | `law` | carta da lei (`null` quando a carga não tem) |
 | `turned` | *Vira a mesa*: velas, itens, algemas e coletes trocaram de pessoa. Tudo o que vem depois já está no novo dono |
 | `lateStarted` | começa a madrugada: a casa serra o cano até o fim do round (`m.late` continua `true`) |
-| `shown` | cartuchos. CHEIOS primeiro, ou a ordem real se `ordered` (*De cor*). Se `hidden` (*Apagão*), mostre só `shown.length` |
+| `shown` | cartuchos. CHEIOS primeiro, ou a ordem real se `ordered` (*De cor*). Se `hidden` (*Apagão*, ou a conta calada do porão), mostre só `shown.length` |
 | `live`, `blank` | contagem (não mostrar se `hidden`) |
 | `gift` | o item da carta que acabou de abrir: é o primeiro de `dealt[p]` nos dois lados |
-| `dealt[p]` | itens entregues a `p`: `(slot, item)`, extras no fim |
+| `dealt[p]` | itens entregues a `p`: `(slot, item)`, extras no fim. Os primeiros itens da partida trazem sempre um Palitinho ou uma Corda, em pelo menos uma das bandejas (`quick`, `classic` e `chaos`) |
 | `consoled` | quem perdeu o round anterior e está atrás no placar: ganhou um *Alicate* por conta da casa, o último de `dealt[consoled]`. `null` no round que decide a partida |
+| `tasted` | quem esperava quando chegou a segunda carga do round 1 do Duelo: ganhou uma *Lupa* (`RoundConfig.taste`), a única de `dealt[tasted]` se nenhuma carta trouxe a sua. `null` no resto |
 | `relit[p]` | velas reacesas (*A casa paga*) |
 | `freed` | quem perdeu o primeiro saque para as algemas e se soltou (*Saque*) |
 | `draw` | faça o saque curto e chame `takeTurn(p)`. Se ninguém pôs o dedo, não chame: vale a ordem normal |
@@ -213,26 +229,34 @@ Depois de cada carga `m.phase` volta a `idle` e `m.turn` já é quem perdeu a ve
 ### `house`
 
 ```dart
+final m = Match(GameMode.house, gifts: caderneta.gifts, depth: degrau); // Cellar, até caderneta.cellar
 m.startRound(first: starter);
 while (!m.roundOver) {
   if (m.houseTurn) {
-    final s = m.houseAsks();                    // s[p] é o cartucho de p: mostre a p só s[1 - p]
+    final proprio = m.mirrored;                 // esta pergunta mostra a cada pessoa o próprio cartucho
+    final s = m.houseAsks();                    // s[p] é o cartucho de p: mostre a p só s[1 - p], ou s[p] se proprio
     final r = m.houseFront(entrou0, entrou1);   // pavio de m.fuseSeconds (6)
+    final cobradas = m.houseCollects();         // chamas anotadas que agora couberam
   } else {
-    if (m.chamber.isEmpty) m.load();
+    // se m.canTell, quem espera pode segurar FALAMOS: final acesas = m.houseHears();
+    if (m.chamber.isEmpty) m.load();            // se m.untold, mostre só quantos cartuchos há
     // itens das duas bandejas: m.use(dono, slot), se m.blocked(item, stolen: dono != m.turn) == null
     // m.shoot(Match.house) ou m.shoot(m.turn); pavio acabou: m.timeout()
+    final cobradas = m.houseCollects();         // depois de cada tiro também
   }
 }
 m.finishRound(); m.summary();
 ```
 
 - Disputas na sorte: no lugar dos polegares, `final [a, b] = m.houseDraws()`, e depois `m.houseFront(a, b)`.
-- Alguém soltou cedo demais: `m.houseTakesBack()` recolhe os dois cartuchos, e a Casa pergunta de novo com outros. Só uma vez por partida: depois devolve `false`, e vale o que cada pessoa fez.
+- Alguém soltou cedo demais: `m.houseTakesBack()` recolhe os dois cartuchos, e a Casa pergunta de novo com outros. Só uma vez por partida: depois devolve `false`, e vale o que cada pessoa fez. Da pressa em diante devolve `false` já na primeira, menos com `lesson`.
 - `m.flames` são as chamas acesas da fileira `m.row` (0 ou 1); `m.flamesLeft` soma a que ainda vem.
 - Depois do tiro de uma pessoa a vez já é da outra. `m.houseTurn` diz se antes disso vem a pergunta: não vem depois de um VAZIO em si, que mantém a vez, nem depois do tiro que apaga a primeira fileira (`m.relit`).
-- `HouseResult`: `stepped` e `shells` por pessoa; `alone` (quem entrou sem companhia, ou `null`); `damage` e `vests` por pessoa; `back` (o cartucho que voltou nas chamas) e `flames` (quantas ele apagou, 0 ou 1); `lit` (chama que a Casa reacendeu porque não entrou exatamente uma pessoa); `inTune` (entrou só a pessoa certa); `relit` (acabou a primeira fileira, a segunda está acesa); `killed`.
-- `m.summary().house` é a conta única. `won`; `row` e `flames` (onde parou); `asked`, `inTune` e `strangers` (o que duas moedas teriam feito com os mesmos cartuchos); `stepped`, `crashes` e `blanks` (quantas vezes cada pessoa entrou, entraram as duas, ninguém entrou); `tune` (o jeito da dupla); `missed` (quem devia ter entrado na última pergunta). `winner` 0 são as duas pessoas, 1 é a Casa.
+- **FALAMOS**: `m.canTell` vale da pergunta até a vez passar, uma vez só. `m.houseHears()` devolve quantas chamas acendeu: 1, ou 0 quando a fileira está cheia. O que não coube fica em `m.owedFlames`, atravessa para a fileira seguinte e some com o fim da partida. `m.houseCollects()` acende o que couber: chame depois de cada tiro e de cada pergunta, e anime só se vier mais que zero.
+- **Porão**: `m.depth` é o degrau e `m.under(Cellar.x)` diz se a regra x vale nele. Velas, itens, contagem, chamas e espelho já saem certos das regras. É do palco o tempo da janela: `blink` a fecha na primeira batida, `hurry` troca o compasso para pensar por uma batida.
+- `HouseResult`: `stepped` e `shells` por pessoa; `alone` (quem entrou sem companhia, ou `null`); `damage` e `vests` por pessoa; `back` (o cartucho que voltou nas chamas) e `flames` (quantas ele apagou, 0 ou 1); `lit` (chamas que a Casa reacendeu porque não entrou exatamente uma pessoa: até uma, ou até duas da gula em diante); `inTune` (entrou só a pessoa certa); `relit` (acabou a primeira fileira, a segunda está acesa); `killed`.
+- `m.summary().house` é a conta única. `won`; `row` e `flames` (onde parou); `asked`, `inTune` e `strangers` (o que duas moedas teriam feito com os mesmos cartuchos); `stepped`, `crashes` e `blanks` (quantas vezes cada pessoa entrou, entraram as duas, ninguém entrou); `tune` (o jeito da dupla); `missed` (quem devia ter entrado na última pergunta); `depth` (o degrau); `talked` (quantas vezes seguraram FALAMOS). `winner` 0 são as duas pessoas, 1 é a Casa.
+- `lost[p]` diz onde ficou cada vela de `p`: `self` (tiro em si), `wrong` (pergunta que deu errado) e `fated` (pergunta certa com dois CHEIOS na mesa, em que alguém tinha de pagar). A soma das três é tudo o que a pessoa perdeu, sem descontar as que a Aspirina reacendeu.
 
 ### Fim de partida
 
@@ -253,10 +277,13 @@ caderneta[Option.music] = false;                     // já grava
 ```
 
 - `record` devolve a `Page`, ou `null` para visita (nome em branco, "Visita" ou o mesmo nome dos dois lados). `page.holder` e `page.streak`: quem está com a cápsula e quantas seguidas; `page.broken`: tamanho da sequência que acabou agora (3 ou mais é jejum quebrado); `page.pending`: quem tem revanche a cobrar, até `clearPending(page)`.
-- **Cartas**: `due` é a carta que espera, `matchesToNext` diz quantas partidas faltam (`null` depois da sétima) e `openLetter()` abre a da vez. `opened` conta as abertas, `night` é a data da sétima e `owners` são os nomes do anel. `gifts` é o que passar a `Match`; com `Option.openDrawer`, tudo.
+- **Cartas**: `due` é a carta que espera, `midway` a que vem no meio da primeira partida do aparelho, `matchesToNext` diz quantas partidas faltam (`null` depois da sétima) e `openLetter()` abre a da vez. `opened` conta as abertas, `night` é a data da sétima e `owners` são os nomes do anel. `gifts` é o que passar a `Match`; com `Option.openDrawer`, tudo.
 - **Fiado**: `stake` é o que quem perder vai dever. `page.debts` são as dívidas abertas (`what`, `times`, `at`), com `page.debtor(d)` e `page.creditor(d)`; `settle(page, d)` risca uma vez. A mesma aposta entre as mesmas duas pessoas é dobro ou nada: quem deve perdeu, conta mais uma; ganhou, some inteira. Outra aposta abre outra linha e não mexe na antiga; partida sem aposta não mexe em nada.
 - `caderneta.owed` (`who`, `what`, `times`) é o que a última partida fez com a aposta, para a conta final: `times` 0 é dívida que acabou de sumir. Vale também para visitas, que não têm página: ponha `null` quando elas levantarem.
-- **Contra a Casa** ninguém ganha de ninguém: não há aposta, e cápsula, sequência e revanche ficam como estavam. A página soma `houseWon`, `houseLost`, `asked` e `inTune`.
+- **Contra a Casa** ninguém ganha de ninguém: não há aposta, e cápsula, sequência e revanche ficam como estavam. A página soma `houseWon`, `houseLost`, `asked` e `inTune`, e `houseBest` é o degrau mais fundo em que aquele par venceu (`null` se nenhum).
+- **Porão**: `cellar` é o degrau mais fundo aberto no aparelho, visitas incluídas. `record` abre o seguinte quando a partida foi vencida no mais fundo, e aí `descended` é o que abriu, até a próxima gravação. No último não há o que abrir: `bottomed` passa a `true` e fica.
+- `light` é a luz da mesa, de 0 a `Ledger.brightest`; mudar já grava.
+- **Quem vem da v7** não perde nada. O calendário das cartas encurtou, então as que faltam chegam mais cedo, uma por partida, na mesma ordem. Par que já tinha vencido a Casa entra com o segundo degrau aberto. `test/game/letters_test.dart` abre um arquivo gravado pela v7 e confere campo por campo.
 - `record`, `openLetter`, `settle`, `owners`, `clearPending`, `erase` e as opções gravam sozinhos. Depois de mexer em `hints`, `names` ou `lastMode`, chame `save()`.
 - Dado corrompido nunca derruba o jogo: campo ilegível some sozinho, página ilegível some sem levar as outras.
 
@@ -278,6 +305,7 @@ caderneta[Option.music] = false;                     // já grava
 | *Chumbo trocado* e Colete | sem regra | quem levou devolve mesmo que o colete tenha segurado | "Quem leva cheio devolve": o tiro foi dado |
 | *Chumbo trocado* fora do tiro escolhido | "depois de um cheio no rival" | Corda, pavio estourado e tiro em si não têm devolução | Ninguém mirou em ninguém |
 | *Silêncio* com algemas | "a vez passa" | se quem acusa está nas algemas, elas quebram e a vez não muda | É a regra de toda passagem de vez |
+| Palitinho ou Corda nos primeiros itens (`ITENS_DUO.md` 6) | "trazem sempre", sem dizer como | sorteia-se como sempre; só se não veio nenhum dos dois, um deles entra no lugar de um item sorteado, de um lado qualquer. Em `quick`, se aquela bandeja já tem uma Venda ou um Relógio, é essa peça que sai; se o Relógio acabou de chegar por carta, ele fica, e não há garantia | Assim 6 de cada 10 partidas não mudam em nada, e ninguém perde item nem lugar na bandeja |
 | *Com leis*: que leis entram (`CARTAS.md` 3) | "leis que matariam de cara ficam de fora" | a lista está em *Leis em Duelo e Pavio Curto* | Em placar curto, quatro delas decidiam o round para quem estava na vez |
 
 As regras completas do Relógio estão no `ITENS_DUO.md`, seção 10.
@@ -407,6 +435,56 @@ Quantas partidas vence cada par, em 4 mil partidas de cada (±1,5). Sem itens, a
 - Metade das partidas acaba em até 5,7 minutos e 95% em até 7,3. São umas 11 perguntas e 5 itens.
 - **Quem traz o costume do Duelo perde.** Ali é bom atirar em si no meio a meio; na Casa, não. O par que acerta 85% e gasta os itens ao acaso vence 42% se atira sempre na Casa, 50% se atira em si só com VAZIO certo, 29% se arrisca com VAZIO mais provável, e 6% se arrisca também no meio a meio. A mesa avisa na vez seguinte à primeira vela que alguém entrega assim: "Vazio na casa não custa vela." (`Dica.casaVela`).
 - Um item a mais na primeira carga, para esse par: Aspirina 13 pontos, Colete e Serra 6, Lupa e Moeda 3, Alicate 1.
+- **Dá para acertar quase tudo e perder.** Em 45 de cada 100 partidas o par atento acerta 9 perguntas em cada 10, e ainda perde uma em cada sete dessas. São 15 de cada 100 derrotas. Com dois CHEIOS na mesa alguém paga, mesmo com a resposta certa: é aí que ficam 2,8 das velas dele por partida, contra 1,7 em perguntas erradas e nenhuma em tiro em si. A conta final mostra as três coisas (`HouseBill.lost`).
+
+## O porão
+
+Quantas partidas vence cada dupla em cada degrau, com itens bem usados, em 4 mil partidas de cada (±1,5). As regras estão no `CARTAS.md`, seção 5, e se somam da esquerda para a direita.
+
+| Dupla | 1 porta | 2 piscada | 3 mesa magra | 4 espelho | 5 conta calada | 6 pressa | 7 gula | 8 fundo |
+|---|---|---|---|---|---|---|---|---|
+| cada pessoa joga uma moeda | 0,1% | 0,1% | 0% | 0% | 0% | 0% | 0% | 0% |
+| alternam | 22,3% | 22,3% | 13,2% | 13,2% | 8,9% | 8,9% | 8,9% | 7,4% |
+| entra quem tem mais velas | 31,9% | 31,9% | 19,7% | 19,7% | 15,3% | 15,3% | 15,3% | 10,7% |
+| o melhor combinado possível, sem se olhar (±2) | 40% | 40% | 28% | 28% | 24% | 24% | 21% | 14% |
+| atenta, acerta 80% | 48,4% | 44,7% | 35,5% | 32,1% | 26,8% | 22,1% | 16,4% | 12,0% |
+| **atenta, acerta 85%** | **58,9%** | **56,6%** | **46,9%** | **44,5%** | **38,5%** | **32,1%** | **26,6%** | **20,5%** |
+| atenta, acerta 90% | 71,0% | 70,7% | 59,3% | 56,0% | 51,4% | 46,5% | 42,9% | 32,3% |
+| atenta, acerta tudo | 93,3% | 93,3% | 87,5% | 87,5% | 84,4% | 84,4% | 84,4% | 70,9% |
+| disputas na sorte | 69,7% | 69,7% | 56,9% | 56,9% | 50,5% | 50,5% | 50,5% | 36,4% |
+| *85%, itens ao acaso (±1,1)* | 42,5% | 41,6% | 34,2% | 31,5% | 31,5% | 26,7% | 22,0% | 8,6% |
+| *85%, sem perder nada na leitura* | 58,9% | 58,9% | 48,6% | 48,6% | 42,0% | 42,0% | 36,9% | 30,3% |
+| *85%, perdendo o dobro* | 58,9% | 57,5% | 44,8% | 37,8% | 32,2% | 21,1% | 16,6% | 12,5% |
+| *metade acaba em até* | 5,7 min | 5,7 min | 5,5 min | 5,5 min | 5,4 min | 5,0 min | 5,0 min | 4,5 min |
+| *95% em até* | 7,3 min | 7,4 min | 7,2 min | 7,2 min | 7,1 min | 6,6 min | 7,1 min | 6,7 min |
+
+- **Nenhum degrau é mais fácil que o de cima**, para dupla nenhuma. A meta era perto de 60% no primeiro e de 20% a 25% no último para a atenta, e duas moedas nunca acima de 15% do terceiro em diante: batem as duas. Quem combina "entra quem tem mais velas" e nunca olha ainda leva 20% no terceiro, e 11% no fundo. Quem acerta tudo perde 3 em cada 10 no fundo.
+- **O que é suposição.** A piscada, o espelho e a pressa não mexem na conta, só em quem lê: por isso os pares que não se olham ficam iguais ali. A tabela supõe que a dupla erra 5% mais vezes na piscada, 20% mais nas perguntas do espelho e 15% mais na pressa, e que isso se multiplica: quem acertava 85% passa a acertar, no fundo, 82% das perguntas comuns e 78% das do espelho. As duas linhas da leitura mostram o que muda se for nada ou o dobro. O número a trocar é `misread`, em `tool/sim/house.dart`.
+- **Quantas partidas leva.** Vencer uma vez em cada degrau, em média: 33 partidas para quem acerta 80%, 22 para quem acerta 85%, 16 para quem acerta 90%. Metade das duplas consegue em até 31, 21 e 15; nove em cada dez, em até 48, 31 e 21. O último degrau se abre na 25ª, na 17ª e na 13ª. Tudo isso com itens bem usados: quem os gasta ao acaso leva 54, 34 e 22 partidas. Uma dupla de verdade fica entre uma conta e outra, e é no fundo que saber usar mais pesa: 20,5% contra 8,6%.
+- **Quanto dura.** Uma vitória leva de 5,4 a 5,8 minutos em qualquer degrau, e 95% das partidas acabam em até 7,4 minutos em todos eles. Passar de 10 acontece em menos de uma em cada mil, e a mais longa de 64 mil teve 10,9. No fundo, metade acaba em até 4,5, abaixo dos 5 da meta: quatro em cada cinco são derrotas, e derrota acaba antes.
+- **Disputas na sorte** descem o porão como quem acerta 90%: a arma não perde nada com a pressa nem com o espelho. É a escolha de quem não pode ou não quer segurar o polegar, e não ganhou desconto nem castigo por isso.
+
+**A força de duas regras saiu da medição.** Uma dupla que acerta 85%:
+
+| | Como estava no plano | Como ficou |
+|---|---|---|
+| mesa magra | nenhum item na segunda fileira: 35% no terceiro degrau, 22 pontos de uma vez | um em cada fileira: 46,9% |
+| fundo | só as duas velas: 2,6%, e 4,8% com a mesa magra nova | duas velas e dois itens em cada fileira: 20,5% |
+
+Para o fundo também foram testados um item sorteado e um Colete certo por fileira: 24,7%, mas ali quem não se olha vencia mais do que na gula. E três itens numa das fileiras: ficava tão fácil quanto a gula.
+
+**FALAMOS.** Quanto custa segurar uma vez, nas mesmas 24 mil partidas com e sem (±0,6):
+
+| Degrau | Em qualquer hora | Na primeira fileira | Na segunda |
+|---|---|---|---|
+| 1 porta | 6,9 pontos | 5,6 | 8,8 |
+| 5 conta calada | 6,4 | 4,6 | 9,8 |
+| 8 fundo | 5,3 | 3,8 | 9,3 |
+
+- Contar o que se viu numa pergunta rende cerca de 3 pontos: quem conta em todas vence 93% em vez de 59%, em onze perguntas. Falar e assumir sai no prejuízo.
+- Falar em todas e assumir todas: 2,1% de vitórias no primeiro degrau, 1% no terceiro e 0,1% no fundo.
+- **Só compensa com a última chama.** Com uma única acesa na segunda fileira, a resposta certa pode acabar com a partida, e aí não sobra vez para assumir nem para a Casa cobrar: contar o que se viu rende ali de 5 pontos, na porta, a 9, no fundo. Na primeira fileira custa sempre, e no resto da segunda, quase sempre. Uma dupla que soubesse sempre a hora ganharia uns 2 pontos (de 0 a 4, conforme o degrau), falando uma vez a cada duas partidas na porta e uma a cada dez no fundo. É pouco, e fechar esse canto pediria mais uma regra para explicar: ficou assim.
+- Falar e não segurar rende tudo e não custa nada. As regras não têm como saber, e não fingem que sabem.
 
 ## A última vela
 
@@ -467,9 +545,9 @@ Com todas as cartas abertas, nenhuma dessas mudou mais que 2 pontos. Contar e pl
 - **Pessoa forte**: examina toda sequência de itens da vez e todo cartucho possível, e avalia a mesa com o que aprendeu jogando contra si mesma. Mudou uma regra, ela treina de novo.
 - **Sem trapaça**: cada lado só recebe o que alguém sentado ali veria. `test/game/sim_test.dart` embaralha o que está escondido e confere que nenhuma decisão muda.
 - **As disputas entram pela chance**: Palitinho 50 a 50; Relógio 50 a 50, sem contar o empate, que pela conta do `CARTAS.md` sai em um de cada dez; na Corda, quem usou vence 52%, rival vence 45% e 3% arrebentam, medido em 10 mil disputas da própria `RopeTug`. Ninguém simulado lê a mão do outro lado. Em *Silêncio*, quem espera acusa quando a vez lhe interessa, porque a Mesa acredita.
-- **Sem cartas é a v6.** `test/game/v6_test.dart` joga 600 partidas com as sementes da v6 e compara cada uma. Os números dessas linhas são os que foram medidos lá.
+- **Sem cartas é a v6, com uma diferença.** `test/game/v6_test.dart` joga 600 partidas com as sementes da v6 e compara cada uma: 457 são idênticas, e nas outras 143 mudou o primeiro Palitinho ou a primeira Corda.
 - **Não depende de quão longe a pessoa pensa**: entre pessoas que olham 2 cartuchos à frente, quem começa vence 52,3% ±0,3 em `quick`, 51,4% ±1,3 em `classic` e 51,7% ±1,3 em `chaos`, com a mesma duração. Em `quick`, elas vencem a pessoa forte em 51% das partidas: pensar mais fundo quase não rende.
-- **Conferido com conta exata**: no round sem itens, o melhor jogo possível dá 54,6% a quem abre; os robôs, 54,7% ±0,5. `bluff` e `wager` são resolvidos por inteiro (equilíbrio de soma zero) e o resultado bate com milhares de partidas nas regras reais. Na Casa sem itens, a conta exata e 4 mil partidas de cada par diferem em 1 ponto no máximo.
+- **Conferido com conta exata**: no round sem itens, o melhor jogo possível dá 54,6% a quem abre; os robôs, 54,7% ±0,5. `bluff` e `wager` são resolvidos por inteiro (equilíbrio de soma zero) e o resultado bate com milhares de partidas nas regras reais. Na Casa sem itens, a conta exata e as partidas jogadas diferem em 1 ponto no máximo, em todos os degraus, falando ou não: `test/game/sim_test.dart` confere a cada vez.
 - **A Casa com itens**: as duas pessoas contam em voz alta, dividem as bandejas e, antes de cada tiro, comparam todas as formas de gastar o que têm.
 - **Tempo** (`tool/sim/pace.dart`): as cenas foram cronometradas no palco de verdade, em relógio acelerado e com dedos rápidos: Palitinho 8 s com a escolha, Corda 9 s com o tiro, Venda 7,4 s, Relógio 17,3 s e uma pergunta da Casa 15,6 s. O tempo de pensar é suposição: 4,8 s por jogada, 2,5 s em `quick`, 18 s de conversa e decisão por troca em `bluff`, 5 s por lance em `wager`.
 
@@ -487,7 +565,9 @@ dart tool/sim/sim.dart relogio quick --cartas=todas --n=40000 --train=60000
 dart tool/sim/sim.dart abertura classic --round=2 --n=24000 --train=60000
 dart tool/sim/sim.dart corda classic --n=24000 --train=60000
 dart tool/sim/sim.dart base house --n=4000
-dart tool/sim/sim.dart itens house --n=12000
+dart tool/sim/sim.dart itens house --n=12000 --degrau=door
+dart tool/sim/sim.dart porao --n=4000           # os oito degraus, o tempo e o FALAMOS
+dart tool/sim/sim.dart porao greed bottom --n=4000
 dart tool/sim/sim.dart bots chaos
 dart tool/sim/sim.dart ajuda                  # todas as opções
 ```

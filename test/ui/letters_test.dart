@@ -108,6 +108,13 @@ void main() {
       }
     }
     expect(most, lessThanOrEqualTo(2), reason: 'somebody could see the gift through the sealed envelope');
+
+    // Nor is it read out loud to anybody before it is turned.
+    final gift = find.bySemanticsLabel(RegExp(RegExp.escape(Gift.watch.carta.presente)));
+    expect(gift, findsNothing);
+    await show(tester, table(LetterSheet(letter: letter(Gift.watch), open: 1, ink: 1, turn: 1, back: const GiftCard(gift: Gift.watch))));
+    await settle(tester, 100);
+    expect(gift, findsOneWidget);
   });
 
   testWidgets('a letter opens', (tester) async {

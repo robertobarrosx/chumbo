@@ -1,17 +1,17 @@
-import 'package:chumbo/content/falas.dart';
-import 'package:chumbo/content/linhas.dart';
-import 'package:chumbo/content/rotulos.dart';
+import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/rules.dart';
+import 'package:chumbo/stage/cups.dart';
 import 'package:chumbo/stage/director.dart';
 import 'package:chumbo/stage/step_in.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'sim.dart';
 
-/// Someone at the table of the house who knows its rules, up to the first turn.
-Future<Sim> seated(int seed, {bool learnt = true}) async {
-  final s = Sim(GameMode.house, seed);
-  if (learnt) s.d.hints.addAll([for (final d in Dica.values) d.name]);
+/// Someone at the table of the house who knows its rules, but for [news], up to
+/// the first turn.
+Future<Sim> seated(int seed, {bool learnt = true, List<Dica> news = const [], Cellar depth = Cellar.door, TableSetup setup = const TableSetup()}) async {
+  final s = Sim(GameMode.house, seed, depth: depth, setup: setup);
+  if (learnt) s.d.hints.addAll([for (final d in Dica.values) if (!news.contains(d)) d.name]);
   s.d.play(first: 0);
   await s.until(() => s.d.phase == Phase.turn && s.d.open);
   s.hands = false;
@@ -19,11 +19,6 @@ Future<Sim> seated(int seed, {bool learnt = true}) async {
 }
 
 extension on Sim {
-  /// What is in the gun, from the next shell on.
-  void load(List<Shell> shells) => m.chamber
-    ..clear()
-    ..addAll(shells);
-
   /// Whoever has the turn holds the pad: 0 fires at the house, 1 at themselves.
   Future<void> fire(int pad) async {
     final me = d.asked;
@@ -44,6 +39,14 @@ extension on Sim {
   }
 
   List<Object> get stand => [m.flames, m.row, ...m.lives];
+
+  /// To the turn after question number [n], with every hand off the table.
+  Future<void> past(int n) async {
+    hands = true;
+    await until(() => m.asked == n && d.phase == Phase.turn && d.open || m.roundOver, within: 200);
+    hands = false;
+    expect(m.roundOver, false, reason: 'a partida acabou antes da pergunta ${n + 1}');
+  }
 }
 
 void main() {
@@ -99,34 +102,292 @@ void main() {
     s.check('after both slips');
   });
 
-  test('na primeira pergunta, o que o olho mostra vem antes do que o polegar decide', () async {
+  /// What is there to be read, frame by frame, from here until [end]: the paper,
+  /// where the question is, and whether shells stand on the table. Each different
+  /// moment once, with the seconds it lasted.
+  Future<List<(String?, StepState?, bool, double)>> watch(Sim s, bool Function() end) async {
+    final seen = <(String?, StepState?, bool, double)>[];
+    var from = s.t;
+    while (!end()) {
+      final c = s.d.caption, now = (c?.text, s.d.front?.state, s.stage.shells.any((e) => e is StandingShell));
+      if (seen.isEmpty || (seen.last.$1, seen.last.$2, seen.last.$3) != now) {
+        seen.add((now.$1, now.$2, now.$3, 0));
+        from = s.t;
+      }
+      await s.step();
+      seen.last = (now.$1, now.$2, now.$3, s.t - from);
+      if (s.t - from > 60) fail('nothing new after $now');
+    }
+    return seen;
+  }
+
+  double needs(Dica d) => 1 + d.texto.length / 18;
+
+  test('na primeira pergunta do aparelho há uma ordem de cada vez, e tempo de ler cada uma', () async {
     final s = await seated(3, learnt: false), d = s.d;
     await s.fire(0);
-    await s.until(() => d.front?.state == StepState.invite, within: 40);
-    await s.until(() => d.caption?.text == Dica.casaOlho.texto, within: 3);
-    final said = <String>{};
-    for (var i = 0; i < 12; i++) {
-      await s.run(.5);
-      if (d.caption case final c? when c.rule) said.add(c.text);
-    }
-    expect(said, {Dica.casaOlho.texto}, reason: 'antes de ver, não há o que escolher');
+    await s.until(() => s.m.houseTurn);
+    final coming = await watch(s, () => d.front != null);
+    // The silence comes alone: nothing on the table yet, and nobody has to do anything.
+    final quiet = coming.indexWhere((e) => e.$1 == Dica.casaSilencio.texto);
+    expect(quiet, isNonNegative, reason: '$coming');
+    expect(coming[quiet].$3, false, reason: 'ainda não há cartucho na mesa');
+    expect(coming[quiet].$4, greaterThan(needs(Dica.casaSilencio)));
+    expect({for (final (text, _, shells, _) in coming.skip(quiet + 1)) (text, shells)}, {(null, false), (null, true)}, reason: 'o papel sai antes de os cartuchos descerem');
+
+    // Then both have to hold, and that is all there is, however long they take.
+    final idle = s.t;
+    final waiting = await watch(s, () => s.t - idle > 12);
+    expect({for (final e in waiting) (e.$1, e.$2)}, {(null, StepState.invite)});
+    expect(d.whispers, isNull);
+
     d
       ..eyeDown(0)
       ..eyeDown(1);
     await s.until(() => d.front?.state == StepState.asking, within: 6);
-    await s.until(() => d.caption?.text == Dica.casa.texto, within: 2);
-    // Se o jogo some da tela no meio, a lição recomeça e diz de novo.
+    final f = d.front!, asked = await watch(s, () => f.beats > 0);
+    expect([for (final e in asked) e.$1], [Dica.casaOlho.texto, Dica.casa.texto, null]);
+    for (final (i, rule) in const [Dica.casaOlho, Dica.casa].indexed) {
+      expect(asked[i].$4, greaterThanOrEqualTo(needs(rule) - .04), reason: rule.name);
+    }
+    expect(asked.last.$4, greaterThan(1.5), reason: 'depois de ler, ainda dá tempo de pensar');
+    expect(d.hints, containsAll([Dica.casaSilencio.name, Dica.casaOlho.name, Dica.casa.name]));
+
+    // The second question is like any other.
+    await s.until(() => f.state == StepState.shut, within: 4);
+    s.hands = true;
+    await s.until(() => d.front != null && d.front != f || s.m.roundOver, within: 90);
+    expect((d.front!.bars, d.caption), (1, null));
+  });
+
+  test('se o jogo some da tela no meio da lição, ela recomeça e diz tudo de novo', () async {
+    final s = await seated(3, learnt: false), d = s.d;
+    await s.fire(0);
+    await s.answer();
+    await s.run(1);
+    expect(d.caption?.text, Dica.casaOlho.texto);
     d.interrupted();
     await s.run(.3);
     d.resume();
     await s.run(1);
     expect(d.front?.state, StepState.invite);
-    expect(d.caption?.text, isNot(Dica.casa.texto));
-    d
-      ..eyeDown(0)
-      ..eyeDown(1);
-    await s.until(() => d.front?.state == StepState.asking, within: 6);
-    await s.until(() => d.caption?.text == Dica.casa.texto, within: 2);
+    expect([d.caption?.rule ?? false, d.hints.contains(Dica.casa.name)], [false, false]);
+    await s.answer();
+    final again = await watch(s, () => d.front!.beats > 0);
+    expect([for (final e in again) e.$1], [Dica.casaOlho.texto, Dica.casa.texto, null]);
+  });
+
+  test('quem já conhecia a mesa lê a regra do silêncio uma vez, e nenhuma lição', () async {
+    // What a phone with the last version knows: the hint of the third beat as it was then.
+    final s = await seated(3, news: const [Dica.casaSilencio]), d = s.d;
+    await s.fire(0);
+    await s.until(() => s.m.houseTurn);
+    final coming = await watch(s, () => d.front != null);
+    expect(coming.map((e) => e.$1), contains(Dica.casaSilencio.texto));
+    expect(d.front!.bars, 1);
+    final f = await s.answer(), asked = await watch(s, () => f.state == StepState.shut);
+    expect({for (final e in asked) e.$1}, {null}, reason: 'só os cochichos de sempre');
+    s.hands = true;
+    await s.until(() => d.front != null && d.front != f || s.m.roundOver, within: 90);
+    expect(d.caption?.text, isNot(Dica.casaSilencio.texto));
+
+    // Left to luck nobody sees anything, and there is nothing to keep quiet about.
+    final l = await seated(3, news: const [Dica.casaSilencio], setup: const TableSetup(byLuck: true));
+    await l.fire(0);
+    l.hands = true;
+    await l.until(() => l.m.asked == 1 && l.d.open || l.m.roundOver, within: 60);
+    expect(l.d.hints, isNot(contains(Dica.casaSilencio.name)));
+    expect(l.d.canTell, false);
+  });
+
+  test('na primeira pergunta espelhada o papel avisa, com tempo para ler e para ver', () async {
+    final s = await seated(3, depth: Cellar.bottom, news: const [Dica.casaEspelho]), d = s.d;
+    s.hands = true;
+    await s.until(() => d.front != null);
+    expect([s.m.mirrored, d.front!.first], [false, StepIn.beat], reason: 'a primeira nunca é espelhada, e no fundo há pressa');
+    final first = d.front;
+    await s.until(() => d.front != null && d.front != first && s.m.mirrored, within: 120);
+    s.hands = false;
+    final f = await s.answer();
+    expect(f.first, StepIn.bar * 2, reason: 'ninguém tem pressa enquanto há o que ler');
+    expect(d.knownBy(0).single.$2, s.stage.shells.whereType<StandingShell>().singleWhere((e) => e.pos == StandingShell.place(d.sideOf(0))).kind, reason: 'cada pessoa vê o seu');
+    final asked = await watch(s, () => f.beats > 0);
+    expect([for (final e in asked) e.$1], [Dica.casaEspelho.texto, null]);
+    expect(asked.first.$4, greaterThan(needs(Dica.casaEspelho)));
+    expect(d.whispers, isNull);
+  });
+
+  test('quem espera segura FALAMOS, a casa acende uma, e quem joga nem para de ler', () async {
+    final s = await seated(3), d = s.d;
+    expect([s.m.canTell, d.canTell], [false, false], reason: 'ninguém perguntou nada ainda');
+    await s.past(1);
+    final me = d.asked, other = 1 - me;
+    s
+      ..row(5)
+      ..deal(me, 0, Item.coin);
+    d.tapItem(d.sideOf(me), 0);
+    expect(d.canTell, true);
+    // Whoever has the turn has nothing of the kind on that pad.
+    d.padDown(other, 0);
+    await s.run(.85);
+    expect(s.m.talked, 0);
+    d.padUp(other);
+    await s.run(.3);
+    d.padDown(other, 0);
+    await s.run(Core.holdSeconds + .05);
+    expect([s.m.talked, s.m.flames, d.canTell, d.heard], [1, 6, false, null]);
+    expect((d.phase, d.open, d.asked, d.seats[me].card), (Phase.turn, true, me, (me, 0)), reason: 'nada mudou para quem joga');
+    expect(says(Fala.casaFalou, d.caption?.text, 'acende'), true, reason: d.caption?.text);
+    s.check('assim que segurou');
+    await s.run(3);
+    expect(s.stage.cups.where((c) => c.lit).map((c) => c.power), everyElement(closeTo(1, .01)));
+    // Once for each question.
+    d.padDown(other, 0);
+    await s.run(1.2);
+    expect(s.m.talked, 1);
+    // Now the shot goes as if nothing had been said.
+    d.closeCard(me);
+    s.load([Shell.live, Shell.live]);
+    await s.fire(0);
+    await s.until(() => d.front != null, within: 20);
+    expect(s.m.flames, 5);
+  });
+
+  test('com a fileira cheia a casa anota, e cobra assim que couber', () async {
+    final s = await seated(3), d = s.d;
+    await s.past(1);
+    s
+      ..row(8)
+      ..load([Shell.live, Shell.live, Shell.live]);
+    d.padDown(1 - d.asked, 0);
+    await s.run(1);
+    expect([s.m.talked, s.m.flames, s.m.owedFlames, d.heard], [1, 8, 1, Rotulo.casaAnotou]);
+    expect(s.ears.played, contains('house_hears'), reason: 'o gesto responde na hora');
+    // What it was saying about the question can still be read.
+    await s.until(() => says(Fala.casaFalou, d.caption?.text, 'anota'), within: 2.5);
+    await s.until(() => d.heard == null, within: 2);
+    s.check('anotada');
+    final words = <String>[];
+    d.addListener(() {
+      if (d.caption?.text case final t? when words.lastOrNull != t) words.add(t);
+    });
+    await s.fire(0);
+    expect([s.m.flames, s.m.owedFlames], [8, 0], reason: 'o tiro apagou uma, e a que estava anotada acendeu');
+    await s.until(() => s.stage.cups.any((c) => !c.lit), within: 4);
+    await s.until(() => s.stage.cups.every((c) => c.lit), within: 6);
+    expect(words.any((t) => says(Fala.casaCobra, t)), true, reason: '$words');
+    expect(s.ears.played.where((n) => n == 'house_hears'), hasLength(2));
+  });
+
+  test('o polegar que já segurava FALAMOS quando a outra pessoa atira conta; um toque não', () async {
+    for (final (late, counts) in const [(.5, true), (.1, false)]) {
+      final s = await seated(3), d = s.d;
+      await s.past(1);
+      final me = d.asked, other = 1 - me;
+      s
+        ..row(5)
+        ..load([Shell.blank, Shell.blank]);
+      d.padDown(me, 0);
+      await s.run(Core.holdSeconds - late);
+      d.padDown(other, 0);
+      await s.until(() => d.phase != Phase.turn, within: 2);
+      expect([s.m.talked, s.m.flames], counts ? [1, 6] : [0, 5]);
+      expect(d.holds, [null, null]);
+      // The gun is turning and the table keeps quiet: the plates say that it counted.
+      expect([d.caption?.text, d.heard], [null, counts ? Rotulo.casaAcendeu : null]);
+      await s.run(2.2);
+      expect(d.heard, isNull);
+      await s.until(() => d.front != null, within: 20);
+      expect(s.stage.cups.where((c) => c.lit).length, s.m.flames);
+    }
+  });
+
+  test('sem a voz da Mesa, são as placas que dizem que o FALAMOS valeu', () async {
+    final s = await seated(3, setup: const TableSetup(voiceOn: false)), d = s.d;
+    await s.past(1);
+    s
+      ..row(5)
+      ..load([Shell.live, Shell.live]);
+    d.padDown(1 - d.asked, 0);
+    await s.run(Core.holdSeconds + .05);
+    expect([s.m.flames, d.caption?.text, d.heard], [6, null, Rotulo.casaAcendeu]);
+  });
+
+  test('o bilhete do silêncio só conta como lido depois de dar tempo de ler', () async {
+    final s = await seated(3, news: const [Dica.casaSilencio]), d = s.d, rule = Dica.casaSilencio;
+    var saved = 0;
+    d.onHint = () => saved++;
+    await s.fire(0);
+    await s.until(() => d.caption?.text == rule.texto, within: 20);
+    await s.run(1);
+    expect([d.hints.contains(rule.name), saved], [false, 0], reason: 'quem fecha o jogo agora lê de novo na volta');
+    await s.until(() => d.front != null, within: 10);
+    expect([d.hints.contains(rule.name), saved], [true, 1]);
+
+    // Nor has whoever gets up from the table in the middle of the lesson.
+    final l = await seated(3, learnt: false);
+    await l.fire(0);
+    await l.answer();
+    await l.until(() => l.d.caption?.text == Dica.casaOlho.texto, within: 6);
+    l.d
+      ..interrupted()
+      ..leaveDown(0);
+    await l.run(Core.holdSeconds + .2);
+    expect(l.d.closed, isTrue);
+    expect(l.d.hints, isNot(anyOf(contains(Dica.casaOlho.name), contains(Dica.casa.name))));
+  });
+
+  test('o papel do FALAMOS é só de quem espera, sai com o gesto, e volta se ninguém pôde ler', () async {
+    final s = await seated(3, news: const [Dica.casaFalamos]), d = s.d, rule = Dica.casaFalamos;
+    // There is another one to be read first, and the shot does not wait for either.
+    d.hints.remove(Dica.casaItens.name);
+    s.load([Shell.blank, Shell.blank, Shell.blank]);
+    await s.fire(0);
+    await s.past(1);
+    expect(d.caption?.text, Dica.casaItens.texto);
+    await s.fire(0);
+    await s.until(() => d.front != null, within: 20);
+    expect([d.caption?.rule ?? false, d.hints.contains(rule.name)], [false, false], reason: 'não deu tempo de ler');
+    await s.past(2);
+    await s.until(() => d.caption?.text == rule.texto, within: 4);
+    expect((d.caption!.to, d.caption!.rule), (1 - d.asked, true));
+    d.padDown(1 - d.asked, 0);
+    await s.run(1);
+    expect(d.caption?.text, isNot(rule.texto));
+    expect(d.hints, contains(rule.name));
+    await s.past(3);
+    await s.run(.3);
+    expect(d.caption?.text, isNot(rule.texto), reason: 'uma vez só');
+  });
+
+  test('três certas seguidas em silêncio e a Mesa desconfia, no máximo duas vezes', () async {
+    for (final honest in const [false, true]) {
+      final s = await seated(3), d = s.d;
+      // Two people who never misread each other.
+      s.sharp = true;
+      final wondered = <int>[];
+      d.addListener(() {
+        if (says(Fala.casaDesconfia, d.caption?.text) && wondered.lastOrNull != s.m.asked) wondered.add(s.m.asked);
+      });
+      for (var n = 1; !s.m.roundOver && n < 16; n++) {
+        s.hands = true;
+        await s.until(() => s.m.asked == n && d.phase == Phase.turn && d.open || s.m.roundOver, within: 200);
+        // It is about reading each other, and not about how the match goes.
+        if (!s.m.roundOver) s.row(8);
+        s.m.lives.fillRange(0, 2, 3);
+        for (final side in s.stage.candles) {
+          side.forEach(s.stage.light);
+        }
+        if (honest && d.canTell) {
+          s.hands = false;
+          d.padDown(1 - d.asked, 0);
+          await s.run(1);
+        }
+      }
+      expect(s.m.inTune, greaterThan(8));
+      expect(wondered, honest ? isEmpty : hasLength(2));
+      if (!honest) expect(wondered.first, greaterThanOrEqualTo(3));
+    }
   });
 
   test('sair do jogo no meio da pergunta volta ao convite, com os mesmos cartuchos', () async {

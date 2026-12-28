@@ -144,6 +144,40 @@ void main() {
     expect(d.armedPad, isNull);
   });
 
+  test('with nobody at the marks the table shows how it is done, and then asks for it, twice', () async {
+    for (final mode in const [GameMode.classic, GameMode.house]) {
+      final s = Sim(mode, 3)..hands = false, d = s.d, asked = <double>[], turns = <(bool, double)>[];
+      d.play();
+      await s.until(() => d.marks != null);
+      var from = s.t;
+      int? id;
+      d.addListener(() {
+        if (d.lonely != (turns.lastOrNull?.$1 ?? false)) turns.add((d.lonely, s.t - from));
+        if (d.caption case final c? when c.id != id && says(Fala.ninguemSegura, c.text)) {
+          id = c.id;
+          asked.add(s.t - from);
+        }
+      });
+      await s.run(80);
+      expect(turns.single.$1, true, reason: 'a interface ouve uma vez só');
+      expect(turns.single.$2, closeTo(Core.lonelySeconds, .1));
+      expect(asked, [closeTo(Core.lonelySeconds + 3.6, .1), closeTo(30, .1)], reason: 'depois do segundo pedido ela espera calada');
+
+      // The first touch of anybody is an answer, and it takes as long again.
+      d.thumbDown(1, s.now);
+      expect((turns.last.$1, d.lonely), (false, false));
+      await s.run(20);
+      expect(d.lonely, false, reason: 'há um polegar ali');
+      d.thumbUp(1, s.now);
+      from = s.t;
+      await s.run(Core.lonelySeconds - .2);
+      expect(d.lonely, false);
+      await s.run(.4);
+      expect((turns.last.$1, turns.length), (true, 3));
+      expect(asked, hasLength(2));
+    }
+  });
+
   test('a pause asked during a fuse is announced at once and comes after the move', () async {
     final s = Sim(GameMode.quick, 2)..hands = false, d = s.d..play(first: 0);
     await s.until(() => d.phase == Phase.turn && d.burning);

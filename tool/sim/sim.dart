@@ -25,6 +25,8 @@ dart tool/sim/sim.dart [relatório] [modo] [--n=] [--train=] [--depth=] [--round
   corda     quanto pesa bater mais rápido que a outra pessoa
   relogio   quanto pesa contar o tempo melhor que a outra pessoa
   presente  quem recebe Colete, ou Relógio, contra quem nunca recebe
+  porao     os degraus da Casa, todos ou só os que se escrevem depois: quanto
+            cada dupla vence, quanto dura, e quanto custa falar e dizer FALAMOS
 
 Na mesa `house` são duas pessoas contra a Casa: `base` compara jeitos de
 responder a ela, e `itens` diz quanto vale cada item para um par atento.
@@ -36,6 +38,8 @@ responder a ela, e `itens` diz quanto vale cada item para um par atento.
   --depth   cartuchos que a pessoa forte olha à frente: 1, ou 2, que demora
             minutos em classic e chaos. Em `bots`, põe também essa rival
   --round   só este round, a partir de 1
+  --degrau  na mesa `house`, em `base` e `itens`: door, blink, lean, mirror,
+            mute, hurry, greed ou bottom
 
 Use `dart` puro: `dart run` compila antes a biblioteca de áudio.
 A primeira vez de cada modo treina os robôs; mudar uma regra treina de novo.
@@ -60,6 +64,10 @@ Future<void> main(List<String> args) async {
         for (final name in a.substring(9).split(',')) Gift.values.byName(name),
   };
   final report = words.isEmpty ? 'base' : words.first;
+  if (report == 'porao') {
+    final steps = [for (final w in words.skip(1)) Cellar.values.byName(w)];
+    return cellar(steps.isEmpty ? Cellar.values : steps, option('n', 2000));
+  }
   final modes = words.length > 1
       ? [GameMode.values.byName(words[1])]
       : (report == 'base' && gifts.isEmpty ? GameMode.values : _guns);
@@ -74,7 +82,8 @@ Future<void> main(List<String> args) async {
     }
     if (mode == GameMode.house) {
       final n = option('n', 2000);
-      report == 'itens' ? await houseItems(n) : await house(n);
+      final depth = Cellar.values.byName(args.firstWhere((a) => a.startsWith('--degrau='), orElse: () => '--degrau=door').substring(9));
+      report == 'itens' ? await houseItems(n, depth) : await house(n, depth);
       continue;
     }
     final job = Job(
@@ -395,18 +404,18 @@ void wager(int n) {
 
 /// Kinds of pair against the house. The first column is worked out in full, for
 /// a table without items; the second plays that same table with the real rules.
-Future<void> house(int n) async {
+Future<void> house(int n, Cellar depth) async {
   final pairs = [
     ...Pair.fixed,
     Pair.best(.5),
-    for (final r in const [.6, .7, .8, .85, .9, .95, 1.0]) Pair.attentive(r),
+    for (final r in const [.6, .7, .8, .85, .9, .95, 1.0]) Pair.attentive(r, depth: depth),
     Pair.best(.85),
     Pair.lucky(),
   ];
-  print('== house: $n partidas de cada par ${margin(n)}, com itens bem usados e com itens gastos ao acaso');
+  print('== house, ${depth.name}: $n partidas de cada par ${margin(n)}, com itens bem usados e com itens gastos ao acaso');
   print('  ${''.padRight(32)} sem itens: conta, mesa |  com itens  acertos  perguntas  itens  min (p5 a p95)  2ª fileira | ao acaso');
   final rows = await spread(pairs.length, (i) {
-    final s = HouseSolver(pairs[i]), rng = Random(40 + i);
+    final s = HouseSolver(pairs[i], depth: depth), rng = Random(40 + i);
     final well = HousePlayers(s, rng), badly = HousePlayers(s, rng, careful: false);
     final bare = HouseTally(), full = HouseTally(), dull = HouseTally();
     for (var g = 0; g < n; g++) {
@@ -426,10 +435,10 @@ Future<void> house(int n) async {
 
 /// What one more item in the first load is worth to an attentive pair, in points
 /// and in the log odds that [HousePlayers.worth] wants.
-Future<void> houseItems(int n) async {
+Future<void> houseItems(int n, Cellar depth) async {
   final kinds = [null, ...HousePlayers.kinds];
   final won = await spread(kinds.length, (i) {
-    final players = HousePlayers(HouseSolver(Pair.attentive(.85)), Random(60)), tally = HouseTally();
+    final players = HousePlayers(HouseSolver(Pair.attentive(.85, depth: depth), depth: depth), Random(60)), tally = HouseTally();
     for (var g = 0; g < n; g++) {
       players.play(
         tally: tally,
@@ -441,6 +450,68 @@ Future<void> houseItems(int n) async {
     return tally.won / n;
   });
   double odds(double p) => log(p / (1 - p));
-  print('house: par atento que lê 85%, ${pct(won[0])} ${margin(n)}; com um item a mais:');
+  print('house, ${depth.name}: par atento que lê 85%, ${pct(won[0])} ${margin(n)}; com um item a mais:');
   print('  ${[for (var i = 1; i < kinds.length; i++) '${kinds[i]!.name} ${signed(won[i] - won[0])} (${(odds(won[i]) - odds(won[0])).toStringAsFixed(2)})'].join(', ')}');
+}
+
+/// The way down: how often each kind of pair wins at each of [steps], how long
+/// one that reads each other well takes, and what talking costs who owns up.
+Future<void> cellar(List<Cellar> steps, int n) async {
+  const quiet = Talk.never, spends = 8;
+  final pairs = <(String, Pair Function(Cellar d), Talk)>[
+    for (final p in [Pair.fixed[2], Pair.fixed[3], Pair.fixed[4], Pair.lucky()]) (p.name, (_) => p, quiet),
+    for (final r in const [.8, .85, .9, 1.0]) ('lê ${pct(r, 0)}', (d) => Pair.attentive(r, depth: d), quiet),
+    ('lê 85%, itens ao acaso', (d) => Pair.attentive(.85, depth: d), quiet),
+    for (final toll in const [0.0, 2.0]) ('lê 85%, ${toll == 0 ? 'sem perda' : 'perda dobrada'}', (d) => Pair.attentive(.85, depth: d, toll: toll), quiet),
+    ('lê 85%, sempre fala', (d) => Pair.attentive(.85, depth: d), Talk.always),
+    ('lê 85%, fala se compensa', (d) => Pair.attentive(.85, depth: d), Talk.whenItPays),
+  ];
+  final all = await spread(pairs.length * steps.length, (i) {
+    final (_, make, talk) = pairs[i ~/ steps.length];
+    final depth = steps[i % steps.length];
+    final solver = HouseSolver(make(depth), depth: depth, talk: talk), tally = HouseTally();
+    final players = HousePlayers(solver, Random(90), careful: i ~/ steps.length != spends);
+    for (var g = 0; g < n; g++) {
+      players.play(tally: tally);
+    }
+    return tally;
+  });
+  String line(String name, String Function(HouseTally t) cell, int pair) =>
+      '  ${name.padRight(30)}${[for (var s = 0; s < steps.length; s++) cell(all[pair * steps.length + s]).padLeft(9)].join()}';
+  String each(num x, int games) => (x / games).toStringAsFixed(1);
+
+  print('== porão: $n partidas de cada par em cada degrau ${margin(n)}, com itens bem usados');
+  print('  ${''.padRight(30)}${[for (final s in steps) s.name.padLeft(9)].join()}');
+  for (final (i, (name, _, _)) in pairs.indexed) {
+    print(line(name, (t) => pct(t.won / n), i));
+  }
+  const own = 5;
+  print('  a dupla que lê 85%:');
+  print(line('minutos, mediana', (t) => t.quantile(.5).toStringAsFixed(1), own));
+  print(line('minutos, p95', (t) => t.quantile(.95).toStringAsFixed(1), own));
+  print(line('mais de 10 minutos', (t) => pct(t.minutes.where((x) => x > 10).length / n, 2), own));
+  print(line('minutos de uma vitória', (t) => t.quantile(.5, won: true).toStringAsFixed(1), own));
+  print(line('perguntas', (t) => each(t.asked, n), own));
+  print(line('a pessoa certa', (t) => pct(t.inTune / t.asked, 0), own));
+  print(line('itens usados', (t) => each(t.used, n), own));
+  for (final (k, name) in const ['velas em tiro em si', 'velas em pergunta errada', 'velas em pergunta certa'].indexed) {
+    print(line(name, (t) => each(t.lost[k], n), own));
+  }
+  print(line('FALAMOS, sempre', (t) => each(t.talked, n), pairs.length - 2));
+  print(line('FALAMOS, se compensa', (t) => each(t.talked, n), pairs.length - 1));
+  final rng = Random(5);
+  for (final pair in const [4, 5, 6, spends]) {
+    final odds = [for (var s = 0; s < steps.length; s++) all[pair * steps.length + s].won / n];
+    final runs = [
+      for (var i = 0; i < 20000; i++)
+        odds.fold(0, (sum, p) {
+          do {
+            sum++;
+          } while (rng.nextDouble() >= p);
+          return sum;
+        }),
+    ]..sort();
+    print('  ${pairs[pair].$1}: vence uma vez em cada um destes degraus em ${(runs.reduce((a, b) => a + b) / runs.length).toStringAsFixed(1)} partidas, '
+        'em média; metade das duplas em até ${runs[10000]}, nove em dez em até ${runs[18000]}');
+  }
 }

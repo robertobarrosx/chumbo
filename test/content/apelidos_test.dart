@@ -17,11 +17,12 @@ void main() {
   }
 
   test('todo apelido que a Mesa sabe dar está na coleção, na raridade em que é procurado', () {
+    final [fundo, ...contraACasa] = [...nomes('List<Titulo> facanhasDaDupla', '\n];'), ...nomes('Titulo apelidoDaDupla', '\n}\n')];
     final partes = {
-      Raridade.raro: nomes('// Uma vez na vida', '// De vez em quando'),
+      Raridade.raro: [...nomes('// Uma vez na vida', '// De vez em quando'), fundo],
       Raridade.medio: nomes('// De vez em quando', '// Toda noite tem'),
       Raridade.comum: nomes('// Toda noite tem', '\n}\n'),
-      Raridade.dupla: nomes('Titulo apelidoDaDupla', '\n}\n'),
+      Raridade.dupla: contraACasa,
     };
     for (final MapEntry(key: r, value: dados) in partes.entries) {
       expect(apelidos[r]!.toSet(), dados.toSet(), reason: r.name);

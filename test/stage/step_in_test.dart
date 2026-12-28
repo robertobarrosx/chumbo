@@ -9,7 +9,7 @@ class Ask {
   /// When the windows opened, and what was heard since, in seconds after it.
   late Duration start;
   final heard = <(String, double)>[];
-  Ask({this.hz = 120, bool taps = false, bool slow = false, double lead = 0}) : q = StepIn(tapHolds: taps, slow: slow) {
+  Ask({this.hz = 120, bool taps = false, int bars = 1, bool blink = false, bool hurry = false, double lead = 0}) : q = StepIn(tapHolds: taps, bars: bars, blink: blink, hurry: hurry) {
     q
       ..onState = (s) {
         if (s == StepState.asking) start = now;
@@ -73,12 +73,14 @@ void main() {
   });
 
   test('respiração e três batidas nos tempos da música', () {
-    for (final (slow, times) in const [
-      (false, [0.0, 3.0, 4.0, 5.0, 5.39]),
-      (true, [3.0, 6.0, 7.0, 8.0, 8.39]),
+    for (final (bars, hurry, times) in const [
+      (1, false, [0.0, 3.0, 4.0, 5.0, 5.39]),
+      (3, false, [6.0, 9.0, 10.0, 11.0, 11.39]),
+      // Nobody is hurried while there is something to read.
+      (2, true, [3.0, 6.0, 7.0, 8.0, 8.39]),
     ]) {
       for (final hz in const [60, 120]) {
-        final a = Ask(slow: slow, hz: hz, lead: .7)
+        final a = Ask(bars: bars, hurry: hurry, hz: hz, lead: .7)
           ..go()
           ..until(StepState.shut);
         expect([for (final (n, _) in a.heard) n], ['breath', '1', '2', '3', 'shut']);
@@ -88,6 +90,45 @@ void main() {
         expect(a.q.elapsed, closeTo(times.last, 1.5 / hz));
       }
     }
+  });
+
+  test('na pressa há uma batida para pensar, e nenhuma respiração', () {
+    final a = Ask(hurry: true)
+      ..go()
+      ..until(StepState.shut);
+    expect([for (final (n, _) in a.heard) n], ['1', '2', '3', 'shut']);
+    for (final (i, (_, t)) in a.heard.indexed) {
+      expect(t, closeTo(const [1.0, 2.0, 3.0, 3.39][i], .013));
+    }
+    // The choice is made as at any other step.
+    final b = Ask(hurry: true)..go();
+    b
+      ..to(3.1)
+      ..lift(0, 3.05)
+      ..until(StepState.shut);
+    expect([b.q.steps, b.q.valid], [
+      [false, true],
+      true,
+    ]);
+  });
+
+  test('na piscada, a janela fecha na primeira batida, e a escolha continua na terceira', () {
+    final a = Ask(blink: true)..go();
+    a.to(2.95);
+    expect(a.q.showing, true);
+    a.to(3.01);
+    expect((a.q.state, a.q.showing), (StepState.asking, false));
+    // Whoever strays may still come back, though there is nothing left to see.
+    a.lift(1, 3.0);
+    expect(a.q.strayed(1), true);
+    a.to(3.5);
+    a.q.down(1, a.now);
+    expect((a.q.strayed(1), a.q.showing), (false, false));
+    a.until(StepState.shut);
+    expect([a.q.steps, a.q.valid], [
+      [true, true],
+      true,
+    ]);
   });
 
   test('começa no próximo tempo da música, se ninguém soltar até lá', () {

@@ -38,6 +38,7 @@ Quem vai agir tem os botões no lugar da faixa e não lê nada. A Mesa fala com 
 | O pano da Venda caiu | quem usou, em **cochicho** | "Só olhe quando acreditar." |
 | Alguém errou e perdeu a vez | quem errou | "Vazio. Agora explique." |
 | A casa perguntou quem entra na frente | cada pessoa do seu lado, ao mesmo tempo e com outro texto, em **cochicho** | "{outro} faria o mesmo?" |
+| A mesma pergunta no espelho, em que cada pessoa vê o próprio cartucho | igual, com um baralho só dela: o de cima mentiria | "{outro} só tem o seu rosto." |
 | Todo o resto | as duas pessoas, com o nome no lugar de "você" | "{vez} fechou os olhos. Eu vi." |
 
 O cochicho é a marca da casa. Quem espera nunca fica sem serviço: a Mesa conspira, manda assobiar, sorrir sem motivo, dar o pior conselho. É ela pondo veneno entre duas pessoas.
@@ -65,6 +66,9 @@ A carta da lei, as marcas do saque e o envelope também disputam os olhos com a 
 - **A placa do nome diz o que fazer agora**, o tempo todo: duas linhas de vinte letras, sem ponto final. De um passo para o outro, muda só o que mudou: "Solte no clarão", "Solte agora".
 - **A dica diz o que ninguém adivinha.** Até oito palavras, uma única vez. Quando trata de alguém, usa o nome: "Em {nome}, vazio passa a vez."
 - **Quem espera tem uma ideia por espera**, nunca a mesma duas vezes: "Sorria. Estão lendo a sua cara", "Não ajude. Nem com a sobrancelha". Acabaram as ideias, fica só o nome.
+- **A regra que faz um modo tem uma frase só, e ela não muda.** "Aqui ninguém fala nem faz sinal." está com as mesmas palavras no cartaz, nas três linhas da primeira vez, no cartão que apresenta a mesa, em Como jogar, nos lugares e na primeira dica. Quem lê duas vezes reconhece, não compara.
+- **Uma palavra, um sentido.** Na casa, segurar é o que abre a janela. O que o polegar decide na terceira batida é entrar na frente ou ficar de fora, e nenhuma dica chama isso de segurar.
+- **Segurar tem par.** Com "Tocar em vez de segurar", toda placa da casa que manda segurar dá lugar a outra, de nome terminado em `Toque`. O texto que serve aos dois jeitos não diz nem segurar nem soltar.
 
 ## Léxico
 
@@ -77,8 +81,9 @@ A carta da lei, as marcas do saque e o envelope também disputam os olhos com a 
 | a conta, a caderneta, a saideira, a casa, talheres (os itens) | pontos, dano, prêmio |
 | uma rodada, outra | boa sorte, parabéns, bem-vindos, roleta russa |
 | fiado, dever, riscar, dobro ou nada | castigo, prenda, aposta em dinheiro |
-| em A Casa Joga: chama (da casa), vela (de vocês), a dupla, o nome da pessoa | rival, time, parceria, chefe, fase |
-| entrar na frente, ficar de fora | salvar, proteger, se sacrificar |
+| em A Casa Joga: chama (da casa), vela (de vocês), a dupla, o nome da pessoa | rival, time, parceria, chefe |
+| o porão, um degrau, descer, abrir, o fundo | fase, nível, dificuldade, desbloquear |
+| entrar na frente, ficar de fora, olhar mal lido | salvar, proteger, se sacrificar, erro, falha |
 
 Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre ferir a si de propósito. Atirar em si é apostar no vazio, e entrar na frente é ter lido o olhar da outra pessoa: nenhum dos dois é sacrifício.
 
@@ -88,6 +93,7 @@ Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre feri
 |---|---|---|
 | **A porta** (título) | Convidar com um aviso | "Chame alguém de confiança. Depois, desconfie." |
 | **Cerimônia** (velas e saque) | Suar as mãos antes da primeira carga | "Guardem esse sorriso. Depois eu comparo." |
+| **Ninguém encosta** (as marcas esperam) | Convidar uma vez, sem mandar | "Estão esperando a mesa dizer oi? Oi." |
 | **Primeira carga** | Fazer contar, e duvidar da conta | "Só um portão tem cachorro." |
 | **Meio** | Plantar rancor | "Fazia tempo que {vez} queria fazer isso." |
 | **Última vela** | Sussurrar: menos falas, mais curtas | "Não soprem." |
@@ -98,7 +104,9 @@ Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre feri
 | **Fim** | Apresentar a conta, sem crueldade | "Acabou. Podem voltar a se gostar." |
 | **Revanche** | Tentar | "Saideira é a mentira mais velha deste bar." |
 
-O golpe final e o título são o que vira foto da tela. O título é apelido de bar; o motivo traz um número de verdade e uma pancada: "Mentiu 3 vezes. Nenhuma colou." A lista vai do mais raro ao mais comum, a conta mostra o primeiro, e os dois lados nunca saem com o mesmo.
+O golpe final e o título são o que vira foto da tela. O título é apelido de bar; o motivo traz um número de verdade e uma pancada: "Mentiu 3 vezes. Nenhuma colou." A lista vai do mais raro ao mais comum, a conta mostra o primeiro, e os dois lados nunca saem com o mesmo, a não ser contra a casa.
+
+São oitenta e seis, e cada um que sai pela primeira vez vira tacha na coronha (`TACHAS.md`). O mais difícil é "Fundo do Poço", de quem venceu no último degrau do porão. Só na boca da Mesa isso é elogio.
 
 ## Um tom por modo
 
@@ -110,6 +118,12 @@ O golpe final e o título são o que vira foto da tela. O título é apelido de 
 - **A Casa Joga:** agora ela é a adversária, e por isso perde a pose. Na primeira fileira desdenha: "Levaram uma. Eu tenho outras." Na segunda se atrapalha: "Foi o vento. Digam que foi o vento." Na última chama negocia: "Proponho empate." Quando alguém da dupla leva um cheio da própria mão, agradece: "Que gentileza, {vez}. Não precisava." Não comenta a carga nem ajuda, porque está jogando.
 
 Nessa mesa o cochicho tem uma regra a mais: **fala da outra pessoa, nunca do cartucho.** Cada pessoa vê um segredo, e o papel se lê dos dois lados. No fim há uma conta só, igual para os dois, e um apelido só, da dupla: não diz quanto ela acertou, diz como jogou.
+
+E há três assuntos que só existem ali:
+
+- **O silêncio é questão de honra.** Não há microfone, e a Mesa sabe. Quem deixou escapar uma palavra segura FALAMOS, a casa acende uma chama e não pergunta quem foi: "A verdade custa uma chama. A mentira, o sono." Se tudo dá certo por tempo demais e ninguém assume nada, ela desconfia em voz alta, duas vezes por partida no máximo, e nunca acusa: "Sobrancelha também tem sotaque."
+- **O porão desce com ela.** São oito degraus, uma regra nova em cada um (`porao.dart`). A regra é uma frase que se entende sozinha, porque sai no cartão e também no meio das outras; a graça fica no sabor, embaixo. Degrau que desfaz uma regra de cima diz isso na própria frase, como o último: "Duas velas por pessoa, e os itens voltam." Quanto mais fundo, menos pose. Na porta ela avisa: "Oito degraus. O corrimão é enfeite." No último, confessa: "O fundo. Nem eu gosto de descer aqui." E quem vence lá embaixo ouve as únicas falas em que ela não se defende: "Cheguei a achar que vocês eram uma pessoa só."
+- **A conta explica.** Quem acertou quase tudo e perdeu precisa entender por que antes de se levantar. O golpe final diz o que levou as velas: o cano que cada pessoa apontou para si, dois cheios na mesma pergunta, ou os poucos erros. "Vocês se leram bem. O cano, ninguém leu." Os números estão ao lado, e a frase não os repete.
 
 ## O fiado
 
@@ -127,7 +141,7 @@ O que a partida vale é tarefa de casa, leve, possível no mesmo dia e boa de co
 ## Escrever uma linha nova
 
 1. Ache o momento em `falas.dart` e leia quem é `{vez}`, `{rival}` e `{alvo}` ali.
-2. Escreva em `linhas.dart`, dentro de `Limite.fala`, ou de `Limite.falaCena` se dividir a tela com outra coisa. `{nome}` troca pela variável, `{Nome}` com maiúscula, e número sai por extenso. Linha que pede variável ausente fica de fora: todo baralho precisa de uma que não peça nenhuma.
+2. Escreva em `linhas.dart`, dentro de `Limite.fala`, ou de `Limite.falaCena` se dividir a tela com outra coisa. `{nome}` troca pela variável, `{Nome}` com maiúscula, e número sai por extenso. Linha que pede variável ausente fica de fora: todo baralho precisa de uma que não peça nenhuma, nem tenha condição.
 3. `chave=valor|` no começo prende a linha a um caso (`lei=apagao|Esqueci de pagar a luz.`).
 4. Entrou uma, saia a pior. Baralho grande com linha fraca é pior que baralho pequeno.
 5. `flutter test test/content` confere tamanho, repetição, gênero, léxico e se a frase é verdade na hora em que sai.

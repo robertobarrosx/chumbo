@@ -99,7 +99,7 @@ void main() {
         leaveLabel: Rotulo.levantar.toUpperCase(),
         onLeaveStart: (_) {},
         onLeaveCancel: (_) {},
-        tools: [for (final l in [Rotulo.efeitos, Rotulo.musica, Rotulo.vibracao]) PauseTool(on: Glyph.sound, off: Glyph.soundOff, label: l, active: true, onTap: nop)],
+        tools: [for (final l in [Rotulo.efeitos, Rotulo.musica, Rotulo.vibracao]) PauseTool(on: Glyph.sound, off: Glyph.soundOff, label: l, active: true, onTap: nop), PauseTool.lamp(light: 2, label: Rotulo.luzDaMesa, onTap: nop)],
       ),
       1600,
     );
