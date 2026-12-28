@@ -37,7 +37,8 @@ const apelidos = <Raridade, List<String>>{
     'Mãos Limpas', 'Devagar com o Andor', 'Boca de Siri', 'Palavra de Honra', 'Serra Pelada', 'Duas Caras',
     'Dor de Cabeça', 'Sem Mandado', 'Ficha Suja', 'Disco Arranhado', 'Pé-Frio', 'Dentista de Feira',
     'Cabra-Cega', 'Olho Mágico', 'Virou a Mesa', 'Boa-Fé', 'Relógio Suíço', 'Casca Grossa', 'Língua Solta',
-    'Fundo do Poço', // é da dupla também, e o mais raro de todos: só no último degrau
+    // da dupla também, e os mais raros de todos: só no último degrau
+    'Fundo do Poço', 'Viraram a Noite',
   ],
   Raridade.dupla: [
     'Olho de Gato', 'Mão na Consciência', 'Nem um Pio', 'Nunca Se Viram', 'Unha e Carne', 'Costas Largas',
@@ -49,7 +50,11 @@ const apelidos = <Raridade, List<String>>{
 final totalDeApelidos = apelidos.values.fold(0, (n, l) => n + l.length);
 
 /// Com quantas tachas cada desenho da coronha se fecha.
-const desenhos = {'sol': 16, 'estrela': 27, 'losango': 36, 'beirada': 82, 'tudo': 86};
+const desenhos = {'sol': 16, 'estrela': 27, 'losango': 36, 'beirada': 82, 'porao': 86, 'tudo': 87};
+
+/// Os de quem apagou a última chama do fundo: enquanto ninguém levou nenhum, este aparelho
+/// ainda não viu o dia nascer.
+const doSol = ['Fundo do Poço', 'Viraram a Noite'];
 
 Raridade? raridadeDe(String apelido) => apelidos.entries.where((e) => e.value.contains(apelido)).firstOrNull?.key;
 

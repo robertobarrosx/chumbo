@@ -76,7 +76,8 @@ class Shell extends StatefulWidget {
   /// the day, and "+day24" that of the 24th of December of 2026: "seats-house+day" is
   /// where one does it. "+treat" is the second match of a phone, the one that ends with a
   /// question on the house. "+dawn" leaves the last flame of the house and a live shell to
-  /// put it out with: "play-house+step8+dawn". "+seed12" is another night of bots.
+  /// put it out with: "play-house+step8+dawn", and "title+morning" is the bar after that.
+  /// "+seed12" is another night of bots.
   final String entry;
   const Shell({super.key, this.entry = ''});
 
@@ -127,7 +128,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     return Ledger.fromJson({
       'cellar': step(_asked('day') ? 2 : 1).name,
       if (_asked('treat')) ...{'matches': 1, 'mode': 'classic'},
-      if (_asked('pages')) ...{'names': ['Ana', 'Beto'], 'pages': samplePages(step(4))},
+      if (_asked('morning')) 'morning': true,
+      if (_asked('pages')) ...{'names': ['Ana', 'Beto'], 'pages': samplePages(step(4), _today)},
       'light': _number('light', 0),
       if (!_asked('treat')) 'matches': owned ? 99 : letter?.after ?? 0,
       'opened': owned ? Gift.values.length : letter?.index ?? 0,
@@ -197,8 +199,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _letterArt();
   }
 
-  /// The letter of the first night, between two rounds. A rehearsal is always a
-  /// first night: there it comes only when asked for.
   /// What the calendar says. A rehearsal may ask for another day.
   Day get _today => switch (_number('day', 0)) {
     0 => Day.today(),
@@ -211,6 +211,20 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// They tear it as they sit down, and may not change their minds later.
   void _tear(DayMark mark) => _ledger.tear(_names, mark);
 
+  /// What they did with it, in a few lines, for whoever they want to tell. False where
+  /// there is nobody to hand it to but the clipboard.
+  bool _share(DayMark leaf) {
+    final text = textoParaContar(leaf);
+    kIsWeb ? Clipboard.setData(ClipboardData(text: text)).ignore() : _screen.invokeMethod<void>('share', text).ignore();
+    return !kIsWeb;
+  }
+
+  /// The question on the house is still to be asked here. It may come at the end of the
+  /// next match, or of any other of the night.
+  bool get _treat => _mode != GameMode.house && !_options.byLuck && !_ledger.treated && !_ledger.gifts.contains(Gift.house);
+
+  /// The letter of the first night, between two rounds. A rehearsal is always a
+  /// first night: there it comes only when asked for.
   Gift? get _midway => _rehearsing && !_asked('midway') ? null : _ledger.midway;
 
   /// A letter that waits needs its pictures, and so does the one that comes in the
@@ -223,6 +237,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     LetterArt.seal = a.has('seal') ? a.image('seal') : null;
     LetterArt.envelope = a.has('env') ? a.image('env') : null;
     LetterArt.paper = a.has('letter_paper') ? a.image('letter_paper') : null;
+    if (_ledger.daily) await a.bring(GameAssets.leafFiles);
     if (mounted && _place == Place.title) setState(() {});
   }
 
@@ -233,7 +248,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     });
     if (!await _bake()) return;
     if (_place != Place.table) {
-      audio.menuMusic();
+      audio.menuMusic(morning: _ledger.morning);
       debugPrint('CHUMBO READY');
     }
     _lightsUp();
@@ -280,6 +295,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   String _greet() => abertura(
     devedor: _ledger.recent.firstOrNull?.pending,
     carta: _ledger.due != null,
+    manha: _ledger.morning,
+    folha: _hanging != null && _ledger.torn(_names, _today) == null,
     donos: switch (_ledger.owners) {
       [final a, final b] => (a, b),
       _ => null,
@@ -334,7 +351,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       WakelockPlus.enable().ignore();
     } else {
       if (table) WakelockPlus.disable().ignore();
-      audio.menuMusic();
+      audio.menuMusic(morning: _ledger.morning);
     }
     // The first frames of a place bake its surfaces: keep them in the dark.
     for (var i = 0; i < 3; i++) {
@@ -389,6 +406,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
 
   void _sit() {
+    // A finger that was on the plate when another one left still counts as it comes up.
+    // The leaf of the day must not be spent on a table that never opens.
+    if (_walking) return;
     final guest = Ledger.guests(_names[0], _names[1]);
     final page = _ledger.page(_names[0], _names[1]);
     _tally = _mode == GameMode.house ? [page?.houseWon ?? 0, page?.houseLost ?? 0] : [for (final n in _names) page?.wins(n) ?? 0];
@@ -509,7 +529,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   // ------------------------------------------------------------- building
 
   /// The room is as light as people want the table.
-  BackdropMood get _mood => BackdropMood.lerp(_place == Place.title ? BackdropMood.menu : BackdropMood.reading, _day, _options.light / Ledger.brightest);
+  BackdropMood get _mood => _ledger.morning
+      ? (_place == Place.title ? BackdropMood.morning : BackdropMood.morningReading)
+      : BackdropMood.lerp(_place == Place.title ? BackdropMood.menu : BackdropMood.reading, _day, _options.light / Ledger.brightest);
   static const _day = BackdropMood(lamp: 1.15, near: .8, far: .85, dim: 1.1);
 
   Widget _page(GameAssets a) => switch (_place) {
@@ -527,6 +549,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         _mode = GameMode.house;
         _leaf = _today;
       }),
+      leafArt: a.leaf,
     ),
     Place.modes => Flipped(
       on: _chooser != null && _chooserAbove,
@@ -558,7 +581,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       torn: _ledger.torn(_names, _today),
       leafChosen: _leaf != null,
       onLeaf: (on) => setState(() => _leaf = on ? _today : null),
-      well: (chosen, onTouch) => WellView(assets: a, open: _ledger.cellar, chosen: chosen, onChoose: onTouch, daylight: _options.light / Ledger.brightest),
+      leafArt: a.leaf,
+      // A leaf goes down steps that no key of theirs has opened yet.
+      well: (chosen, onTouch) => WellView(assets: a, open: _leaf != null && _ledger.torn(_names, _leaf!) == null ? Cellar.bottom : _ledger.cellar, chosen: chosen, onChoose: onTouch, daylight: _options.light / Ledger.brightest),
       onShuffle: _shuffleNames,
       onStart: _sit,
       onBack: _back,
@@ -578,6 +603,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     Place.ledger => LedgerScreen(
       key: _book,
       ledger: _ledger,
+      today: _today,
+      leafArt: a.leaf,
       tapToPay: _options.tapToArm,
       picture: (g) => switch (g) {
         Gift.vest => a.image('item_vest'),
@@ -635,6 +662,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       descent: () => _ledger.descended,
       leaf: _leaf,
       onTear: _tear,
+      days: () => _ledger.page(_names[0], _names[1])?.run(_today),
+      onShare: _share,
       treats: () => !o.byLuck && _ledger.treats,
       onTreat: (right) => _ledger.treat = right,
       daylight: o.light / Ledger.brightest,
@@ -687,12 +716,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     tools: _tools,
                     count: _options.alwaysCount,
                     leftHanded: _options.leftHanded,
-                    plate: _plate ?? (_mode == GameMode.house || _ledger.due == Gift.house ? Rotulo.osDoisOuNinguem : null),
+                    plate: _plate ?? (_mode == GameMode.house || _ledger.due == Gift.house || _treat ? Rotulo.osDoisOuNinguem : null),
                     depth: stepFor(_ledger, _names, _depth),
                     letters: _ledger.opened < Gift.values.length,
-                    leaf: _mode == GameMode.house && _leaf != null,
-                    // It may come at the end of this one, or of any other of the night.
-                    treat: _mode != GameMode.house && !_ledger.treated && !_ledger.gifts.contains(Gift.house),
+                    leaf: _mode == GameMode.house ? _leaf : null,
+                    leafArt: a.leaf,
+                    treat: _treat,
                     onProgress: (t) => setState(() => _laid = t),
                     onDone: b.complete,
                   )

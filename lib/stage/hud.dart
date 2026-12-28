@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:flutter/widgets.dart';
 
@@ -11,6 +11,7 @@ import '../ui/lettering.dart';
 import '../ui/surfaces.dart';
 import '../ui/theme.dart';
 import '../ui/hold.dart' show PadTone;
+import '../ui/icons.dart' show Glyph;
 import '../ui/hud/bet.dart';
 import '../ui/hud/blind_cloth.dart';
 import '../ui/hud/bluff.dart';
@@ -20,6 +21,7 @@ import '../ui/hud/front_panel.dart';
 import '../ui/hud/ghost_thumb.dart';
 import '../ui/hud/item_card.dart';
 import '../ui/hud/law_card.dart';
+import '../ui/hud/leaf_result.dart';
 import '../ui/hud/moon_pads.dart';
 import '../ui/hud/pause.dart';
 import '../ui/hud/pair_result.dart';
@@ -42,6 +44,7 @@ import 'choreography.dart';
 import 'clock_duel.dart';
 import 'director.dart';
 import 'eyes_shut.dart';
+import 'in_the_sun.dart';
 import 'layout.dart';
 import 'quick_draw.dart';
 import 'rope_tug.dart';
@@ -148,7 +151,7 @@ class Hud extends StatelessWidget {
   Widget _turned(int side, Widget child, {double? floor}) => Positioned.fill(
     child: Transform.rotate(
       angle: seatAngle(side),
-      child: _Lit(d, side, floor: floor, child: child),
+      child: _Lit(d, side, floor: floor, child: InTheSun(d.stage, side, child: child)),
     ),
   );
 }
@@ -279,14 +282,17 @@ class _LitState extends State<_Lit> {
       // The dark on the side of whoever lost is for the table. The bill has small print in red.
       _ => 1.0,
     };
-    final v = max(floor, s.edgeLight(widget.side)) * 20;
+    // From the last flame until it is day nothing shines by itself: there is what the fire
+    // throws this far on its way up the stairs, and then the sun.
+    final v = (d.dawning ? max(s.dawn, min(.95, .8 * s.lamp + .2 * s.fill)) : max(floor, s.edgeLight(widget.side))) * 20;
     if ((v - _level).abs() > .75) setState(() => _level = v.round());
   }
 
   @override
   Widget build(BuildContext context) {
-    // The candle side of dim is warm.
-    final k = _level / 20, warm = 1 - k, tint = widget.d.stage.mood.hud;
+    // The candle side of dim is warm, and the first light of the day more than that. By day
+    // the mode has no say in it.
+    final d = widget.d, k = _level / 20, warm = (1 - k) * (d.dawning ? 1.7 : 1), tint = Color.lerp(d.stage.mood.hud, const Color(0xFFFFFFFF), d.stage.dawn)!;
     return CoreSpace(
       pixelRatio: CoreSpace.ratioOf(context),
       light: Color.from(alpha: 1, red: k * tint.r, green: k * (1 - warm * .16) * tint.g, blue: k * (1 - warm * .34) * tint.b),
@@ -493,9 +499,12 @@ abstract class _Side extends StatelessWidget {
 
   Choice _aimed(Choice c, int target) => m.vests[target] ? Choices.vested(c) : c;
 
+  /// The night ends, or has just ended: there is nothing left to pause, nor to look up.
+  bool get dawns => d.dawning || d.stage.dawn > 0;
+
   /// The step of the cellar they play on, while its coin lies on the table. On the
   /// first one there is nothing that the table has not taught.
-  Cellar? get depth => m.mode == GameMode.house && m.depth != Cellar.door && d.stepCard == null && m.loads > 0 && d.ending == null ? m.depth : null;
+  Cellar? get depth => m.mode == GameMode.house && m.depth != Cellar.door && d.stepCard == null && m.loads > 0 && d.ending == null && !dawns ? m.depth : null;
 
   /// They are reading the small print of the law, or of all those steps; and that has
   /// to wait while the house asks.
@@ -716,8 +725,7 @@ class _Seat extends _Side {
             ),
           ),
         if (law != null && d.ending == null) _at('seal', const Offset(0, 1122), LawSeal.size, LawSeal(emblem: law.index, nome: law.texto.nome, onTap: () => d.readLaw(p))),
-        if (step != null)
-          _at('step', StepSeal.origin, StepSeal.size, StepSeal(step: step, onTap: d.houses ? null : () => d.readLaw(p))),
+        _at('step', StepSeal.origin, StepSeal.size, HudSlot(instant: true, child: step == null ? null : StepSeal(step: step, onTap: d.houses ? null : () => d.readLaw(p)))),
         _at(
           'note',
           LawNote.origin,
@@ -737,9 +745,10 @@ class _Seat extends _Side {
           IgnorePointer(
             child: HudSlot(
               instant: true,
-              child: switch (d.stepCard) {
-                null => null,
-                final it => _Lit(d, side, key: ValueKey(it), floor: Hud.leastLight, child: StepCard(step: it)),
+              child: switch ((d.leafCard, d.stepCard)) {
+                (final day?, _) => _Lit(d, side, key: ValueKey(day), floor: Hud.leastLight, child: LeafCard(day: day, art: d.stage.assets.leaf)),
+                (_, final it?) => _Lit(d, side, key: ValueKey(it), floor: Hud.leastLight, child: StepCard(step: it)),
+                _ => null,
               },
             ),
           ),
@@ -751,7 +760,7 @@ class _Seat extends _Side {
             PauseNail.size,
             // Not while the gun lies on it, laid aside for the shells or the matches.
             HudSlot(
-              child: d.gunAside == (side == 0 ? 1 : -1)
+              child: d.gunAside == (side == 0 ? 1 : -1) || dawns
                   ? null
                   : PauseNail(
                       progress: ((d.nails[p] ?? 0) / Core.nailSeconds).clamp(0, 1),
@@ -1060,6 +1069,30 @@ class _Result extends _Side {
     final arrived = d.arrived?.carta.chegou, opens = arrived == null ? null : Rotulo.abreNaProxima, seal = assets.has('seal') ? assets.image('seal') : null;
     final tack = bill.fresh ? assets.image('tack') : null;
     void change() => d.end(After.change);
+    if (d.ending!.leaf case final leaf?) {
+      return LeafResult(
+        leaf: leaf,
+        art: assets.leaf,
+        run: d.daysRunning,
+        title: bill.title.nome,
+        reason: bill.title.motivo,
+        tack: tack,
+        onShare: d.onShare == null ? null : d.share,
+        copied: d.copied,
+        mark: held,
+        markProgress: m?.progress ?? 0,
+        markLabel: Rotulo.revanche,
+        onChangeMode: change,
+        changeLabel: Rotulo.trocarModo,
+        leaveLabel: Rotulo.sair,
+        leaveProgress: leaving,
+        onLeaveStart: () => d.leaveDown(p),
+        onLeaveCancel: () => d.leaveUp(p),
+        arrived: arrived,
+        arrivedHint: opens,
+        seal: seal,
+      );
+    }
     if (d.ending!.house case final house?) {
       return PairResult(
         bill: house,
@@ -1116,6 +1149,7 @@ class _Result extends _Side {
         (:final who, :final what, :final times) => (who == p) != gone ? Rotulo.deve(what, times) : Rotulo.quemDeve(d.names[1 - p], what, times),
       },
       owedGone: gone,
+      treated: won ? null : d.treated,
       arrived: arrived,
       arrivedHint: opens,
       seal: seal,
@@ -1129,10 +1163,26 @@ class _Plate extends _Side {
   const _Plate(super.d, super.side);
 
   @override
-  Widget build(BuildContext context) => Stack(
-    clipBehavior: Clip.none,
-    children: [_at('plate', origin, SeatPlate.size, SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: _news ?? _rule ?? _task))],
-  );
+  Widget build(BuildContext context) {
+    // Whatever it had to say goes with the light, and what comes next is there when the sun
+    // gets to it: it is made anew with every step of the light.
+    CoreSpace.lightOf(context);
+    final dark = d.dawning && d.stage.dawn < .001;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _at(
+          'plate',
+          origin,
+          SeatPlate.size,
+          dark
+              ? SeatPlate(name: d.names[p], mood: SeatMood.waiting, state: '')
+              // By day nobody needs a candle.
+              : SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: dawns ? null : _news ?? _rule ?? _task, sign: dawns ? Glyph.candleOut : null),
+        ),
+      ],
+    );
+  }
 
   /// What has to be learnt, when the paper it is printed on finds no room.
   String? get _rule {
@@ -1228,7 +1278,8 @@ class _Plate extends _Side {
 
   SeatMood get _mood {
     if (d.drawWinner == p || d.letter != null || d.staking != null) return SeatMood.active;
-    if (d.roundWinner case final w?) return d.wins(p, w) ? SeatMood.winner : SeatMood.out;
+    // Where the house has paid, the candles burn again on both sides.
+    if (d.roundWinner case final w?) return d.wins(p, w) || (d.treated ?? false) ? SeatMood.winner : SeatMood.out;
     if (_bound) return SeatMood.cuffed;
     if (d.houses) return SeatMood.active;
     // Whoever is still missing: the table waits for them.
@@ -1271,7 +1322,10 @@ class _Plate extends _Side {
 
   String get _state {
     if (d.reactions?[p] case final ms?) return '${(ms / 1000).toStringAsFixed(3).replaceAll('.', ',')} s';
-    if (d.roundWinner case final w?) return d.wins(p, w) ? 'Venceu' : 'No escuro';
+    if (d.roundWinner case final w?) {
+      if (!d.wins(p, w)) return d.treated ?? false ? 'À luz de velas' : 'No escuro';
+      return m.under(Cellar.bottom) ? 'Amanheceu' : 'Venceu';
+    }
     if (d.houses) return Rotulo.vezDaCasa;
     if (_bound) return Rotulo.algemado;
     if (d.letter != null) return Rotulo.chegouCarta;

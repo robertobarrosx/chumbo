@@ -1,5 +1,6 @@
 package com.robertobarros.chumbo
 
+import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -20,10 +21,16 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "steady" -> refreshRate(60.5f)
                 "edges" -> keepEdges(call.arguments == true)
+                "share" -> share(call.arguments as String)
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
         }
+    }
+
+    /** Hands a few lines of text to whichever app they choose. */
+    private fun share(text: String) {
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
     }
 
     /** Whether swipes that start at the sides belong to the game or to the "back" gesture. */

@@ -8,10 +8,12 @@ import '../ui/hud/bet.dart';
 import '../ui/hud/blind_cloth.dart';
 import '../ui/hud/bluff.dart';
 import '../ui/hud/end_bill.dart';
+import '../ui/hud/first_bill.dart' show HouseStamp;
 import '../ui/hud/front_panel.dart';
 import '../ui/hud/ghost_thumb.dart';
 import '../ui/hud/item_card.dart';
 import '../ui/hud/law_card.dart';
+import '../ui/hud/leaf_result.dart';
 import '../ui/hud/moon_pads.dart';
 import '../ui/hud/pair_result.dart';
 import '../ui/hud/pause.dart';
@@ -23,6 +25,7 @@ import '../ui/hud/slate.dart';
 import '../ui/hud/step_card.dart';
 import '../ui/hud/thumb_mark.dart';
 import '../ui/hud/wager.dart';
+import '../ui/leaf.dart' show LeafArt;
 import '../ui/letters/owners_plate.dart' show OwnersPlate;
 import 'hud.dart' show Choices, Hud;
 import 'layout.dart';
@@ -52,8 +55,9 @@ class Prebake extends StatefulWidget {
   /// There are letters still to be opened: one may come in any match of the night.
   final bool letters;
 
-  /// `house`: it is the leaf of the day, which goes down every step there is.
-  final bool leaf;
+  /// `house`: the leaf of the day, which goes down every step there is.
+  final Day? leaf;
+  final LeafArt? leafArt;
 
   /// The question of the house may come before the bill of this match: `Treat`.
   final bool treat;
@@ -61,7 +65,7 @@ class Prebake extends StatefulWidget {
   /// How much of it is ready, up to 1.
   final ValueChanged<double>? onProgress;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.letters = false, this.leaf = false, this.treat = false, this.onProgress, required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.letters = false, this.leaf, this.leafArt, this.treat = false, this.onProgress, required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -97,7 +101,7 @@ class _PrebakeState extends State<Prebake> {
   });
 
   List<(Offset, Size, Widget)> _list() {
-    final m = widget.mode, step = widget.leaf ? Cellar.bottom : widget.depth, asks = m == GameMode.house || widget.treat, items = m.rounds.any((r) => r.itemsPerLoad > 0);
+    final m = widget.mode, leaf = widget.leaf, step = leaf != null ? Cellar.bottom : widget.depth, asks = m == GameMode.house || widget.treat, items = m.rounds.any((r) => r.itemsPerLoad > 0);
     void none([Object? _]) {}
     (Offset, Size, Widget) card(Item it) =>
         (const Offset(40, 1240), ItemCard.size, ItemCard(name: it.texto.nome, effect: it.texto.efeito, flavour: it.texto.sabor, onUse: none, onClose: none));
@@ -160,14 +164,22 @@ class _PrebakeState extends State<Prebake> {
           ],
         ])
           (PeekPad.origin, PeekPad.size, PeekPad(known: const [], open: false, boxed: true, mirror: whose == Rotulo.esteEhSeu, whose: whose, hint: hint, onHold: none)),
+        if (leaf != null) (StepCard.origin, StepCard.size, LeafCard(day: leaf, art: widget.leafArt)),
         if (m == GameMode.house && step != Cellar.door)
-          for (final c in widget.leaf ? Cellar.values.skip(1) : [step]) ...[
+          for (final c in leaf != null ? Cellar.values.skip(1) : [step]) ...[
             (StepCard.origin, StepCard.size, StepCard(step: c)),
             (StepSeal.origin, StepSeal.size, StepSeal(step: c)),
             (StepNote.origin, StepNote.sizeOf(c), StepNote(depth: c)),
           ],
       ],
-      // Last of all, what the last candle leaves in front of people.
+      // Last of all, what the last candle leaves in front of people. After the leaf of the day
+      // comes a match like any other, and no curtain between the two.
+      if (leaf != null) ...[
+        _ahead((ratio) => LeafResult.prepare(ratio, day: leaf, art: widget.leafArt)),
+        for (final dawn in const [false, true]) (EndBill.origin, EndBill.sheet, LeafResult.blank(dawn)),
+      ],
+      if (widget.treat) _ahead((ratio) => HouseStamp.prepare(ratio, Rotulo.perdeu)),
+      ...EndBill.buttons(change: Rotulo.trocarModo, leave: Rotulo.sair),
       for (final won in const [true, false]) (EndBill.origin, EndBill.sheet, m == GameMode.house ? PairResult.blank(won) : SeatResult.blank(won)),
       for (final w in [Rotulo.revanche, if (m == GameMode.house && step.next != null) Rotulo.descer])
         (bigMark - const Offset(bigMarkRadius, bigMarkRadius), const Size.square(bigMarkRadius * 2), ThumbMark(radius: bigMarkRadius, label: w)),

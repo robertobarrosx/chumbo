@@ -6,6 +6,7 @@ import 'apelidos.dart';
 import 'cartas.dart';
 import 'falas.dart';
 import 'itens.dart';
+import 'rotulos.dart';
 
 /// Uma linha pronta para a tela.
 class Dito {
@@ -22,21 +23,27 @@ class Dito {
 }
 
 /// A frase da tela de título. [devedor] é quem perdeu a última partida da dupla e foi
-/// embora sem revanche. Com [carta], há uma lacrada em cima da mesa, e só se fala dela.
-/// [donos] são os nomes gravados no latão: metade das vezes, a Mesa fala com eles.
+/// embora sem revanche. Com [carta], há uma lacrada em cima da mesa, e só se fala dela;
+/// de [manha] (`Ledger.morning`), só do dia que entrou. Com a [folha] de hoje ainda na
+/// parede, metade das vezes a Mesa aponta para ela. [donos] são os nomes gravados no latão:
+/// metade das outras, fala com eles.
 String abertura({
   String? devedor,
   bool carta = false,
+  bool manha = false,
+  bool folha = false,
   (String, String)? donos,
   DateTime? agora,
   Narrador? narrador,
   Random? rng,
 }) {
-  final tarde = (agora ?? DateTime.now()).hour < 5;
+  final sorte = rng ?? Random(), tarde = (agora ?? DateTime.now()).hour < 5;
   final fala = switch (donos) {
     _ when carta => Fala.cartaEspera,
+    _ when manha => Fala.aberturaManha,
     _ when devedor != null => Fala.revanchePendente,
-    _? when (rng ?? Random()).nextBool() => Fala.aberturaDonos,
+    _ when folha && sorte.nextBool() => Fala.aberturaFolha,
+    _? when sorte.nextBool() => Fala.aberturaDonos,
     _ => tarde ? Fala.aberturaMadrugada : Fala.abertura,
   };
   return (narrador ?? Narrador.daNoite).falar(
@@ -89,8 +96,9 @@ class VozDaMesa {
   /// Na conta final em que uma carta passa a esperar.
   Dito cartaEspera() => dizer(Fala.cartaEspera, vars: const {'caso': 'conta'});
 
-  /// As tachas da coronha passam de [antes] a [agora].
-  Dito tachas(int antes, int agora) => dizer(Fala.tacha, vars: {'caso': ?desenhos.entries.where((d) => antes < d.value && agora >= d.value).firstOrNull?.key});
+  /// As tachas da coronha passam de [antes] a [agora]. As duas últimas podem chegar juntas, e
+  /// cada uma fecha um desenho: vale o maior.
+  Dito tachas(int antes, int agora) => dizer(Fala.tacha, vars: {'caso': ?desenhos.entries.where((d) => antes < d.value && agora >= d.value).lastOrNull?.key});
 
   /// [f] é um dos momentos `fiado*`. [vencedor], quando há um.
   Dito fiado(Fala f, [int? vencedor]) => dizer(f, vars: {if (vencedor != null) ..._final(vencedor)});
@@ -98,14 +106,31 @@ class VozDaMesa {
   // --------------------------------------------------------------- começo
 
   /// Antes de tudo. Com a partida em mãos, a Mesa sabe se é a primeira do
-  /// aparelho e, metade das vezes, comenta o modo.
+  /// aparelho e, metade das vezes, comenta o modo. Na descida do dia, lê o verso da folha
+  /// que acabou de ser arrancada.
   Dito inicio([Match? m]) {
     _casa = m?.mode == GameMode.house;
     return switch (m) {
+      Match(:final day?) => _versoDa(day),
       Match(lesson: true) when !_casa => dizer(Fala.primeiraVez),
       final m? when _casa || _rng.nextBool() => dizer(Fala.inicioModo, vars: {'modo': m.mode.name}),
       _ => dizer(Fala.inicioPartida),
     };
+  }
+
+  /// O que a folha de [d] traz de seu: a data, se tiver alguma, ou o dia da semana. As da
+  /// semana mudam a cada semana, e as de data marcada, de uma vez para a outra.
+  Dito _versoDa(Day d) {
+    final data = d.efemeride;
+    return Dito(
+      Fala.folhinha,
+      Narrador.doDia(
+        Fala.folhinha,
+        data == null ? d.number ~/ 7 : d.year + d.month,
+        vars: {'caso': data ?? const ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'][d.weekday - 1]},
+      ),
+      null,
+    );
   }
 
   /// O saque decidiu quem começa. [reacao] em milésimos, por pessoa.
@@ -419,6 +444,16 @@ class VozDaMesa {
   // Aqui a Mesa fala como quem joga. Use [inicio], [rodada], [vez], [item], [tiro], as
   // duas daqui e as do fim: o resto do repertório é para quem tem rival.
 
+  /// A dupla chegou ao degrau em que [m] está: sentou nele, ou desceu até ele com a folha do
+  /// dia. Pela folha, quem escolhe é o dia, para ninguém ouvir amanhã o que ouviu hoje.
+  Dito degrau(Match m) {
+    final vars = {'degrau': m.depth.name};
+    return switch (m.day) {
+      final d? => Dito(Fala.degrau, Narrador.doDia(Fala.degrau, d.number + m.row, vars: vars), null),
+      null => dizer(Fala.degrau, vars: vars),
+    };
+  }
+
   /// Já disse que desencontro acende chama. Da segunda vez em diante, só às vezes.
   var _acendeu = false;
 
@@ -426,28 +461,35 @@ class VozDaMesa {
   Dito? _naCasa(Match m, ShotResult r) {
     final eu = r.shooter, cheio = r.shell == Shell.live;
     final marco = _marco(m, [if (r.target == eu && r.damage > 0) eu]);
-    if (m.roundOver) return null;
+    if (m.roundOver || _deixaDescer(m)) return null;
     if (r.target != eu) return cheio ? _apagou(m, r.damage, vez: eu) : dizer(Fala.casaVazio, vez: eu);
     if (r.vest != null) return _colete(r);
     if (marco != null) return _porUmPavio(marco);
+    // Cobraram, e o pavio acabou: nem a vez ficou, nem houve gentileza.
+    if (r.forced) return dizer(cheio ? Fala.estouroCheio : Fala.estouroVazio, vez: eu, alvo: eu);
     return dizer(cheio ? Fala.casaAgradece : Fala.casaSorte, vez: eu, alvo: eu);
   }
 
   /// A última vela de alguém, dita por quem está ali para apagá-la.
   Dito _porUmPavio((Fala, int?) marco) => dizer(marco.$1, alvo: marco.$2, vars: const {'caso': 'casa'});
 
-  /// [vez] apagou uma chama ou mais. Na segunda fileira, a Mesa perde a compostura.
+  /// [vez] apagou uma chama ou mais. Na segunda metade das fileiras, a Mesa perde a compostura.
   Dito _apagou(Match m, int chamas, {required int vez}) =>
       _escureceu(m) ??
       dizer(
         Fala.casaChama,
         vez: vez,
-        vars: chamas > 1 ? const {'caso': 'duas'} : {'humor': m.row == 0 ? 'calma' : 'aflita'},
+        vars: chamas > 1 ? const {'caso': 'duas'} : {'humor': m.row * 2 < m.rows ? 'calma' : 'aflita'},
       );
 
-  /// O que vale mais do que saber quem apagou: acabou uma fileira, ou só falta uma chama.
+  /// Na folha do dia o couro se abre a cada fileira, até sete vezes, e embaixo espera a fala do
+  /// [degrau]: metade das vezes, a escada chega sem ser anunciada.
+  bool _deixaDescer(Match m) => m.day != null && m.relit && _rng.nextBool();
+
+  /// O que vale mais do que saber quem apagou: acabou uma fileira, ou só falta uma chama. Na
+  /// folha do dia, a próxima fileira está um degrau abaixo.
   Dito? _escureceu(Match m) => switch (m) {
-    Match(relit: true) => dizer(Fala.casaFileira),
+    Match(relit: true) => dizer(Fala.casaFileira, vars: {if (m.day != null) 'caso': 'folha'}),
     Match(flamesLeft: 1) => dizer(Fala.casaUltimaChama),
     _ => null,
   };
@@ -462,7 +504,7 @@ class VozDaMesa {
   /// Logo depois de `houseFront`. Null quando a rodada acabou.
   Dito? casa(Match m, HouseResult r) {
     final marco = _marco(m, [for (var p = 0; p < 2; p++) if (r.damage[p] > 0) p]);
-    if (m.roundOver) return null;
+    if (m.roundOver || _deixaDescer(m)) return null;
     if (r.flames > 0) {
       if (_escureceu(m) case final d?) return d;
     }
@@ -487,8 +529,20 @@ class VozDaMesa {
     );
   }
 
-  /// Em A Casa Joga, [vencedor] 0 são as duas pessoas e 1 é a Casa.
+  /// A dupla apagou a última chama do fundo, e já é dia: chame só quando o sol tiver entrado.
+  /// [jaDeu] é `Ledger.holds`: enquanto ninguém levou um dos apelidos [doSol], este é o
+  /// primeiro que a Mesa vê. Sem ele, ela não diz que é.
+  Dito amanhece([bool Function(String nome)? jaDeu]) =>
+      dizer(Fala.amanhece, vars: {if (jaDeu != null && !doSol.any(jaDeu)) 'caso': 'primeira'});
+
+  /// Em A Casa Joga, [vencedor] 0 são as duas pessoas e 1 é a Casa. Quem venceu no fundo ouve
+  /// [amanhece], e quem parou no meio da folha do dia, até onde foi.
   Dito _fimDaCasa(int vencedor, [Match? m, bool naSorte = false]) {
+    if (vencedor == 0 && m?.depth == Cellar.bottom) return amanhece();
+    if (m?.mark case final folha? when !folha.dawn) {
+      final onde = switch (folha.steps) { 0 => 'porta', < 3 => 'raso', < 6 => 'meio', _ => 'quase' };
+      return dizer(Fala.folhinhaFim, vars: {if (_rng.nextInt(3) > 0) 'caso': onde});
+    }
     if (vencedor == 0) {
       // Depois da última pergunta não há mais vez, nem FALAMOS: quem falou, falou de graça.
       final calada = m == null || naSorte || m.log.lastWhere((e) => e.deed == Deed.shot || e.deed == Deed.house).deed == Deed.shot;
@@ -518,12 +572,15 @@ class VozDaMesa {
           jejum ? Fala.jejum : (seguidas >= 3 ? Fala.sequencia : Fala.fimPartida),
           vars: {..._final(vencedor), 'n': '$seguidas'},
         );
-  Dito revanche(int vencedor) => dizer(Fala.revanche, vars: {if (!_casa) ..._final(vencedor)});
+
+  /// De [manha] (`Ledger.morning`), a anterior acabou com o sol na mesa: pedir outra fez anoitecer.
+  Dito revanche(int vencedor, {bool manha = false}) => dizer(Fala.revanche, vars: {if (manha) 'caso': 'manha', if (!_casa) ..._final(vencedor)});
 
   // --------------------------------------------------------------- comum
 
   /// Qualquer outra fala, com os nomes no lugar. A outra pessoa é `{rival}`, ou
-  /// `{outro}` em A Casa Joga: linha que fala de rival nunca sai ali.
+  /// `{outro}` em A Casa Joga: linha que fala de rival nunca sai ali, e se o baralho tiver
+  /// `mesa=casa|`, só saem essas.
   Dito dizer(Fala f, {int? vez, int? alvo, Map<String, String> vars = const {}}) {
     final rival = vez == null ? null : Match.other(vez);
     return Dito(
@@ -532,6 +589,7 @@ class VozDaMesa {
         if (vez != null) 'vez': nomes[vez],
         if (rival != null) _casa ? 'outro' : 'rival': nomes[rival],
         if (alvo != null) 'alvo': nomes[alvo],
+        if (_casa) 'mesa': 'casa',
         ...vars,
       }),
       switch (f.olhar) {

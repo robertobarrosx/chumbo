@@ -288,6 +288,13 @@ abstract class Core extends ChangeNotifier {
   /// `house`: the card of the step these two sit at, while the table shows it.
   Cellar? stepCard;
 
+  /// The leaf they have just torn off the calendar, while it lies in front of both.
+  Day? leafCard;
+
+  /// From the last flame of the last step until it is day: whatever is not on the table
+  /// itself stays out of sight, and lights up with [Stage.dawn].
+  bool dawning = false;
+
   /// Both marks have been there for a while with no thumb on either: the table
   /// shows how it is done.
   bool get lonely => phase == Phase.thumbs && marks != null && marks!.alone > _shy;
@@ -1411,6 +1418,27 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   Cellar? Function()? descent;
   Cellar? opened;
 
+  /// How many days in a row these two have torn a leaf, asked right after [onOver].
+  /// Null for people who left no name.
+  int? Function()? days;
+  int? daysRunning;
+
+  /// Hands how far they got today to somebody who is not here. False where all it could
+  /// do was to copy it, and then the bill says so for a moment.
+  bool Function(DayMark leaf)? onShare;
+  bool copied = false;
+
+  /// Somebody at the table wants to tell somebody else.
+  void share() {
+    final leaf = ending?.leaf;
+    if (leaf == null || onShare == null || copied) return;
+    audio.play('ui_tap');
+    hap.tap();
+    if (onShare!(leaf)) return;
+    set(() => copied = true);
+    stage.wait(2.4).then((_) => set(() => copied = false));
+  }
+
   /// How many matches in a row the winner has now, asked right after [onOver].
   /// Null for people who left no name.
   ({int run, int broken})? Function()? streak;
@@ -1425,34 +1453,29 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   /// [guise], into another. With [stakes], both agree on what it is worth. In the
   /// cellar, the flame comes down [from] another step, or from the one they sit at.
   Future<After> play({int? first, bool rematch = false, int? before, Gift? sealed, GameMode? guise, StakeView? stakes, Cellar? from}) async {
-    final down = match.mode == GameMode.house && match.depth != Cellar.door ? from : null;
-    // They are big, and there is a moment before anybody sees them.
-    if (down != null) stage.assets.holdWell(this).ignore();
+    final down = match.mode == GameMode.house && match.depth != Cellar.door ? from : null, leaf = match.day;
+    // Whoever asks for another one with the sun still on the table brings the night back.
+    final morning = ledger?.morning ?? false;
+    ledger?.dusk();
+    // They are big, and there is a moment before anybody sees them. Down a leaf there are
+    // stairs between any two rows.
+    if (down != null || leaf != null) stage.assets.holdWell(this).ignore();
     audio.tableMusic((guise ?? match.mode).name);
     stage
       ..lampBase = 1
       ..lamp = .02
       ..fill = 1
       ..black = 1;
-    _ringSays(guise ?? match.mode);
+    ringSays(guise ?? match.mode);
     stage.run(rematch ? .4 : 1, (v) => stage.black = 1 - v);
     show.lampTo(t: 1, k: .3);
     final nailed = await _nailTacks();
     // What comes next takes the middle of the table, and that is where the paper lies.
-    if (nailed && (sealed != null || stakes != null || down != null)) await stage.wait(reading(0, 3));
+    if (nailed && (sealed != null || stakes != null || down != null || leaf != null)) await stage.wait(reading(0, 3));
     if (sealed != null) {
       await stage.wait(.6);
       await openLetter(sealed);
-      if (guise != null && guise != match.mode) {
-        audio.tableMusic(match.mode.name);
-        final mood = Mood.of(match.mode), turns = show.tableTurns(mood);
-        // The brass is changed in the dark, along with the table.
-        while (stage.mood != mood) {
-          await stage.wait(.02);
-        }
-        _ringSays(match.mode);
-        await turns;
-      }
+      if (guise != null && guise != match.mode) await _tableOf(match.mode);
     } else if (await plateComes(after: 1.1)) {
       cutIn(voice.dizer(Fala.aberturaDonos, vars: {'a': names[0], 'b': names[1]}), hold: 2.4);
       await stage.wait(reading(1.6, 3.4));
@@ -1462,16 +1485,21 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       await agreeStake(stakes);
     }
     // After a hammer, a letter or a stake, the table has already said what it had to.
-    if (down != null) {
+    if (leaf != null) {
+      await stage.wait(reading(sealed == null ? .5 : 0, 2.6));
+      _hush();
+      await _tearsOff(leaf);
+      cutIn(voice.inicio(match), hold: 2.4);
+    } else if (down != null) {
       // Nobody reads over an open well.
       await stage.wait(reading(sealed == null && stakes == null ? .6 : 0, 2.6));
       _hush();
       await _goesDown(down);
-      cutIn(voice.dizer(Fala.degrau, vars: {'degrau': match.depth.name}), hold: 2.4);
+      cutIn(voice.degrau(match), hold: 2.4);
     } else if (nailed || sealed != null || stakes != null) {
       if (caption == null) speak(voice.inicio(match), hold: 3);
     } else if (before != null) {
-      speak(voice.revanche(before), hold: 2);
+      speak(voice.revanche(before, manha: morning), hold: 2);
     } else if (first == null) {
       speak(voice.inicio(match), hold: 3);
     }
@@ -1498,6 +1526,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
           await turnsRound();
       }
       final w = match.finishRound(), last = match.matchOver;
+      if (last) _dropRules(Dica.values);
       set(() {
         caption = null;
         lawSeal = word = bidPlaque = pullsLeft = counted = null;
@@ -1516,9 +1545,11 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     // Everything at once, so the bill is there three seconds and a half after
     // the shot: nobody should cool down on the way to a rematch.
     final won = wins(0, match.matchWinner), dawn = won && match.under(Cellar.bottom);
+    if (dawn) set(() => dawning = true);
     final over = !together ? show.roundOver(sideOf(match.matchWinner), last: true) : (dawn ? show.dawnBreaks() : show.houseOver(won));
     onOver?.call();
     final s = streak?.call(), debt = worth == null ? null : owed?.call(), step = descent?.call();
+    if (match.day != null) daysRunning = days?.call();
     speak(
       dawn
           // Nobody says a word until it is day.
@@ -1529,15 +1560,14 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
           ? voice.fimDaVigilia(match)
           : step != null
           ? voice.dizer(Fala.degrauAbriu, vars: {'degrau': step.name})
-          : match.day != null
-          ? voice.dizer(Fala.folhinhaFim, vars: {'degrau': match.depth.name})
           : voice.fimPartida(match.matchWinner, seguidas: s?.run ?? 1, jejum: (s?.broken ?? 0) >= 3, m: match, naSorte: setup.byLuck),
       hold: 2.6,
     );
     if (together) {
       await over;
       if (dawn) {
-        cutIn(voice.dizer(Fala.amanhece), hold: 2.6);
+        set(() => dawning = false);
+        cutIn(voice.amanhece(ledger?.holds), hold: 2.6);
         await stage.wait(reading(1.6, 3.6));
       }
     } else {
@@ -1550,7 +1580,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       if (treats?.call() ?? false) {
         // The lamp has been waiting for the last of them to look up.
         if (_vigil) audio.finale(_vigil = false);
-        await _treat();
+        await _treat(owing: (debt?.times ?? 0) > 0 ? worth : null);
       }
     }
     final m = Marks(bigMark, bigMarkRadius, Rotulo.revanche.toUpperCase(), need: .6);
@@ -1561,7 +1591,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     if (!together) {
       // The capsule changes hands before the bill covers the table.
       await show.award(sideOf(sum.winner), max(0, (s?.run ?? 1) - 1));
-      show.afterglow(sideOf(1 - sum.winner));
+      show.afterglow(treated == true ? null : sideOf(1 - sum.winner));
     }
     if (_vigil) audio.finale(_vigil = false);
     // There is nothing left to be afraid of, nor anybody to hold the music back.
@@ -1586,21 +1616,25 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     return _after.future;
   }
 
-  /// What the ring of [mode] has to say while no bar has its owners: where both
-  /// win or nobody does, it cannot be that only one of them gets up.
-  void _ringSays(GameMode mode) {
-    if (mode == GameMode.house) {
-      stage.plate ??= Rotulo.osDoisOuNinguem;
-    } else if (stage.plate == Rotulo.osDoisOuNinguem) {
-      stage.plate = null;
-    }
-  }
-
   /// Down to the step they sit at, before anything else is on the table: the
   /// leather opens, and a card on each tray says what is new there.
   Future<void> _goesDown(Cellar from) async {
     await show.descends(from, match.depth, card: (on) => set(() => stepCard = on ? match.depth : null));
     stage.assets.dropWell(this);
+  }
+
+  /// The leaf of the day comes off the calendar, and lies in front of each of them for as
+  /// long as it takes to read what it says.
+  Future<void> _tearsOff(Day leaf) async {
+    audio.play('leaf_tear', jitter: 0);
+    hap.clunk();
+    stage
+      ..knock(tableCenter, .2)
+      ..gust(tableCenter, .6);
+    set(() => leafCard = leaf);
+    await stage.wait(2.8);
+    set(() => leafCard = null);
+    await stage.wait(.3);
   }
 
   /// The first letter of a device does not wait for the first match to end: it
@@ -1643,7 +1677,8 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   /// down, to be nailed when they play again.
   List<Bill> _bills(MatchSummary s) {
     bool given(String nickname) => ledger?.holds(nickname) ?? false;
-    final best = escolheApelido(titulosPara(s.winner, match), given), rest = [if (s.house == null) for (final t in titulosPara(1 - s.winner, match)) if (t.nome != best.nome) t];
+    final best = escolheApelido(titulosPara(s.winner, match, dias: daysRunning ?? 0), given);
+    final rest = [if (s.house == null) for (final t in titulosPara(1 - s.winner, match)) if (t.nome != best.nome) t];
     final won = {s.winner: best, 1 - s.winner: rest.isEmpty ? best : escolheApelido(rest, given)}, fresh = {for (final t in won.values) if (!given(t.nome)) t.nome};
     final known = !Ledger.guests(names[0], names[1]);
     for (final MapEntry(key: p, value: t) in won.entries) {

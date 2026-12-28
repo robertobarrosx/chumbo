@@ -49,6 +49,12 @@ class _WellViewState extends State<WellView> with SingleTickerProviderStateMixin
     ..wellAt = widget.chosen.index.toDouble()
     ..wellFire = 1.4;
   final _touched = List.filled(8, 0.0);
+
+  /// How much of each flame has caught. Since [_since], more steps than [_were] are open, or
+  /// fewer.
+  late final _caught = [for (var i = 0; i < 8; i++) i > widget.open.index ? 0.0 : 1.0];
+  late int _were = widget.open.index;
+  double _since = 0;
   late final _clock = createTicker(_tick);
   Duration _last = Duration.zero;
 
@@ -65,9 +71,13 @@ class _WellViewState extends State<WellView> with SingleTickerProviderStateMixin
   void _tick(Duration t) {
     final dt = min((t - _last).inMicroseconds / 1e6, .05);
     _last = t;
+    _since += dt;
     for (var i = 0; i < 8; i++) {
       _touched[i] = max(0, _touched[i] - dt * 1.6);
-      _s.wellFlames[i] = i > widget.open.index ? 0 : .62 + .5 * _touched[i];
+      // Steps that open while people look catch one after the other, from the top down. They
+      // go out together.
+      final k = _caught[i] = i > widget.open.index ? max(0, _caught[i] - dt / .2) : (_since > (i - _were - 1) * .07 ? min(1, _caught[i] + dt / .3) : _caught[i]);
+      _s.wellFlames[i] = k * (.62 + .5 * _touched[i] + .5 * sin(k * pi));
     }
     _s
       ..daylight = widget.daylight
@@ -78,6 +88,10 @@ class _WellViewState extends State<WellView> with SingleTickerProviderStateMixin
   @override
   void didUpdateWidget(WellView old) {
     super.didUpdateWidget(old);
+    if (old.open != widget.open) {
+      _since = 0;
+      _were = old.open.index;
+    }
     if (old.chosen == widget.chosen) return;
     final from = _s.wellAt, way = widget.chosen.index - from;
     _s

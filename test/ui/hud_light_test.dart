@@ -31,20 +31,19 @@ void main() {
   Color dim(double k, Color tint) => Color.from(alpha: 1, red: k * tint.r, green: k * (1 - (1 - k) * .16) * tint.g, blue: k * (1 - (1 - k) * .34) * tint.b);
 
   /// Everything of [pieces] at once, on [ground], at the density of a phone.
-  Future<Shot> lay(WidgetTester tester, Size size, Color ground, List<(Offset, Size, double, Widget)> pieces, {int ms = 1400, Mood mood = Mood.classic}) async {
+  Future<Shot> lay(WidgetTester tester, Size size, Color ground, List<(Offset, Size, double, Widget)> pieces, {int ms = 1400, Mood mood = Mood.classic, bool sunny = false}) async {
     await prepare(tester, physical: size * 1.22, dpr: 1.22);
-    await show(
-      tester,
-      ColoredBox(
-        color: ground,
-        child: Stack(
-          children: [
-            for (final (i, (at, box, light, w)) in pieces.indexed)
-              Positioned(left: at.dx, top: at.dy, width: box.width, height: box.height, child: KeyedSubtree(key: ValueKey(i), child: CoreSpace(pixelRatio: 1.22, light: dim(light, mood.hud), child: w))),
-          ],
-        ),
+    final table = ColoredBox(
+      color: ground,
+      child: Stack(
+        children: [
+          for (final (i, (at, box, light, w)) in pieces.indexed)
+            Positioned(left: at.dx, top: at.dy, width: box.width, height: box.height, child: KeyedSubtree(key: ValueKey(i), child: CoreSpace(pixelRatio: 1.22, light: dim(light, mood.hud), child: w))),
+        ],
       ),
     );
+    // What a stripe of the sun gives to all that lies in it: `in_the_sun.dart`.
+    await show(tester, sunny ? ColorFiltered(colorFilter: const ColorFilter.matrix([1.08, 0, 0, 0, 0, 0, 1.15, 0, 0, 0, 0, 0, 1.22, 0, 0, 0, 0, 0, 1, 0]), child: table) : table);
     await settle(tester, ms);
     expect(tester.takeException(), isNull);
     return pixels(tester);
@@ -173,33 +172,56 @@ void main() {
     on(LawNote, const Rect.fromLTWH(260, 100, 420, 90), 'what the law says');
   });
 
-  testWidgets('the bill of whoever lost, and the one that two people share', (tester) async {
+  testWidgets('the bill of whoever lost, and the one that two people share, at night and in the morning', (tester) async {
     void nop() {}
     const letter = 'Chegou carta', opens = Rotulo.abreNaProxima;
     const pair = (won: false, row: 0, flames: 2, asked: 13, inTune: 11, strangers: 5, stepped: [4, 5], crashes: 1, blanks: 1, tune: Tune.tuned, missed: null, depth: Cellar.mirror, talked: 3, lost: [(self: 0, wrong: 2, fated: 1), (self: 0, wrong: 1, fated: 4)]);
-    for (final (mood, bill) in [
+    const bottom = (won: true, row: 1, flames: 0, asked: 24, inTune: 20, strangers: 9, stepped: [11, 10], crashes: 2, blanks: 1, tune: Tune.tuned, missed: null, depth: Cellar.bottom, talked: 0, lost: [(self: 0, wrong: 1, fated: 1), (self: 1, wrong: 0, fated: 2)]);
+    PairResult morning() => PairResult(bill: bottom, seat: 0, names: const ['Brasa', 'Cinza'], blow: 'Desceram até sair do outro lado. Era dia.', title: 'Fundo do Poço', reason: 'Venceram no último degrau. Dali só se sobe.', won: 1, lost: 4, onChangeMode: nop, onLeaveStart: nop, onLeaveCancel: nop, arrived: letter, arrivedHint: opens);
+    for (final (mood, sunny, bill) in [
+      // By day the light is white, as it is in this mode.
+      (Mood.classic, false, morning()),
+      (Mood.classic, true, morning()),
       (
         Mood.house,
+        false,
         PairResult(bill: pair, seat: 0, names: const ['Brasa', 'Cinza'], blow: 'Faltavam duas chamas. Com dois cheios, alguém sempre paga.', title: 'Mão na Consciência', reason: 'Falaram 3 vezes e contaram. Que gente honesta.', won: 0, lost: 1, onChangeMode: nop, onLeaveStart: nop, onLeaveCancel: nop, arrived: letter, arrivedHint: opens),
       ),
       (
         Mood.quick,
+        false,
         SeatResult(won: false, verdict: Rotulo.perdeu, blow: 'Cinza atirou primeiro. Você não viu de onde veio.', title: 'Meia Palavra Basta', reason: 'Tudo no olho.', me: 'Brasa', rival: 'Cinza', myScore: 3, rivalScore: 4, stats: const [StatLine('Tiros no rival', 3, 5), StatLine('Itens usados', 7, 4)], onChangeMode: nop, onLeaveStart: nop, onLeaveCancel: nop, arrived: letter, arrivedHint: opens),
       ),
     ]) {
-      final shot = await lay(tester, const Size(1000, 960), const Color(0xFF05060C), [(const Offset(0, 10), EndBill.size, 1, bill)], ms: 5600, mood: mood), said = find.byType(WorkedText).evaluate();
+      final shot = await lay(tester, const Size(1000, 960), const Color(0xFF05060C), [(const Offset(0, 10), EndBill.size, 1, KeyedSubtree(key: UniqueKey(), child: bill))], ms: 5600, mood: mood, sunny: sunny), said = find.byType(WorkedText).evaluate();
+      final where = sunny ? 'in the sun' : mood.name;
       expect(said, hasLength(greaterThan(8)));
       for (final e in said) {
         final w = e.widget as WorkedText;
         // A rubber stamp is patchy, and as large as it is because of that.
-        expect(shot.contrast(onScreen(e.renderObject! as RenderBox).inflate(5)), greaterThan(w.craft == Craft.rubber ? 2.7 : 4.5), reason: '${w.text}, ${mood.name}');
+        expect(shot.contrast(onScreen(e.renderObject! as RenderBox).inflate(5)), greaterThan(w.craft == Craft.rubber ? 2.7 : 4.5), reason: '${w.text}, $where');
       }
-      for (final (what, r) in const [('that it has to be held', Rect.fromLTRB(750, 691, 865, 723)), ('that a letter came', Rect.fromLTRB(163, 508, 340, 594)), ('when it opens', Rect.fromLTRB(630, 508, 922, 594))]) {
-        expect(shot.contrast(r), greaterThan(4.5), reason: '$what, ${mood.name}');
+      for (final (what, r) in const [('that it has to be held', Rect.fromLTRB(750, 691, 865, 723)), ('that a letter came', Rect.fromLTRB(163, 508, 340, 594))]) {
+        expect(shot.contrast(r), greaterThan(4.5), reason: '$what, $where');
       }
-      // Lead is a dull metal: its letters are twice as large.
-      for (final (plate, least) in const [(HoldPad, 4.5), (PlateButton, 3)]) {
-        expect(shot.contrast(tester.getRect(find.byType(plate)).deflate(16)), greaterThan(least), reason: '$plate, ${mood.name}');
+      // From the bottom it is a sign in enamel that sticks out on the right.
+      final deep = mood == Mood.classic;
+      expect(shot.contrast(deep ? const Rect.fromLTRB(650, 528, 800, 574) : const Rect.fromLTRB(630, 508, 922, 594), pale: deep), greaterThan(4.5), reason: '${deep ? 'which step it was' : 'when it opens'}, $where');
+      for (final plate in const [HoldPad, PlateButton]) {
+        expect(shot.contrast(tester.getRect(find.byType(plate)).deflate(16)), greaterThan(4.5), reason: '$plate, $where');
+      }
+    }
+  });
+
+  testWidgets('the plate of whoever saw the sun come up, behind the slats and between them', (tester) async {
+    for (final sunny in const [false, true]) {
+      final shot = await lay(tester, const Size(900, 160), const Color(0xFF1D5A50), [
+        (const Offset(10, 20), SeatPlate.size, 1, const SeatPlate(name: 'Wanderleia', mood: SeatMood.winner, state: 'Amanheceu')),
+      ], sunny: sunny);
+      final said = find.byType(WorkedText).evaluate();
+      expect([for (final e in said) (e.widget as WorkedText).text], containsAll(['Wanderleia', 'Amanheceu']));
+      for (final e in said) {
+        expect(shot.contrast(onScreen(e.renderObject! as RenderBox)), greaterThan(4.5), reason: '${(e.widget as WorkedText).text}, ${sunny ? 'in the sun' : 'behind a slat'}');
       }
     }
   });

@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../content/rotulos.dart';
 import '../../game/cellar.dart';
-import '../../game/day.dart';
 import '../../game/results.dart';
 import '../bakery.dart';
 import '../core_space.dart';
@@ -50,12 +49,6 @@ class PairResult extends EndBill {
   /// down there, so its label has to say so.
   final Cellar? opened;
 
-  /// How far they got on the leaf of the day, when that is what it was, how many days in a
-  /// row they have torn one, and the way to tell somebody else.
-  final DayMark? leaf;
-  final int run;
-  final VoidCallback? onShare;
-
   const PairResult({
     super.key,
     required this.bill,
@@ -68,9 +61,6 @@ class PairResult extends EndBill {
     required this.won,
     required this.lost,
     this.opened,
-    this.leaf,
-    this.run = 0,
-    this.onShare,
     super.mark,
     super.markProgress,
     super.markLabel,
@@ -313,7 +303,7 @@ class _InTuneState extends State<_InTune> with SingleTickerProviderStateMixin {
         ? child
         : AnimatedBuilder(
             animation: _c,
-            builder: (context, child) => CustomPaint(foregroundPainter: _Underline(((_c.value * _all - _all + _stroke) / _stroke).clamp(0, 1), lines, red), child: child),
+            builder: (context, child) => CustomPaint(foregroundPainter: PencilLines(((_c.value * _all - _all + _stroke) / _stroke).clamp(0, 1), lines, red), child: child),
             child: child,
           );
     return Semantics(
@@ -367,11 +357,11 @@ class _InTuneState extends State<_InTune> with SingleTickerProviderStateMixin {
 }
 
 /// One or two strokes of a red pencil below something, one after the other.
-class _Underline extends CustomPainter {
+class PencilLines extends CustomPainter {
   final double t;
   final int lines;
   final Color color;
-  const _Underline(this.t, this.lines, this.color);
+  const PencilLines(this.t, this.lines, this.color);
 
   @override
   void paint(Canvas c, Size s) {
@@ -384,7 +374,7 @@ class _Underline extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Underline old) => old.t != t || old.color != color;
+  bool shouldRepaint(PencilLines old) => old.t != t || old.color != color;
 }
 
 /// Who is still burning at the end, next to each name: the candle of the pair

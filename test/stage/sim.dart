@@ -69,9 +69,9 @@ class Sim {
 
   /// Its two people never misread each other nor let go too soon.
   set sharp(bool on) => bot = Bot(d, rng: Random(1), folly: on ? 0 : .06, blur: on ? 0 : .08);
-  Sim(GameMode mode, int seed, {TableSetup setup = const TableSetup(), bool lesson = false, double folly = .06, Set<Gift> gifts = const {}, bool lawful = false, Cellar depth = Cellar.door, GameAssets? assets})
+  Sim(GameMode mode, int seed, {TableSetup setup = const TableSetup(), bool lesson = false, double folly = .06, Set<Gift> gifts = const {}, bool lawful = false, Cellar depth = Cellar.door, Day? day, GameAssets? assets})
     : stage = Stage(assets ?? GameAssets(), rng: Random(seed)),
-      m = Match(mode, rng: Random(seed), lesson: lesson, gifts: gifts, lawful: lawful, depth: depth) {
+      m = Match(mode, rng: Random(seed), lesson: lesson, gifts: gifts, lawful: lawful, depth: depth, day: day) {
     final hap = Haptics();
     d = Director(stage: stage, show: Choreography(stage, ears, hap), audio: ears, hap: hap, match: m, names: const ['Brasa', 'Cinza'], rng: Random(seed), setup: setup)..now = () => now;
     bot = Bot(d, rng: Random(seed), folly: folly);
@@ -115,7 +115,7 @@ class Sim {
       }
     }
     expect(stage.cups.where((c) => c.lit).length, m.flames, reason: 'flames of the house, $where');
-    expect(m.owedFlames == 0 || m.flames == m.mode.flames, true, reason: 'there is room for ${m.owedFlames} more, $where');
+    expect(m.owedFlames == 0 || m.flames == m.rowFlames, true, reason: 'there is room for ${m.owedFlames} more, $where');
     expect(d.stepCard, null, reason: where);
     expect(stage.gun.sawed, m.doubled, reason: 'barrel, ${d.phase}, law ${m.law}, $where');
     expect(stage.held, null, reason: 'an item was left in the air, $where');
@@ -125,8 +125,8 @@ class Sim {
     if (!d.contest && !d.burning) expect(ears.beds, isEmpty, reason: 'what lies under the scene, $where');
   }
 
-  /// Under the bill the table is calm, and nothing that was on goes on.
-  void quiet() => expect((ears.beds.length, ears.hushed, ears.stilled, ears.tense), (0, false, false, 0), reason: 'under the bill');
+  /// Under the bill the table is calm, and nothing that was on goes on. Only the birds do.
+  void quiet() => expect((ears.beds.where((b) => b != 'dawn_bed').length, ears.hushed, ears.stilled, ears.tense), (0, false, false, 0), reason: 'under the bill');
 
   /// Sits down for the round that decides, with so many candles left each.
   Future<void> brink(int a, int b) async {

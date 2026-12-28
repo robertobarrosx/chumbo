@@ -16,6 +16,7 @@ import 'tacks.dart';
 
 Rgb _mul(Rgb c, double k) => (c.$1 * k, c.$2 * k, c.$3 * k);
 Rgb _add(Rgb a, Rgb b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
+Rgb _mix(Rgb a, Rgb b, double t) => t <= 0 ? a : _add(_mul(a, 1 - t), _mul(b, t));
 
 /// Tints and gains of the rig, shared by the table and by every sprite on it.
 abstract final class Rig {
@@ -25,6 +26,11 @@ abstract final class Rig {
 
   /// Same light on sprites, whose bake is already normalised.
   static const spriteLamp = .92, spriteFill = .30, spriteCandle = .85;
+
+  /// The fire that ends the night of the house, the bulb and the room while it burns, and
+  /// then the sun and the sky in a window.
+  static const Rgb gold = (1.0, .50, .15), amber = (1.12, .70, .34), dusk = (.44, .27, .14), sun = (1.0, .81, .57), sky = (.55, .74, 1.0);
+  static const sunGain = 4.7, skyGain = 1.9, spriteSun = 1.5, spriteSky = .62;
 }
 
 /// Flips between screen space and the scene.
@@ -58,7 +64,7 @@ class StagePainter extends CustomPainter {
     c.transform(Float64List.fromList(sceneMatrix(size, s).storage));
     _vigil();
     _well();
-    _table();
+    _day ? _morning() : _table();
     _knock();
     if (s.plate case final text?) _plate(text, min(size.width / coreSize.width, size.height / coreSize.height) * pixels);
     _ring();
@@ -66,6 +72,7 @@ class StagePainter extends CustomPainter {
       _decal(d);
     }
     if (s.castFrom case final from? when s.muzzle > .02) _cast(from);
+    if (_day) _shades();
     for (final side in s.files) {
       side.forEach(_shell);
     }
@@ -150,9 +157,25 @@ class StagePainter extends CustomPainter {
   /// in it and, with nothing but two flames to see by, what the walls give back of
   /// them. The day is light like any other: where the scene has none, neither has it.
   Rgb get _night {
-    final night = _mul(_add(_mul(s.mood.fill, 1 + .8 * s.daylight), _mul(Rig.day, s.daylight)), s.fill);
+    final night = _mul(_add(_mul(_mix(s.mood.fill, Rig.dusk, s.gold), 1 + .8 * s.daylight), _mul(Rig.day, s.daylight)), s.fill);
+    if (s.dawn > 0 && !a.hasDay) return _add(night, _mul(Rig.day, 2.4 * s.dawn));
     return s.vigil <= 0 ? night : _add(night, _mul(Rig.candle, .2 * s.vigil * (_stature[0] + _stature[1])));
   }
+
+  /// The colour of the bulb.
+  Rgb get _filament => _mix(s.mood.lamp, Rig.amber, s.gold);
+
+  /// That of the fire in the stairs.
+  Rgb get _below => _mix(Rig.cold, Rig.gold, s.gold);
+
+  /// It is morning, and there is what to draw it with. Without it the room only gets
+  /// lighter, as for people who play by day.
+  bool get _day => s.dawn > 0 && s.well <= 0 && a.hasDay;
+  double get _rising => tan(s.sun * pi / 180);
+  static const _toSun = Offset(-.92718, -.37461);
+
+  /// The sun on what no shader asks about it.
+  Rgb _sunned(Offset p) => _day ? _mul(Rig.sun, Rig.spriteSun * s.sunAt(p)) : const (0, 0, 0);
 
   /// The lamp is turned up to keep its place in it.
   double get _bulb => s.lampNow * (1 + .5 * s.daylight);
@@ -164,8 +187,9 @@ class StagePainter extends CustomPainter {
   /// The light on the table itself.
   Rgb _ground(Offset p) {
     final d = p - tableCenter;
-    var l = _mul(s.mood.lamp, _bulb * _cone(d - s.lampSwing) * Rig.spriteLamp);
+    var l = _mul(_filament, _bulb * _cone(d - s.lampSwing) * Rig.spriteLamp);
     l = _add(l, _mul(_night, Rig.spriteFill));
+    if (_day) l = _add(l, _mul(Rig.sky, s.dawn * Rig.spriteSky));
     l = _add(l, _mul(Rig.red, s.red * .8));
     l = _add(l, _mul(Rig.blast, s.muzzle * 1.1 / (1 + d.distanceSquared / 3.2e5)));
     return _mul(l, _dark(p));
@@ -190,8 +214,8 @@ class StagePainter extends CustomPainter {
   /// that already have their brass painted in.
   Color ringLight(int side) {
     final at = seat(side, const Offset(500, 1520)), d = at - tableCenter;
-    final around = _bulb * _cone(d - s.lampSwing) * Rig.spriteLamp + s.fill * (1 + 1.4 * s.daylight) * Rig.spriteFill + s.red * .5 + s.muzzle * 1.1 / (1 + d.distanceSquared / 3.2e5);
-    final cold = s.wellGlow, k = pow((around * _dark(at) + _candleAt(at).$2.$1 * .8 + cold * .22).clamp(0, 1), 1 / 2.2).toDouble(), warm = (1 - k) * (1 - cold), tint = s.mood.hud;
+    final around = _bulb * _cone(d - s.lampSwing) * Rig.spriteLamp + s.fill * (1 + 1.4 * s.daylight) * Rig.spriteFill + s.red * .5 + s.muzzle * 1.1 / (1 + d.distanceSquared / 3.2e5) + (_day ? .5 * s.dawn + .6 * s.sunAt(at) : 0);
+    final up = s.wellGlow, cold = up * (1 - s.gold), k = pow((around * _dark(at) + _candleAt(at).$2.$1 * .8 + up * .22).clamp(0, 1), 1 / 2.2).toDouble(), warm = (1 - k) * (1 - cold), tint = s.mood.hud;
     // Brass under blue light goes brown before it goes green.
     return Color.from(alpha: 1, red: k * tint.r * (1 - .42 * cold), green: k * (1 - warm * .16) * tint.g * (1 - .44 * cold), blue: k * (1 - warm * .34) * tint.b);
   }
@@ -200,7 +224,7 @@ class StagePainter extends CustomPainter {
   (Offset, Rgb) _hotAt(Offset p) {
     if (s.wellGlow > .01) {
       final up = tableCenter - p;
-      return (up, _mul(Rig.cold, s.wellGlow * 1.5 / (1 + up.distanceSquared / 1.6e5) * _dark(p)));
+      return (up, _mul(_below, s.wellGlow * 1.5 / (1 + up.distanceSquared / 1.6e5) * _dark(p)));
     }
     final d = s.spot - p;
     final k = s.spotPower / (1 + d.distanceSquared / 1.6e5);
@@ -232,8 +256,9 @@ class StagePainter extends CustomPainter {
   /// The edges are off the glass, or there is nothing on them: only a picture that
   /// is cut wants them [smooth]. On the web that is another program to compile, and
   /// the first shot would wait for it.
-  void _quad(Size size, {bool smooth = false}) => c.drawRect(
-    Offset.zero & size,
+  void _quad(Size size, {bool smooth = false}) => _box(Offset.zero & size, smooth: smooth);
+  void _box(Rect box, {bool smooth = false}) => c.drawRect(
+    box,
     _paint
       ..shader = _sh
       ..isAntiAlias = smooth,
@@ -255,7 +280,12 @@ class StagePainter extends CustomPainter {
     final img = a.image('${name}_sh'), cell = Size(img.width / cols, img.height / rows);
     // The lamp hangs over the centre: shadows fall outwards and grow with height.
     final out = pos - tableCenter + const Offset(0, .001) - s.lampSwing * .4;
-    final off = out * (.012 + lift * .10) + out / out.distance * (4 + lift * 46);
+    var off = out * (.012 + lift * .10) + out / out.distance * (4 + lift * 46);
+    // By day that lamp is out, and all it leaves is the dark right under things.
+    if (_day) {
+      off = -_toSun * 5;
+      alpha *= .55;
+    }
     _at(pos + off, angle, scale * (1 + lift * .10), size, pivot, () {
       c.drawImageRect(
         img,
@@ -324,9 +354,11 @@ class StagePainter extends CustomPainter {
     (double, double, double) heat = (0, 1, 0),
     double boost = 1,
     (double, double) crop = (0, 1),
+    double tall = .25,
+    (double, double) stand = (0, 0),
   }) {
     _at(pos, angle, scale, size, pivot, sx: sx, () {
-      _begin(a.lit(name), size);
+      _begin(_day ? a.sunlit(name) : a.lit(name), size);
       _f(crop.$1);
       _f(0);
       _f(crop.$2 - crop.$1);
@@ -337,15 +369,33 @@ class StagePainter extends CustomPainter {
       _f(heat.$3);
       _f(alpha.clamp(0, 1));
       _f(glow);
+      if (_day) {
+        _place(pos, angle, scale, size, pivot);
+        _f(_rising);
+        _f(s.slats);
+        _f(tall);
+        _f(stand.$1);
+        _f(stand.$2);
+        _bird();
+      }
       _quad(size, smooth: crop != (0.0, 1.0));
     });
+  }
+
+  /// Where a sprite lies, for a shader that has to know what of the blind it sees.
+  void _place(Offset pos, double angle, double scale, Size size, Offset pivot) {
+    final x = cos(angle) * scale / 100, y = sin(angle) * scale / 100, foot = Offset(size.width * pivot.dx, size.height * pivot.dy), at = (pos - tableCenter) / 100;
+    _f(x);
+    _f(y);
+    _f(at.dx - foot.dx * x + foot.dy * y);
+    _f(at.dy - foot.dx * y - foot.dy * x);
   }
 
   /// What the lit shaders ask first: the light around [pos] and the two that
   /// come from somewhere, as seen by a sprite turned by [angle].
   void _lights(Offset pos, double angle, double boost, [double mirror = 1]) {
     final (cd, cc) = _candleAt(pos);
-    final (hd, hc) = _hotAt(pos);
+    final (hd, hc) = _day ? (_toSun, _mul(Rig.sun, Rig.spriteSun / sin(s.sun * pi / 180))) : _hotAt(pos);
     void dir(Offset d, double z) {
       // Into sprite space, with y up.
       final x = d.dx * cos(-angle) - d.dy * sin(-angle), y = d.dx * sin(-angle) + d.dy * cos(-angle);
@@ -358,7 +408,7 @@ class StagePainter extends CustomPainter {
     _rgb(_mul(_ambient(pos), boost));
     dir(cd, .75);
     _rgb(cc);
-    dir(hd, .55);
+    dir(hd, _day ? _rising : .55);
     _rgb(hc);
   }
 
@@ -398,7 +448,7 @@ class StagePainter extends CustomPainter {
     c.save();
     c.translate(tableRect.left, tableRect.top);
     _begin(a.fx('table'), tableRect.size);
-    _rgb(_mul(s.mood.lamp, _bulb * a.pass('lamp') * Rig.lampGain));
+    _rgb(_mul(_filament, _bulb * a.pass('lamp') * Rig.lampGain));
     _rgb(_mul(_night, a.pass('fill') * Rig.fillGain));
     _rgb(_mul(Rig.blast, s.muzzle * a.pass('muzzle') * Rig.blastGain));
     _rgb(_mul(Rig.candle, _side(0) * a.pass('can1') * Rig.candleGain));
@@ -421,9 +471,100 @@ class StagePainter extends CustomPainter {
     _f(s.wellGlow * _shiver(9));
     _f((s.well / .1).clamp(0, 1));
     _rise();
+    _f(s.gold);
     _quad(tableRect.size);
     c.restore();
   }
+
+  /// The same table by day: `table_day.frag`. Flames give as much light as ever, and next
+  /// to that of the sun it is nothing.
+  void _morning() {
+    // There are two pictures of what the sun does in the trays, low and high, and half of each
+    // is two suns: it goes from one to the other late, and fast.
+    final low = tan(Stage.sunrise * pi / 180), up = const Interval(.36, .66).transform(((_rising - low) / (tan(Stage.noon * pi / 180) - low)).clamp(0, 1)), pale = 1 - .8 * s.dawn;
+    c.save();
+    c.translate(tableRect.left, tableRect.top);
+    _begin(a.fx('table_day'), tableRect.size);
+    _rgb(_mul(_filament, _bulb * a.pass('lamp') * Rig.lampGain));
+    _rgb(_mul(_night, a.pass('fill') * Rig.fillGain));
+    _rgb(_mul(Rig.candle, pale * _side(0) * a.pass('can1') * Rig.candleGain));
+    _rgb(_mul(Rig.candle, pale * _side(1) * a.pass('can2') * Rig.candleGain));
+    // It gets its own colours back from the light, and not before it.
+    for (final it in [s.mood, Mood.classic]) {
+      _rgb(linear(it.hide));
+      _rgb(linear(it.felt));
+    }
+    _f(_rising);
+    _f(low);
+    _f(s.slats);
+    _f(Curves.easeInOut.transform(((s.dawn - .6) / .38).clamp(0, 1)));
+    _f(a.pass('sun_low') * (1 - up));
+    _f(a.pass('sun_high') * up);
+    _rgb(_mul(Rig.sun, Rig.sunGain));
+    _rgb(_mul(Rig.sky, s.dawn * a.pass('sky') * Rig.skyGain));
+    _f(s.lite ? 0 : s.dawn);
+    _f(s.time);
+    _bird();
+    _quad(tableRect.size);
+    c.restore();
+  }
+
+  /// It goes along the gap between two slats, and its shadow up the stripe over the gun, with
+  /// three beats of its wings.
+  void _bird() {
+    final t = s.bird, high = 6.35 + .22 * sin(t * pi * 3 - 1);
+    _f(-8.6 + 17.2 * t - high * .83867 / _rising * .64941);
+    _f(high);
+    _f(.34 + .86 * pow(sin(t * pi * 3), 2));
+    _f(t > 0 && t < 1 ? .92 : 0);
+  }
+
+  /// Everything the sun finds on the table throws a shadow, as long as it is low.
+  void _shades() {
+    void lies(String name, Offset pos, double angle, double scale, Size size, double tall, double alpha, [Offset pivot = const Offset(.5, .5)]) {
+      final reach = _turn(-_toSun * (tall * 100 / _rising), -angle) / scale;
+      _at(pos, angle, scale, size, pivot, () {
+        _begin(a.shade(name), size);
+        _f(reach.dx);
+        _f(reach.dy);
+        _f(0);
+        _f(0);
+        _place(pos, angle, scale, size, pivot);
+        _f(_rising);
+        _f(s.slats);
+        _f(alpha * _shade);
+        final box = Offset.zero & size;
+        _box(box.expandToInclude(box.shift(reach)));
+      });
+    }
+
+    for (final sh in [...s.shells, ?s.capsule].where((e) => e.tumble == null)) {
+      lies(shellSprite(sh.kind, spent: sh.spent), sh.pos, sh.angle, sh.scale, const Size(180, 80), .42 * sh.scale + sh.lift, sh.alpha);
+    }
+    for (final k in s.candles.expand((side) => side)) {
+      final m = _wax(k), far = m.tall * 100 / _rising, way = (-_toSun).direction;
+      _at(k.base, way, 1, Size.zero, Offset.zero, () {
+        _begin(a.shade('candle_a'), candleSize);
+        _f(0);
+        _f(0);
+        _f(m.wide);
+        _f(far);
+        _place(k.base, way, 1, Size.zero, Offset.zero);
+        _f(_rising);
+        _f(s.slats);
+        _f(k.alpha * _shade);
+        _box(Rect.fromLTRB(-m.wide - 4, -m.wide - 8, far + m.wide + 24, m.wide + 8));
+      });
+    }
+    final g = s.gun;
+    if (g.alpha > 0 && g.aim <= .02) lies(g.sawed ? 'gun_sawed' : 'gun', g.pos, g.angle, g.scale, gunFrame, .33 + g.lift, g.alpha, _grip);
+  }
+
+  /// How much darker it is without the sun than with it.
+  static const _shade = .72;
+
+  /// How tall a candle is and how thick, in units and pixels of the table.
+  ({double tall, double wide}) _wax(CandleActor k) => const [(tall: 1.04, wide: 23.0), (tall: .69, wide: 25.0), (tall: .35, wide: 27.5)][k.variant];
 
   /// Fire is never still: what flame [i] of the stairs makes of its strength now.
   double _shiver(int i) => .86 + .2 * noise1(s.time * 6 + i * 40, 37);
@@ -477,12 +618,13 @@ class StagePainter extends CustomPainter {
     final size = Size.square(_wellRim / .96 * 2), of = a.well;
     _at(tableCenter, 0, 1, size, const Offset(.5, .5), () {
       _begin(a.fx('well'), size);
-      _f(of.room * s.lampNow);
+      _f(of.room * (s.lampNow + s.gold * s.spotPower));
       for (var i = 0; i < 8; i++) {
         _f(of.flame * (s.wellLight(i) * _shiver(i) * 2.4 + glimmer(i)));
       }
       _rise();
       _f(_mouth);
+      _f(s.gold);
       _quad(size);
     });
     void burn(Offset wick, double far, double seed, double power) {
@@ -490,7 +632,7 @@ class StagePainter extends CustomPainter {
       // From above a flame points at whoever looks, and away from the middle. It is
       // larger than its candle would have it, and a weak one more than a strong one:
       // across a table it has to tell a step that is open from one that is not.
-      _flame(tableCenter + wick, wick.direction + pi / 2, far * 1.15, seed, pow(power, .6).toDouble(), cold: 1, wide: 2.1);
+      _flame(tableCenter + wick, wick.direction + pi / 2, far * 1.15, seed, pow(power, .6).toDouble(), cold: 1 - s.gold, wide: 2.1);
     }
 
     for (var i = 7; i >= 0; i--) {
@@ -538,16 +680,43 @@ class StagePainter extends CustomPainter {
         c.translate(tableCenter.dx * 2, tableCenter.dy * 2);
         c.rotate(pi);
       }
-      final light = ringLight(side), cold = s.wellGlow * .75;
-      if (cold <= .01) {
-        Bakery.draw(c, names, OwnersPlate.box, light: light);
-      } else {
+      final light = ringLight(side), cold = s.wellGlow * .75 * (1 - s.gold), risen = _day ? min(1.0, s.dawn * 5) : 0.0;
+      if (cold > .01) {
         // Like the rest of the ring, it gives the blue light back as blue.
         List<double> row(double k, double way, int own) => [for (final (i, w) in const [.40, .50, .10].indexed) (i == own ? k * (1 - cold) : 0) + way * w * cold, 0, 0];
         final (r, g, b) = (row(light.r, .50, 0), row(light.g, .80, 1), row(light.b, 1.16, 2));
         c.drawImageRect(names, Offset.zero & Size(names.width.toDouble(), names.height.toDouble()), OwnersPlate.box, Paint()
           ..filterQuality = FilterQuality.medium
           ..colorFilter = ColorFilter.matrix([...r, ...g, ...b, 0, 0, 0, 1, 0]));
+      } else if (risen < 1) {
+        Bakery.draw(c, names, OwnersPlate.box, light: light);
+      }
+      if (risen > 0) {
+        // It stands on the ring, and the stripes go over both. Its brass was painted with a
+        // light of its own, and takes less of the colour of the sun.
+        const box = OwnersPlate.box;
+        final to = side == 0 ? 0.0 : pi, up = s.sun * pi / 180;
+        c.translate(box.left, box.top);
+        _begin(a.sunlitPicture(names), box.size);
+        for (final v in const [0.0, 0.0, 1.0, 1.0]) {
+          _f(v);
+        }
+        _rgb(_mul(const (.30, .37, .58), s.dawn));
+        for (final v in [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, cos(up), 0.0, sin(up)]) {
+          _f(v);
+        }
+        _rgb(_mul(const (.90, .92, 1.06), 1.2 / sin(up)));
+        for (final v in [0.0, 1.0, 0.0, risen, 0.0]) {
+          _f(v);
+        }
+        _place(tableCenter + _turn(box.topLeft - tableCenter, to), to, 1, box.size, Offset.zero);
+        _f(_rising);
+        _f(s.slats);
+        _f(.1);
+        _f(0);
+        _f(0);
+        _bird();
+        _quad(box.size);
       }
       c.restore();
     }
@@ -578,7 +747,7 @@ class StagePainter extends CustomPainter {
     if (d is Crack) return; // Glass lies above everything: see _glass.
     // What is burnt into the leather goes with it.
     final there = (d.pos - tableCenter).distance > 391 ? 1.0 : (1 - s.well / .12).clamp(0.0, 1.0);
-    _plain(d.sprite, d.pos, d.angle, 1, Size.square(d.size), alpha: d.alpha * there, light: _add(_ground(d.pos), _mul(_candleAt(d.pos).$2, .8)));
+    _plain(d.sprite, d.pos, d.angle, 1, Size.square(d.size), alpha: d.alpha * there, light: _add(_add(_ground(d.pos), _sunned(d.pos)), _mul(_candleAt(d.pos).$2, .8)));
   }
 
   static const _itemSize = Size(230, 230);
@@ -753,9 +922,10 @@ class StagePainter extends CustomPainter {
       for (final k in side) {
         final name = 'candle_${'abc'[k.variant]}', m = a.candle(name), rot = seatAngle(k.player);
         _shadow(name, k.base, rot, 1, size, 0, k.alpha, pivot: m.base);
-        _lit(name, k.base, rot, 1, size, pivot: m.base, alpha: k.alpha);
+        // By day it is as tall as it looks, and the stripes climb it.
+        _lit(name, k.base, rot, 1, size, pivot: m.base, alpha: k.alpha, tall: 0, stand: (m.base.dy * size.height, _wax(k).tall / ((m.base.dy - m.wick.dy) * size.height)));
         if (k.power > 0) {
-          _plain('${name}_glow', k.base, rot, 1, size, pivot: m.base, alpha: k.alpha * min(1, _flicker(k)), add: true, light: _mul(Rig.candle, 1.5));
+          _plain('${name}_glow', k.base, rot, 1, size, pivot: m.base, alpha: k.alpha * min(1, _flicker(k)), add: true, light: _mul(Rig.candle, 1.5 * (1 - .7 * s.dawn)));
         }
       }
     }
@@ -763,7 +933,7 @@ class StagePainter extends CustomPainter {
       for (final k in side) {
         final rot = seatAngle(k.player), wick = s.wickOf(k);
         final tall = 1 + .1 * s.vigil * _stature[k.player];
-        if (k.power > .01) _flame(wick, rot, .86 * tall, k.index * .37 + k.player * .5 + .1, _burning(k) * (.93 + .12 * noise1(s.time * 5 + k.index * 9, 33)), wind: k.wind);
+        if (k.power > .01) _flame(wick, rot, .86 * tall, k.index * .37 + k.player * .5 + .1, _burning(k) * (.93 + .12 * noise1(s.time * 5 + k.index * 9, 33)), wind: k.wind, gain: 1 - .55 * s.dawn);
         if (k.smoke > 0) _wisp(wick, rot, 1 - k.smoke, k.index * .23 + k.player * .4);
       }
     }
@@ -780,7 +950,7 @@ class StagePainter extends CustomPainter {
       dir += d / (d.distance + 60) * f;
       w += f;
     }
-    return (dir, _mul(Rig.cold, w * .9 * _dark(p)));
+    return (dir, _mul(_below, w * .9 * _dark(p)));
   }
 
   /// The house has cups for candles, and the bare fires that run round the ring.
@@ -795,13 +965,14 @@ class StagePainter extends CustomPainter {
       if (k.power > 0) _plain('cup_glow', k.pos, k.angle, scale, size, alpha: k.alpha * min(1, _blaze(k)), add: true, light: const (1.25, 1.25, 1.25));
     }
     for (final k in s.cups) {
-      if (k.power > .01) _flame(k.pos, k.lean, .9, k.seed, _blaze(k), wind: k.wind, cold: 1, wide: 1.35);
+      if (k.power > .01) _flame(k.pos, k.lean, .9 * max(1, k.scale), k.seed, _blaze(k), wind: k.wind, cold: 1 - 2 * s.gold, wide: 1.35);
       if (k.smoke > 0) _wisp(k.pos, k.lean, 1 - k.smoke, k.seed);
     }
   }
 
-  /// Fire on a wick at [at]. [cold] is the blue one of the house.
-  void _flame(Offset at, double angle, double scale, double seed, double power, {double wind = 0, double cold = 0, double wide = 1}) {
+  /// Fire on a wick at [at]. [cold] is the blue one of the house; below zero there is no
+  /// blue left at the foot of it either, where more of them meet and it would add up.
+  void _flame(Offset at, double angle, double scale, double seed, double power, {double wind = 0, double gain = 1, double cold = 0, double wide = 1}) {
     const size = Size(250, 330);
     _at(at, angle, scale, size, const Offset(.5, .72), sx: wide, () {
       _begin(a.fx('flame'), size);
@@ -809,7 +980,7 @@ class StagePainter extends CustomPainter {
       _f(seed);
       _f(power);
       _f(wind);
-      _f(1);
+      _f(gain);
       _f(cold);
       _quad(size);
     });
@@ -818,12 +989,14 @@ class StagePainter extends CustomPainter {
   /// The thread of smoke of a fire that has just gone out, [age] from 0 to 1.
   void _wisp(Offset at, double angle, double age, double seed) {
     const size = Size(150, 230);
-    _at(at, angle, 1, size, const Offset(.5, .86), () {
+    // The sun goes through all of it, whatever stripe its candle stands in.
+    final day = _day ? s.dawn : 0.0, sun = _mul(Rig.sun, day * (.5 + .9 * s.sunAt(at, 150)));
+    _at(at, angle, 1 + .3 * day, size, const Offset(.5, .86), () {
       _begin(a.fx('smoke'), size);
       _f(age);
       _f(seed);
-      _f(.75);
-      _rgb(_add(_mul(_ground(at), .5), (.03, .035, .04)));
+      _f(.75 + .9 * day);
+      _rgb(_add(_add(_mul(_ground(at), .5), sun), (.03, .035, .04)));
       _f(0);
       _f(-1.6);
       _quad(size);
@@ -832,14 +1005,16 @@ class StagePainter extends CustomPainter {
 
   static const gunFrame = Size(840, 240);
 
+  /// The frame is centred on (0, -0.2) units, so the pivot sits a little above its middle.
+  static const _grip = Offset(.5, .5 - 20 / 240);
+
   /// [sawCut] as a fraction of the gun frame.
   static final barrelCut = .5 + sawCut.dx / gunFrame.width;
 
   void _gun() {
     final g = s.gun;
     if (g.alpha <= 0) return;
-    // The frame is centred on (0, -0.2) units, so the pivot sits a little above its middle.
-    const pivot = Offset(.5, .5 - 20 / 240);
+    const pivot = _grip;
     final pos = g.pos - s.dir(g.angle) * g.recoil * 62, hop = s.hop(g.pos), scale = g.scale * (1 + hop * .035);
     final name = g.sawed ? 'gun_sawed' : 'gun';
     final frames = '${name}_aim';
@@ -902,11 +1077,11 @@ class StagePainter extends CustomPainter {
         case Speck.mote:
           final d = p.pos - tableCenter;
           final fade = sin((p.life / p.maxLife).clamp(0, 1) * pi);
-          final l = s.lampNow * _cone((d - s.lampSwing) * 1.7) * fade * .42, cold = _risen(p.pos).$3 * fade;
-          if (l + cold < .02) continue;
+          final glow = _risen(p.pos), l = s.lampNow * _cone((d - s.lampSwing) * 1.7) * fade * .42 + (_day ? s.sunAt(p.pos, p.z) * fade : 0), cold = glow.$3 * fade, warm = max(0.0, glow.$1 - glow.$3) * fade;
+          if (l + cold + warm < .02) continue;
           tf.add(RSTransform.fromComponents(rotation: 0, scale: p.size / 12, anchorX: 32, anchorY: 32, translateX: p.pos.dx, translateY: p.pos.dy));
           rects.add(src);
-          cols.add(Color.lerp(const Color(0xFFFFD6A0), const Color(0xFF8CC0FF), cold / (l + cold))!.withValues(alpha: (l + cold).clamp(0, 1)));
+          cols.add(Color.lerp(const Color(0xFFFFD6A0), const Color(0xFF8CC0FF), cold / (l + cold + warm))!.withValues(alpha: (l + cold + warm).clamp(0, 1)));
         case Speck.ember:
           final l = (p.life / p.maxLife).clamp(0.0, 1.0);
           tf.add(RSTransform.fromComponents(rotation: 0, scale: p.size / 9, anchorX: 32, anchorY: 32, translateX: p.pos.dx, translateY: p.pos.dy));
@@ -944,7 +1119,7 @@ class StagePainter extends CustomPainter {
   }
 
   /// What the light of the stairs gives to the smoke and the dust at [p].
-  Rgb _risen(Offset p) => s.wellGlow <= 0 ? const (0, 0, 0) : _mul(Rig.cold, s.wellGlow * 1.5 / (1 + (p - tableCenter).distanceSquared / 1.6e5));
+  Rgb _risen(Offset p) => s.wellGlow <= 0 ? const (0, 0, 0) : _mul(_below, s.wellGlow * 1.5 / (1 + (p - tableCenter).distanceSquared / 1.6e5));
 
   void _puff(Puff p) {
     final size = Size.square(p.size);
@@ -956,7 +1131,7 @@ class StagePainter extends CustomPainter {
       _f(p.age);
       _f(p.seed);
       _f(p.density);
-      _rgb(_add(_add(_mul(_ground(p.pos), .42 * (1 - .85 * cold)), _mul(_candleAt(p.pos).$2, .5)), _add(_mul(Rig.blast, hot), _risen(p.pos))));
+      _rgb(_add(_add(_mul(_add(_ground(p.pos), _sunned(p.pos)), .42 * (1 - .85 * cold)), _mul(_candleAt(p.pos).$2, .5)), _add(_mul(Rig.blast, hot), _risen(p.pos))));
       _f(p.drift.dx);
       _f(p.drift.dy);
       _quad(size);
@@ -977,7 +1152,7 @@ class StagePainter extends CustomPainter {
   void _overlay(Size size) {
     _begin(a.fx('overlay'), size);
     _f(s.time);
-    _f((.86 + .12 * s.vigil) * (1 - .5 * s.daylight));
+    _f((.86 + .12 * s.vigil) * (1 - .5 * s.daylight) * (1 - .55 * s.dawn));
     _f(s.lite ? 0 : .055);
     _f(s.blood[1]);
     _f(s.blood[0]);

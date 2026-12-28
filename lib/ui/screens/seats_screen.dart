@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,6 +14,7 @@ import '../buttons.dart';
 import '../core_space.dart';
 import '../hud/seat_plate.dart';
 import '../icons.dart';
+import '../leaf.dart';
 import '../lettering.dart';
 import '../letters/hush_sign.dart';
 import '../letters/key_switch.dart';
@@ -59,12 +61,14 @@ class SeatsScreen extends StatefulWidget {
   final ValueChanged<Cellar>? onDepth;
   final Stairs? well;
 
-  /// `house`: the leaf of today on the wall by the stairs, what these two did with it if
-  /// they have torn it, and whether it is what they are about to sit down to.
+  /// `house`: the leaf of today, hung on the mouth of the stairs once for each person,
+  /// what these two did with it if they have torn it, and whether it is what they are
+  /// about to sit down to. It goes up when a step is chosen: [onDepth].
   final Day? leaf;
   final DayMark? torn;
   final bool leafChosen;
   final ValueChanged<bool>? onLeaf;
+  final LeafArt? leafArt;
 
   /// Both people on the same edge of the phone: nothing is upside down.
   final bool sideBySide;
@@ -87,6 +91,7 @@ class SeatsScreen extends StatefulWidget {
     this.torn,
     this.leafChosen = false,
     this.onLeaf,
+    this.leafArt,
     this.sideBySide = false,
   });
 
@@ -94,7 +99,7 @@ class SeatsScreen extends StatefulWidget {
   State<SeatsScreen> createState() => _SeatsScreenState();
 }
 
-class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStateMixin {
+class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin {
   /// The plate in the hand of whoever holds the phone, on its way up or down.
   late final _lift = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), reverseDuration: const Duration(milliseconds: 300));
 
@@ -112,15 +117,79 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
   Cellar? _shut;
   Timer? _reading;
 
-  void _step(Cellar c) {
+  /// They have asked for the leaf that they tore already, and the plates say how it went.
+  bool _asked = false;
+
+  /// For as long as it takes to read, the plates of both people say something else.
+  void _tell({Cellar? shut, bool leaf = false}) {
     _reading?.cancel();
-    final shut = c.index > widget.cellar.index;
-    setState(() => _shut = shut ? c : null);
-    if (shut) {
-      _reading = Timer(const Duration(milliseconds: 2800), () => setState(() => _shut = null));
-    } else if (c != widget.depth) {
-      widget.onDepth?.call(c);
+    setState(() {
+      _shut = shut;
+      _asked = leaf;
+    });
+    if (shut != null || leaf) {
+      _reading = Timer(const Duration(milliseconds: 2800), () => setState(() {
+        _shut = null;
+        _asked = false;
+      }));
     }
+  }
+
+  void _step(Cellar c) {
+    final shut = c.index > widget.cellar.index;
+    _tell(shut: shut ? c : null);
+    if (!shut && (_day || c != widget.depth)) widget.onDepth?.call(c);
+  }
+
+  /// How far the leaf of today has come off, as [LeafPad] counts it. Both blocks have the
+  /// same one: what a person pulls, the other sees going.
+  late final _off = AnimationController.unbounded(vsync: this);
+
+  /// What a finger has pulled so far, and whether the leaf was chosen when it came.
+  double _pulled = 0;
+  bool? _firm;
+
+  /// It came off, and they are on their way down.
+  bool _gone = false;
+
+  /// They will sit down to the leaf of today.
+  bool get _day => widget.leafChosen && widget.leaf != null && (widget.torn == null || _gone);
+
+  void _touchLeaf() {
+    if (widget.torn != null) return _tell(leaf: true);
+    _tell();
+    UiSounds.sound('leaf_lift', or: UiCue.cardSlide, strength: .8);
+    // Whoever touches it again is shown what it wants: it gives a little, and holds.
+    widget.leafChosen ? _off.animateWith(SpringSimulation(Pace.key, 0, 0, 13)) : widget.onLeaf?.call(true);
+  }
+
+  /// The leaf goes with the finger, and comes off after a little more than half of its
+  /// width. Not at the first pull, that only chooses it: there is one a day, and it takes
+  /// both people down.
+  void _pull(double? by) {
+    if (widget.torn != null || _gone) return;
+    if (by == null) {
+      if (_off.value != 0) _off.animateWith(SpringSimulation(Pace.key, _off.value, 0, 0));
+      _pulled = 0;
+      _firm = null;
+      return;
+    }
+    if (!(_firm ??= widget.leafChosen) && !widget.leafChosen && _pulled == 0) _touchLeaf();
+    _pulled = math.max(0, _pulled + by);
+    _off.value = math.min(_pulled / .56, _firm! ? 1 : .35);
+    if (_off.value == 1) _start();
+  }
+
+  void _start() {
+    // Whoever still had a finger on the button when the other one tore it is on the way
+    // down already.
+    if (_gone) return;
+    if (_day) {
+      _gone = true;
+      UiSounds.sound('leaf_tear', or: UiCue.cardSlide);
+      _off.animateTo(1, duration: const Duration(milliseconds: 130) * (1 - _off.value.clamp(0, 1)), curve: Curves.easeIn).then((_) => _off.animateTo(2, duration: const Duration(milliseconds: 460), curve: Curves.linear));
+    }
+    widget.onStart();
   }
 
   void _pick(int person) {
@@ -165,6 +234,7 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
   @override
   void dispose() {
     _reading?.cancel();
+    _off.dispose();
     _way.dispose();
     _lift.dispose();
     _text.dispose();
@@ -201,9 +271,12 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
       final strip = stairs != null ? 160 + 66 * core.tall + 66 * large : (house ? 140.0 : 118.0), gap = (near - low - strip - 186) / 3, start = low + gap * 2 + strip;
       // The house has a sign for what comes before any other rule.
       final rules = [...widget.rules.isEmpty ? widget.mode.texto.primeiraVez : widget.rules]..remove(HushSign.text), stakes = house ? null : widget.stakes;
+      // The leaf hangs where there is no step to touch: over the wall of the well, at the
+      // left hand of each person, as large as that lets it be.
+      final wide = math.min(240.0, 494 - .6 * r);
       // What each person has under the mat, or beside the stairs.
       final lay = stairs != null
-          ? HudSlot(child: StepPlate(key: ValueKey(_shut ?? widget.depth), step: _shut ?? widget.depth, open: widget.cellar))
+          ? HudSlot(child: _says())
           : house
           ? const _Hush()
           : const _Lay(wide: 880);
@@ -236,7 +309,7 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
             width: r * 2,
             height: r * 2,
             child: stairs != null
-                ? CellarMouth(chosen: widget.depth, open: widget.cellar, stairs: stairs, onTouch: _step)
+                ? CellarMouth(chosen: widget.depth, open: widget.cellar, all: _day, stairs: stairs, onTouch: _step)
                 : Entrance(
                     arrival: Arrival.drop,
                     lean: -1.1,
@@ -268,7 +341,7 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
             top: start,
             child: Entrance(
               order: 8,
-              child: PlateButton(label: stairs != null && widget.depth != Cellar.door ? Rotulo.descer : 'SENTAR', onTap: widget.onStart, height: 176, sweep: true, grand: true),
+              child: PlateButton(label: stairs != null && (_day || widget.depth != Cellar.door) ? Rotulo.descer : 'SENTAR', onTap: _start, height: 176, sweep: true, grand: true),
             ),
           ),
           for (final (x, glyph, label, caption, tap) in [(121.0, Glyph.back, Rotulo.voltar, Rotulo.voltar, widget.onBack), (879.0, Glyph.chance, Rotulo.sortearNomes, Rotulo.sortear, widget.onShuffle)])
@@ -290,11 +363,40 @@ class _SeatsScreenState extends State<SeatsScreen> with SingleTickerProviderStat
             height: 135,
             child: Entrance(order: 4, distance: 170, child: _plate(0)),
           ),
+          // Over everything else, or it would fall under the plates.
+          if (widget.leaf case final day? when stairs != null)
+            for (final far in [if (!widget.sideBySide) true, false])
+              Positioned(
+                left: far ? null : core.left + 6,
+                right: far ? core.left + 6 : null,
+                width: wide,
+                top: mid - wide * LeafPad.tall / 2,
+                height: wide * LeafPad.tall,
+                child: _block(day, far),
+              ),
           if (_who != null) Positioned.fill(child: _hand(core, near, other)),
         ],
       );
     },
   );
+
+  Widget _says() {
+    if (_shut == null && (_day || _asked)) return DayPlate(key: ValueKey(_asked), day: widget.leaf!, mark: _asked ? widget.torn : null);
+    final step = _shut ?? widget.depth;
+    return StepPlate(key: ValueKey(step), step: step, open: widget.cellar);
+  }
+
+  Widget _block(Day day, bool far) {
+    final block = Entrance(
+      order: 9,
+      arrival: Arrival.drop,
+      lean: .1,
+      onLand: far ? null : () => UiSounds.play(UiCue.cardLand, .7),
+      // On its way down it is still the leaf they had, whatever is written about it already.
+      child: LeafPad(day: day, torn: _gone ? null : widget.torn, chosen: widget.leafChosen, off: _off, art: widget.leafArt, onTap: _touchLeaf, onPull: _pull),
+    );
+    return far ? Transform.rotate(angle: math.pi, child: ExcludeSemantics(child: block)) : block;
+  }
 
   /// The plate picked up from the table, over everything else.
   Widget _hand(CoreMetrics core, double near, double other) {

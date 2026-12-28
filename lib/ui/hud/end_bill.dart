@@ -10,6 +10,7 @@ import '../letters/arrived_tag.dart';
 import '../lettering.dart';
 import '../motion.dart';
 import '../sounds.dart';
+import '../surfaces.dart' show Metal;
 import '../theme.dart';
 import '../worked.dart';
 import 'thumb_mark.dart';
@@ -59,6 +60,22 @@ abstract class EndBill extends StatelessWidget {
     this.seal,
   });
 
+  /// Steel that is wiped after every match, with black in its letters: on the dull lead of
+  /// other plates they take longer to read, and this one is read in passing.
+  static const _steel = Metal(Color(0xFFF2F5F3), Color(0xFFD6DDDB), Color(0xFFAFB7B6), Color(0xFF737C7F), Tone.leadDark, Color(0xFF3B4246), rolled: false);
+
+  static const _button = Size(296, 150);
+  static Widget _change(String label, VoidCallback onTap) => PlateButton(label: label, onTap: onTap, kind: PlateKind.secondary, height: 140, letter: 62, metal: _steel, ink: const Color(0xFF0C0F11));
+
+  /// Polished: on dull brass nobody reads that it has to be held.
+  static Widget _leave(String label, double progress, VoidCallback onStart, VoidCallback onCancel) => HoldPad(label: label, detail: 'segure', progress: progress, onStart: onStart, onCancel: onCancel);
+
+  /// Both buttons, as every bill has them, for whoever paints them before the match.
+  static List<(Offset, Size, Widget)> buttons({required String change, required String leave}) {
+    void none() {}
+    return [(origin + const Offset(44, 548), _button, _change(change, none)), (origin + const Offset(660, 548), _button, _leave(leave, 0, none, none))];
+  }
+
   /// What sticks out from under the foot of it, on either side of the mark, 880 x 168.
   /// The buttons make room.
   Widget? get tag => arrived == null ? null : ArrivedTag(title: arrived!, hint: arrivedHint ?? '', seal: seal);
@@ -101,12 +118,9 @@ abstract class EndBill extends StatelessWidget {
             Positioned(
               left: 44,
               top: low,
-              width: 296,
-              height: 150,
-              child: Entrance(
-                order: 9,
-                child: PlateButton(label: changeLabel, onTap: onChangeMode, kind: PlateKind.secondary, height: 140, letter: 62),
-              ),
+              width: _button.width,
+              height: _button.height,
+              child: Entrance(order: 9, child: _change(changeLabel, onChangeMode!)),
             )
           else if (changeNote case final who?)
             Positioned(
@@ -124,13 +138,9 @@ abstract class EndBill extends StatelessWidget {
           Positioned(
             right: 44,
             top: low,
-            width: 296,
-            height: 150,
-            child: Entrance(
-              order: 10,
-              // Polished: on dull brass nobody reads that it has to be held.
-              child: HoldPad(label: leaveLabel, detail: 'segure', progress: leaveProgress, onStart: onLeaveStart, onCancel: onLeaveCancel),
-            ),
+            width: _button.width,
+            height: _button.height,
+            child: Entrance(order: 10, child: _leave(leaveLabel, leaveProgress, onLeaveStart, onLeaveCancel)),
           ),
         ],
       ),
@@ -193,13 +203,32 @@ class BillStamp extends StatefulWidget {
   final String? over, under;
   final Color color;
   final double angle, maxWidth;
-  const BillStamp(this.text, {super.key, this.over, this.under, required this.color, required this.angle, required this.maxWidth});
 
-  /// Blue-black for whoever won, red for whoever did not.
+  /// How large one of three lines is, next to the one on the bill of a pair.
+  final double size;
+  const BillStamp(this.text, {super.key, this.over, this.under, required this.color, required this.angle, required this.maxWidth, this.size = 1});
+
+  /// Blue-black for whoever won, red for whoever did not. What the house has to say, it says in
+  /// the blue of its own fire.
   static Color ink(bool won) => won ? const Color(0xFF17353B) : Tone.redInk;
+  static const house = Color(0xFF143AA6);
 
   /// When it touches the paper, after the bill was put there.
   static const hit = Duration(milliseconds: 654);
+
+  /// A plain one as nothing but its shape, with the middle of it on the origin: what another
+  /// stamp has to know of it that comes down over it. And its size, which its [maxWidth] sets.
+  static Size sizeOf(String text, double maxWidth) => _shape(text, maxWidth).$2;
+  static void trace(Canvas c, Paint ink, String text, double maxWidth) {
+    final (word, size) = _shape(text, maxWidth);
+    _StampFrame.rims(c, Rect.fromCenter(center: Offset.zero, width: size.width, height: size.height), ink);
+    word.stampAt(Offset(-word.width / 2, -word.capMiddle))(c, ink);
+  }
+
+  static (Label, Size) _shape(String text, double maxWidth) {
+    final word = Label(text, Face.title(98, spacing: 3), maxWidth: maxWidth - 60);
+    return (word, Size(word.width + 60, word.cap * .74 + 40));
+  }
 
   @override
   State<BillStamp> createState() => _BillStampState();
@@ -232,9 +261,9 @@ class _BillStampState extends State<BillStamp> with SingleTickerProviderStateMix
     animation: _c,
     builder: (context, child) {
       final t = ((_c.value - .58) / .18).clamp(0.0, 1.0), after = ((_c.value - .76) / .24).clamp(0.0, 1.0);
-      if (t <= 0) return const SizedBox.shrink();
       final s = 1 + 1.1 * (1 - Curves.easeInCubic.transform(t)) - .035 * math.sin(after * math.pi);
-      return Opacity(opacity: t, child: Transform.scale(scale: s, child: child));
+      // Its letters are painted along with the bill, and not on the frame where it comes down.
+      return Faint(opacity: t, child: Transform.scale(scale: s, child: child));
     },
     child: Transform.rotate(angle: widget.angle, child: widget.over == null ? _plain() : _double()),
   );
@@ -247,24 +276,32 @@ class _BillStampState extends State<BillStamp> with SingleTickerProviderStateMix
     child: Padding(padding: const EdgeInsets.fromLTRB(30, 20, 30, 20), child: _word(widget.text, 98)),
   );
 
+  /// The number of a step is what there is to read on it. It is on a wheel, as on any stamp
+  /// that counts, and takes the ink better.
+  Widget _large(String text, double size) {
+    final at = text.indexOf(RegExp(r' \d'));
+    if (at < 0) return _word(text, size);
+    return Row(mainAxisSize: MainAxisSize.min, children: [_word(text.substring(0, at), size), SizedBox(width: size * .26), _word(text.substring(at + 1), size, Craft.letterpress)]);
+  }
+
   /// The small words sit on the edges of the frame, which make way for them.
   static const _small = 42.0, _foot = 38.0, _rise = 11.0, _sink = 9.0;
   Widget _double() {
-    final under = widget.under;
+    final under = widget.under, k = widget.size;
     double gap(String text, double size) => Label(text, Face.title(size, spacing: 3), maxWidth: widget.maxWidth - 60).width + 26;
     return Padding(
-      padding: EdgeInsets.only(top: _rise, bottom: under == null ? 0 : _sink),
+      padding: EdgeInsets.only(top: _rise * k, bottom: under == null ? 0 : _sink * k),
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
         children: [
           CustomPaint(
-            painter: _StampFrame(widget.color, gap: gap(widget.over!, _small), foot: under == null ? 0 : gap(under, _foot)),
-            child: Padding(padding: EdgeInsets.fromLTRB(25, 33, 25, under == null ? 18 : 29), child: _word(widget.text, under == null ? 94 : 84)),
+            painter: _StampFrame(widget.color, gap: gap(widget.over!, _small * k), foot: under == null ? 0 : gap(under, _foot * k)),
+            child: Padding(padding: EdgeInsets.fromLTRB(25, 33, 25, under == null ? 18 : 29) * k, child: _large(widget.text, (under == null ? 94 : 84) * k)),
           ),
-          Positioned(top: 5 - _small * .37, child: _word(widget.over!, _small)),
+          Positioned(top: 5 - _small * k * .37, child: _word(widget.over!, _small * k)),
           // So small, and with a number in it, it takes the ink better.
-          if (under != null) Positioned(bottom: 5 - _foot * .37, child: _word(under, _foot, Craft.letterpress)),
+          if (under != null) Positioned(bottom: 5 - _foot * k * .37, child: _word(under, _foot * k, Craft.letterpress)),
         ],
       ),
     );
@@ -278,18 +315,26 @@ class _StampFrame extends CustomPainter {
   final double gap, foot;
   _StampFrame(this.color, {this.gap = 0, this.foot = 0});
 
+  /// The two lines of it round [r].
+  static void rims(Canvas c, Rect r, Paint ink) {
+    for (final (inset, round, wide) in const [(4.0, 10.0, 6.0), (12.0, 5.0, 1.8)]) {
+      c.drawRRect(
+        RRect.fromRectAndRadius(r.deflate(inset), Radius.circular(round)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = wide
+          ..color = ink.color,
+      );
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size s) {
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..color = color.withValues(alpha: .74);
     canvas.save();
     for (final (y, open) in [(0.0, gap), (s.height, foot)]) {
       if (open > 0) canvas.clipRect(Rect.fromCenter(center: Offset(s.width / 2, y), width: open, height: 40), clipOp: ui.ClipOp.difference);
     }
-    canvas.drawRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(4), const Radius.circular(10)), p);
-    canvas.drawRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(12), const Radius.circular(5)), p..strokeWidth = 1.8);
+    rims(canvas, Offset.zero & s, Paint()..color = color.withValues(alpha: .74));
     canvas.restore();
   }
 
@@ -312,13 +357,18 @@ class BillStats extends StatelessWidget {
   const BillStats(this.lines, {super.key});
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => LayoutBuilder(
+    // As far apart as on a bill with four of them, or as far as the paper goes.
+    builder: (context, box) => _lines(math.min(87, box.maxHeight / lines.length)),
+  );
+
+  Widget _lines(double row) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final l in lines)
         ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 87),
+          constraints: BoxConstraints(maxHeight: row),
           child: CustomPaint(
             painter: _Dots(),
             child: Row(

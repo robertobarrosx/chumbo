@@ -147,6 +147,31 @@ class GameAssets {
   /// Both pictures of it are here.
   bool get hasWell => _opened && has('well') && has('well_light');
 
+  /// The morning at the end of a cellar: 22 MB of sun on this same table, and what draws
+  /// by its light. Like the stairs, it is here while somebody holds it.
+  late final _day = _Loan(this, const ['table_sun.webp'], const ['table_day', 'sprite_day', 'shade_day'], 'day ');
+  Future<void> holdDay(Object who) => _day.hold(who);
+  void dropDay(Object who) => _day.drop(who);
+  bool get hasDay => _day.here;
+
+  /// And that same morning in the bar behind the menus, 17 MB.
+  late final _menuDay = _Loan(this, const ['menu_sun.webp'], const ['menu_day']);
+  Future<void> holdMenuDay(Object who) => _menuDay.hold(who);
+  void dropMenuDay(Object who) => _menuDay.drop(who);
+  bool get hasMenuDay => _menuDay.here;
+
+  /// Loads whatever of [shaders] is not here yet: those the first frames do without.
+  Future<void> learn(List<String> shaders) async {
+    for (final s in shaders) {
+      if (_prog.containsKey(s)) continue;
+      try {
+        _prog[s] = await ui.FragmentProgram.fromAsset('shaders/$s.frag');
+      } catch (e) {
+        debugPrint('CHUMBO shader $s: $e');
+      }
+    }
+  }
+
   /// What was measured on them: the light the bar throws in and that of one flame,
   /// where they are strongest, and for each step where its wick is, 0..1, and how
   /// large things look that far down.
@@ -203,6 +228,11 @@ class GameAssets {
   }
 
   bool has(String k) => _img.containsKey(k);
+
+  /// The calendar on the wall, as far as it is here: see `LeafArt`.
+  static const leafFiles = ['leaf_pad.webp', 'leaf_page.webp'];
+  ({ui.Image? pad, ui.Image? page}) get leaf => (pad: _img['leaf_pad'], page: _img['leaf_page']);
+
   ui.Image image(String k) => _img[k] ?? _clear;
 
   /// One shader for each name is enough where a drawing copies its numbers. On
@@ -235,6 +265,20 @@ class GameAssets {
       ..setImageSampler(1, _img['${k}_n'] ?? _flat, filterQuality: ui.FilterQuality.medium),
   );
 
+  /// The same for a sprite with the sun on it.
+  ui.FragmentShader sunlit(String k) => _own(
+    'day $k',
+    () => _prog['sprite_day']!.fragmentShader()
+      ..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium)
+      ..setImageSampler(1, _img['${k}_n'] ?? _flat, filterQuality: ui.FilterQuality.medium),
+  );
+
+  /// And for a picture made on this phone, which lies flat.
+  ui.FragmentShader sunlitPicture(ui.Image i) => _own('day picture', () => _prog['sprite_day']!.fragmentShader()..setImageSampler(1, _flat))..setImageSampler(0, i, filterQuality: ui.FilterQuality.medium);
+
+  /// Shader for the shadow that [k] throws in it.
+  ui.FragmentShader shade(String k) => _own('day shade $k', () => _prog['shade_day']!.fragmentShader()..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium));
+
   /// Shader for the wax of a letter, whose cracks come from a picture of their own.
   ui.FragmentShader seal() => _own(
     'seal',
@@ -260,7 +304,9 @@ class GameAssets {
     final s = _prog[k]!.fragmentShader();
     final layers = switch (k) {
       'table' => ['table_a', 'table_l1', 'table_l2'],
+      'table_day' => ['table_a', 'table_l1', 'table_l2', 'table_sun'],
       'menu' => [...menuLayers, 'menu_depth'],
+      'menu_day' => [...menuLayers, 'menu_depth', 'menu_sun'],
       'well' => ['well', 'well_light'],
       _ => const <String>[],
     };
@@ -280,7 +326,9 @@ class GameAssets {
     _img
       ..['tacks'] = color
       ..['tacks_n'] = normal;
-    _made.remove('lit tacks');
+    _made
+      ..remove('lit tacks')
+      ..remove('day tacks');
     tacks = n;
   }
 
@@ -362,6 +410,43 @@ class GameAssets {
 
     return (wick: rel(c['wick']), base: rel(c['base']));
   }
+}
+
+/// Pictures and programs that are here only while somebody holds them. Shaders that carry
+/// those pictures go with them: their own, and all whose name begins with [made].
+class _Loan {
+  final GameAssets a;
+  final List<String> files, shaders;
+  final String? made;
+  _Loan(this.a, this.files, this.shaders, [this.made]);
+
+  final _who = <Object>{};
+  Future<void>? _coming;
+  bool _here = false;
+
+  Future<void> hold(Object who) {
+    _who.add(who);
+    return _coming ??= Future.wait([a.bring(files), a.learn(shaders)]).then((_) {
+      _here = true;
+      if (_who.isEmpty) _back();
+    });
+  }
+
+  void drop(Object who) {
+    if (_who.remove(who) && _who.isEmpty && _here) _back();
+  }
+
+  void _back() {
+    _coming = null;
+    _here = false;
+    for (final k in a._made.keys.where((k) => shaders.contains(k) || (made != null && k.startsWith(made!))).toList()) {
+      a.forget(k);
+    }
+    a._putAway(files);
+  }
+
+  /// All of it has come.
+  bool get here => _here && files.every((f) => a.has(f.substring(0, f.indexOf('.')))) && shaders.every(a._prog.containsKey);
 }
 
 /// Small deterministic value noise for flicker and shake.

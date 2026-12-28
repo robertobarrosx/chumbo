@@ -17,12 +17,14 @@ void main() {
   }
 
   test('todo apelido que a Mesa sabe dar está na coleção, na raridade em que é procurado', () {
-    final [fundo, ...contraACasa] = [...nomes('List<Titulo> facanhasDaDupla', '\n];'), ...nomes('Titulo apelidoDaDupla', '\n}\n')];
+    final [noite, fundo, ...contraACasa] = [...nomes('List<Titulo> facanhasDaDupla', '\n];'), ...nomes('Titulo apelidoDaDupla', '\n}\n')];
+    final medio = nomes('// De vez em quando', '// Toda noite tem'), comum = nomes('// Toda noite tem', '\n}\n');
     final partes = {
-      Raridade.raro: [...nomes('// Uma vez na vida', '// De vez em quando'), fundo],
-      Raridade.medio: nomes('// De vez em quando', '// Toda noite tem'),
-      Raridade.comum: nomes('// Toda noite tem', '\n}\n'),
-      Raridade.dupla: contraACasa,
+      Raridade.raro: [...nomes('// Uma vez na vida', '// De vez em quando'), fundo, noite],
+      Raridade.medio: medio,
+      Raridade.comum: comum,
+      // Contra a casa também se ganham alguns de outra mesa. A tacha é a de lá.
+      Raridade.dupla: [for (final n in contraACasa) if (!medio.contains(n) && !comum.contains(n)) n],
     };
     for (final MapEntry(key: r, value: dados) in partes.entries) {
       expect(apelidos[r]!.toSet(), dados.toSet(), reason: r.name);
@@ -30,6 +32,7 @@ void main() {
     }
     final todos = [for (final l in apelidos.values) ...l];
     expect(todos.toSet(), hasLength(totalDeApelidos));
+    expect(doSol, unorderedEquals([noite, fundo]), reason: 'sem um deles, ninguém viu o sol aqui');
   });
 
   test('a coronha tem um lugar para cada um, e eles cabem lado a lado', () {
@@ -61,7 +64,8 @@ void main() {
     for (final d in desenhos.entries) {
       final diz = falas[Fala.tacha]!.singleWhere((l) => l.startsWith('caso=${d.key}|')).split('|').last;
       expect({for (var i = 0; i < 12; i++) voz.tachas(d.value - 2, d.value).texto}, contains(diz), reason: d.key);
-      expect({for (var i = 0; i < 40; i++) voz.tachas(d.value - 3, d.value - 1).texto}.intersection(proprias), isEmpty, reason: 'ainda falta uma para ${d.key}');
+      expect({for (var i = 0; i < 40; i++) voz.tachas(d.value - 3, d.value - 1).texto}, isNot(contains(diz)), reason: 'ainda falta uma para ${d.key}');
     }
+    expect({for (var i = 0; i < 40; i++) voz.tachas(40, 42).texto}.intersection(proprias), isEmpty, reason: 'no meio da beirada, nada se fecha');
   });
 }

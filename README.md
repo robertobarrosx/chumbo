@@ -22,7 +22,7 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 | Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
 | Duvido | Quantos cliques você aguenta? | 2 a 4 min |
 
-Na parede há ainda um sexto cartaz, lacrado. Ele se abre com o tempo, e é o mais fundo de todos.
+Na parede há ainda um sexto cartaz, lacrado. Ele se abre com o tempo, e é o mais fundo de todos. Para quem chega lá, ao lado dele fica uma folhinha de arrancar: uma prova por dia, a mesma para todo mundo.
 
 Cada modo tem a sua mesa e a sua música. Quando o próximo cheio pode decidir a partida, a luminária se apaga e sobra a luz das velas.
 
@@ -46,7 +46,7 @@ Quem só tem uma noite pode ligar **Abrir a gaveta** em Opções e usar todos os
 
 ## Tachas
 
-No fim de cada partida, a Mesa dá um apelido a cada pessoa, conforme o que ela fez. Um apelido que ninguém ganhou ainda vira uma tacha de latão, pregada na coronha da arma antes da partida seguinte. São 86. Na Caderneta dá para ver a coronha de perto e passar o dedo em cada tacha para lembrar quem ganhou, quando e por quê.
+No fim de cada partida, a Mesa dá um apelido a cada pessoa, conforme o que ela fez. Um apelido que ninguém ganhou ainda vira uma tacha de latão, pregada na coronha da arma antes da partida seguinte. São 87. Na Caderneta dá para ver a coronha de perto e passar o dedo em cada tacha para lembrar quem ganhou, quando e por quê.
 
 ## Na mesa
 
@@ -72,7 +72,8 @@ Atalhos de teste, na barra de endereço do navegador (`/#demo-chaos~40`) ou com 
 - `+luck`, `+tap` e `+count`, depois do modo: disputas por sorteio, tocar em vez de segurar e contagem sempre à vista.
 - `+light0` a `+light3`: a posição da Luz da mesa, em qualquer tela.
 - `play-house+step4`: o sexto modo numa dificuldade mais alta, de 1 a 8.
-- `play-classic+midway`: a primeira partida de um aparelho, com a carta no meio dela.
+- `play-classic+midway`: a primeira partida de um aparelho, com a carta no meio dela. `play-classic+treat`: a segunda, com o que vem depois do último tiro.
+- `seats-house+day` e `play-house+day24`: a folha de hoje, e a de 24 de dezembro de 2026. `play-house+step8+dawn`: o último tiro do sexto modo.
 - `+tacks12`: a arma já tem 12 tachas, e as duas últimas são pregadas na hora. `ledger+tacks40` mostra a Caderneta de quem tem 40.
 - `+letter1` a `+letter7`: a partida começa com essa carta. `+gifts` traz os presentes de todas, `+lawful` põe uma lei em cada carga, `+stakes` pergunta o que a partida vale e `+owned` mostra o jogo com as sete já abertas.
 - `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela. Aceitam as mesmas marcas, como `ledger+owned`.
@@ -112,7 +113,7 @@ PORT=8091 node tool/qa/play.mjs saida 375x834@2 "" "w 2500; t 500 1625; w 2000; 
 - `tool/blender`, `tool/audio`: scripts que geram a arte e os sons.
 - `tool/sim`: simulador usado para equilibrar os modos.
 
-Documentos: `docs/MODOS.md` (regras de cada modo), `docs/ITENS_DUO.md` (itens de duas pessoas), `docs/CARTAS.md` (as sete cartas; **conta o segredo delas**), `docs/TACHAS.md` (os apelidos e a coronha), `docs/BALANCO.md` (números e medições), `docs/ROTEIRO.md` (voz e textos) e `docs/CONTRATO.md` (coordenadas, luz e imagens).
+Documentos: `docs/MODOS.md` (regras de cada modo), `docs/ITENS_DUO.md` (itens de duas pessoas), `docs/CARTAS.md` (as sete cartas; **conta o segredo delas**), `docs/FOLHINHA.md` (a folhinha e o fim da noite; **conta o segredo do jogo**), `docs/TACHAS.md` (os apelidos e a coronha), `docs/BALANCO.md` (números e medições), `docs/ROTEIRO.md` (voz e textos) e `docs/CONTRATO.md` (coordenadas, luz e imagens).
 
 ## Créditos
 

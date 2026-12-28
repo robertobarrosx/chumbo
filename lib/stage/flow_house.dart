@@ -152,6 +152,9 @@ mixin House on Core, Duo, Turns {
   Future<void> _fire(int target, {bool forced = false}) async {
     if (target != Match.house) return super._fire(target, forced: forced);
     final torn = match.row > 0, r = match.shoot(target), line = voice.tiro(match, r), owed = match.houseCollects();
+    // Nobody is taught anything over the last flame. What was waiting for its turn on
+    // paper comes back another night.
+    if (r.killed) _dropRules(Dica.values);
     await show.fireHouse(live: r.shell == Shell.live, out: r.damage, heavy: r.wasSawed, torn: torn, over: r.killed);
     if (r.killed) return;
     // A flame that comes back by itself has to be explained first.
@@ -167,7 +170,8 @@ mixin House on Core, Duo, Turns {
   Future<void> _nextRow() async {
     stage.lampBase = lampRest;
     if (match.day != null) await _nextStep();
-    await show.houseRow(match.flames);
+    // A longer row than the last one needs its cups first.
+    await (match.flames > stage.cups.length ? show.houseSits(match.flames) : show.houseRow(match.flames));
     _mood();
   }
 
@@ -176,11 +180,12 @@ mixin House on Core, Duo, Turns {
   Future<void> _nextStep() async {
     final to = match.depth;
     onStep?.call();
-    await stage.wait(reading(0, 2));
+    await stage.wait(reading(0, 1.6));
     _hush();
-    await show.descends(Cellar.values[to.index - 1], to, card: (on) => set(() => stepCard = on ? to : null));
+    // Seven of these in a night: the first of them had all the time in the world.
+    await show.descends(Cellar.values[to.index - 1], to, brisk: to.index > 1, card: (on) => set(() => stepCard = on ? to : null));
     if (stage.candles.any((row) => row.length != match.maxLives)) await show.lightCandles(match.maxLives, seconds: .8);
-    speak(voice.dizer(Fala.degrau, vars: {'degrau': to.name}), hold: 2.4);
+    speak(voice.degrau(match), hold: 2.4);
   }
 
   /// They are one step further down their leaf, or about to begin it.

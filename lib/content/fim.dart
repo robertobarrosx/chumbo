@@ -1,13 +1,14 @@
 import 'dart:math';
 
 import '../game/rules.dart';
+import 'rotulos.dart';
 
 /// Uma frase sobre o golpe final, para o painel de [pessoa]. Quem venceu e quem
 /// perdeu leem frases diferentes.
 ///
 /// Em A Casa Joga a conta é uma só, e os dois lados leem a mesma frase.
 String golpeFinal(MatchSummary s, int pessoa, List<String> nomes, [Random? rng]) {
-  if (s.house case final c?) return _golpeDaCasa(c, s.blow, nomes);
+  if (s.house case final c?) return _golpeDaCasa(c, s.blow, nomes, s.leaf == null ? houseRows : Cellar.values.length);
   final venceu = s.winner == pessoa;
   final linhas =
       (venceu ? _modoVenceu : _modoPerdeu)[(s.mode, s.blow)] ?? (venceu ? _golpeVenceu : _golpePerdeu)[s.blow]!;
@@ -126,12 +127,14 @@ const _golpePerdeu = <FinalBlow, List<String>>{
 };
 
 /// Contra a casa, o que dói mais vem primeiro: por quanto foi, de quem era o cartucho vazio
-/// da última pergunta e, para quem acertou quase tudo, o que levou as velas.
-String _golpeDaCasa(HouseBill c, FinalBlow golpe, List<String> nomes) {
+/// da última pergunta e, para quem acertou quase tudo, o que levou as velas. Só falta pouco
+/// na última das [fileiras]: antes dela, ainda vinha outra.
+String _golpeDaCasa(HouseBill c, FinalBlow golpe, List<String> nomes, int fileiras) {
   final certa = c.missed == null ? null : nomes[c.missed!], ralo = _Ralo.de(c);
-  if (!c.won && c.row == houseRows - 1 && c.flames <= 2) {
+  if (!c.won && c.row == fileiras - 1 && c.flames <= 2) {
     final faltou = c.flames == 1 ? 'Faltava uma chama.' : 'Faltavam duas chamas.';
-    return '$faltou ${certa == null ? ralo?.porque ?? 'Eu já suava verniz.' : 'E o cartucho de $certa era vazio.'}';
+    final quase = c.depth == Cellar.bottom ? 'O galo já limpava a garganta.' : 'Eu já suava verniz.';
+    return '$faltou ${certa == null ? ralo?.porque ?? quase : 'E o cartucho de $certa era vazio.'}';
   }
   if (certa != null) {
     // Nas perguntas do espelho, a pessoa viu o próprio cartucho.
@@ -183,10 +186,11 @@ enum _Ralo {
   }
 }
 
-/// Apagaram a última no fim da escada.
+/// Apagaram a última no fim da escada, e a conta desce com o sol na mesa.
 const _noFundo = [
-  'Não sobrou degrau. Sobraram vocês.',
-  'Desceram oito degraus. Contei cada um.',
+  'Não sobrou degrau nem noite. Sobraram vocês.',
+  'Desceram até sair do outro lado. Era dia.',
+  'Não olharam para baixo. Olharam para a frente.',
 ];
 
 /// Se a dupla venceu, e como. Quem fala perdeu, ou venceu sem levantar.
@@ -209,11 +213,37 @@ const _golpeNaCasa = <(bool, FinalBlow), List<String>>{
   ],
 };
 
+/// O que se manda para alguém depois da descida do dia: a data, a escada em oito bolinhas, até
+/// onde a dupla foi e um desafio. Azul é degrau vencido, vermelho é onde pararam, preto é onde
+/// ninguém chegou, e quem viu o sol leva todas amarelas. Não diz o nome de ninguém, nem que
+/// lugar é esse: quem recebe que pergunte. Até 34 letras por linha, para caber sem quebrar no
+/// balão de uma conversa.
+String textoParaContar(DayMark m) {
+  final escada = [for (final c in Cellar.values) m.dawn ? '🟡' : (c.index < m.steps ? '🔵' : (c == m.at ? '🔴' : '⚫'))];
+  final onde = m.dawn ? 'Amanheceu' : switch (m.at) {
+    Cellar.door => 'Na porta',
+    Cellar.bottom => 'Último degrau',
+    final c => Rotulo.degrau(c),
+  };
+  return [
+    '${Rotulo.jogo}, ${m.day.data}',
+    escada.join(),
+    '$onde.${m.asked > 0 ? ' ${Rotulo.sintonia}: ${m.inTune} de ${m.asked}.' : ''}',
+    'Mesma escada. Até onde vocês vão?',
+  ].join('\n');
+}
+
 /// O que nem toda dupla consegue contra a casa, do mais raro ao mais comum: descer o porão,
-/// e dizer a verdade no FALAMOS, ou não precisar dele. Cada segunda frase se entende sozinha:
-/// na conta, é ela que fica quando o motivo não cabe.
-List<Titulo> facanhasDaDupla(HouseBill c) => [
+/// arrancar a [folha] do dia por [dias] seguidos, e dizer a verdade no FALAMOS, ou não precisar
+/// dele. Cada segunda frase se entende sozinha: na conta, é ela que fica quando o motivo não cabe.
+///
+/// Alguns nomes também se ganham em outra mesa, por outra razão: a tacha é a mesma.
+List<Titulo> facanhasDaDupla(HouseBill c, {DayMark? folha, int dias = 0}) => [
+  if (folha?.dawn ?? false) const Titulo('Viraram a Noite', 'Da porta ao fundo numa folha só. Saíram de dia.'),
   if (c.won && c.depth == Cellar.bottom) const Titulo('Fundo do Poço', 'Venceram no último degrau. Dali só se sobe.'),
+  if (folha != null && dias > 0 && dias % 7 == 0) Titulo('Vela de Sete Dias', 'Vieram $dias dias seguidos. Essa vela não apaga.'),
+  if (folha?.steps == 7) const Titulo('Bateu na Trave', 'Pararam no último degrau. Do outro lado era dia.'),
+  if (folha?.steps == 0) const Titulo('Visita de Médico', 'Não passaram da porta. A porta passa bem.'),
   if (c.won && c.depth.under(Cellar.mute)) Titulo('Olho de Gato', 'Venceram no degrau ${c.depth.index + 1}. Já enxergam no escuro.'),
   if (c.talked >= 3) Titulo('Mão na Consciência', 'Falaram ${c.talked} vezes e contaram. Que gente honesta.'),
   if (c.won && c.talked == 0 && c.asked >= 12)
@@ -277,9 +307,10 @@ class Titulo {
 /// raridade; no fim da fila, só aparece quando não há nada melhor a dizer.
 ///
 /// Em A Casa Joga o apelido é da dupla, e a lista é a mesma dos dois lados:
-/// [facanhasDaDupla], e no fim [apelidoDaDupla].
-List<Titulo> titulosPara(int jogador, Match m) {
-  if (m.summary().house case final c?) return [...facanhasDaDupla(c), apelidoDaDupla(c)];
+/// [facanhasDaDupla], e no fim [apelidoDaDupla]. [dias] é `Page.run`, contando a folha que
+/// acabou agora.
+List<Titulo> titulosPara(int jogador, Match m, {int dias = 0}) {
+  if (m.summary().house case final c?) return [...facanhasDaDupla(c, folha: m.mark, dias: dias), apelidoDaDupla(c)];
   final p = jogador, o = Match.other(jogador), geral = MatchStats.of(m.log);
   final eu = geral[p], rival = geral[o];
   final venceu = m.matchWinner == p, perdeu = !venceu;

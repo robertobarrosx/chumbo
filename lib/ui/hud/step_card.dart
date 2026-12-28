@@ -6,10 +6,12 @@ import 'package:flutter/widgets.dart';
 import '../../content/porao.dart';
 import '../../content/rotulos.dart';
 import '../../game/cellar.dart';
+import '../../game/day.dart';
 import '../bakery.dart';
 import '../buttons.dart';
 import '../core_space.dart';
 import '../grit.dart';
+import '../leaf.dart';
 import '../letters/hush_sign.dart';
 import '../letters/pen.dart';
 import '../lettering.dart';
@@ -167,6 +169,59 @@ class StepCard extends StatelessWidget {
     y += which.cap + gap;
     _ice(c, name, Offset(left, y + name.cap / 2 - name.capMiddle));
     y += name.cap + gap - 5;
+    _print(c, rule, Offset(left, y), const Color(0xFFFFF3DA));
+  }
+}
+
+/// The leaf that these two have just torn off, laid on the same plate before the first
+/// step of its descent: the date, and what makes it unlike the cellar. One for each
+/// person, 920 x 306 at [StepCard.origin].
+class LeafCard extends StatelessWidget {
+  final Day day;
+  final LeafArt? art;
+  const LeafCard({super.key, required this.day, this.art});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    label: Rotulo.folhaFalada(day),
+    child: SizedBox.fromSize(
+      size: StepCard.size,
+      child: Entrance(
+        distance: -260,
+        lean: .05,
+        onLand: () => UiSounds.play(UiCue.cardLand),
+        child: RepaintBoundary(
+          child: Baked(bakeKey: ('leaf-card', day, art), bleed: const EdgeInsets.fromLTRB(34, 34, 34, 50), paint: (c, s) => _paint(c, Offset.zero & s)),
+        ),
+      ),
+    ),
+  );
+
+  void _paint(Canvas c, Rect r) {
+    _enamel(c, r, seed: 66);
+    // As it was left by whoever tore it, a little over the edge of the plate.
+    const leaf = 248.0;
+    c
+      ..save()
+      ..translate(r.left + 160, r.center.dy)
+      ..rotate(-.055);
+    paintTornLeaf(c, Rect.fromCenter(center: const Offset(0, -.15 * leaf), width: leaf, height: leaf * leafTall), day, art: art, lift: 13);
+    c.restore();
+
+    const left = 312.0, gap = 18.0;
+    final wide = r.right - 44 - left, what = Label(Rotulo.descidaDoDia, Face.body(36, weight: 620, italic: true)), room = wide - what.width - 34;
+    // A holiday goes by its own name, if that is not too long for the line.
+    final week = day.semana, feast = day.feriado == null ? null : Label(day.feriado!, Face.title(44), maxWidth: room);
+    final which = feast != null && feast.cap >= 36 ? feast : Label('${week[0].toUpperCase()}${week.substring(1)}', Face.title(44), maxWidth: room);
+    final date = Label(day.data, Face.title(84), maxWidth: wide), rule = StepCard._parted(Rotulo.folhaRegra, wide);
+    var y = r.center.dy - (which.cap + gap + date.cap + gap - 5 + rule.height) / 2;
+    _print(c, which, Offset(left, y + which.cap / 2 - which.capMiddle), const Color(0xFFA9C6FF));
+    _print(c, what, Offset(r.right - 44 - what.width, y + which.cap / 2 - what.height / 2 - 1), const Color(0xFFB4CCFF));
+    y += which.cap + gap;
+    _ice(c, date, Offset(left, y + date.cap / 2 - date.capMiddle));
+    y += date.cap + gap - 5;
     _print(c, rule, Offset(left, y), const Color(0xFFFFF3DA));
   }
 }

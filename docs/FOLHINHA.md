@@ -51,9 +51,11 @@ Uma folhinha de parede, dessas de arrancar, pendurada ao lado da escada. **Uma f
 ### Regras
 
 - Começa sempre na porta e vai descendo, com **as mesmas velas**, três para cada pessoa.
-- Cada degrau tem **uma fileira só**, curta (`dayFlames`). Apagou, o couro abre, a chama desce um degrau, e a regra de lá passa a valer com as de cima.
-- Valem as regras impressas nos cartões do porão, ao pé da letra: na mesa magra vem um item a menos, no fundo as duas pessoas ficam com duas velas e os itens voltam.
-- Cada degrau traz a sua carga e os seus itens. O que sobrou na bandeja desce junto.
+- Cada degrau tem **uma fileira só**, curta: três chamas, e quatro no fundo (`dayFlames`). Apagou, o couro abre, a chama desce um degrau, e a regra de lá passa a valer com as de cima.
+- Valem as regras impressas nos cartões do porão, ao pé da letra: na mesa magra vem um item a menos, no fundo as duas pessoas ficam com duas velas e os itens voltam. Aqui eles são poucos, porque quem desce a escada é quem se lê: um para cada pessoa na porta, um na piscada, nenhum da mesa magra à gula, um no fundo.
+- Cada degrau traz a sua carga. O que sobrou na bandeja desce junto.
+- A gaveta da Casa é a mais cheia do começo ao fim, dois cheios em cada três. No porão, só a segunda fileira é assim.
+- Todo degrau começa com uma pergunta comum. Do espelho em diante, a que mostra a cada pessoa o próprio cartucho é a segunda, a quarta, e assim por diante.
 - Acaba quando alguém fica no escuro, ou no fundo, vencido, e aí amanhece.
 - FALAMOS vale como sempre.
 - A folha é arrancada quando a dupla senta (`Ledger.tear`), e o que ela já desceu fica escrito a cada degrau. Fechar o jogo no meio não devolve o dia.
@@ -62,7 +64,16 @@ Uma folhinha de parede, dessas de arrancar, pendurada ao lado da escada. **Uma f
 
 ### A mesma sorte
 
-`Day.dice(o quê, degrau, número)` dá uma sorte própria para cada carga, cada pergunta e os itens de cada degrau. A terceira pergunta do espelho é a mesma para todo mundo, por mais cargas que cada dupla tenha gastado até lá. A conta é a mesma em qualquer aparelho e no navegador (`Dice`), e não muda entre versões do jogo sem que alguém queira: há testes com os valores escritos.
+`Day.dice(o quê, degrau, número)` dá uma sorte própria para cada carga, cada pergunta e os itens de cada degrau.
+
+- **Nada do que a dupla faz muda o que vem.** A terceira pergunta do espelho é a mesma para todo mundo, por mais cargas que cada dupla tenha gastado até lá. A pergunta que a Casa recolhe, porque alguém soltou cedo, volta com uma sorte só dela e não empurra as seguintes.
+- **Nem a cadeira.** Tudo vem para quem começou e para a outra pessoa, nessa ordem: não importa quem senta onde, nem quem venceu o saque.
+- **Os itens** têm uma ordem do dia, por pessoa e por degrau: vem o primeiro que tiver lugar na bandeja. O Colete entra para todo mundo, porque quem tem a folhinha já abriu a carta dele.
+- **Com as disputas na sorte**, é o dia que diz para quem a arma aponta em cada pergunta.
+- **Folhas provadas.** O dia escolhe uma de 372 folhas (`Day.leaf`, `lib/game/leaves.dart`), e cada uma foi jogada pelo simulador antes de impressa: em todas quem acerta tudo vê o sol, e em nenhuma quem não se olha passa do quarto degrau. Sorteada, uma folha não serve: em seis de cada dez, nem quem acerta tudo chega ao fim. As contas estão no `BALANCO.md`, *A descida do dia*.
+- **De um ano para o outro.** As 372 duram um ano e uma semana, e depois voltam na mesma ordem. A mesma data nunca repete a folha do ano anterior: cai a que estava na parede uma semana antes, ou seis dias antes, se no meio houve um 29 de fevereiro. A folha de 10 de janeiro de 2027 volta em 17 de janeiro de 2028.
+- **Em qualquer aparelho e no navegador.** A conta é do jogo (`Dice`), e não do `Random` da linguagem, que não promete dar o mesmo nos dois nem na versão seguinte. O dia é a data do aparelho, onde ele estiver: o fuso e a hora de verão só mudam a que horas a folha troca, à meia-noite de cada lugar.
+- **Nenhuma versão muda um dia sem querer.** Os valores estão escritos em `test/game/day_test.dart`, e mudar uma regra da Casa pede folhas novas: o `BALANCO.md` diz como, em *Como medir de novo*.
 
 ### Onde aparece
 
@@ -91,5 +102,5 @@ Código: `lib/game/day.dart`, `Match(day:)`, `Match.mark`, `Page.days`, `Ledger.
 - O final do fundo não se confunde com nenhum outro, nem visto de longe, nem ouvido de costas.
 - Dois aparelhos no mesmo dia dão as mesmas perguntas, as mesmas cargas e os mesmos itens.
 - Uma dupla atenta, que acerta 85%, chega na metade dos dias ao quarto ou quinto degrau, e vê o sol em cerca de um dia em cada dez.
-- Nenhuma folha dura mais de dez minutos.
+- Quase nenhuma folha dura mais de dez minutos: só as que descem até o sol, com uma dupla que pensa muito.
 - Nada do que se lê passa das medidas de sempre (`ROTEIRO.md`), e tudo se lê dos dois lados.

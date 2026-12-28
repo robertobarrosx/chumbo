@@ -1,0 +1,161 @@
+import 'package:chumbo/content/roteiro.dart';
+import 'package:chumbo/game/rules.dart';
+import 'package:chumbo/stage/director.dart';
+import 'package:chumbo/stage/mood.dart';
+import 'package:chumbo/stage/step_in.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'sim.dart';
+
+/// One question on the house (`docs/FOLHINHA.md`, section 1), through the real director:
+/// what comes between the last shot of the first night and its bill.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const lesson = [Dica.casa, Dica.casaOlho, Dica.casaSilencio];
+
+  /// The end of a match at [mode], from its last candles to the moment the house takes the
+  /// table. What it is told goes to the list.
+  Future<(Sim, List<bool>)> night({GameMode mode = GameMode.classic, int seed = 4, bool knows = false, String? worth, TableSetup setup = const TableSetup()}) async {
+    final s = Sim(mode, seed, setup: setup), told = <bool>[];
+    if (knows) s.d.hints.addAll([for (final d in lesson) d.name]);
+    s.d
+      ..treats = (() => told.isEmpty)
+      ..onTreat = told.add;
+    await s.brink(1, 1);
+    if (worth != null) {
+      s.d
+        ..worth = worth
+        ..owed = () => (who: 1 - s.m.matchWinner, what: worth, times: 1);
+    }
+    await s.until(() => s.d.treating, within: 200);
+    s.hands = false;
+    return (s, told);
+  }
+
+  /// Both hold, and on the third beat somebody lets go: whoever has the live one, or nobody.
+  Future<void> answer(Sim s, {required bool right}) async {
+    final d = s.d;
+    await s.until(() => d.front?.state == StepState.invite, within: 30);
+    await s.run(.2);
+    d
+      ..eyeDown(0)
+      ..eyeDown(1);
+    await s.until(() => d.front?.state == StepState.asking, within: 6);
+    final f = d.front!, live = d.knownBy(0).single.$2 == Shell.live ? 1 : 0;
+    expect(d.knownBy(live).single.$2, Shell.blank, reason: 'sempre há um cheio e um vazio');
+    await s.until(() => f.elapsed > f.call - .1, within: 20);
+    if (right) d.eyeUp(live);
+    await s.until(() => f.state == StepState.shut, within: 4);
+    expect(f.valid, true);
+  }
+
+  for (final mode in GameMode.values.where((m) => m != GameMode.house)) {
+    test('${mode.name}: acertaram, e ninguém fica no escuro', () async {
+      final (s, told) = await night(mode: mode);
+      final d = s.d, m = s.m, written = m.log.length, wins = m.wins.toList();
+      expect((d.match.mode, d.match.treat, d.ending), (GameMode.house, true, null));
+      final from = s.t;
+      await answer(s, right: true);
+      await s.until(() => d.ending != null, within: 30);
+      expect(told, [true]);
+      expect((d.treated, d.treating, identical(d.match, m)), (true, false, true));
+      expect([m.log.length, ...m.wins], [written, ...wins], reason: 'nada muda no que foi jogado');
+      expect((d.ending!.mode, d.ending!.house, d.ending!.winner), (mode, null, m.matchWinner));
+      expect(d.tally, [for (final p in const [0, 1]) p == m.matchWinner ? 1 : 0]);
+      expect([s.stage.litCount(0), s.stage.litCount(1)], [m.maxLives, m.maxLives]);
+      expect((s.stage.mood, s.stage.plate, s.stage.cups.length), (Mood.of(mode), null, 0), reason: 'a mesa de antes voltou');
+      s.quiet();
+      // ignore: avoid_print
+      print('${mode.name}: ${(s.t - from).toStringAsFixed(1)} s from the turn of the table to the bill');
+      expect(s.t - from, lessThan(45));
+    });
+  }
+
+  test('erraram: a Casa fica com as velas, e só quem venceu tem as suas', () async {
+    final (s, told) = await night();
+    final d = s.d, m = s.m;
+    await answer(s, right: false);
+    await s.until(() => d.ending != null, within: 30);
+    expect((told.single, d.treated), (false, false));
+    final won = d.sideOf(m.matchWinner);
+    expect([s.stage.litCount(won), s.stage.litCount(1 - won)], [m.maxLives, 0]);
+    s.quiet();
+  });
+
+  test('a pergunta é feita na luz de sempre, mesmo depois de uma vigília no escuro', () async {
+    List<double> light(Sim s) => [s.stage.lamp, s.stage.fill, s.stage.vigil, s.stage.cower, ...s.stage.dark, s.stage.lampBase];
+    final (s, _) = await night();
+    await s.until(() => s.d.front?.state == StepState.invite, within: 30);
+    final h = Sim(GameMode.house, 3)..d.play(first: 0);
+    await h.until(() => h.d.front?.state == StepState.invite, within: 60);
+    for (final (i, v) in light(h).indexed) {
+      expect(light(s)[i], closeTo(v, .06), reason: 'a luz número $i');
+    }
+    expect(s.stage.plate, Rotulo.osDoisOuNinguem);
+  });
+
+  test('a lição volta inteira quando a carta da Casa chegar, e quem já sabia não esquece', () async {
+    for (final knows in const [false, true]) {
+      final (s, told) = await night(knows: knows);
+      final d = s.d, kept = <(bool, bool)>[];
+      d.onHint = () => kept.add((d.hints.contains(Dica.casa.name), told.isEmpty));
+      await answer(s, right: true);
+      await s.until(() => d.ending != null, within: 30);
+      expect([for (final it in lesson) d.hints.contains(it.name)], everyElement(knows));
+      // It is written down without them before the answer is, and never after it.
+      if (!knows) expect(kept.where((e) => e.$2).last, (false, true));
+    }
+  });
+
+  test('quem levanta no meio encontra a pergunta outra vez, e quem só parou continua', () async {
+    final (s, told) = await night();
+    final d = s.d;
+    await s.until(() => d.front?.state == StepState.invite, within: 30);
+    d.askPause();
+    expect(d.paused, true);
+    await s.run(1);
+    d.leaveDown(0);
+    await s.run(Core.holdSeconds + .1);
+    expect(await d.after, After.leave);
+    expect([...told, d.treated, d.ending], [null, null]);
+
+    final (r, heard) = await night(seed: 5);
+    await r.until(() => r.d.front?.state == StepState.invite, within: 30);
+    r.d
+      ..eyeDown(0)
+      ..eyeDown(1);
+    await r.until(() => r.d.front?.state == StepState.asking, within: 6);
+    r.d.interrupted();
+    await r.run(3);
+    r.d.resume();
+    await answer(r, right: true);
+    await r.until(() => r.d.ending != null, within: 30);
+    expect(heard, [true]);
+  });
+
+  test('a dívida continua: a Casa paga a conta, não a louça', () async {
+    for (final (right, worth) in const [(true, null), (false, null), (true, 'passar o café'), (false, 'passar o café')]) {
+      final (s, _) = await night(worth: worth);
+      final d = s.d, said = <String>{};
+      // It was asked for when the last candle went out.
+      expect(d.settled, null);
+      d.addListener(() {
+        if (d.caption?.text case final t?) said.add(t);
+      });
+      await answer(s, right: right);
+      await s.until(() => d.ending != null, within: 30);
+      final paid = said.where((t) => says(right ? Fala.cortesiaPaga : Fala.cortesiaCobra, t)).toList();
+      expect(paid, hasLength(1), reason: '$said');
+      expect(paid.single.contains(RegExp('[Pp]assar o café|O combinado')), worth != null, reason: paid.single);
+      expect(d.settled?.what, worth);
+    }
+  });
+
+  test('sem pergunta por fazer, a conta vem como sempre veio', () async {
+    final s = Sim(GameMode.classic, 4)..d.treats = () => false;
+    await s.brink(1, 1);
+    await s.until(() => s.d.ending != null, within: 200);
+    expect((s.d.treated, s.d.treating), (null, false));
+  });
+}

@@ -92,7 +92,7 @@ Não há juiz, e nem precisa: quem acusa à toa põe a outra pessoa para esperar
 
 ### A Casa Joga (mesa nova, os dois do mesmo lado)
 
-O par contra a Mesa. Couro preto, chamas azuis.
+O par contra a Mesa. Couro preto, chamas azuis. Quando esta carta chega, quem joga no aparelho desde a primeira noite já respondeu uma pergunta dela: `FOLHINHA.md`, seção 1.
 
 - Cada pessoa tem 3 velas. A Casa tem oito chamas azuis em taças de latão **sobre o anel**, quatro de cada lado da arma. Quando as oito apagam, ela acende mais uma fileira de oito.
 - Se uma pessoa ficar sem velas, a dupla perde. Se as duas fileiras apagarem, a dupla vence.
@@ -160,7 +160,7 @@ A sétima carta era a última coisa que havia para abrir. O porão é o que vem 
 - O degrau é do aparelho (`Ledger.cellar`): quem abre um, abre para todo mundo que jogar ali. A página de cada par guarda o mais fundo em que aquele par venceu (`Page.houseBest`).
 - Dá para voltar a qualquer degrau aberto. Só a vitória no mais fundo abre outro.
 - Quem já tinha vencido a Casa antes de haver porão encontra o segundo degrau aberto.
-- Quem vence no fundo chegou ao fundo: não há nono degrau.
+- Quem vence no fundo chegou ao fundo: não há nono degrau. Ali a noite acaba, e o que sobe depois disso é a folha do dia: as duas coisas estão em `FOLHINHA.md`.
 - Os nomes e as frases que as pessoas leem estão em `lib/content/porao.dart`.
 
 **Descer é para levar umas noites.** Uma dupla que acerta 85% das vezes, lendo o rosto e sem código, vence no fundo na 22ª partida em média, umas duas horas de mesa somadas; metade das duplas consegue em até 21, e nove em cada dez em até 31. Se acerta 80%, são 33 partidas. Se acerta 90%, são 16. Isso usando bem os itens: gastando ao acaso, são 34 partidas em vez de 22, e uma dupla de verdade fica entre as duas contas.

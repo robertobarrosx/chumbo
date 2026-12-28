@@ -25,9 +25,11 @@ extension HouseScenes on Choreography {
   /// they are the same, and leaves a little of itself on each it has been on: what was
   /// asked of people up there still is. Then the wood falls back into its seat.
   /// [card] is told when there is something to read by, and when there is not any
-  /// more. However far it goes, all of it is over in five seconds.
-  Future<void> descends(Cellar from, Cellar to, {void Function(bool on)? card}) async {
-    final way = (to.index - from.index).sign, steps = (to.index - from.index).abs(), each = steps == 0 ? 0.0 : min(.7, 1.5 / steps);
+  /// more. However far it goes, all of it is over in five seconds, and in four when it is
+  /// [brisk]: people on a leaf of the calendar go down seven times, and know how it goes. Its
+  /// sounds hurry with it, so that each still ends with its picture.
+  Future<void> descends(Cellar from, Cellar to, {void Function(bool on)? card, bool brisk = false}) async {
+    final way = (to.index - from.index).sign, steps = (to.index - from.index).abs(), each = steps == 0 ? 0.0 : min(.7, 1.5 / steps), pace = brisk ? 1.25 : 1.0;
     final f = s.fill, ready = s.assets.holdWell(s);
     var fire = 1.0, at = from.index + 0.0, air = double.infinity;
     // Air comes up the stairs. The lowest flame bends first, then each one above it.
@@ -61,23 +63,23 @@ extension HouseScenes on Choreography {
     await s.wait(.05);
 
     // It moves as it sounds: the bolt jumps, the hide holds on, and then it turns.
-    audio.play('well_open', jitter: 0);
+    audio.play('well_open', rate: pace, jitter: 0);
     hap.clunk();
     s
       ..trauma = max(s.trauma, .26)
       ..knock(tableCenter, .3)
-      ..zoomTo = 1.03
-      ..run(1.3, (v) => s.well = v < .17 ? .1 * Curves.easeOutCubic.transform(v / .17) : _lerp(.1, 1, Curves.easeInOutSine.transform((v - .17) / .83)));
+      ..zoomTo = 1.03;
+    leatherOpens(1.3 / pace);
     // What has been down there all this time comes out, and then the cellar breathes.
     for (final (i, t) in const [.45, 1.75, 3.0].indexed) {
-      s.wait(t).then((_) {
+      s.wait(t / pace).then((_) {
         air = s.time;
         _coldAir(i.isEven ? 0 : pi);
         if (i == 0) _coldAir(pi);
       });
     }
     s.wait(.3).then((_) => _dustRises());
-    await s.wait(1.3);
+    await s.wait(1.3 / pace);
     final open = s.time;
     hap.clunk();
     s
@@ -102,10 +104,10 @@ extension HouseScenes on Choreography {
       await s.run(each * .42, (v) => fire = 1 + .9 * (1 - v) * (1 - v) * cos(v * 1.5 * pi));
     }
     if (steps == 0) await s.run(1.1, (v) => fire = 1 + .4 * sin(v * pi));
-    await s.run(open + 2.2 - s.time, (v) => s.zoomTo = max(s.zoomTo, 1.03 + .015 * v));
+    await s.run(open + (brisk ? 1.56 : 2.2) - s.time, (v) => s.zoomTo = max(s.zoomTo, 1.03 + .015 * v));
 
-    audio.play('well_close', jitter: 0);
-    await s.run(.8, (v) => s.well = 1 - v, curve: const Cubic(.3, .1, .7, .8));
+    audio.play('well_close', rate: pace, jitter: 0);
+    await s.run(.8 / pace, (v) => s.well = 1 - v, curve: const Cubic(.3, .1, .7, .8));
     s
       ..stop(_stairs)
       ..wellFire = 0
@@ -133,6 +135,9 @@ extension HouseScenes on Choreography {
   }
 
   static const _stairs = 'stairs';
+
+  /// The bolt jumps, the hide holds on, and then it turns: the picture of `well_open`.
+  void leatherOpens([double t = 1.3]) => s.run(t, (v) => s.well = v < .17 ? .1 * Curves.easeOutCubic.transform(v / .17) : _lerp(.1, 1, Curves.easeInOutSine.transform((v - .17) / .83)), tag: _stairs);
 
   /// Mist, over the brass on the side of [way] and lost on the wood.
   void _coldAir(double way) {
@@ -574,8 +579,8 @@ extension HouseScenes on Choreography {
       ..shockCenter = Offset(.5 + .3 * cos(aim), .5 + .15 * sin(aim))
       ..sway = 1
       ..timeScale = .16;
-    s.run(.075, (_) {}).then((_) => s.run(.5, (v) => s.timeScale = _lerp(.16, 1, v)));
-    s.run(3, (v) => s.sway = 1 - v);
+    s.run(.075, (_) {}).then((_) => s.run(.5, (v) => s.timeScale = _lerp(.16, 1, v), tag: Choreography._hung));
+    s.run(3, (v) => s.sway = 1 - v, tag: Choreography._hung);
     for (var i = 0; i < out; i++) {
       final c = _prey;
       if (c == null) break;

@@ -20,8 +20,9 @@ mixin Treat on Core, Duo, Turns, House {
   /// The pair, while they are at it, sits at another table.
   bool treating = false;
 
-  Future<void> _treat() async {
-    final played = match, spoke = voice, first = !hints.contains(Dica.casa.name);
+  /// Of what whoever lost is [owing] to the other person, the house does not pay a crumb.
+  Future<void> _treat({String? owing}) async {
+    final played = match, spoke = voice, first = !hints.contains(Dica.casa.name), glass = stage.decals.where(LetterScenes.broken).toList();
     speak(voice.dizer(Fala.cortesia), hold: 2.6);
     await stage.wait(reading(1.4, 3.6));
     // It is another table for as long as it lasts, with its own candles and its own words.
@@ -32,8 +33,8 @@ mixin Treat on Core, Duo, Turns, House {
       treating = true;
       roundWinner = null;
     });
-    audio.tableMusic(match.mode.name);
-    await show.tableTurns(Mood.of(match.mode));
+    stage.lampBase = 1;
+    await _tableOf(match.mode, whole: true);
     await show.lightCandles(match.maxLives, seconds: .7);
     await show.houseSits(match.flames);
     while (!match.roundOver) {
@@ -41,11 +42,14 @@ mixin Treat on Core, Duo, Turns, House {
     }
     final right = match.flames <= 0;
     treated = right;
-    onTreat?.call(right);
     // Whoever opens the letter one day learns it all again, at a table of their own.
-    if (first) hints.removeAll([for (final d in const [Dica.casa, Dica.casaOlho, Dica.casaSilencio]) d.name]);
+    if (first) {
+      hints.removeAll([for (final d in const [Dica.casa, Dica.casaOlho, Dica.casaSilencio]) d.name]);
+      onHint?.call();
+    }
+    onTreat?.call(right);
     final over = show.treatOver(right);
-    speak(voice.dizer(right ? Fala.cortesiaPaga : Fala.cortesiaCobra), hold: 2.6);
+    speak(voice.dizer(right ? Fala.cortesiaPaga : Fala.cortesiaCobra, vars: {if (owing != null) ...{'caso': 'fiado', 'aposta': owing, 'perdedor': names[1 - played.matchWinner]}}), hold: 2.6);
     await over;
     match = played;
     voice = spoke;
@@ -55,6 +59,32 @@ mixin Treat on Core, Duo, Turns, House {
     });
     // The night goes on where it was, over whatever is still being said.
     audio.tableMusic(played.mode.name);
+    ringSays(played.mode);
+    // Whoever goes back into the dark finds it as it was, glass and all.
+    if (!right) stage.wait(.24).then((_) => stage.decals.addAll(glass));
     await show.treatLeaves(Mood.of(played.mode), played.maxLives, dark: right ? null : sideOf(1 - played.matchWinner));
+  }
+
+  /// The light goes, and comes back over the table of [mode], brass and all. With [whole],
+  /// as if nobody had been left in the dark before.
+  Future<void> _tableOf(GameMode mode, {bool whole = false}) async {
+    audio.tableMusic(mode.name);
+    final mood = Mood.of(mode), turns = show.tableTurns(mood, whole: whole);
+    // The words on the brass change in the dark, along with the table.
+    while (stage.mood != mood) {
+      await stage.wait(.02);
+    }
+    ringSays(mode);
+    await turns;
+  }
+
+  /// What the ring of [mode] has to say while no bar has its owners: where both win or
+  /// nobody does, it cannot be that only one of them gets up.
+  void ringSays(GameMode mode) {
+    if (mode == GameMode.house) {
+      stage.plate ??= Rotulo.osDoisOuNinguem;
+    } else if (stage.plate == Rotulo.osDoisOuNinguem) {
+      stage.plate = null;
+    }
   }
 }

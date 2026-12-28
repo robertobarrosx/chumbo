@@ -100,11 +100,15 @@ class PlateButton extends StatelessWidget {
 
   /// Screwed to the wall with ornaments: the invitation of a whole screen.
   final bool grand;
-  const PlateButton({super.key, required this.label, required this.onTap, this.kind = PlateKind.primary, this.glyph, this.height = 132, this.letter, this.sweep = false, this.grand = false});
+
+  /// Another metal than that of its [kind], and what the letters are filled with.
+  final Metal? metal;
+  final Color? ink;
+  const PlateButton({super.key, required this.label, required this.onTap, this.kind = PlateKind.primary, this.glyph, this.height = 132, this.letter, this.sweep = false, this.grand = false, this.metal, this.ink});
 
   @override
   Widget build(BuildContext context) {
-    final tone = kind.tone, craft = tone.craft, color = tone.letter;
+    final tone = kind.tone, craft = tone.craft, color = ink ?? tone.letter, plate = metal ?? tone.metal;
     void layout(Size s, void Function(Label l, Offset at) text, void Function(Rect r) icon) {
       final size = letter ?? math.min(s.height * (grand ? .62 : .56), 128.0), gw = glyph == null ? 0.0 : size * .86, gap = gw > 0 ? size * .28 : 0.0;
       final room = s.width - (grand ? 180 : 64) - gw - gap, jitter = kind == PlateKind.secondary ? .8 : 0.0;
@@ -127,13 +131,13 @@ class PlateButton extends StatelessWidget {
         builder: (context, sink) => SweepClock(
           enabled: sweep && onTap != null,
           builder: (context, light) => PadFace(
-            id: ('button', label, kind, glyph, letter, grand),
+            id: ('button', label, kind, glyph, letter, grand, ink),
             shape: (s) => PlateShape(
               Offset.zero & Size(s.width, s.height - 10),
               corner: math.min(30, height * (kind == PlateKind.primary ? .19 : .13)),
               cut: kind == PlateKind.primary ? Cut.scoop : Cut.chamfer,
             ),
-            metal: tone.metal,
+            metal: plate,
             seed: label.codeUnits.fold(kind.index + 3, (a, b) => (a * 31 + b) & 0xffff),
             depth: 10,
             sink: sink,
@@ -148,7 +152,7 @@ class PlateButton extends StatelessWidget {
                 final beads = Path();
                 for (final side in const [-1.0, 1.0]) {
                   final x = face.width / 2 + side * (face.width / 2 - 44), room = face.width / 2 - 44 - l.width / 2;
-                  paintScrew(c, Offset(x, mid), 15, turn: .7 + side, metal: tone.metal);
+                  paintScrew(c, Offset(x, mid), 15, turn: .7 + side, metal: plate);
                   if (room < 74) continue;
                   final b = face.width / 2 + side * (l.width / 2 + room * .5);
                   beads.addPath(lozenge(Offset(b, mid), 19, 30), Offset.zero);

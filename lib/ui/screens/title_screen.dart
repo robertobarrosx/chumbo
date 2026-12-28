@@ -10,13 +10,14 @@ import '../buttons.dart';
 import '../core_space.dart';
 import '../grit.dart';
 import '../icons.dart';
+import '../leaf.dart';
 import '../lettering.dart';
 import '../letters/owners_sign.dart';
 import '../letters/waiting_letter.dart';
 import '../motion.dart';
 import '../ornaments.dart';
 import '../sounds.dart';
-import '../surfaces.dart' show grit;
+import '../surfaces.dart' show grit, paintPaper;
 import '../theme.dart';
 import '../worked.dart';
 import 'shared.dart';
@@ -38,8 +39,9 @@ class TitleScreen extends StatelessWidget {
   /// The leaf of today, while nobody of the last pair has torn it, and the way down.
   final Day? leaf;
   final VoidCallback? onLeaf;
+  final LeafArt? leafArt;
   final VoidCallback onPlay, onHowTo, onOptions, onLedger;
-  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.owners, this.leaf, this.onLeaf, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
+  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.owners, this.leaf, this.onLeaf, this.leafArt, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
 
   @override
   Widget build(BuildContext context) => CoreFit(
@@ -74,7 +76,8 @@ class TitleScreen extends StatelessWidget {
             ),
           ),
           Positioned(left: core.left + 20, width: 960, top: edge - 120, height: 470, child: const _Candlelight()),
-          // A corner of paper over the bodies of the candles, never over a flame.
+          // A corner of paper over the bodies of the candles, never over a flame: what is as
+          // high as the calendar stands on the left, where the candle is the tallest.
           if (letter)
             Positioned(
               left: core.left + 100,
@@ -83,6 +86,17 @@ class TitleScreen extends StatelessWidget {
               height: WaitingLetter.size.height,
               child: Entrance(order: 12, distance: 150, lean: .06, onLand: () => UiSounds.play(UiCue.cardLand, .8), child: WaitingLetter(text: pending ?? Rotulo.cartaNaMesa, onTap: onPlay)),
             )
+          else if (leaf case final day?)
+            () {
+              final rise = (edge - h / 2 - .0905 * art).clamp(116.0, 200.0);
+              return Positioned(
+                left: core.left + 12,
+                width: _Today.wide,
+                top: edge - rise,
+                height: rise + _Today.under,
+                child: Entrance(order: 12, distance: 150, lean: .05, onLand: () => UiSounds.play(UiCue.cardLand, .8), child: _Today(day: day, says: pending, rise: rise, art: leafArt, onTap: onLeaf)),
+              );
+            }()
           else if (pending != null)
             Positioned(left: core.left + 128, width: 744, top: edge - 92, height: 168, child: Entrance(order: 13, distance: 70, lean: .05, child: _Note(pending!))),
           Positioned(
@@ -171,6 +185,89 @@ class _Note extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The calendar of the bar, held by the plate: the block with the leaf of today and, on
+/// the card it is stapled to, whose day it is and what the table has to say. The upper
+/// [rise] units of it are above the edge of the table. The plate only has the right side
+/// of the block under it: the month and the moon are to be seen next to it.
+class _Today extends StatelessWidget {
+  static const wide = 918.0, under = 164.0;
+  final Day day;
+  final String? says;
+  final double rise;
+  final LeafArt? art;
+  final VoidCallback? onTap;
+  const _Today({required this.day, required this.says, required this.rise, required this.art, required this.onTap});
+
+  /// The width of the block, and where the card comes out from behind it.
+  static const _block = 212.0, _from = 160.0;
+
+  /// Of the card, how much is above the edge; what can be touched begins a little higher.
+  static const _card = 100.0, _air = 14.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = LeafPad(day: day, art: art, onTap: onTap);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: _from,
+          right: 0,
+          top: rise - _card - _air,
+          height: _air + _card + 120,
+          child: Pressable(
+            onTap: onTap,
+            label: '${Rotulo.descidaDoDia} ${day.day}. ${says ?? ''}'.trim(),
+            builder: (context, sink) => Transform.translate(
+              offset: Offset(0, 5 * sink),
+              child: Transform.rotate(
+                angle: -.016,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: _air),
+                  child: Baked(bakeKey: ('today', day, says), bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52), paint: _paint),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // It hangs loose from its rivet, and the draught knows.
+        Positioned(
+          left: 0,
+          top: 0,
+          width: _block,
+          height: _block * LeafPad.tall,
+          child: ExcludeSemantics(
+            child: SweepClock(
+              every: const Duration(milliseconds: 5100),
+              builder: (context, draft) => AnimatedBuilder(
+                animation: draft,
+                child: pad,
+                builder: (context, pad) {
+                  final t = math.max(0.0, draft.value);
+                  return Transform.rotate(alignment: const Alignment(0, -.87), angle: .02 + .03 * math.sin(t * 4 * math.pi) * (1 - t), child: pad);
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _paint(Canvas c, Size s) {
+    paintPaper(c, Offset.zero & s, seed: 71, age: .8, thickness: 4);
+    const left = _block + 26 - _from;
+    final room = s.width - left - 28;
+    final name = Label('${Rotulo.descidaDoDia} ${day.day}'.toUpperCase(), Face.body(says == null ? 54 : 42, weight: 900, height: 1), maxWidth: room);
+    final line = says == null ? null : Label(says!, Face.body(36, weight: 660, height: 1.06), maxWidth: room, maxHeight: 80, maxLines: 2);
+    // All of it above the plate, as far as the lines let it breathe.
+    const high = _card + 22;
+    final cap = .7 * name.cap, gap = line == null ? 0.0 : 10.0, top = math.max(9.0, (high - cap - gap - (line?.height ?? 0)) / 2);
+    name.paint(c, Offset(left, top - .08 * name.cap), Craft.letterpress, color: const Color(0xFF9C1814));
+    line?.paint(c, Offset(left, top + cap + gap), Craft.letterpress);
+  }
 }
 
 /// The name cast in lead, for as long as there is no logo.

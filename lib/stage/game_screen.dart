@@ -108,6 +108,10 @@ class GameScreen extends StatefulWidget {
   final Day? leaf;
   final void Function(DayMark mark)? onTear;
 
+  /// How many days in a row they have torn one, after [onOver], and where to tell of it.
+  final int? Function()? days;
+  final bool Function(DayMark leaf)? onShare;
+
   /// The house has a question for them once this match is over: `Treat`.
   final bool Function()? treats;
   final void Function(bool right)? onTreat;
@@ -164,6 +168,8 @@ class GameScreen extends StatefulWidget {
     this.descent,
     this.leaf,
     this.onTear,
+    this.days,
+    this.onShare,
     this.treats,
     this.onTreat,
     this.daylight = 0,
@@ -281,6 +287,8 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       ..midway = widget.midway
       ..descent = widget.descent
       ..onStep = (() => widget.onTear?.call(director.match.mark!))
+      ..days = widget.days
+      ..onShare = widget.onShare
       ..treats = widget.treats
       ..onTreat = widget.onTreat
       ..streak = widget.streak

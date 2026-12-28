@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' hide Page;
 import '../../content/cartas.dart';
 import '../../content/modos.dart';
 import '../../content/rotulos.dart';
+import '../../game/day.dart';
 import '../../game/ledger.dart';
 import '../../game/letters.dart';
 import '../../game/rules.dart' show Cellar, GameMode;
@@ -17,6 +18,7 @@ import '../deck.dart';
 import '../grit.dart';
 import '../hold.dart';
 import '../hud/thumb_mark.dart';
+import '../leaf.dart';
 import '../lettering.dart';
 import '../letters/debt_slips.dart';
 import '../letters/drawer.dart';
@@ -29,6 +31,7 @@ import '../surfaces.dart';
 import '../theme.dart';
 import 'cold_stub.dart';
 import 'house_account.dart';
+import 'leaf_calendar.dart';
 import 'mode_screen.dart' show modeOrder;
 import 'shared.dart';
 
@@ -63,7 +66,12 @@ class LedgerScreen extends StatefulWidget {
 
   /// A tap strikes out a debt, instead of holding (`Option.tapToShoot`).
   final bool tapToPay;
-  const LedgerScreen({super.key, required this.ledger, required this.onBack, required this.onChanged, this.onRematch, this.capsule, this.picture, this.onStock, this.tack, this.flame, this.tapToPay = false});
+
+  /// The day it is, for the calendar of a pair; without it, the one of the phone. And the
+  /// pictures of its leaves.
+  final Day? today;
+  final LeafArt? leafArt;
+  const LedgerScreen({super.key, required this.ledger, required this.onBack, required this.onChanged, this.onRematch, this.capsule, this.picture, this.onStock, this.tack, this.flame, this.tapToPay = false, this.today, this.leafArt});
 
   @override
   State<LedgerScreen> createState() => LedgerScreenState();
@@ -222,6 +230,8 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
                         tab: tab,
                         tapToPay: widget.tapToPay,
                         cellar: ledger.cellar,
+                        today: widget.today ?? Day.today(),
+                        leafArt: widget.leafArt,
                         onRematch: widget.onRematch,
                         onPaid: (debt) => _pay(pages[k], debt),
                         onErase: () => _erase(pages[k]),
@@ -378,21 +388,37 @@ class _Plan {
   /// Debts in sight at a time, and lines of the small table.
   int slips = 0, lines = 0;
 
-  /// The five modes; "nobody owes a thing"; what the house won and lost, which
-  /// takes the whole page when these two never played against each other.
+  /// The five modes; "nobody owes a thing"; what the house won and lost, and the calendar,
+  /// which take the whole page when these two never played against each other.
   bool emblems = false, calm = false;
   final HouseAccount? house;
+  final LeafCalendar? leaves;
   final bool alone;
 
   /// The house has a line of its own, but there is no room to say all of it.
   bool brief = false;
+
+  /// Whatever takes the whole page has a picture, unless both of them are there and would not
+  /// go under each other.
+  late final bool picture;
+
+  /// Weeks of the calendar in sight, and where; or the one line that is left of it.
+  int weeks = 0;
+  Rect? calendar;
+  double? days;
+
+  /// It is a paper on a paper, and lies clear of everything else. The one line goes right
+  /// under what the house says, which leaves [_under] below it.
+  static const _air = 26.0, _under = 16.0;
   late final double names, bar, trophy, trophyEnd, debts, against, modes, rows, button, foot;
 
   /// [claim] keeps room for the rematch, [won] for the capsule of whoever won
   /// the last one; [due] are the debts there are, null before there was such a
   /// thing.
-  _Plan(this.height, {required bool claim, bool won = true, int? due, this.house}) : alone = !won && house != null {
-    final score = alone ? 560.0 : _score;
+  _Plan(this.height, {required bool claim, bool won = true, int? due, this.house, this.leaves}) : alone = !won && (house != null || leaves != null) {
+    picture = alone && (house == null || leaves == null || height - _head - _foot >= 560 + LeafCalendar.heightOf(4));
+    // The tally makes room for the days they came.
+    final score = picture ? 560.0 : (alone ? 0.0 : _score - (leaves == null ? 0 : 12));
     var room = height - _head - score - _foot - (won ? _won : 0) - (claim ? _button : 0);
     bool take(double h) {
       if (h > room) return false;
@@ -403,7 +429,13 @@ class _Plan {
     final owed = due ?? 0;
     bool another() => slips < math.min(owed, 3) && take(DebtSlips.step);
     if (owed > 0 && take(DebtSlips.heightOf(1) + 12)) slips = 1;
-    final bill = alone ? null : house, whole = bill?.height() ?? 0, least = bill?.height(brief: true) ?? 0;
+    final bill = picture ? null : house, whole = bill?.height() ?? 0, least = bill?.height(brief: true) ?? 0;
+    final tears = leaves != null && !(alone && house == null), most = tears ? LeafCalendar.fit(room - _air - (alone ? whole : 0)) : 0;
+    // What they did yesterday comes before what the house has to say about it.
+    for (var n = math.min(most, alone && tears ? leaves!.since.clamp(3, 9) : 3); n >= 2 && weeks == 0; n--) {
+      if (n > 2 && LeafCalendar.heightOf(n) + _air + least > room) continue;
+      if (take(LeafCalendar.heightOf(n) + _air)) weeks = n;
+    }
     var line = 0.0;
     if (bill != null && take(whole)) {
       line = whole;
@@ -411,6 +443,7 @@ class _Plan {
       line = least;
       brief = true;
     }
+    final close = line > 0 ? _under : 0.0, single = tears && weeks == 0 && take(LeafCalendar.line - close);
     emblems = !alone && take(_emblems);
     if (!alone && take(_row)) lines = 1;
     if (another()) slips = 2;
@@ -419,7 +452,8 @@ class _Plan {
     calm = due == 0 && take(_calm);
 
     // From top to bottom, each with its share of what is left.
-    final parts = [(_head, .07), (score, .5), (won ? _won : 0.0, won ? .1 : 0.0), (slips > 0 ? DebtSlips.heightOf(slips) + 12 : 0.0, slips > 0 ? .04 : 0.0), (calm ? _calm : 0.0, calm ? .02 : 0.0), (line, line > 0 ? .05 : 0.0), (emblems ? _emblems : 0.0, emblems ? .09 : 0.0), (_row * lines, lines > 0 ? .07 : 0.0), (claim ? _button : 0.0, .06), (_foot, .03)];
+    final leaf = weeks > 0 ? LeafCalendar.heightOf(weeks) + _air : (single ? LeafCalendar.line - close : 0.0);
+    final parts = [(_head, .07), (score, score > 0 ? .5 : 0.0), (won ? _won : 0.0, won ? .1 : 0.0), (slips > 0 ? DebtSlips.heightOf(slips) + 12 : 0.0, slips > 0 ? .04 : 0.0), (calm ? _calm : 0.0, calm ? .02 : 0.0), (line, line > 0 ? .05 : 0.0), (leaf, weeks > 0 ? .3 : (single ? .04 : 0.0)), (emblems ? _emblems : 0.0, emblems ? .09 : 0.0), (_row * lines, lines > 0 ? .07 : 0.0), (claim ? _button : 0.0, .06), (_foot, .03)];
     final all = parts.fold(0.0, (a, p) => a + p.$2), tops = <double>[0];
     for (final (least, share) in parts) {
       tops.add(tops.last + least + room * share / all);
@@ -431,11 +465,16 @@ class _Plan {
     trophyEnd = tops[3];
     debts = slips > 0 ? tops[3] + (tops[4] - tops[3] - DebtSlips.heightOf(slips)) * .6 : middle(4);
     against = line > 0 ? tops[5] + (tops[6] - tops[5] - line) / 2 : -1;
-    modes = middle(6) - 20;
-    rows = middle(7) - _row * (lines - 1) / 2;
-    button = middle(8);
-    foot = tops[9] + (tops[10] - tops[9]) * .42;
+    if (weeks > 0) calendar = Rect.fromCenter(center: Offset(width / 2, middle(6)), width: 732, height: math.min(tops[7] - tops[6] - _air, LeafCalendar.heightOf(weeks, LeafCalendar.most)));
+    if (single) days = middle(6) - (LeafCalendar.line + close) / 2;
+    modes = middle(7) - 20;
+    rows = middle(8) - _row * (lines - 1) / 2;
+    button = middle(9);
+    foot = tops[10] + (tops[11] - tops[10]) * .42;
   }
+
+  /// Where a picture goes when it has the page for itself.
+  Rect get whole => Rect.fromLTRB(60, bar + 24, width - 60, trophyEnd - 16);
 
   Rect score(int side) => Rect.fromCenter(center: Offset(columns[side], (bar + trophy) / 2 + 6), width: column, height: trophy - bar - 56);
 }
@@ -452,10 +491,12 @@ class _Sheet extends StatefulWidget {
 
   /// The deepest step of the cellar that is open here.
   final Cellar cellar;
+  final Day today;
+  final LeafArt? leafArt;
   final void Function(String a, String b)? onRematch;
   final void Function(Debt debt) onPaid;
   final VoidCallback onErase;
-  const _Sheet({super.key, required this.page, required this.capsule, required this.current, required this.tab, required this.tapToPay, required this.cellar, required this.onRematch, required this.onPaid, required this.onErase});
+  const _Sheet({super.key, required this.page, required this.capsule, required this.current, required this.tab, required this.tapToPay, required this.cellar, required this.today, required this.leafArt, required this.onRematch, required this.onPaid, required this.onErase});
 
   @override
   State<_Sheet> createState() => _SheetState();
@@ -511,18 +552,21 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     final [a, b] = page.people;
     return LayoutBuilder(
       builder: (context, box) {
-        final plan = _Plan(box.maxHeight, claim: owed, won: page.streak > 0, due: widget.tab || _due > 0 ? _due : null, house: HouseAccount.of(page, widget.cellar));
+        final leaves = LeafCalendar.of(page, widget.today);
+        final plan = _Plan(box.maxHeight, claim: owed, won: page.streak > 0, due: widget.tab || _due > 0 ? _due : null, house: HouseAccount.of(page, widget.cellar), leaves: leaves);
+        final days = plan.calendar ?? (plan.days != null ? Rect.fromLTWH(60, plan.days!, 684, LeafCalendar.line) : (plan.picture && plan.house == null ? plan.whole : null));
         final paper = Semantics(
           container: true,
           explicitChildNodes: true,
           label: _spoken(page, plan.house),
           child: Baked(
-            bakeKey: ('ledger', _name, _due, widget.tab, owed, widget.capsule != null, page.houseBest == null ? null : widget.cellar),
+            bakeKey: ('ledger', _name, _due, widget.tab, owed, widget.capsule != null, page.houseBest == null ? null : widget.cellar, leaves == null ? null : (widget.today, widget.leafArt)),
             bleed: const EdgeInsets.fromLTRB(56, 0, 56, 84),
-            paint: (c, s) => _paint(c, s, plan, page, widget.capsule),
+            paint: (c, s) => _paint(c, s, plan, page, widget.capsule, widget.leafArt),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
+                if (leaves != null && days != null) Positioned.fromRect(rect: days, child: Semantics(label: leaves.spoken(plan.calendar == null && plan.days == null ? leaves.weeksAlone(days) : plan.weeks))),
                 if (owed)
                   Positioned(
                     left: 150,
@@ -702,7 +746,7 @@ void _rules(Canvas c, Size s, _Plan plan, double end) {
   work(c, page, (cv, p) => cv.drawPath(red, p), Craft.letterpress, color: Tone.redInk, size: 40);
 }
 
-void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule) {
+void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule, LeafArt? leafArt) {
   final seed = page.people.fold(7, (a, p) => p.name.codeUnits.fold(a, (a, b) => (a * 31 + b) & 0xffff));
   _paper(c, s, seed % 97, ring: seed % 3 == 0 ? Offset(170 + seed % 5 * 110, s.height - 220) : null);
   _rules(c, s, plan, plan.alone ? plan.bar : plan.trophyEnd - 20);
@@ -730,8 +774,10 @@ void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule) {
     }
     work(c, Rect.fromLTRB(40, plan.debts - 20, 760, plan.debts + 20), (cv, p) => cv.drawPath(beads, p), Craft.letterpress, color: Tone.redInk, size: 30);
   }
-  if (plan.alone) plan.house!.paintAlone(c, Rect.fromLTRB(60, plan.bar + 24, s.width - 60, plan.trophyEnd - 16));
+  if (plan.picture) plan.house == null ? plan.leaves!.paintAlone(c, plan.whole, leafArt) : plan.house!.paintAlone(c, plan.whole);
   if (plan.against > 0) plan.house!.paint(c, plan.against, brief: plan.brief);
+  if (plan.calendar case final r?) plan.leaves!.paint(c, r, plan.weeks);
+  if (plan.days case final y?) plan.leaves!.paintLine(c, y);
   if (plan.emblems) _modes(c, plan, page);
   _table(c, plan, page);
 

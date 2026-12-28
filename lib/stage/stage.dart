@@ -105,6 +105,32 @@ class Stage extends ChangeNotifier {
   /// everywhere but at the end of a cellar: `DawnScenes`.
   double dawn = 0;
 
+  /// The blind it comes through: how far its slats have turned, 0..1, and how high over
+  /// the roofs the sun behind it stands, in degrees. That one waits for nobody.
+  double slats = 0, sun = sunrise;
+
+  /// Somebody else is up already: how far across that window a bird is, 0..1. Mostly there
+  /// is none.
+  double bird = 0;
+  static const sunrise = 19.0, noon = 26.0;
+
+  /// The tag of everything that brings the day in.
+  static const daybreak = 'dawn';
+
+  /// How much of the sun gets to [p], [z] pixels over the table: `sun.glsl`, for what has
+  /// no shader to ask it.
+  double sunAt(Offset p, [double z = 0]) {
+    if (dawn <= 0) return 0;
+    double edge(double at, double soft, double d) {
+      final k = ((d - at + soft) / (2 * soft)).clamp(0.0, 1.0);
+      return k * k * (3 - 2 * k);
+    }
+
+    final x = (p.dx - tableCenter.dx) / 100, y = (p.dy - tableCenter.dy) / 100, v = 15.4 + x * .57358 + y * .81915, u = x * .81915 - y * .57358 - v * .64941;
+    final rise = tan(sun * pi / 180) / .83867, h = (z / 100 + v * rise - .35) / .8, thin = .56 + (.5 * (.74 * rise + .05) / .8 - .56) * slats;
+    return edge(thin, .0082 * v, (h - h.roundToDouble()).abs()) * edge(.15, .0055 * v, (((u + 34.75) % 6.5 - 3.25).abs() - .26).abs());
+  }
+
   /// What the lamp comes back to: lower in the small hours, out in a blackout.
   double lampBase = 1;
   double _buzz = 1;
@@ -154,6 +180,9 @@ class Stage extends ChangeNotifier {
   /// steps. Between two of them it is in the air. Nothing is there while [well] is 0.
   double well = 0, wellAt = 0, wellFire = 0;
   final wellFlames = List.filled(8, 0.0);
+
+  /// What colour all that fire is, and the bar with it: 0 the blue of the house, 1 gold.
+  double gold = 0;
 
   /// All the light there is on step [i]: the flame that goes down takes its own
   /// along from one step to the next.
@@ -215,8 +244,10 @@ class Stage extends ChangeNotifier {
   /// paper of the interface follow it.
   double edgeLight(int side) {
     final candles = min(1.0, litCount(side) * (1 + 1.8 * vigil) / 3.2);
-    final l = (.30 + .34 * min(1, lamp) + .36 * candles * (1 - focus * .35) + muzzle * .5 + red * .2) * (1 - dark[side] * .62);
-    return ((l + (1 - l) * dayShare * daylight) * (1 - black)).clamp(.16, 1.0);
+    // When the night of the house ends there is not even a night to see by.
+    final night = 1 - gold * (1 - max(fill, dawn)).clamp(0, 1);
+    final l = (.30 * night + .34 * min(1, lamp) + .36 * candles * (1 - focus * .35) + muzzle * .5 + red * .2) * (1 - dark[side] * .62);
+    return ((l + (1 - l) * max(dayShare * daylight, dawn)) * (1 - black)).clamp(.16 * night, 1.0);
   }
 
   /// How much of what the night takes from an edge the day gives back, at most: the
@@ -241,7 +272,9 @@ class Stage extends ChangeNotifier {
 
   @override
   void dispose() {
-    assets.dropWell(this);
+    assets
+      ..dropWell(this)
+      ..dropDay(this);
     super.dispose();
   }
 
@@ -284,6 +317,7 @@ class Stage extends ChangeNotifier {
     // An old bulb: mostly steady, with rare electrical hiccups.
     final hiccup = noise1(time * .55, 3) > .87 ? noise1(time * 23, 4) * .45 : 0.0;
     _buzz = 1 - hiccup - noise1(time * 9, 5) * .035;
+    if (dawn > 0) sun = min(noon, sun + dt * .012);
     muzzle = max(0, muzzle - dt * (3.2 + muzzle * 6));
     gun.flash = max(0, gun.flash - dt * 7);
     spotPower = max(0, spotPower - dt * 4.5 * max(.3, spotPower));
@@ -393,9 +427,23 @@ class Stage extends ChangeNotifier {
       p.angle += p.spin * dt;
     }
     for (var i = 0; i < particles.length; i++) {
-      if (particles[i].kind == Speck.mote && particles[i].life <= 0) particles[i] = _mote();
+      final p = particles[i];
+      if (p.kind == Speck.mote && p.life <= 0 && (p.z == 0 || dawn > 0)) particles[i] = p.z == 0 ? _mote() : (_mote()..z = p.z..size *= .7);
     }
     particles.removeWhere((p) => p.life <= 0);
+  }
+
+  /// The dust that only the sun shows, at any height over the table: [Particle.z] tells it
+  /// from what a lamp does. It goes with the day.
+  void sunDust(int n) {
+    for (var i = 0; i < n; i++) {
+      final p = _mote(anywhere: true);
+      particles.add(
+        p
+          ..z = 10 + 190 * rng.nextDouble()
+          ..size *= .7,
+      );
+    }
   }
 
   Particle _mote({bool anywhere = false}) {
@@ -649,6 +697,7 @@ class Stage extends ChangeNotifier {
 
   /// Clears the table for a new round.
   void clearTable() {
+    stop(daybreak);
     for (final side in items) {
       side.fillRange(0, side.length, null);
     }
@@ -664,8 +713,11 @@ class Stage extends ChangeNotifier {
     sticks.clear();
     rope = null;
     watch = null;
-    cower = vigil = grey = dawn = 0;
-    well = wellFire = 0;
+    cower = vigil = grey = dawn = slats = bird = 0;
+    sun = sunrise;
+    particles.removeWhere((p) => p.kind == Speck.mote && p.z > 0);
+    well = wellFire = gold = 0;
+    assets.dropDay(this);
     castFrom = null;
     cuffs[0] = cuffs[1] = 0;
     cloth[0] = cloth[1] = 0;

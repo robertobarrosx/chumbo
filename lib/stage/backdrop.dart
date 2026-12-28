@@ -12,10 +12,16 @@ import 'assets.dart';
 /// Which lights burn in the hero scene. Values ease towards their target.
 class BackdropMood {
   final double lamp, near, far, red, dim;
-  const BackdropMood({this.lamp = 1, this.near = 1, this.far = 1, this.red = 0, this.dim = 1});
+
+  /// The day, for as long as it lasts: `Ledger.morning`. It has a picture of its own, and
+  /// until that is here the bar stays as dark as it was.
+  final double sun;
+  const BackdropMood({this.lamp = 1, this.near = 1, this.far = 1, this.red = 0, this.dim = 1, this.sun = 0});
 
   static const menu = BackdropMood();
   static const reading = BackdropMood(lamp: .42, near: .75, far: .5, dim: .62);
+  static const morning = BackdropMood(lamp: 0, near: 0, far: 0, sun: 1);
+  static const morningReading = BackdropMood(lamp: 0, near: 0, far: 0, sun: .5);
 
   /// Only the winner's candles are left. Player 0 sits on the near side.
   static BackdropMood victory(int winner) => winner == 0
@@ -28,6 +34,7 @@ class BackdropMood {
     far: ui.lerpDouble(a.far, b.far, t)!,
     red: ui.lerpDouble(a.red, b.red, t)!,
     dim: ui.lerpDouble(a.dim, b.dim, t)!,
+    sun: ui.lerpDouble(a.sun, b.sun, t)!,
   );
 }
 
@@ -51,10 +58,14 @@ class _BackdropState extends State<Backdrop> with SingleTickerProviderStateMixin
   bool _seen = false;
   Duration _last = Duration.zero;
 
+  /// The day was asked for and has come, or never will.
+  bool _answered = false;
+
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    _opens();
     if (!kIsWeb) {
       _sensor = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen((e) {
         _raw = Offset(e.x, e.y) / 9.81;
@@ -64,10 +75,24 @@ class _BackdropState extends State<Backdrop> with SingleTickerProviderStateMixin
     }
   }
 
+  void _opens() {
+    if (widget.mood.sun <= 0) return;
+    _answered = false;
+    widget.assets.holdMenuDay(this).then((_) => _answered = true);
+  }
+
+  @override
+  void didUpdateWidget(Backdrop old) {
+    super.didUpdateWidget(old);
+    if ((old.mood.sun > 0) != (widget.mood.sun > 0)) _opens();
+  }
+
   void _tick(Duration t) {
-    final dt = min((t - _last).inMicroseconds / 1e6, .05), time = t.inMicroseconds / 1e6;
+    final dt = min((t - _last).inMicroseconds / 1e6, .05), time = t.inMicroseconds / 1e6, a = widget.assets, day = widget.mood.sun > 0;
     _last = t;
-    _now = BackdropMood.lerp(_now, widget.mood, 1 - exp(-dt * 2.2));
+    final to = !day || a.hasMenuDay ? widget.mood : (_answered ? BackdropMood.menu : _now);
+    _now = BackdropMood.lerp(_now, to, 1 - exp(-dt * 2.2));
+    if (!day && _now.sun < .004) a.dropMenuDay(this);
     // The neutral pose drifts to wherever the phone is held.
     _rest += (_raw - _rest) * min(1, dt * .35);
     final drift = Offset(sin(time * .21), cos(time * .17)) * .16;
@@ -81,6 +106,7 @@ class _BackdropState extends State<Backdrop> with SingleTickerProviderStateMixin
     _sensor?.cancel();
     _ticker.dispose();
     _frame.dispose();
+    widget.assets.dropMenuDay(this);
     super.dispose();
   }
 
@@ -102,7 +128,7 @@ class _BackdropPainter extends CustomPainter {
     // Cover fit with a little overscan, so parallax never shows an edge.
     final k = min(iw / size.width, ih / size.height) * .955;
     final w = size.width * k / iw, h = size.height * k / ih;
-    final sh = a.fx('menu');
+    final day = a.hasMenuDay ? m.sun * m.dim : 0.0, sh = a.fx(day > .002 ? 'menu_day' : 'menu');
     var i = 0;
     void f(double v) => sh.setFloat(i++, v);
     f(size.width);
@@ -123,11 +149,13 @@ class _BackdropPainter extends CustomPainter {
     f(b._tilt.dy * .011);
     f(t);
     f(1);
+    if (day > .002) f(day * ((a.menu['menu_sun'] ?? 1) as num));
     canvas.drawRect(Offset.zero & size, Paint()..shader = sh);
     _flames(canvas, size, Rect.fromLTWH((1 - w) / 2, (1 - h) / 2, w, h), k);
+    if (day > .02) _dust(canvas, size, day);
     final o = a.fx('overlay');
     i = 0;
-    for (final v in [size.width, size.height, t, .55, .05, 0.0, 0.0, 0.0, 0.0, 0.0]) {
+    for (final v in [size.width, size.height, t, .55 * (1 - .45 * day.clamp(0, 1)), .05, 0.0, 0.0, 0.0, 0.0, 0.0]) {
       o.setFloat(i++, v);
     }
     canvas.drawRect(Offset.zero & size, Paint()..shader = o);
@@ -162,6 +190,24 @@ class _BackdropPainter extends CustomPainter {
           ..restore();
       }
     }
+  }
+
+  /// What the night left in the air, where the sheets of light cross it: from the window on
+  /// the left, down to the gun. Nobody keeps a list of it: every grain is where its number
+  /// and the clock say, and by the time it comes back it is another one.
+  void _dust(Canvas canvas, Size size, double day) {
+    final t = b._frame.value, dot = b.widget.assets.dot, unit = size.width / 400;
+    final at = <RSTransform>[], from = <Rect>[], light = <Color>[];
+    for (var i = 0; i < 46; i++) {
+      final turns = t / (8 + i % 7) + i * .618, age = turns % 1, k = i * 31.0 + turns.floor() * 7;
+      final x = noise1(k, 61) * 1.1 - .05 + age * .07 - b._tilt.dx * .02 * (i % 5), y = .06 + .46 * noise1(k, 62) + .03 * sin(turns * 5 + i);
+      final off = (y - .27 - .15 * x).abs(), seen = day * sin(age * pi) * (1 - off / .17).clamp(0, 1) * (.35 + .65 * noise1(t * 1.7 + k, 63));
+      if (seen < .02) continue;
+      at.add(RSTransform.fromComponents(rotation: 0, scale: (.10 + .16 * noise1(k, 64)) * unit, anchorX: 32, anchorY: 32, translateX: x * size.width, translateY: y * size.height));
+      from.add(const Rect.fromLTWH(0, 0, 64, 64));
+      light.add(Color.fromRGBO(255, 226, 178, min(1, seen)));
+    }
+    if (at.isNotEmpty) canvas.drawAtlas(dot, at, from, light, BlendMode.modulate, null, Paint()..blendMode = BlendMode.plus);
   }
 
   @override

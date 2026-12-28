@@ -137,21 +137,36 @@ extension LetterScenes on Choreography {
     await s.wait(.3);
   }
 
-  /// The light dies on one table and comes back on another.
-  Future<void> tableTurns(Mood mood) async {
+  /// What a shot leaves on the side of whoever it hit, and not in the wood.
+  static bool broken(Decal d) => !d.sprite.startsWith('decal_hole');
+
+  /// The light dies on one table and comes back on another. When that one is [whole], the
+  /// candles go too, and nobody has been left in the dark at it: whatever the last shot
+  /// did is not there.
+  Future<void> tableTurns(Mood mood, {bool whole = false}) async {
     await s.wait(.35);
     audio.play('candle_out', vol: .8, rate: .7);
     hap.snuff();
+    if (whole) s.candles.expand((side) => side).where((c) => c.power > 0).forEach(s.snuff);
     await lampOff(t: .1);
     final f = s.fill;
     await s.run(.35, (v) => s.fill = f * (1 - v));
     s.mood = mood;
+    if (whole) {
+      s
+        ..stop('shade')
+        ..cower = 0
+        ..vigil = 0
+        ..dark.fillRange(0, 2, 0)
+        ..blood.fillRange(0, 2, 0)
+        ..decals.removeWhere(broken);
+    }
     await s.wait(.5);
     audio.play('table_creak', rate: .8);
     hap.clunk();
     s
       ..trauma = max(s.trauma, .35)
-      ..run(1.2, (v) => s.fill = f * v);
+      ..run(1.2, (v) => s.fill = (whole ? 1 : f) * v);
     await lampOn(t: 1.1);
   }
 

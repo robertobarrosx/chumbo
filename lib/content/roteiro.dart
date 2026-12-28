@@ -5,12 +5,13 @@
 /// - `falas.dart`: [Fala], [Olhar] e [Narrador], os baralhos por baixo dela.
 /// - `linhas.dart`: [falas] e [perguntas], tudo o que a Mesa sabe dizer.
 /// - `modos.dart`: textos dos modos e das leis de `chaos`.
-/// - `fim.dart`: [golpeFinal] e os títulos de fim de partida.
+/// - `fim.dart`: [golpeFinal], os títulos de fim de partida e o que se manda para alguém
+///   depois da descida do dia.
 /// - `apelidos.dart`: a coleção dos títulos, que viram tachas na coronha da arma.
 /// - `itens.dart`: nome, efeito e sabor de cada item.
 /// - `porao.dart`: os degraus do porão da casa, um por regra nova.
 /// - `cartas.dart`: as sete cartas da gaveta. Conta o segredo do jogo.
-/// - `rotulos.dart`: rótulos, avisos, "como jogar", dicas e apelidos.
+/// - `rotulos.dart`: rótulos, avisos, "como jogar", dicas, apelidos em pares e os dias da folhinha.
 ///
 /// As regras de voz estão em `docs/ROTEIRO.md`.
 library;

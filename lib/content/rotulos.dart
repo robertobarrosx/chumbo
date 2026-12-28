@@ -349,6 +349,65 @@ abstract final class Rotulo {
   /// Também ali, ao lado da chama azul que fica acesa para quem venceu no último.
   static const chamaDoFundo = 'Esta chama fui eu que dei.';
 
+  // A folhinha: a descida do dia, `Match.day`. As datas por extenso estão em [TextoDoDia].
+  /// O nome dela em toda parte: na ponta da folha atrás de [jogar], na escada, no cartão
+  /// que abre a descida e na conta.
+  static const descidaDoDia = 'Descida do dia';
+
+  /// A regra, com as mesmas palavras na escada e no cartão. Em duas linhas, parte na vírgula.
+  static const folhaRegra = 'Da porta ao fundo, com as mesmas velas.';
+
+  /// Embaixo dela, na escada: o que não é como no porão.
+  static const folhaSabor = 'Uma por dia. A mesma para todo mundo.';
+
+  /// No lugar das duas, com a folha de hoje já arrancada: até onde foram, e o que resta.
+  static String folhaArrancada(DayMark m) => m.dawn ? 'Hoje, vocês viram o sol nascer.' : 'Hoje, vocês pararam no degrau ${m.at.index + 1}.';
+  static const amanhaTemOutra = 'Amanhã tem outra.';
+
+  /// No pé da folha do dia seguinte, a que aparece quando a de hoje já foi arrancada. Uma linha,
+  /// até sete letras.
+  static const amanha = 'Amanhã';
+
+  /// Para quem ouve a tela: a folha inteira, com o que já houve nela.
+  static String folhaFalada(Day d, [DayMark? m]) =>
+      '$descidaDoDia, ${d.semana}, ${d.data}. ${m == null ? '$folhaRegra $folhaSabor' : '${folhaArrancada(m)} $amanhaTemOutra'}';
+
+  /// Na conta da folha, o carimbo em três linhas: "PARARAM NO", "DEGRAU 5" e o nome dele.
+  /// Quando foram até o fim, "PARA VOCÊS", "AMANHECEU" e a data.
+  static const pararamNo = 'PARARAM NO';
+  static const paraVoces = 'PARA VOCÊS', amanheceu = 'AMANHECEU';
+
+  /// Na mesma conta e na Caderneta: dias sem faltar, contando hoje.
+  static String diasSeguidos(int n) => n == 1 ? '1 dia' : '$n dias seguidos';
+
+  /// O botão que abre o compartilhar do aparelho com `textoParaContar`, e o aviso de onde
+  /// só dá para copiar.
+  static const contarParaAlguem = 'Contar para alguém';
+  static const contarCopiado = 'Copiado. Agora é só colar.';
+
+  /// Na Caderneta, em cima do calendário da dupla, e as colunas dele: em toda folhinha a
+  /// semana começa no domingo.
+  static const folhinha = 'A folhinha';
+  static const colunasDaSemana = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  static const hoje = 'Hoje';
+
+  /// As quatro luas que toda folhinha traz, na ordem em que vêm.
+  static const luas = ['Lua nova', 'Lua crescente', 'Lua cheia', 'Lua minguante'];
+
+  /// "1 folha", "12 folhas"
+  static String folhas(int n) => _conta(n, 'folha', 'folhas');
+  static String viramOSol(int n) => n == 1 ? 'Viram o sol uma vez' : 'Viram o sol $n vezes';
+
+  /// Um dia do calendário, para quem ouve a tela: "28 de dezembro, degrau 5".
+  static String diaDaFolhinha(DayMark m) => '${m.day.data}, ${m.dawn ? amanheceu.toLowerCase() : degrau(m.at).toLowerCase()}';
+
+  // Por conta da casa: a pergunta da primeira noite, `Match.treat`
+  /// O carimbo que cai por cima de [perdeu], quando acertaram.
+  static const porContaDaCasa = 'POR CONTA DA CASA';
+
+  /// Ao lado de [perdeu], a lápis, quando erraram. E o mesmo para quem ouve a tela.
+  static const maisDez = '+ 10%', maisDezFalado = 'Mais dez por cento';
+
   /// Sobre a janela fechada, e só do lado de quem soltou antes da hora e ainda pode voltar.
   static const volte = 'VOLTE';
 
@@ -638,6 +697,81 @@ abstract final class Rotulo {
 }
 
 String _conta(int n, String um, String varios) => '$n ${n == 1 ? um : varios}';
+
+/// Um dia por extenso, como na folhinha da parede. Em maiúsculas, quem imprime é a tela.
+extension TextoDoDia on Day {
+  /// "segunda-feira", "sábado"
+  String get semana =>
+      const ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'][weekday - 1];
+
+  /// "seg", "sáb"
+  String get semanaCurta => semana.substring(0, 3);
+
+  /// "dezembro"
+  String get mes => const [
+    'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', //
+    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+  ][month - 1];
+
+  /// "dez"
+  String get mesCurto => mes.substring(0, 3);
+
+  /// "28 de dezembro", "1º de janeiro"
+  String get data => '${day == 1 ? '1º' : day} de $mes';
+
+  /// O que a folhinha imprime em vermelho, além dos domingos: os feriados do país inteiro.
+  String? get feriado => switch ((month, day)) {
+    (1, 1) => 'Confraternização Universal',
+    (4, 21) => 'Tiradentes',
+    (5, 1) => 'Dia do Trabalho',
+    (9, 7) => 'Independência',
+    (10, 12) => 'Nossa Senhora Aparecida',
+    (11, 2) => 'Finados',
+    (11, 15) => 'Proclamação da República',
+    (11, 20) => 'Consciência Negra',
+    (12, 25) => 'Natal',
+    _ => switch (_pascoa.number - number) {
+      0 => 'Páscoa',
+      2 => 'Sexta-feira Santa',
+      47 => 'Carnaval',
+      _ => null,
+    },
+  };
+
+  /// O que este dia tem de só dele, para a Mesa comentar em `Fala.folhinha`. Null num dia comum:
+  /// aí vale o da semana.
+  String? get efemeride => switch ((month, day)) {
+    (1, 1) => 'anonovo',
+    (1, 9) => 'fico',
+    (2, 29) => 'bissexto',
+    (4, 1) => 'mentira',
+    (5, 1) => 'trabalho',
+    (6, 12) => 'namorados',
+    (6, 24) => 'joao',
+    (9, 7) => 'sete',
+    (12, 24) => 'vespera',
+    (12, 25) => 'natal',
+    (12, 31) => 'ultimo',
+    _ => switch (_pascoa.number - number) {
+      0 => 'pascoa',
+      2 => 'santa',
+      46 => 'cinzas',
+      47 => 'carnaval',
+      _ when day == 13 && weekday == 5 => 'treze',
+      _ when day == 29 => 'nhoque',
+      _ => null,
+    },
+  };
+
+  /// O domingo de Páscoa deste ano: o primeiro depois da primeira lua cheia do outono.
+  Day get _pascoa {
+    final a = year % 19, b = year ~/ 100, c = year % 100;
+    final h = (19 * a + b - b ~/ 4 - (b - (b + 8) ~/ 25 + 1) ~/ 3 + 15) % 30;
+    final l = (32 + 2 * (b % 4) + 2 * (c ~/ 4) - h - c % 4) % 7, m = (a + 11 * h + 22 * l) ~/ 451;
+    final n = h + l - 7 * m + 114;
+    return Day(year, n ~/ 31, n % 31 + 1);
+  }
+}
 
 class Cartao {
   const Cartao(this.titulo, this.corpo);

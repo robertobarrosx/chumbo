@@ -9,6 +9,7 @@ import '../sounds.dart';
 import '../theme.dart';
 import '../worked.dart';
 import 'end_bill.dart';
+import 'first_bill.dart';
 
 export 'end_bill.dart' show StatLine;
 
@@ -41,6 +42,10 @@ class SeatResult extends EndBill {
   final String? owed;
   final bool owedGone;
 
+  /// How they answered the question of the first night, in front of whoever lost it: the house
+  /// pays this bill, or puts ten per cent on it. Null for whoever won, and on any other night.
+  final bool? treated;
+
   /// Only the losing seat gets to change the mode: pass a null [onChangeMode] on
   /// the other, and a [changeNote] that says so.
   const SeatResult({
@@ -71,6 +76,7 @@ class SeatResult extends EndBill {
     super.seal,
     this.owed,
     this.owedGone = false,
+    this.treated,
   });
 
   double get wide => stats.isEmpty ? 790 : 488;
@@ -87,7 +93,9 @@ class SeatResult extends EndBill {
       PaperSheet(seed: won ? 71 : 72, torn: const {AxisDirection.down}, ring: won ? null : const Alignment(.72, -.1), foldsY: const [.5], child: child);
 
   @override
-  Widget paper(double foot) => blank(
+  Widget paper(double foot) => treated == true ? Jolt(at: HouseStamp.hit, child: _paper(foot)) : _paper(foot);
+
+  Widget _paper(double foot) => blank(
     won,
     Stack(
       clipBehavior: Clip.none,
@@ -100,30 +108,43 @@ class SeatResult extends EndBill {
           child: Column(
             crossAxisAlignment: stats.isEmpty ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 114,
-                child: Center(
-                  widthFactor: stats.isEmpty ? null : 1,
-                  child: BillStamp(verdict, color: BillStamp.ink(won), angle: won ? -.045 : .05, maxWidth: stats.isEmpty ? 600 : 470),
+              if (treated == true)
+                HouseStamp(verdict)
+              else
+                SizedBox(
+                  height: 114,
+                  child: Center(
+                    widthFactor: stats.isEmpty ? null : 1,
+                    child: BillStamp(verdict, color: BillStamp.ink(won), angle: won ? -.045 : .05, maxWidth: stats.isEmpty ? 600 : 470),
+                  ),
                 ),
-              ),
               // The blow, then who you were tonight: always at full size.
               Expanded(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  mainAxisAlignment: treated == true ? MainAxisAlignment.end : MainAxisAlignment.spaceEvenly,
                   crossAxisAlignment: stats.isEmpty ? CrossAxisAlignment.center : CrossAxisAlignment.start,
                   children: [
-                    // With a debt under it there is no room for both jokes.
-                    if (owed == null || stats.isEmpty || title == null)
+                    // With a debt under it there is no room for both jokes, nor for any where
+                    // the house has just had the last word.
+                    if (treated != true && (owed == null || stats.isEmpty || title == null))
                       WorkedText(blow, style: Face.body(36, weight: 700, height: 1.12), craft: Craft.letterpress, color: Tone.ink, maxWidth: wide, maxHeight: 82, maxLines: 2, align: align),
-                    if (title case final name?) Nickname(name, reason, maxWidth: wide, reasonLines: 2, align: align, tack: tack),
+                    if (title case final name?) Nickname(name, treated == true && owed != null ? null : reason, maxWidth: wide, reasonLines: 2, align: align, tack: tack),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        if (stats.isNotEmpty) Positioned(right: 36, top: 30 - _strip * .12, width: 311, bottom: 122 + _strip - (EndBill.length - foot), child: BillStats(stats.take(owed == null ? 4 : 3).toList())),
+        if (stats.isNotEmpty)
+          Positioned(
+            right: 36,
+            // Whatever goes on top of a bill is written at the head of the column.
+            top: treated == false ? 22 + Surcharge.size.height : 30 - _strip * .12,
+            width: 311,
+            bottom: 122 + _strip - (EndBill.length - foot),
+            child: BillStats(stats.take((owed == null ? 4 : 3) - (treated == false ? 1 : 0)).toList()),
+          ),
+        if (treated == false) const Positioned(right: 40, top: 16, child: Surcharge()),
         Positioned(left: 36, right: 36, bottom: 22 - (EndBill.length - foot), height: 84, child: BillScore(me: me, rival: rival, mine: myScore, theirs: rivalScore)),
         if (owed case final debt?)
           Positioned(

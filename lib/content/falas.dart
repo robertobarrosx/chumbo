@@ -36,6 +36,13 @@ enum Fala {
   /// Abertura com revanche em aberto na caderneta. `{perdedor}`.
   revanchePendente(Olhar.ambos, 3),
 
+  /// Abertura com o bar de manhã: a última dupla viu o sol nascer ([amanhece]), e ninguém
+  /// jogou outra desde então. Na próxima partida, é noite de novo.
+  aberturaManha(Olhar.ambos, 3),
+
+  /// Abertura com a folha de hoje ainda na parede.
+  aberturaFolha(Olhar.ambos, 3),
+
   /// Primeira partida do aparelho (`lesson`), no lugar de [inicioPartida].
   primeiraVez(Olhar.ambos, 3),
 
@@ -454,11 +461,14 @@ enum Fala {
   // agiu, `{outro}` é a outra pessoa. O começo é [inicioModo].
 
   /// `{vez}` acertou a casa e apagou uma chama azul. `{'humor': 'calma'}` na primeira
-  /// fileira, `'aflita'` na segunda. `{'caso': 'duas'}` se foram duas de uma vez.
+  /// metade das fileiras, `'aflita'` na segunda. `{'caso': 'duas'}` se foram duas de uma vez.
   casaChama(Olhar.ambos, 3),
 
   /// A primeira fileira apagou: a casa acende a segunda, e dali em diante a gaveta dela
   /// tem mais cheios. É aqui que isso se conta.
+  ///
+  /// Com `{'caso': 'folha'}`, na descida do dia, é um degrau que apagou, e a próxima fileira
+  /// está no de baixo: a frase leva a dupla até a escada, e lá quem fala é [degrau].
   casaFileira(Olhar.ambos, 3),
 
   /// Sobrou uma chama azul, e não vem outra fileira.
@@ -522,28 +532,30 @@ enum Fala {
   /// `{'degrau': 'mute'}`.
   degrauAbriu(Olhar.ambos, 3),
 
-  /// A dupla venceu no último degrau, no lugar de [casaPerdeu]. É o mais longe que se
-  /// chega nesta mesa, e a única hora em que ela não faz pose.
-  fundo(Olhar.ambos, 3),
-
-  /// A dupla rasga a folha de hoje, antes da primeira carga da descida do dia. `{'caso': …}`
-  /// é o dia da semana: `seg`, `ter`, `qua`, `qui`, `sex`, `sab`, `dom`.
+  /// A folha de hoje acabou de ser arrancada, antes da primeira carga: o que estaria no verso
+  /// dela. `{'caso': 'seg'}` a `'dom'`, ou a data que o dia tiver, em `efemeride`. A frase é a
+  /// mesma em todo aparelho, como a escada: quem escolhe é [Narrador.doDia].
   folhinha(Olhar.ambos, 3),
 
-  /// A descida do dia acabou antes do fundo: `{'degrau': 'mute'}`, aquele em que pararam.
+  /// A descida do dia acabou antes do sol. `{'caso': 'porta'}` se não passaram do primeiro
+  /// degrau, `'raso'` no segundo e no terceiro, `'meio'` até o sexto, `'quase'` nos dois últimos.
   folhinhaFim(Olhar.ambos, 3),
 
-  /// A dupla venceu no fundo, no lugar de [casaPerdeu]: a noite acabou, e entra o sol.
+  /// A dupla venceu no fundo, no lugar de [casaPerdeu]: a noite acabou, entrou o sol, e só
+  /// então ela fala. É a única hora em que não faz pose. `{'caso': 'primeira'}` quando
+  /// ninguém tinha visto o dia nascer neste aparelho: nem ela.
   amanhece(Olhar.ambos, 3),
 
-  /// No fim da segunda partida da vida do aparelho, antes da conta: a Mesa propõe uma
-  /// pergunta só, as duas pessoas do mesmo lado, e, se acertarem, é ela quem paga.
+  /// No fim da segunda partida da vida do aparelho, antes da conta. Quem ouve acabou de
+  /// brigar e não sabe que a casa joga: a linha diz que é uma pergunta só, para as duas
+  /// pessoas juntas, e que, se acertarem, a Mesa paga.
   cortesia(Olhar.ambos, 3),
 
-  /// Acertaram: a conta é por conta da casa.
+  /// Acertaram: a conta é por conta da casa. Com `{'caso': 'fiado'}`, a partida valia
+  /// `{aposta}`, que `{perdedor}` continua devendo: a casa paga a conta, não a louça.
   cortesiaPaga(Olhar.ambos, 3),
 
-  /// Erraram: a conta vem com os dez por cento.
+  /// Erraram: a conta vem com os dez por cento. `{'caso': 'fiado'}` como em [cortesiaPaga].
   cortesiaCobra(Olhar.ambos, 3),
 
   /// As chamas acabaram: a dupla venceu. `{'caso': 'pergunta'}`, às vezes, quando foi uma
@@ -566,7 +578,8 @@ enum Fala {
   /// `{vencedor}` venceu depois de três derrotas seguidas ou mais.
   jejum(Olhar.ambos, 3),
 
-  /// Pediram outra. `{vencedor}` e `{perdedor}` da partida anterior.
+  /// Pediram outra. `{vencedor}` e `{perdedor}` da partida anterior. Com `{'caso': 'manha'}`,
+  /// ela tinha acabado com o sol na mesa ([amanhece]), e anoiteceu de novo.
   revanche(Olhar.ambos, 3),
 
   /// Saíram no meio da partida.
@@ -601,10 +614,7 @@ class Narrador {
   /// mostra chaves. `{N}` é `{n}` com inicial maiúscula, e números até vinte
   /// saem por extenso: `{'cheios': '3'}` vira "três cheios".
   String falar(Fala f, {Map<String, String> vars = const {}}) {
-    var cabem = [for (final l in falas[f]!) if (_cabe(l, vars)) l];
-    final certas = [for (final l in cabem) if (_condicao.hasMatch(l)) l];
-    if (certas.isNotEmpty) cabem = certas;
-    final ditas = _ditas[f] ??= [];
+    final cabem = _cabem(f, vars), ditas = _ditas[f] ??= [];
     if (cabem.every(ditas.contains)) {
       // Baralho no fim: embaralha de novo, segurando as últimas.
       final velhas = [for (final l in ditas) if (cabem.contains(l)) l];
@@ -618,11 +628,26 @@ class Narrador {
     }
     final linha = novas[_rng.nextInt(novas.length)];
     ditas.add(linha);
-    return _nua(linha).replaceAllMapped(_variavel, (v) {
-      final nome = v[1]!.toLowerCase(), valor = _dizer(nome, vars[nome]!);
-      return v[1] == nome ? valor : valor[0].toUpperCase() + valor.substring(1);
-    });
+    return _pronta(linha, vars);
   }
+
+  /// A [n]ésima linha de [f], em roda. Não é sorteio nem lembra o que já saiu: com o número do
+  /// dia, todo aparelho ouve a mesma, e amanhã ouve outra.
+  static String doDia(Fala f, int n, {Map<String, String> vars = const {}}) {
+    final cabem = _cabem(f, vars);
+    return _pronta(cabem[n % cabem.length], vars);
+  }
+
+  /// As que cabem em [vars]. Se alguma foi escrita para o caso, só elas.
+  static List<String> _cabem(Fala f, Map<String, String> vars) {
+    final cabem = [for (final l in falas[f]!) if (_cabe(l, vars)) l], certas = [for (final l in cabem) if (_condicao.hasMatch(l)) l];
+    return certas.isEmpty ? cabem : certas;
+  }
+
+  static String _pronta(String linha, Map<String, String> vars) => _nua(linha).replaceAllMapped(_variavel, (v) {
+    final nome = v[1]!.toLowerCase(), valor = _dizer(nome, vars[nome]!);
+    return v[1] == nome ? valor : valor[0].toUpperCase() + valor.substring(1);
+  });
 
   static bool _cabe(String linha, Map<String, String> vars) {
     final so = _condicao.firstMatch(linha);

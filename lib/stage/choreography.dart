@@ -76,6 +76,9 @@ class Choreography {
 
   static const _lamp = 'lamp';
 
+  /// What a shot does to the clock, and to the eyes.
+  static const _hung = 'hung';
+
   Future<void> lampOff({double t = .06}) {
     s.stop(_lamp);
     final from = s.lamp;
@@ -434,7 +437,7 @@ class Choreography {
     s.sway = 1;
     s.timeScale = .16;
     // The world hangs for a moment, then catches up.
-    s.run(.075, (_) {}).then((_) => s.run(.5, (v) => s.timeScale = _lerp(.16, 1, v)));
+    s.run(.075, (_) {}).then((_) => s.run(.5, (v) => s.timeScale = _lerp(.16, 1, v), tag: _hung));
     if (!vest) s.run(killed ? 4.2 : 2.6, (v) => s.blood[target] = 1 - v, curve: Curves.easeInCubic);
     if (!killed) s.run(2.4, (v) => s.dark[target] = dark * (1 - v), delay: .7, tag: 'shade');
     s.run(3, (v) => s.sway = 1 - v);
@@ -645,21 +648,36 @@ class Choreography {
   }
 
   /// The lamp leans over whoever won. The other side keeps enough light to read
-  /// by, once the eyes get used to it.
-  void afterglow(int loser) {
-    final d = s.dark[loser], l = s.lamp, f = s.fill, tall = s.vigil;
-    s.stop('shade');
+  /// by, once the eyes get used to it. When the house has paid there is no [loser], and
+  /// it hangs over both.
+  void afterglow(int? loser) {
+    final d = s.dark.toList(), l = s.lamp, f = s.fill, tall = s.vigil, to = loser == null ? 1.0 : .8;
+    s
+      ..stop('shade')
+      ..stop(_lamp);
     s.run(1.2, (v) {
-      s.dark[loser] = _lerp(d, .58, v);
-      s.lamp = _lerp(l, .8, v);
-      s.fill = _lerp(f, .8, v);
+      for (final side in const [0, 1]) {
+        s.dark[side] = _lerp(d[side], side == loser ? .58 : 0, v);
+      }
+      s.lamp = _lerp(l, to, v);
+      s.fill = _lerp(f, to, v);
       s.vigil = tall * (1 - v);
     }, tag: 'shade');
-    s.embers(seat(1 - loser, const Offset(500, 1900)), 60, 420);
+    for (final side in const [0, 1]) {
+      if (side != loser) s.embers(seat(side, const Offset(500, 1900)), 60, 420);
+    }
   }
 
-  /// Clears the table behind a short darkness.
+  /// Clears the table behind a short darkness. While there is sun on it, somebody has to
+  /// shut the blind for that.
   Future<void> resetTable({bool keepScars = true}) async {
+    if (s.dawn > 0) {
+      s.stop(Stage.daybreak);
+      final open = s.slats;
+      audio.play('dawn_shut', jitter: 0);
+      hap.tick();
+      await s.run(.5, (v) => s.slats = open * (1 - v), curve: Curves.easeInQuad);
+    }
     await s.run(.35, (v) => s.black = v);
     s.stop('shade');
     s.stop(_lamp);
