@@ -65,25 +65,30 @@ def blow(r, N, near):
     return sat(top(y) * 1.2, s["drive"], bias=.08)
 
 
-@sfx(-17.0, ceil=-5, out=120)
+# What is under 200 Hz fills the meter and no phone plays it. The third blow comes two seconds before a shot, and has to leave room above it
+# without any of the three being lost on a small speaker: the weight pays for it.
+LIGHT = -5.0
+
+
+@sfx(-19.2, ceil=-5, out=120)
 def house_beat_1(r):
     """One. Somewhere under the house."""
     N = ns(.90)
     y = blow(r, N, .10)
     add(y, at_level(lp(mono(tremor(r, .22, 1.0, 4)), 4200, 2), lfast(y) - 23), .014)
-    return mono(verb(stereo(y), "dark", -10, tail=.8))[:N]
+    return shelf(mono(verb(stereo(y), "dark", -10, tail=.8))[:N], 200, LIGHT)
 
 
-@sfx(-15.5, ceil=-4, out=120)
+@sfx(-18.2, ceil=-4, out=120)
 def house_beat_2(r):
     """Two. Right below the table, and the cups jump."""
     N = ns(.90)
     y = blow(r, N, .50)
     add(y, at_level(lp(mono(tremor(r, .30, 1.0, 6)), 5200, 2), lfast(y) - 18), .011)
-    return mono(verb(stereo(y), "dark", -14, tail=.7))[:N]
+    return shelf(mono(verb(stereo(y), "dark", -14, tail=.7))[:N], 200, LIGHT)
 
 
-@sfx(-13.0, ceil=-3, out=35)
+@sfx(-17.1, ceil=-3, out=35)
 def house_beat_3(r):
     """Three: now. Under your own hands, hard, and nothing after it: whoever is in is in."""
     N = ns(.32)
@@ -91,7 +96,7 @@ def house_beat_3(r):
     add(y, at_level(lp(mono(tremor(r, .05, 1.0, 7)), 6500, 2), lfast(y) - 16), .008)
     add(y, at_level(steel(r, ns(.10), size=1.25, vel=.6, ring=.25), lfast(y) - 15), .004)                  # the gun hops as well
     y *= curve(N, [(0, 1), (.09, 1), (.20, .12), (.32, 0)])                          # leather swallows the rest
-    return small_room(y, -24, .10)[:N]
+    return shelf(small_room(y, -24, .10)[:N], 220, LIGHT - 1)
 
 
 @sfx(-18.0, ceil=-5, out=50)

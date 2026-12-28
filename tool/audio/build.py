@@ -20,6 +20,7 @@ import sfx_takes  # noqa: F401
 import sfx_items  # noqa: F401
 import sfx_letters  # noqa: F401
 import sfx_house  # noqa: F401
+import sfx_cellar  # noqa: F401
 from dsp import *
 
 SFX = sfx.SFX

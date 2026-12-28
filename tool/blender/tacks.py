@@ -25,6 +25,7 @@ def places():
     p += [(86, 197 + (358 - 197) * i / 10) for i in range(1, 10)]                                # along the butt
     p += [(86 + 239 * i / 15, 358 - 77 * i / 15 + 2 * math.sin(i / 15 * math.pi)) for i in range(16)]      # along the toe
     p += [(325, 197 + (281 - 197) * i / 5) for i in range(1, 5)]                                 # and up again, before the checkering
+    p += [(309 - 15.7 * i, 269.5 + 5.5 * i) for i in range(4)]                                   # four steps down to the cellar
     return p
 
 def tack():

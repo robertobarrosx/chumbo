@@ -9,6 +9,15 @@ from concurrent.futures import ProcessPoolExecutor
 from dsp import *
 from dsp import _kfilt
 
+
+def dart(name):
+    """A map of numbers of lib/audio/audio.dart: what the engine does to a file is part of how loud it is."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib", "audio", "audio.dart"), encoding="utf-8") as f:
+        s = f.read()
+    s = s[s.index(f"static const {name} = "):]
+    return {k: float(v) for k, v in re.findall(r"'(\w+)': ([\d.]+)", s[: s.index("};")])}
+
+
 GUNS = "shot shot_sawed shot_last".split()
 DUEL = """click_empty rack_back rack_fwd shell_insert shell_drop shells_reveal gun_lift gun_down aim_swing
 heartbeat tension_riser ear_ring candle_out candle_lit item_pick item_deal use_magnifier use_aspirin pill_rattle use_pliers use_saw
@@ -23,25 +32,39 @@ LETTERS = """drawer_knock drawer_open drawer_shut wax_tick wax_break paper_open 
 vest_up vest_hit vest_drop vest_fall tack""".split()
 HOUSE = """house_breath house_beat_1 house_beat_2 house_beat_3 house_open blue_out blue_lit blue_row cup_break pair_win house_win
 use_watch watch_go watch_tick watch_run watch_stop""".split()
+CELLAR = "shh house_hears well_open well_step well_close ghost_tap".split()
 # one music for each table: seconds in one bar (the engine changes parts at a barline) and bars in one lap
 TABLES = dict(classic=(157500, 18), quick=(66150, 40), chaos=(253000, 12), wager=(112000, 28), bluff=(211680, 12), house=(132300, 24))
 MODE_MUSIC = [f"music_{m}_{p}" for m in TABLES for p in "abt"]
 MUSIC = ["music_menu", "amb_room", "music_last"] + MODE_MUSIC
-FADER = dict(a=.46, b=.46, t=.60)                                                    # as lib/audio/audio.dart has them, the last one at full tension
+FADER = dict(a=.41, b=.41, t=.54)                                                    # as lib/audio/audio.dart has them, the last one at full tension
 CALM = .35                                                                           # and how much of a and b full tension takes away
 HEARTS = (.42, .51, .60)                                                             # lib/stage/choreography.dart, holdAim: three hearts over a riser at .9
-TRIM = dict(shot_2=.95, shot_3=1.08, shot_sawed_2=.99)                               # and lib/audio/audio.dart again
+TRIM, MOST = dart("_trim"), dart("_most")
+# The crowded ways to a trigger, as lib/stage plays them: seconds of held breath, and then what sounds before the blast, how many seconds before it,
+# its volume and its rate. Taken from whole matches of the bots, the worst ones they found
+WAYS = dict(
+    pull=(.14, "click_empty 1.91 1.1 1.07, rack_back 1.6, rack_fwd 1.44, shell_drop 1.11 .8, fuse_lit 1.07 .7, tension_riser 1.06 .9 1.56, heartbeat .94 .42, heartbeat .63 .51 1.08, heartbeat .33 .6 1.16"),
+    payback=(.35, "spin_ring 1.9 1 .48, click_empty .89 .4 1.1, rack_fwd .89 .46 1.3, click_empty .71 .4 1.16, rack_fwd .71 .46 1.3, click_empty .53 .4 1.22, rack_fwd .53 .46 1.3, shell_drop .4 .8, shell_drop .22 .8"),
+    house=(.12, "house_beat_3 2.11, shell_insert .92, rack_back .82, rack_fwd .63, aim_swing .54"),
+    again=(.33, "click_empty 2.02 1.1, vest_fall 1.71, shell_insert 1.03, rack_back .93, rack_fwd .74, aim_swing .66, shell_drop .34 .8"),
+    cuffed=(.41, "use_cuffs 2.49, turn_change 2.49 .8, spin_ring 2.49 .8, gun_down 2.44 .5, shell_drop 2.3 .8, knock 2.07 1.15, aim_swing 1.32 .8, heartbeat 1.21 .42, heartbeat .9 .51 1.08, heartbeat .6 .6 1.16"),
+    hurried=(.34, "rack_back 2.52, rack_fwd 2.33, turn_change 2.12 .8, spin_ring 2.12 .8, gun_down 2.08 .5, shell_drop 1.93 .8, fuse_lit 1.71 .7, knock 1.7 1.15, aim_swing 1.26 .8, heartbeat 1.14 .42, heartbeat .83 .51 1.08, heartbeat .53 .6 1.16"),
+    fuse=(.11, "fuse_snap .64, whip .64"),
+    whipped=(.11, "rack_back 1.04, rack_fwd .86, whip .64, gun_down .6 .5, shell_drop .46 .8"),
+    draw=(.42, "draw_signal 2.17 1.1, ritual_hold 1.96 .7, aim_swing 1.33 .8, heartbeat 1.22 .42, heartbeat .91 .51 1.08, heartbeat .61 .6 1.16"))
 LEAD = dict(house=0)                                                                 # samples before the first downbeat, 1200 for the others
 # other takes, and the first one each of them must match in length, peak, loudness and moments
 TAKES = {f"{of}_{k}": of for of, n in dict(shot=3, shot_sawed=2, click_empty=3, rack_back=3, rack_fwd=3, shell_insert=3, heartbeat=2, candle_out=3, watch_tick=3, rope_slip=3).items()
          for k in range(2, n + 1)}
-SFX = GUNS + DUEL + MODES + UI + ITEMS + LETTERS + HOUSE + list(TAKES)
+SFX = GUNS + DUEL + MODES + UI + ITEMS + LETTERS + HOUSE + CELLAR + list(TAKES)
 LOOPS = set(MUSIC) | {"ritual_hold", "fuse_loop", "sticks_wait", "rope_creak", "blind_hush", "pen_write"}
 SAMPLES = dict(music_menu=2116800, amb_room=882000, music_last=2963520, pen_write=529200, **{f"music_{m}_{p}": b * n for m, (b, n) in TABLES.items() for p in "abt"}, bottle_spin=88200, fuse_loop=88200,
                ritual_hold=88200, sticks_wait=88200, rope_creak=88200, blind_hush=88200,
                use_sticks=35280, sticks_show=77175, sticks_win=35280, use_rope=52920, rope_tug_1=5292, rope_tug_2=5292, rope_tug_3=5292,
                rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435,
-               house_breath=132300, use_aspirin=57330, pill_rattle=12348, vest_up=27342, vest_hit=52920, vest_drop=22050, vest_fall=44100, tack=14994)
+               house_breath=132300, use_aspirin=57330, pill_rattle=12348, vest_up=27342, vest_hit=52920, vest_drop=22050, vest_fall=44100, tack=14994,
+               shh=41895, house_hears=57330, well_open=101430, well_step=50715, well_close=59535, ghost_tap=6615)
 LOUD = {f"music_{m}_{p}": (-16.5, -4.0) if p == "t" else (-18.5, -4.5) for m in TABLES for p in "abt"}      # LUFS, and the peak nobody goes over
 # moments the animations wait for, seconds: something has to start there, within 6 ms
 CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert=[.118, .158], heartbeat=[.292],
@@ -49,7 +72,8 @@ CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert
             use_blindfold=[.860], blind_open=[.230],
             drawer_open=[.100, .520], drawer_shut=[.500], wax_break=[.440, .500], paper_open=[.150], paper_unfold=[.200, .420], paper_turn=[.430],
             gift=[.690], use_aspirin=[.460, .740], vest_up=[.150, .300, .420], vest_hit=[.045], vest_fall=[.109, .218, .948],
-            house_open=[.100], blue_lit=[.100], use_watch=[.250, .660])
+            house_open=[.100], blue_lit=[.100], use_watch=[.250, .660],
+            house_hears=[.660], well_open=[1.300], well_step=[.075], well_close=[.800])
 CUES |= {k: CUES[of] for k, of in TAKES.items() if of in CUES}
 SLACK = dict(rack_back=.014, rack_fwd=.014)                                          # their first steel touches 13 ms before the big one
 
@@ -220,22 +244,45 @@ def table(m):
     return m, fail, "; ".join(said)
 
 
+@functools.lru_cache(maxsize=64)
 def asset(n):
     with open(os.path.join(OUT, n + ".ogg"), "rb") as f:
         ch = f.read(64)[39]
     return stereo(ffdecode(os.path.join(OUT, n + ".ogg"), ch))                       # ffmpeg would take 3 dB off a mono file it had to spread
 
 
+def at_rate(x, q):
+    return np.stack([np.interp(np.arange(int(x.shape[-1] / q)) * q, np.arange(x.shape[-1]), c) for c in x])
+
+
+def loudest(x):
+    """The loudest tenth of a second, K-weighted, of what one speaker makes of it."""
+    c = np.concatenate([[0], np.cumsum(_kfilt(x).mean(0) ** 2)])
+    return 10 * np.log10((c[ns(.1):] - c[:-ns(.1)]).max() + 1e-12)
+
+
+def way():
+    """How far every gun stands above what the scenes play in the two and a half seconds before it: the loudest tenth of a second of the one
+    against that of the other. Every way to the trigger with every take of its sounds, and the engine's own ceilings; worst first."""
+    guns, out = GUNS + [k for k, of in TAKES.items() if of in GUNS], []
+    top = {g: loudest(asset(g)[:, : ns(.5)]) + float(todb(TRIM.get(g, 1))) for g in guns}
+    for name, (breath, sounds) in WAYS.items():
+        for n in range(3):
+            y = np.zeros((2, ns(2.6)))
+            for of, at, *how in (q.split() for q in sounds.split(", ")):
+                t, vol, rate = float(at), *(float(v) for v in [*how, 1, 1][:2])
+                k = ([of] + [k for k, v in TAKES.items() if v == of] + [f"{of}_{i}" for i in (1, 2, 3)] * (of == "knock"))[1 * (of == "knock"):]
+                k = k[n % len(k)]
+                x = at_rate(asset(k), rate) * min(vol, MOST.get(of, vol)) * TRIM.get(k, 1)
+                add(y, x * (.12 if t < breath else np.interp(np.arange(x.shape[-1]) / SR - t, [-breath, .04 - breath], [1, 0])), 2.6 - t)
+            before = loudest(y[:, ns(.1): ns(2.52)])
+            out += [(top[g] - before, g, name) for g in guns]
+    return sorted(out)
+
+
 def aim():
     """The last second before the trigger answers, as the game mixes it, under every blast it may have. The loudest tenth of a second of
     each, K-weighted: how far the shot stands above everything before it, in dB, worst first."""
-    def at_rate(x, q):
-        return np.stack([np.interp(np.arange(int(x.shape[-1] / q)) * q, np.arange(x.shape[-1]), c) for c in x])
-
-    def loudest(x):
-        c = np.concatenate([[0], np.cumsum(_kfilt(x).mean(0) ** 2)])
-        return 10 * np.log10((c[ns(.1):] - c[:-ns(.1)]).max() + 1e-12)
-
     hold, out = .9, []
     for h in [k for k in ["heartbeat", *TAKES] if TAKES.get(k, k) == "heartbeat"]:
         y = np.zeros((2, ns(hold + .1)))
@@ -314,6 +361,12 @@ def main(names):
         gap = aim()
         print(f"the shot over the last second of the aim: {gap[0][0]:.1f} dB at worst ({gap[0][1]} after {gap[0][2]}), {np.mean([g[0] for g in gap]):.1f} dB on average")
         bad += gap[0][0] < 9
+        ways = way()
+        worst = {}
+        for d, g, w in ways:
+            worst.setdefault(w, (d, g))
+        print("the shot over the two and a half seconds before it: " + ", ".join(f"{w} {d:.1f} dB ({g})" for w, (d, g) in worst.items()))
+        bad += ways[0][0] < 9
         vest = saved()
         print(f"the vest over the shot it stops: {vest[0][0]:.1f} dB at worst ({vest[0][1]}), {np.mean([v[0] for v in vest]):.1f} dB on average, together {max(v[2] for v in vest):.1f} dBFS")
         bad += vest[0][0] < 3 or max(v[2] for v in vest) > -1

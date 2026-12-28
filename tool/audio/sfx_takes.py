@@ -318,21 +318,21 @@ def knuckle(r, plate, contact, flesh, extra=None):
     add(y, thump(r, ns(.2), 190, 118, .010, .026), 0, .16)
     if extra:
         extra(y)
-    return small_room(sat(y, 1.5), -17, .25)[: ns(.35)]
+    return shelf(small_room(sat(y, 1.5), -17, .25)[: ns(.35)], 230, -5)                  # a shot may follow: it leaves out what only a meter hears
 
 
-@sfx(-16.5, ceil=-4, out=50)
+@sfx(-19.0, ceil=-4, out=50)
 def knock_1(r):
     return knuckle(r, 1.0, 1.0, .65)
 
 
-@sfx(-16.5, ceil=-4, out=50)
+@sfx(-19.0, ceil=-4, out=50)
 def knock_2(r):
     """Nearer the edge, two knuckles that do not land together."""
     return knuckle(r, 1.17, .9, .55, lambda y: add(y, wood(r, ns(.15), size=.9, vel=.55, hard=.45, ring=.6), .0085))
 
 
-@sfx(-16.5, ceil=-4, out=50)
+@sfx(-19.0, ceil=-4, out=50)
 def knock_3(r):
     """The middle of the board, slower hand: lower and softer, and a glass somewhere notices."""
     return knuckle(r, .88, 1.15, .80, lambda y: add(y, glass(r, ns(.12), f0=2450, vel=.016, ring=.10, hard=.3), .012))

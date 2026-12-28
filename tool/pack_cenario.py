@@ -131,11 +131,16 @@ def sprite(src, name, k):
     rgb, al = straight(raw(src + '_b')); c = srgb(dilate(rgb * k, al))
     save(Image.fromarray(np.dstack([u8(c), u8(al)]), 'RGBA'), name + '.webp', **WEBP)
 
-def normals(src, name):
+def spare(m):
+    """The same normals and roughness in fewer different numbers, which is what a lossless file weighs: rounded to 2 or 4 where the thing is rough, whole where it shines."""
+    h, w = m.shape[:2]; r = Image.fromarray(m[..., 2]); r = np.asarray(r.resize((w // 8, h // 8), Image.BOX).resize((w, h), Image.BILINEAR), np.float32) / 255; s = np.where(r < .30, 1, np.where(r < .45, 2, 4))[..., None]; o = m.astype(np.float32)
+    return np.clip(np.dstack([np.round((o[..., :2] - 128) / s) * s + 128, np.where(r < .30, o[..., 2], np.round(o[..., 2] / 16) * 16)]), 0, 255).astype(np.uint8)
+
+def normals(src, name, light=False):
     n, al = straight(raw(src + '_n')); r, _ = straight(raw(src + '_r'))
     v = n * 2 - 1; v[..., 2] = np.maximum(v[..., 2], .02); v /= np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-4)
     m = np.dstack([v[..., 0] * .5 + .5, v[..., 1] * .5 + .5, r[..., 0]]); m = dilate(m, al, 5, (.5, .5, .5))
-    save(Image.fromarray(np.dstack([u8(m), np.full(al.shape, 255, np.uint8)]), 'RGBA'), name + '_n.webp', lossless=True, quality=100, method=4, exact=True)
+    m = u8(m); m = spare(m) if light else m; save(Image.fromarray(np.dstack([m, np.full(al.shape, 255, np.uint8)]), 'RGBA'), name + '_n.webp', lossless=True, quality=100, method=6 if light else 4, exact=True)
 
 def shadow(src, name, px):
     """Contact shadow. Uses the rendered occlusion pass when it exists, else a multi-scale blur of the silhouette."""

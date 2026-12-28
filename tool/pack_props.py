@@ -11,6 +11,7 @@ Needs numpy + Pillow only.
 import glob, json, os, sys, time
 import numpy as np
 from PIL import Image
+from pack_cenario import spare
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 RAW, OUT = os.environ.get('PROPS_RAW') or os.path.join(ROOT, 'build', 'raw'), os.environ.get('PROPS_OUT') or os.path.join(ROOT, 'assets', 'img')     # PROPS_OUT: look at drafts without touching the game
@@ -36,6 +37,7 @@ FLAT = ('decal_crack_1', 'decal_crack_2', 'decal_blood_1', 'decal_blood_2', 'dec
 SHEETS = dict(shell_live_tumble=16, shell_blank_tumble=16, shell_live_spent_tumble=16, shell_blank_spent_tumble=16, coin_spin=16, coin_spin_back=16, cuffs_snap=6)
 
 GRIDS = dict(env_open=(8, 4, 2))      # lit sheets: frames, columns, rows. They get _n (half size) and _sh sheets too
+SPARE = ('env',)                  # normals in fewer numbers: half the bytes, and at the size it is shown no point of it changes by more than 11 in 255
 MASKS = ('seal_cracks',)          # plain numbers, not a picture: opaque, lossless, one meaning per channel
 SOFT = ('letter_paper', 'letter_fold', 'vest_up', 'vest_shot', 'vest_limp')      # half the normals are enough: wide, almost flat paper, and vests drawn at 150 px from a picture of 360
 
@@ -139,7 +141,7 @@ def pack(name):
             if name in GRAIN:       # the same whole step in the three channels; lossless, because lossy WebP leaves green and pink blotches this close to black
                 a, b = GRAIN[name]; put(name, rgba((u8(rgb) + np.round(grain(*al.shape) * (a * rgb.mean(-1) * 255 + b))[..., None]) / 255, al), lossless=True, quality=100)
             else: put(name, rgba(rgb, al), quality=92, alpha_quality=100, exact=True)
-    if has(name + '_n') and has(name + '_r'): n = relief(name); put(name + '_n', Image.fromarray(u8(half(n) if name in SOFT else n), 'RGB'), lossless=True, quality=100)
+    if has(name + '_n') and has(name + '_r'): n = relief(name); n = u8(half(n) if name in SOFT else n); put(name + '_n', Image.fromarray(spare(n) if name in SPARE else n, 'RGB'), lossless=True, quality=100)
     if has(name + '_s'):
         s = shadow(name)
         if name in JOINS:
@@ -178,7 +180,8 @@ def manifest():
         if n in GRADE: m['grade'] = GRADE[n]        # the only departures from the shared exposure: linear RGB gain
         g = 'sheets' if 'frames' in m else 'candles' if n.startswith('candle') else 'cuffs' if n.startswith('cuffs') else 'decals' if n.startswith('decal') else 'sprites'
         d[g][n] = m
-    d = {k: v for k, v in d.items() if v != {} or k == 'kOverrides'}
+    d = {k: v for k, v in d.items() if v != {} or k == 'kOverrides'}; old = os.path.join(OUT, 'props.json')
+    if os.path.exists(old): d.update({k: v for k, v in json.load(open(old, encoding='utf-8')).items() if k == 'well'})        # written by pack_well.py
     def dump(t):
         with open(t, 'w', encoding='utf-8') as f: json.dump(d, f, indent=1)
     deliver('props.json', dump); print('props.json', {k: len(v) for k, v in d.items() if isinstance(v, dict)})

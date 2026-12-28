@@ -54,7 +54,7 @@ def pack():
     import pack_cenario as p
     k = p.exposure('gun_b'); rgb, al = p.straight(p.raw('stock_b'))
     p.save(p.Image.fromarray(p.np.dstack([p.u8(p.srgb(p.dilate(rgb * k, al))), p.u8(al)]), 'RGBA'), 'stock.webp', **dict(p.WEBP, quality=86, method=6))
-    p.normals('stock', 'stock'); p.publish()
+    p.normals('stock', 'stock', light=True); p.publish()
 
 if __name__ == '__main__':
     render_it() if 'bpy' in sys.modules else pack()
