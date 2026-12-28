@@ -169,13 +169,16 @@ class PlateButton extends StatelessWidget {
 /// Round brass stud with a pictogram: back, close, pause. With a [caption] the
 /// word is painted underneath and counts as part of the button.
 class StudButton extends StatelessWidget {
-  final Glyph glyph;
+  final Glyph? glyph;
+
+  /// What it has on it instead of a [glyph], and the name it is baked under.
+  final (Object, void Function(Canvas c, Rect r))? art;
   final String label;
   final String? caption;
   final VoidCallback? onTap;
   final double diameter, captionWidth;
   final PadTone tone;
-  const StudButton({super.key, required this.glyph, required this.label, required this.onTap, this.caption, this.captionWidth = 270, this.diameter = 122, this.tone = PadTone.old});
+  const StudButton({super.key, this.glyph, this.art, required this.label, required this.onTap, this.caption, this.captionWidth = 270, this.diameter = 122, this.tone = PadTone.old});
 
   @override
   Widget build(BuildContext context) => Pressable(
@@ -186,14 +189,17 @@ class StudButton extends StatelessWidget {
         width: diameter,
         height: diameter + 9,
         child: PadFace(
-          id: ('stud', glyph, tone),
+          id: ('stud', glyph ?? art!.$1, tone),
           shape: (s) => PlateShape(Offset.zero & Size(s.width, s.width), corner: s.width / 2, cut: Cut.round),
           metal: tone.metal,
-          seed: glyph.index + 40,
+          seed: (glyph?.index ?? -1) + 40,
           depth: 9,
           sink: sink,
           dim: onTap == null,
-          marks: (c, s) => paintGlyph(c, glyph, Rect.fromCircle(center: Offset(s.width / 2, s.width / 2), radius: s.width * .27), tone.craft, color: tone.letter),
+          marks: (c, s) {
+            final r = Rect.fromCircle(center: Offset(s.width / 2, s.width / 2), radius: s.width * .27);
+            glyph == null ? art!.$2(c, r) : paintGlyph(c, glyph!, r, tone.craft, color: tone.letter);
+          },
         ),
       );
       if (caption == null) return stud;

@@ -87,10 +87,9 @@ mixin Bluff on Turns {
     final m = await _decideWithSaw(Phase.answer, receiver, match.fuseSeconds.toDouble());
     stage.shiver[0] = stage.shiver[1] = 0;
     set(() => caption = question = null);
-    final forced = m is! Answer, face = forced || m.face;
-    if (forced) await show.whip(sideOf(receiver));
+    final forced = m is! Answer, face = forced || m.face, fate = decides(face ? receiver : loader);
+    if (forced) await show.whip(sideOf(receiver), fate: fate);
     set(() => this.word = null);
-    final fate = decides(face ? receiver : loader);
     final r = match.bluffAnswer(face: face, forced: forced), shot = r.shot!;
     final target = sideOf(shot.target);
     if (shot.shell == Shell.live) {

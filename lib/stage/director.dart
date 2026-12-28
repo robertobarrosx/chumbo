@@ -10,7 +10,7 @@ import 'package:flutter_soloud/flutter_soloud.dart' show SoundHandle;
 import '../audio/audio.dart';
 import '../audio/haptics.dart';
 import '../content/roteiro.dart';
-import '../game/ledger.dart' show Owed;
+import '../game/ledger.dart' show Ledger, Owed;
 import '../game/letters.dart';
 import '../game/rules.dart';
 import '../ui/letters/owners_plate.dart' show OwnersArrival;
@@ -205,8 +205,9 @@ class TableSetup {
 /// What the end of a match offers.
 enum After { rematch, change, leave }
 
-/// What the result says to one person. [lines] are label, theirs, the rival's.
-typedef Bill = ({String blow, Titulo title, List<(String, int, int)> lines});
+/// What the result says to one person. A [fresh] title is one that nobody ever
+/// had here. [lines] are label, theirs, the rival's.
+typedef Bill = ({String blow, Titulo title, bool fresh, List<(String, int, int)> lines});
 
 abstract class Core extends ChangeNotifier {
   final Stage stage;
@@ -703,7 +704,7 @@ abstract class Core extends ChangeNotifier {
       _hush();
       closeCard(1 - p, quiet: true);
       stage.ringIdle = 0;
-      show.holdAim(sideOf(t), h.seconds);
+      show.holdAim(sideOf(t), h.seconds, fate: decides(t));
     } else {
       audio.play('ritual_hold', vol: .5, rate: 1.3);
       hap.tap();
@@ -727,7 +728,7 @@ abstract class Core extends ChangeNotifier {
       _hush();
       closeCard(1 - p, quiet: true);
       stage.ringIdle = 0;
-      show.holdAim(sideOf(t), armSeconds);
+      show.holdAim(sideOf(t), armSeconds, fate: decides(t));
     } else {
       if (_armed?.$2.aimAt != null) show.releaseAim();
       audio.play('ritual_hold', vol: .5, rate: 1.3);
@@ -1316,6 +1317,9 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
   /// on the table.
   Owed? settled;
 
+  /// Where the nicknames of this device are kept, and nailed.
+  Ledger? ledger;
+
   /// The letter that waits after it, asked right after [onOver].
   Gift? Function()? next;
   Gift? arrived;
@@ -1340,6 +1344,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
       ..black = 1;
     stage.run(rematch ? .4 : 1, (v) => stage.black = 1 - v);
     show.lampTo(t: 1, k: .3);
+    final nailed = await _nailTacks();
     if (sealed != null) {
       await stage.wait(.6);
       await openLetter(sealed);
@@ -1357,8 +1362,8 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
     }
     // They drew in a darker room.
     if (sealed != null || stakes != null) show.lampTo(t: 1, k: .3);
-    // After a letter, or a stake, the table has already said what it had to.
-    if (sealed != null || stakes != null) {
+    // After a hammer, a letter or a stake, the table has already said what it had to.
+    if (nailed || sealed != null || stakes != null) {
       if (caption == null) speak(voice.inicio(match), hold: 3);
     } else if (before != null) {
       speak(voice.revanche(before), hold: 2);
@@ -1447,6 +1452,18 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
     return _after.future;
   }
 
+  /// Nicknames that nobody had seen here go into the stock of the gun. Whether
+  /// there were any.
+  Future<bool> _nailTacks() async {
+    final from = stage.tacks, n = ledger?.tacks.length ?? from;
+    if (n <= from) return false;
+    hints.contains(Dica.tacha.name) ? speak(voice.tachas(from, n), hold: 1.6) : hint(Dica.tacha);
+    await stage.wait(.35);
+    await show.nailTacks(n);
+    ledger!.drove();
+    return true;
+  }
+
   /// There is something in the drawer, and it wants out.
   Future<void> _knocking() async {
     await stage.wait(1.6);
@@ -1460,21 +1477,28 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Letters, Stake
     }
   }
 
-  /// The loser never gets the nickname the winner has just earned.
+  /// The loser never gets the nickname the winner has just earned. One that nobody
+  /// ever had here is written down, to be nailed when they play again.
   List<Bill> _bills(MatchSummary s) {
-    final all = [titulosPara(0, match), titulosPara(1, match)], best = all[s.winner].first;
-    final other = all[1 - s.winner].firstWhere((t) => t.nome != best.nome, orElse: () => best);
-    return [for (final p in [0, 1]) _billFor(p, s, p == s.winner ? best : other)];
+    bool given(String nickname) => ledger?.holds(nickname) ?? false;
+    final best = escolheApelido(titulosPara(s.winner, match), given), rest = titulosPara(1 - s.winner, match).where((t) => t.nome != best.nome).toList();
+    final won = {s.winner: best, 1 - s.winner: rest.isEmpty ? best : escolheApelido(rest, given)}, fresh = {for (final t in won.values) if (!given(t.nome)) t.nome};
+    final known = !Ledger.guests(names[0], names[1]);
+    for (final MapEntry(key: p, value: t) in won.entries) {
+      ledger?.nail(t.nome, t.motivo, who: [if (known) ...s.house != null ? names : [names[p]]]);
+    }
+    return [for (final p in const [0, 1]) _billFor(p, s, won[p]!, ledger != null && fresh.contains(won[p]!.nome))];
   }
 
-  Bill _billFor(int p, MatchSummary s, Titulo title) {
+  Bill _billFor(int p, MatchSummary s, Titulo title, bool fresh) {
     // Of two people together the bill has its own sums.
-    if (s.house != null) return (blow: golpeFinal(s, p, names, rng), title: title, lines: const []);
+    if (s.house != null) return (blow: golpeFinal(s, p, names, rng), title: title, fresh: fresh, lines: const []);
     final me = s.stats[p], it = s.stats[1 - p];
     final quick = s.mode == GameMode.quick, duels = me.duelsWon + it.duelsWon > 0;
     return (
       blow: golpeFinal(s, p, names, rng),
       title: title,
+      fresh: fresh,
       lines: [
         (Rotulo.estatDano, me.damage, it.damage),
         ...switch (s.mode) {

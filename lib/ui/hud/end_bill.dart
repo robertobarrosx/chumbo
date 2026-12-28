@@ -117,6 +117,53 @@ abstract class EndBill extends StatelessWidget {
   }
 }
 
+/// Who people were tonight, and why. A name that nobody ever had here comes with a
+/// brass [tack]: the one that goes into the gun when they play again.
+class Nickname extends StatelessWidget {
+  final String name;
+  final String? reason;
+  final double maxWidth;
+  final int reasonLines;
+  final TextAlign align;
+  final ui.Image? tack;
+  const Nickname(this.name, this.reason, {super.key, required this.maxWidth, this.reasonLines = 1, this.align = TextAlign.left, this.tack});
+
+  static const _head = 46.0;
+  static final small = Face.body(35, weight: 620, italic: true, height: 1.1);
+
+  @override
+  Widget build(BuildContext context) {
+    final pin = tack;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: align == TextAlign.center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      spacing: 11,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 14,
+          children: [
+            if (pin != null)
+              // As high as the capitals next to it: the line is no taller for it.
+              SizedBox(
+                width: _head,
+                height: 0,
+                child: OverflowBox(
+                  maxHeight: _head * 1.3,
+                  maxWidth: _head * 1.3,
+                  child: Entrance(order: 9, arrival: Arrival.drop, onLand: () => UiSounds.sound('tack', or: UiCue.stamp, strength: .7), child: RawImage(image: pin, width: _head * 1.3, height: _head * 1.3, filterQuality: FilterQuality.medium)),
+                ),
+              ),
+            WorkedText(name, style: Face.title(54), craft: Craft.letterpress, color: Tone.redInk, maxWidth: maxWidth - (pin == null ? 0 : _head + 14), capBox: true),
+          ],
+        ),
+        if (reason case final why?)
+          WorkedText(why, style: small, craft: Craft.letterpress, color: Tone.inkSoft, maxWidth: maxWidth, maxHeight: reasonLines > 1 ? 78 : double.infinity, maxLines: reasonLines, align: align),
+      ],
+    );
+  }
+}
+
 /// Rubber stamp that hits the paper a moment after it lands. [over] is a smaller
 /// word that breaks its frame at the top: "A DUPLA" over "VENCEU".
 class BillStamp extends StatefulWidget {

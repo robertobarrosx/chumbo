@@ -10,6 +10,7 @@ import 'actors.dart';
 import 'layout.dart';
 import 'mood.dart';
 import 'stage.dart';
+import 'tacks.dart';
 
 part 'scenes_clock.dart';
 part 'scenes_duo.dart';
@@ -258,13 +259,14 @@ class Choreography {
 
   /// Swings the barrel to [target] and closes the ring for [seconds].
   /// Completes only if [releaseAim] is not called first.
-  Future<void> holdAim(int target, double seconds) async {
+  Future<void> holdAim(int target, double seconds, {bool fate = false}) async {
     final g = s.gun, a0 = g.angle, d = turnDelta(a0, _aimAt(target)), l0 = g.lift, sc0 = g.scale, am0 = g.aim;
     s.stop(_aim);
     s.stop(_lamp);
     if (d.abs() > .1) audio.play('aim_swing', vol: .8);
     audio.stop(_riser, fade: .05);
-    _riser = audio.play('tension_riser', vol: .9, rate: 1.4 / max(seconds, .3), jitter: 0);
+    final low = fate ? _low : 1.0;
+    _riser = audio.play('tension_riser', vol: .9 * low, rate: 1.4 / max(seconds, .3), jitter: 0);
     audio.hush(true);
     s.run(.32, (v) {
       g.angle = a0 + d * v;
@@ -272,6 +274,7 @@ class Choreography {
       g.lift = _lerp(l0, 1, v);
       g.scale = _lerp(sc0, 1.12, v);
     }, curve: Curves.easeOutCubic, tag: _aim);
+    vestGuards(target);
     s.fuseAngle = _aimAt(target);
     s.zoomTo = 1.05;
     s.panTo = s.dir(s.fuseAngle) * 34;
@@ -288,7 +291,7 @@ class Choreography {
       }
       if (v > .12 + beats * .34 && beats < 3) {
         // It has to leave room above it: the shot cannot get any louder.
-        audio.play('heartbeat', vol: .42 + .09 * beats, rate: 1 + beats * .08, jitter: 0);
+        audio.play('heartbeat', vol: (.42 + .09 * beats) * low, rate: 1 + beats * .08, jitter: 0);
         hap.heartbeat(beats / 2);
         beats++;
       }
@@ -309,6 +312,7 @@ class Choreography {
     s.zoomTo = 1;
     s.panTo = Offset.zero;
     lampTo(t: .3);
+    vestGuards(null);
     await s.run(.25, (v) {
       g.angle = a0 + d * v;
       g.aim = am * (1 - v);
@@ -320,15 +324,16 @@ class Choreography {
   }
 
   /// Nobody touched it: the gun turns on [target] by itself, too fast.
-  Future<void> whip(int target) async {
+  Future<void> whip(int target, {bool fate = false}) async {
     final g = s.gun, a0 = g.angle, l0 = s.lamp;
     var d = turnDelta(a0, aimAngle(target));
     if (d.abs() < .4) d += d < 0 ? -2 * pi : 2 * pi;
     s.stop(_aim);
     s.stop(_lamp);
-    audio.play('whip', vol: 1);
+    audio.play('whip', vol: fate ? _low : 1);
     audio.hush(true);
     hap.alarm();
+    vestGuards(target, t: .2);
     s
       ..trauma = .55
       ..zoomTo = 1.08
@@ -360,6 +365,10 @@ class Choreography {
 
   static const _hush = 'hush';
 
+  /// How much of a sound is left on the way to a shot that may end the match. No
+  /// gun can be louder than all the others: this one comes out of less.
+  static const _low = .55;
+
   void _breathe() {
     if (s.cower == 0) return;
     s.stop(_hush);
@@ -389,7 +398,7 @@ class Choreography {
       ..zoom = 1.13
       ..zoomTo = 1;
     s.fire(angle: aim, heavy: heavy);
-    s.impact(target, heavy: heavy, blood: !vest);
+    s.impact(target, heavy: heavy, blood: !vest, at: vest ? s.vests[target]?.pos : null);
     if (vest) _vestStruck(target);
     if (!vest) s.blood[target] = 1;
     // Who wears a vest keeps their eyes open, and there is something to see.

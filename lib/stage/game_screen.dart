@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../audio/audio.dart';
 import '../audio/haptics.dart';
-import '../game/ledger.dart' show Owed;
+import '../game/ledger.dart' show Ledger, Owed;
 import '../game/letters.dart';
 import '../game/rules.dart';
 import '../ui/core_space.dart';
@@ -96,6 +96,9 @@ class GameScreen extends StatefulWidget {
 
   /// What the last match left owing, after [onOver].
   final Owed? Function()? owed;
+
+  /// Whose nicknames are the tacks on the stock of the gun.
+  final Ledger? ledger;
   const GameScreen({
     super.key,
     required this.assets,
@@ -129,6 +132,7 @@ class GameScreen extends StatefulWidget {
     this.lawful = false,
     this.stakes,
     this.owed,
+    this.ledger,
   });
 
   @override
@@ -157,6 +161,8 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     super.initState();
     if (widget.capsule case (final who, final n)?) show.setCapsule(who, n - 1);
     if (widget.plated) stage.plate = widget.plate?.call();
+    stage.tacks = widget.ledger?.driven ?? 0;
+    if (stage.tacks != widget.assets.tacks) widget.assets.nail(stage.tacks).ignore();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_key);
     _open();
@@ -227,6 +233,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       ..plate = widget.plate
       ..worth = _worth
       ..owed = widget.owed
+      ..ledger = widget.ledger
       ..next = widget.letter
       ..streak = widget.streak
       ..resting = _resting;

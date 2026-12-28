@@ -80,6 +80,23 @@ abstract final class Rotulo {
   static String faltamPartidas(int n) => n == 1 ? 'Falta 1 partida' : 'Faltam $n partidas';
   static const gavetaCompleta = 'Acabou o pretexto. Voltem mesmo assim.';
 
+  // A coronha: uma tacha para cada apelido que alguém ganhou neste aparelho
+  static const coronha = 'A coronha';
+  static String tachas(int n) => switch (n) {
+    0 => 'Nenhuma tacha',
+    1 => '1 tacha',
+    _ => '$n tachas',
+  };
+  static const passeODedo = 'Passem o dedo para ler cada uma.';
+  static const coronhaVazia = 'Cada apelido novo vira uma. Joguem.';
+
+  /// Na etiqueta, quando o dedo está sobre um lugar sem tacha.
+  static const lugarVago = 'Lugar vago';
+  static String faltamTachas(int n) => n == 1 ? 'Falta um apelido. Só um.' : 'Faltam $n apelidos. Alguém ainda vai merecer.';
+
+  /// Quem ganhou o apelido, e em que dia. Visita não deixa nome.
+  static String assinaTacha(List<String> quem, String dia) => '${quem.isEmpty ? 'Alguém de passagem' : quem.join(' e ')}, $dia';
+
   // Fiado: o que a partida vale
   /// No alto da lista, e cada opção termina a frase: "Quem perder deve passar o café",
   /// "Quem perder deve nada desta vez". As da casa estão em [apostas].
@@ -639,7 +656,11 @@ enum Dica {
   /// Nos dois lados, quando o primeiro Relógio começa.
   relogio('Sete segundos. Pior conta perde a vez.'),
 
-  /// Nos dois lados, na primeira vez da casa. A hora de decidir está em [Rotulo.fazEntrar].
+  /// Nos dois lados, na primeira vez da casa, enquanto a placa pede [Rotulo.segureEcubra].
+  casaOlho('Você vê o cartucho do outro lado.'),
+
+  /// Logo depois, quando as duas pessoas já veem e há o que escolher. A hora está em
+  /// [Rotulo.fazEntrar].
   casa('Segurou, entrou. Só um lado deve entrar.'),
 
   /// Nos dois lados, na primeira vez em que há item na bandeja da outra pessoa.
@@ -647,7 +668,10 @@ enum Dica {
 
   /// Nos dois lados, na vez seguinte à primeira vela que alguém entregou com a própria
   /// mão. Atirar em si com metade de chance é bom negócio no Duelo, e aqui quase nunca.
-  casaVela('Vazio na casa não custa vela.');
+  casaVela('Vazio na casa não custa vela.'),
+
+  /// Nos dois lados, na primeira vez em que a Mesa prega um apelido na arma.
+  tacha('Apelido novo vira tacha na coronha.');
 
   const Dica(this.texto, [this._comNome]);
 

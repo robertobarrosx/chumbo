@@ -71,13 +71,15 @@ class Hud extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               for (final side in const [1, 0]) _turned(side, _Seat(d, side)),
-              _Contest(d.stage),
+              // The rope and the matches lie on top of the slates, under everybody's hands.
+              _Above(d.stage, busy: ContestPainter.busy, painter: ContestPainter.new),
               for (final side in const [1, 0]) _turned(side, _Shout(d, side)),
               _Middle(d),
               if (d.plating case final text?) Positioned.fill(child: _Plating(d, text)),
             ],
           ),
         ),
+        _Above(d.stage, busy: GlassPainter.busy, painter: GlassPainter.new),
         for (final side in const [1, 0]) _turned(side, _Result(d, side)),
         Positioned.fill(
           child: cloth(
@@ -163,20 +165,23 @@ class _Camera extends StatelessWidget {
   );
 }
 
-/// The rope and the matches lie on top of the slates, under everybody's hands.
-class _Contest extends StatelessWidget {
+/// What of the stage has to be drawn over the interface, and only while it is
+/// [busy] there.
+class _Above extends StatelessWidget {
   final Stage stage;
-  const _Contest(this.stage);
+  final bool Function(Stage) busy;
+  final CustomPainter Function(Stage) painter;
+  const _Above(this.stage, {required this.busy, required this.painter});
 
   @override
   Widget build(BuildContext context) => Positioned.fill(
     child: IgnorePointer(
       child: AnimatedBuilder(
         animation: stage,
-        builder: (context, _) => !ContestPainter.busy(stage)
+        builder: (context, _) => !busy(stage)
             ? const SizedBox.shrink()
             : RepaintBoundary(
-                child: CustomPaint(painter: ContestPainter(stage), size: Size.infinite),
+                child: CustomPaint(painter: painter(stage), size: Size.infinite),
               ),
       ),
     ),
@@ -921,6 +926,7 @@ class _Result extends _Side {
     final won = d.wins(p, d.ending!.winner), bill = d.bills![p], m = d.marks, assets = d.stage.assets;
     final held = m != null && m.held(p) ? ThumbState.held : ThumbState.idle, leaving = ((d.leaving[p] ?? 0) / Core.holdSeconds).clamp(0.0, 1.0);
     final arrived = d.arrived?.carta.chegou, opens = arrived == null ? null : Rotulo.abreNaProxima, seal = assets.has('seal') ? assets.image('seal') : null;
+    final tack = bill.fresh ? assets.image('tack') : null;
     void change() => d.end(After.change);
     if (d.ending!.house case final house?) {
       return PairResult(
@@ -929,6 +935,7 @@ class _Result extends _Side {
         blow: bill.blow,
         title: bill.title.nome,
         reason: bill.title.motivo,
+        tack: tack,
         won: d.tally[0],
         lost: d.tally[1],
         mark: held,
@@ -952,6 +959,7 @@ class _Result extends _Side {
       blow: bill.blow,
       title: bill.title.nome,
       reason: bill.title.motivo,
+      tack: tack,
       me: d.names[p],
       rival: d.names[1 - p],
       myScore: d.tally[p],

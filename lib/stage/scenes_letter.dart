@@ -84,6 +84,27 @@ extension LetterScenes on Choreography {
     }
   }
 
+  /// The nicknames of the last match go into the stock of the gun, one blow each,
+  /// until there are [n].
+  Future<void> nailTacks(int n) async {
+    while (s.tacks < n) {
+      final at = s.gun.pos + _rot(onGun(tackPlaces[s.tacks]), s.gun.angle);
+      s
+        ..tacks += 1
+        ..tackUp = 1;
+      await s.run(.12, (v) => s.tackUp = 1 - v, curve: Curves.easeInCubic);
+      audio.play('tack', pan: _pan(at), jitter: .04);
+      hap.clunk();
+      s
+        ..trauma = max(s.trauma, .24)
+        ..knock(at, .6)
+        ..sparks(at, 0, 8, spread: 2 * pi, speed: 420)
+        ..run(.8, (v) => s.tackHot = 1 - v, tag: 'hot tack');
+      await s.wait(.3);
+    }
+    s.assets.nail(n).ignore();
+  }
+
   /// The light dies on one table and comes back on another.
   Future<void> tableTurns(Mood mood) async {
     await s.wait(.35);

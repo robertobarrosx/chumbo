@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../game/rules.dart';
+import 'tacks.dart';
 
 /// Every texture and shader of the game, decoded once up front.
 class GameAssets {
@@ -21,7 +22,7 @@ class GameAssets {
   late final ui.Image dot;
 
   static const _shaders = [
-    'table', 'sprite', 'seal', 'plain', 'flame', 'smoke', 'flash', 'ring', 'overlay', 'post', 'menu', //
+    'table', 'sprite', 'seal', 'plain', 'flame', 'smoke', 'flash', 'ring', 'overlay', 'glass', 'post', 'menu', 'stock', //
   ];
   static const menuLayers = ['menu_lamp', 'menu_can_near', 'menu_can_far', 'menu_red'];
 
@@ -46,7 +47,7 @@ class GameAssets {
       'coin_spin', 'coin_spin_back', 'cuffs_snap',
       'card_back', 'card_live', 'card_blank',
       'candle_a_glow', 'candle_b_glow', 'candle_c_glow',
-      'rope_strand', 'blind_cloth', 'cup_glow', 'vest_shot_glow',
+      'rope_strand', 'blind_cloth', 'cup_glow', 'vest_shot_glow', 'tack', 'tack_n',
       for (var i = 1; i <= 4; i++) 'decal_hole_$i',
       for (var i = 1; i <= 2; i++) 'decal_crack_$i',
       for (var i = 1; i <= 3; i++) 'decal_blood_$i',
@@ -180,6 +181,12 @@ class GameAssets {
   /// Shader for a sheet or sprite without one.
   ui.FragmentShader plain(String k) => _own('plain $k', () => _prog['plain']!.fragmentShader()..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium));
 
+  /// Shader for the broken glass of the phone.
+  ui.FragmentShader glass(String k) => _own('glass $k', () => _prog['glass']!.fragmentShader()..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium));
+
+  /// Nothing was loaded: a test of what goes round the pictures.
+  bool get bare => _prog.isEmpty;
+
   /// Effect shader.
   ui.FragmentShader fx(String k) => _own(k, () => _build(k));
 
@@ -194,6 +201,64 @@ class GameAssets {
       s.setImageSampler(i, image(n), filterQuality: ui.FilterQuality.medium);
     }
     return s;
+  }
+
+  /// How many tacks the picture `tacks` has, of the part of the stock with all of
+  /// them in it.
+  int tacks = 0;
+
+  /// Puts the first [n] in it: one more thing to draw, instead of eighty.
+  Future<void> nail(int n) async {
+    final [color, normal] = await _nailed(n, stockPart, 1.5);
+    _img
+      ..['tacks'] = color
+      ..['tacks_n'] = normal;
+    _made.remove('lit tacks');
+    tacks = n;
+  }
+
+  /// The part of `gun.webp` that `stock.webp` shows from close by.
+  static const nearPart = ui.Rect.fromLTRB(36, 150, 400, 400);
+
+  /// That close view with the first [n] tacks, and its normals. Both are large, and
+  /// whoever asks for them has to dispose of them.
+  Future<(ui.Image, ui.Image)> stock(int n) async {
+    final wood = await Future.wait([_decode('assets/img/stock.webp'), _decode('assets/img/stock_n.webp')]);
+    final [color, normal] = await _nailed(n, nearPart, wood[0].width / nearPart.width, wood);
+    for (final w in wood) {
+      w.dispose();
+    }
+    return (color, normal);
+  }
+
+  /// [part] of the gun with [n] tacks, [k] pixels to each of `gun.webp`: its picture
+  /// and its normals. Over [wood], where there is any, the places still to be
+  /// taken are marked.
+  Future<List<ui.Image>> _nailed(int n, ui.Rect part, double k, [List<ui.Image>? wood]) {
+    const r = 13 / 2;
+    Future<ui.Image> bake(int layer) {
+      final rec = ui.PictureRecorder(), c = ui.Canvas(rec), paint = ui.Paint()..filterQuality = ui.FilterQuality.medium, normals = layer == 1, tack = image(normals ? 'tack_n' : 'tack');
+      void put(ui.Image i, ui.Rect to) => c.drawImageRect(i, ui.Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble()), to, paint);
+      if (normals) c.drawColor(const ui.Color(0xFF8080FF), ui.BlendMode.src);
+      c
+        ..scale(k)
+        ..translate(-part.left, -part.top);
+      if (wood != null) put(wood[layer], part);
+      for (final (i, at) in tackPlaces.indexed) {
+        if (i >= n) {
+          if (wood != null && !normals) c.drawCircle(at, 1.2, ui.Paint()..color = const ui.Color(0xA0100603));
+          continue;
+        }
+        c.save();
+        // The shadow round a head belongs to the wood.
+        if (normals) c.clipPath(ui.Path()..addOval(ui.Rect.fromCircle(center: at, radius: r)));
+        put(tack, ui.Rect.fromCircle(center: at, radius: r / tackHead));
+        c.restore();
+      }
+      return rec.endRecording().toImage((part.width * k).round(), (part.height * k).round());
+    }
+
+    return Future.wait([bake(0), bake(1)]);
   }
 
   /// How far from the pivot the mouth of the raised gun is, in table pixels.

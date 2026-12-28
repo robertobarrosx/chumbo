@@ -26,7 +26,7 @@ class GameAudio {
     'wax_seal', 'table_creak', 'lure', 'chips', 'counter', 'cloth', 'capsule', 'ui_press', 'ui_tick', 'ui_bolt',
     'ui_card', 'ui_burn', 'ui_chain', 'ui_blocked', 'ui_shutter',
     'drawer_knock', 'drawer_open', 'drawer_shut', 'wax_tick', 'wax_break', 'paper_open', 'paper_unfold', 'paper_turn',
-    'pen_write', 'pen_sign', 'gift', 'pill_rattle', 'vest_up', 'vest_hit', 'vest_drop', 'vest_fall',
+    'pen_write', 'pen_sign', 'gift', 'pill_rattle', 'vest_up', 'vest_hit', 'vest_drop', 'vest_fall', 'tack',
     'use_watch', 'watch_go', 'watch_tick', 'watch_run', 'watch_stop',
     'house_breath', 'house_beat_1', 'house_beat_2', 'house_beat_3', 'house_open', 'blue_row', 'blue_lit', 'blue_out', 'cup_break',
     'pair_win', 'house_win', 'shot_last', 'breath_last', 'match_last',

@@ -99,6 +99,36 @@ void main() {
     s.check('after both slips');
   });
 
+  test('na primeira pergunta, o que o olho mostra vem antes do que o polegar decide', () async {
+    final s = await seated(3, learnt: false), d = s.d;
+    await s.fire(0);
+    await s.until(() => d.front?.state == StepState.invite, within: 40);
+    await s.until(() => d.caption?.text == Dica.casaOlho.texto, within: 3);
+    final said = <String>{};
+    for (var i = 0; i < 12; i++) {
+      await s.run(.5);
+      if (d.caption case final c? when c.rule) said.add(c.text);
+    }
+    expect(said, {Dica.casaOlho.texto}, reason: 'antes de ver, não há o que escolher');
+    d
+      ..eyeDown(0)
+      ..eyeDown(1);
+    await s.until(() => d.front?.state == StepState.asking, within: 6);
+    await s.until(() => d.caption?.text == Dica.casa.texto, within: 2);
+    // Se o jogo some da tela no meio, a lição recomeça e diz de novo.
+    d.interrupted();
+    await s.run(.3);
+    d.resume();
+    await s.run(1);
+    expect(d.front?.state, StepState.invite);
+    expect(d.caption?.text, isNot(Dica.casa.texto));
+    d
+      ..eyeDown(0)
+      ..eyeDown(1);
+    await s.until(() => d.front?.state == StepState.asking, within: 6);
+    await s.until(() => d.caption?.text == Dica.casa.texto, within: 2);
+  });
+
   test('sair do jogo no meio da pergunta volta ao convite, com os mesmos cartuchos', () async {
     final s = await seated(5);
     await s.fire(0);

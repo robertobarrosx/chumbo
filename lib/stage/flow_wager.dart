@@ -55,11 +55,11 @@ mixin Wager on Bluff {
     var at = 0;
     while (match.phase == MatchPhase.pull) {
       final m = await ask(Phase.pull, brave, fuse: match.fuseSeconds.toDouble());
+      final fate = decides(brave);
       if (m is TimeUp) {
         _hush();
-        await show.whip(side);
+        await show.whip(side, fate: fate);
       }
-      final fate = decides(brave);
       r = match.pull();
       show.rest = aimAngle(side);
       if (r.shell == Shell.live) {

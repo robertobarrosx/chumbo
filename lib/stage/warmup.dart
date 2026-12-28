@@ -121,9 +121,10 @@ Stage _everything(GameAssets assets) {
     ..knot = .8
     ..loose[1] = .3
     ..marks.add(PullMark(tableCenter, strong: true));
-  for (final d in ['decal_hole_1', 'decal_crack_1', 'decal_blood_1']) {
+  for (final d in ['decal_hole_1', 'decal_blood_1']) {
     s.decals.add(Decal(d, tableCenter, 0, 300));
   }
+  s.decals.add(Crack('decal_crack_1', tableCenter, 0, 300)..age = .2);
   s.puff(tableCenter);
   s.blasts.add(Blast(tableCenter, 0, 900, 1, .3)..age = .2);
   s

@@ -57,6 +57,10 @@ enum Fala {
   /// Abertura do app depois que o bar passou a ser da dupla: `{a}` e `{b}`.
   aberturaDonos(Olhar.ambos, 3),
 
+  /// Apelidos novos viram tachas na coronha, a marteladas, no começo da partida seguinte.
+  /// Com `{'caso': 'sol'}` e os outros nomes de `desenhos`, um desenho acaba de fechar.
+  tacha(Olhar.ambos, 3),
+
   /// O par escolheu o que quem perder vai dever.
   fiadoAnotado(Olhar.ambos, 2),
 

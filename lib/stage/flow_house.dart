@@ -163,6 +163,7 @@ mixin House on Core, Duo, Turns {
           switch (s) {
             case StepState.invite:
               // Somebody left, or the app did: from the start, in the same light.
+              _dropRules(const [Dica.casa]);
               whispers = null;
               murmuring = false;
               show.houseWaits();
@@ -172,6 +173,10 @@ mixin House on Core, Duo, Turns {
               for (final it in seats) {
                 it.eyeTime = Core.eyeSeconds;
               }
+              // What a thumb means is told when there is something to choose, and
+              // again if the lesson has to start over.
+              if (lesson) hints.remove(Dica.casa.name);
+              hint(Dica.casa);
               if (!lesson) _murmur(f).ignore();
             case StepState.shut:
               over.complete();
@@ -179,7 +184,7 @@ mixin House on Core, Duo, Turns {
           set(() {});
         };
       _meant = shells;
-      _open(() => front = f, Dica.casa);
+      _open(() => front = f, lesson ? Dica.casaOlho : null);
       await over.future;
       _shutEyes();
       _dropRules();

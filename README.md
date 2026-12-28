@@ -44,6 +44,10 @@ A mesa tem uma gaveta com sete cartas lacradas. Elas chegam uma de cada vez, con
 
 Quem só tem uma noite pode ligar **Abrir a gaveta** em Opções e usar todos os presentes na hora. As cartas continuam chegando no tempo delas.
 
+## Tachas
+
+No fim de cada partida, a Mesa dá um apelido a cada pessoa, conforme o que ela fez. Um apelido que ninguém ganhou ainda vira uma tacha de latão, pregada na coronha da arma antes da partida seguinte. São 82. Na Caderneta dá para ver a coronha de perto e passar o dedo em cada tacha para lembrar quem ganhou, quando e por quê.
+
 ## Na mesa
 
 Alguns celulares, como os da Xiaomi, capturam a tela com três dedos, e esse gesto pode cortar o toque no meio de uma disputa. Se as placas avisarem que o celular cortou o toque, desligue o gesto nas configurações do aparelho.
@@ -66,6 +70,7 @@ Atalhos de teste, na barra de endereço do navegador (`/#demo-chaos~40`) ou com 
 - `play-<modo>`: senta direto à mesa. Os modos são `classic`, `quick`, `bluff`, `chaos`, `wager` e `house`.
 - `play-classic+rope,sticks,blindfold~10`: os dois lados já começam com esses itens.
 - `+luck`, `+tap` e `+count`, depois do modo: disputas por sorteio, tocar em vez de segurar e contagem sempre à vista.
+- `+tacks12`: a arma já tem 12 tachas, e as duas últimas são pregadas na hora. `ledger+tacks40` mostra a Caderneta de quem tem 40.
 - `+letter1` a `+letter7`: a partida começa com essa carta. `+gifts` traz os presentes de todas, `+lawful` põe uma lei em cada carga, `+stakes` pergunta o que a partida vale e `+owned` mostra o jogo com as sete já abertas.
 - `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela. Aceitam as mesmas marcas, como `ledger+owned`.
 - `lab-aim`, `lab-sawed`, `lab-cuffs`, `lab-last`: poses fixas da mesa, para conferir a arte.
@@ -104,7 +109,7 @@ PORT=8091 node tool/qa/play.mjs saida 375x834@2 "" "w 2500; t 500 1625; w 2000; 
 - `tool/blender`, `tool/audio`: scripts que geram a arte e os sons.
 - `tool/sim`: simulador usado para equilibrar os modos.
 
-Documentos: `docs/MODOS.md` (regras de cada modo), `docs/ITENS_DUO.md` (itens de duas pessoas), `docs/CARTAS.md` (as sete cartas; **conta o segredo delas**), `docs/BALANCO.md` (números e medições), `docs/ROTEIRO.md` (voz e textos) e `docs/CONTRATO.md` (coordenadas, luz e imagens).
+Documentos: `docs/MODOS.md` (regras de cada modo), `docs/ITENS_DUO.md` (itens de duas pessoas), `docs/CARTAS.md` (as sete cartas; **conta o segredo delas**), `docs/TACHAS.md` (os apelidos e a coronha), `docs/BALANCO.md` (números e medições), `docs/ROTEIRO.md` (voz e textos) e `docs/CONTRATO.md` (coordenadas, luz e imagens).
 
 ## Créditos
 

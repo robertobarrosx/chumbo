@@ -46,5 +46,7 @@ flutter:
     - shaders/flash.frag
     - shaders/ring.frag
     - shaders/overlay.frag
+    - shaders/glass.frag
+    - shaders/stock.frag
     - shaders/post.frag
     - shaders/menu.frag

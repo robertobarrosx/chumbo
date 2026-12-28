@@ -127,6 +127,11 @@ class Stage extends ChangeNotifier {
   /// What the plate screwed to the ring says, once the bar has owners.
   String? plate;
 
+  /// Tacks in the stock of the gun. The last one may still be on its way there,
+  /// [tackUp], or hot from the hammer, [tackHot].
+  int tacks = 0;
+  double tackUp = 0, tackHot = 0;
+
   /// Where the cord burns and the hot edge closes: along the middle of the ring,
   /// or round the outside of it once there are names to read there.
   double get cordRadius => plate == null ? ringRadius : 449;
@@ -292,6 +297,9 @@ class Stage extends ChangeNotifier {
         m.age += dt / .45;
       }
       r.marks.removeWhere((m) => m.age >= 1);
+    }
+    for (final c in decals.whereType<Crack>()) {
+      c.age += dt;
     }
     gun.recoil += -gun.recoil * min(1, dt * 9);
     gun.heat = max(0, gun.heat - dt * .10);
@@ -525,23 +533,24 @@ class Stage extends ChangeNotifier {
     }
   }
 
-  /// Buckshot tears into the wood on [target]'s side.
-  void impact(int target, {required bool heavy, bool blood = true}) {
-    final at = seat(target, Offset(500 + rng.nextDouble() * 260 - 130, 2060));
+  /// Buckshot tears into the wood on [target]'s side, or goes for what stands
+  /// [at] a place of its own.
+  void impact(int target, {required bool heavy, bool blood = true, Offset? at}) {
+    at ??= seat(target, Offset(500 + rng.nextDouble() * 260 - 130, 2060));
     for (var i = 0; i < (heavy ? 13 : 9); i++) {
       final r = 40 + rng.nextDouble() * (heavy ? 300 : 230), a = rng.nextDouble() * 2 * pi;
       final p = at + Offset(cos(a) * r * 1.35, sin(a) * r * .55);
       decals.add(Decal('decal_hole_${1 + rng.nextInt(4)}', p, rng.nextDouble() * 6.28, 62 + rng.nextDouble() * 44));
       splinters(p, 5);
     }
-    decals.add(Decal('decal_crack_${1 + rng.nextInt(2)}', at, rng.nextDouble() * 6.28, heavy ? 980 : 780));
+    decals.add(Crack('decal_crack_${1 + rng.nextInt(2)}', at, rng.nextDouble() * 6.28, heavy ? 980 : 780));
     if (blood) decals.add(Decal('decal_blood_${1 + rng.nextInt(3)}', at + seat(target, const Offset(500, 1040)) - tableCenter, rng.nextDouble() * 6.28, 620, alpha: .85));
     // Keep the table readable (and cheap) in long matches.
     final holes = decals.where((d) => d.sprite.startsWith('decal_hole')).toList();
     for (final d in holes.take(max(0, holes.length - 40))) {
       decals.remove(d);
     }
-    final cracks = decals.where((d) => d.sprite.startsWith('decal_crack')).toList();
+    final cracks = decals.whereType<Crack>().toList();
     for (final d in cracks.take(max(0, cracks.length - 3))) {
       decals.remove(d);
     }

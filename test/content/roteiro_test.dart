@@ -70,6 +70,7 @@ Set<String> ditosDe(Fala f) {
     Fala.finale => const [{'caso': 'volta'}, <String, String>{}],
     Fala.finaleAdiado => const [{'caso': 'lei'}, <String, String>{}],
     Fala.finaleFim => const [{'caso': 'calou'}, <String, String>{}],
+    Fala.tacha => [for (final d in desenhos.keys) {'caso': d}, <String, String>{}],
     _ => [{'n': '17'}],
   };
   return {

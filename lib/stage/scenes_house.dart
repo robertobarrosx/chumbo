@@ -329,6 +329,7 @@ extension HouseScenes on Choreography {
     audio
       ..play('aim_swing')
       ..hush(true);
+    vestGuards(target, t: t);
     await s.run(t, (v) {
       g
         ..angle = a0 + d * v

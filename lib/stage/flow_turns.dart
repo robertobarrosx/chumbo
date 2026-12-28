@@ -212,7 +212,7 @@ mixin Turns on Core, Duo {
   Future<void> _burst() async {
     _hush();
     set(() => claiming = false);
-    await show.whip(sideOf(_me));
+    await show.whip(sideOf(_me), fate: decides(_me));
     await _fire(_me, forced: true);
   }
 
@@ -250,7 +250,7 @@ mixin Turns on Core, Duo {
   /// then the table says its [line]. Returns whether that ended the round.
   Future<bool> _returned(ShotResult back, Dito? line) async {
     _hush();
-    await show.whip(sideOf(back.target));
+    await show.whip(sideOf(back.target), fate: decides(back.target));
     await _bang(back);
     if (back.killed) return true;
     speak(line, hold: 1.9);

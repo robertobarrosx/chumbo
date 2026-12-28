@@ -6,6 +6,7 @@
 /// - `linhas.dart`: [falas] e [perguntas], tudo o que a Mesa sabe dizer.
 /// - `modos.dart`: textos dos modos e das leis de `chaos`.
 /// - `fim.dart`: [golpeFinal] e os títulos de fim de partida.
+/// - `apelidos.dart`: a coleção dos títulos, que viram tachas na coronha da arma.
 /// - `itens.dart`: nome, efeito e sabor de cada item.
 /// - `cartas.dart`: as sete cartas da gaveta. Conta o segredo do jogo.
 /// - `rotulos.dart`: rótulos, avisos, "como jogar", dicas e apelidos.
@@ -13,6 +14,7 @@
 /// As regras de voz estão em `docs/ROTEIRO.md`.
 library;
 
+export 'apelidos.dart';
 export 'cartas.dart';
 export 'falas.dart';
 export 'fim.dart';

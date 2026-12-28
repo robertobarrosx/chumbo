@@ -46,6 +46,12 @@ const candleSize = Size(96, 160);
 /// vest at the other end, beside the candles it minds.
 Offset capsulePos(int side) => seat(side, const Offset(930, 2000));
 Offset vestPos(int side) => seat(side, const Offset(82, 1972));
+
+/// Where it stands while the barrel looks at who wears it: before the candles,
+/// in the way of the shell.
+Offset vestGuard(int side) => seat(side, const Offset(500, 1896));
+const vestGuardScale = 1.36;
+
 const vestSize = Size(150, 190);
 
 /// The stove lid on its chest: where, from the middle of the picture, and how

@@ -52,9 +52,14 @@ class LedgerScreen extends StatefulWidget {
   /// Painted where there is none.
   final ui.Image? Function(Gift gift)? picture;
 
+  /// The way to the stock of the gun with its tacks, on a stud that has eight of
+  /// them: [tack] is their picture.
+  final VoidCallback? onStock;
+  final ui.Image? tack;
+
   /// A tap strikes out a debt, instead of holding (`Option.tapToShoot`).
   final bool tapToPay;
-  const LedgerScreen({super.key, required this.ledger, required this.onBack, required this.onChanged, this.onRematch, this.capsule, this.picture, this.tapToPay = false});
+  const LedgerScreen({super.key, required this.ledger, required this.onBack, required this.onChanged, this.onRematch, this.capsule, this.picture, this.onStock, this.tack, this.tapToPay = false});
 
   @override
   State<LedgerScreen> createState() => LedgerScreenState();
@@ -300,6 +305,10 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
               onBack: () {
                 if (!back()) widget.onBack();
               },
+              trailing: switch (widget.onStock) {
+                final go? when !_open => Entrance(order: 2, arrival: Arrival.drop, child: _StockStud(widget.tack, go)),
+                _ => null,
+              },
             ),
           ),
         ],
@@ -311,6 +320,29 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
     final at? => dataDaCarta(at),
     null => '',
   };
+}
+
+/// Wood with a sun of brass tacks, as on the stock of the gun.
+class _StockStud extends StatelessWidget {
+  final ui.Image? tack;
+  final VoidCallback onTap;
+  const _StockStud(this.tack, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => StudButton(
+    label: Rotulo.coronha,
+    onTap: onTap,
+    art: (
+      ('tacks', tack != null),
+      (c, r) {
+        final brass = Paint()..filterQuality = FilterQuality.medium;
+        for (var i = 0; i < 9; i++) {
+          final at = r.center + (i == 0 ? Offset.zero : Offset.fromDirection(i * math.pi / 4, r.width * .43));
+          if (tack case final t?) c.drawImageRect(t, Offset.zero & Size(t.width.toDouble(), t.height.toDouble()), Rect.fromCircle(center: at, radius: 14), brass);
+        }
+      },
+    ),
+  );
 }
 
 /// Where things go on a sheet, from top to bottom. What people came for always

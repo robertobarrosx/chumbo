@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
@@ -18,6 +19,7 @@ import '../stage/backdrop.dart';
 import '../stage/director.dart';
 import '../stage/game_screen.dart';
 import '../stage/prebake.dart';
+import '../stage/stock_view.dart';
 import '../stage/warmup.dart';
 import '../ui/bakery.dart';
 import '../ui/core_space.dart' show Flipped;
@@ -37,7 +39,7 @@ import 'frame_keeper.dart';
 import 'options.dart';
 import 'probe.dart';
 
-enum Place { title, modes, seats, howTo, options, ledger, table }
+enum Place { title, modes, seats, howTo, options, ledger, stock, table }
 
 /// The whole game: loads everything, then walks between the screens and the
 /// table with the lights going down and up in between.
@@ -49,7 +51,9 @@ class Shell extends StatefulWidget {
   /// with the third letter sealed on the table, "+gifts" with everything the
   /// letters bring, "+lawful" also with a law in every load, and "+stakes" with
   /// the match worth something. "+brink" sits down at the end of the night: the
-  /// deciding round, one candle each. "+seed12" is another night of bots.
+  /// deciding round, one candle each. "+tacks12" has twelve nicknames on the
+  /// stock of the gun, the last two about to go in. "+seed12" is another night
+  /// of bots.
   final String entry;
   const Shell({super.key, this.entry = ''});
 
@@ -87,10 +91,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// entry asks for. Nothing of it is kept.
   Ledger _rehearsal() {
     final letter = Gift.values.where((g) => _asked('letter${g.index + 1}')).firstOrNull, owned = _asked('owned');
+    final tacks = int.tryParse(RegExp(r'\+tacks(\d+)').firstMatch(widget.entry)?[1] ?? '') ?? 0;
     return Ledger.fromJson({
       'matches': owned ? 99 : letter?.after ?? 0,
       'opened': owned ? Gift.values.length : letter?.index ?? 0,
       if (owned) ...{'owners': ['Ana', 'Beto'], 'night': '2026-12-24T22:10:00'},
+      if (tacks > 0) ...{
+        'tacks': [
+          for (final (i, n) in [for (final l in apelidos.values) ...l].take(tacks).indexed)
+            {'name': n, 'why': 'O motivo de ter ganhado $n naquela noite.', 'who': [i.isEven ? 'Ana' : 'Beto'], 'at': '2026-12-24T22:10:00'},
+        ],
+        'driven': max(0, tacks - 2),
+      },
       'options': {
         Option.alwaysCount.name: _asked('count'),
         Option.luck.name: _asked('luck'),
@@ -214,6 +226,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   bool _walking = false;
 
+  /// The stock of the gun from close by, while people look at it.
+  late (ui.Image, ui.Image) _wood;
+
   /// Set while the surfaces of the table are being painted in the dark, and how
   /// far that has got.
   Completer<void>? _baking;
@@ -239,6 +254,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _walking = true;
     final table = to == Place.table || _place == Place.table;
     await _curtain.currentState?.close(slow: table);
+    if (to == Place.stock) _wood = await _assets!.stock(_ledger.tacks.length);
     if (!mounted) return;
     setState(() {
       then?.call();
@@ -295,6 +311,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       // What is out of the drawer goes back into it first.
       case Place.ledger when _book.currentState?.back() ?? false:
         break;
+      case Place.stock:
+        _go(Place.ledger);
       case Place.modes || Place.howTo || Place.options || Place.ledger:
         _go(Place.title, then: _getUp);
     }
@@ -472,7 +490,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         _go(Place.seats);
       },
       capsule: a.has('shell_live_spent') ? a.image('shell_live_spent') : null,
+      tack: a.image('tack'),
+      onStock: () => _go(Place.stock),
     ),
+    Place.stock => StockScreen(assets: a, ledger: _ledger, wood: _wood, onBack: _back),
     Place.table => _game(a),
   };
 
@@ -510,6 +531,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       lawful: o.lawful && _ledger.gifts.contains(Gift.lawful),
       stakes: _stakes,
       owed: () => _ledger.owed,
+      ledger: _ledger,
       onOver: _matchOver,
       onExit: _leaveTable,
       tools: _tools,

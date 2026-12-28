@@ -1,4 +1,4 @@
-import 'dart:math' show pi;
+import 'dart:math' show pi, pow;
 import 'dart:ui';
 
 import '../game/rules.dart';
@@ -186,6 +186,18 @@ class Decal {
   final double angle, size;
   double alpha;
   Decal(this.sprite, this.pos, this.angle, this.size, {this.alpha = 1});
+}
+
+/// The glass of the phone, where a shot came through.
+class Crack extends Decal {
+  double age = 0;
+  Crack(super.sprite, super.pos, super.angle, super.size);
+
+  /// How far the fractures have run from the hole, 0 to 1.
+  double get grown => 1 - pow(1 - (age / .16).clamp(0, 1), 2.4).toDouble();
+
+  /// Just broken, it lies above everything there is to read: 1 to 0.
+  double get fresh => 1 - ((age - .55) / .9).clamp(0, 1).toDouble();
 }
 
 class Puff {

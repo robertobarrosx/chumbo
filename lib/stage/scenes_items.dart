@@ -214,20 +214,38 @@ extension ItemScenes on Choreography {
     }
   }
 
+  /// With the barrel on who wears one, a vest leaves the end of the rail and
+  /// stands before the candles: that is where the shell will come, and what both
+  /// people are looking at. Any other goes back to its place.
+  void vestGuards(int? target, {double t = .3}) {
+    for (final (side, it) in s.vests.indexed) {
+      if (it == null || it.above == (side == target)) continue;
+      final up = side == target, to = up ? vestGuard(side) : vestPos(side);
+      it.above = up;
+      _move(it, t, to: to, scale: up ? vestGuardScale : 1, lift: up ? .35 : 0, arc: .3, curve: Curves.easeOutCubic, tag: _guard);
+      if (up) audio.play('item_pick', vol: .7, rate: .8);
+      if (up) s.wait(t).then((_) => hap.tap());
+    }
+  }
+
+  static const _guard = 'guard';
+
   PropActor? _vestLeaves(int side) {
     final it = s.vests[side];
     s.vests[side] = null;
+    s.stop(_guard);
     return it;
   }
 
-  /// What a shell does to it, before anybody can hear again: the iron caves in
-  /// and the whole thing jumps off the wood, out of the darkest corner there is
-  /// and towards whoever looks from above.
+  /// What a shell does to it, before anybody can hear again: the iron caves in,
+  /// and the whole thing is thrown at the person behind it and up, towards
+  /// whoever looks from above.
   void _vestStruck(int side) {
     final it = s.vests[side];
     if (it == null) return;
+    s.stop(_guard);
     audio.play('vest_hit');
-    final at = it.pos, a = it.angle, lid = at + _rot(vestLid, a);
+    final at = it.pos, a = it.angle, size = it.scale, lid = at + _rot(vestLid * size, a);
     it
       ..sprite = 'vest_shot'
       ..above = true;
@@ -236,14 +254,14 @@ extension ItemScenes on Choreography {
       ..puff(lid, size: 230, life: 1.6, density: .4);
     s.run(.5, (v) {
       it
-        ..pos = at + _rot(const Offset(48, -26), a) * v
+        ..pos = at + _rot(const Offset(-14, 40), a) * v
         ..angle = a - .16 * v
-        ..scale = 1 + .32 * v
-        ..lift = .9 * v
-        ..glow = 1.8 - .8 * v;
+        ..scale = _lerp(size, 1.66, v)
+        ..lift = _lerp(.35, 1, v)
+        ..glow = 1.6 - .8 * v;
     }, curve: Curves.easeOutCubic);
-    // The rims of the holes go on burning in the dark, less and less, and there
-    // is no other light in that corner.
+    // The rims of the holes go on burning, less and less, in a room whose lamp
+    // has just died.
     s.run(1.9, (v) {
       final left = (1 - v) * (1 - v);
       it.embers = 2.8 * left;
@@ -273,11 +291,13 @@ extension ItemScenes on Choreography {
     final it = _vestLeaves(side);
     if (it == null) return;
     audio.play('vest_fall', jitter: 0);
-    final a = it.angle, lid = PropActor('vest_lid', lidSize, it.pos + _rot(vestLid, a), angle: a, lift: .3, above: true);
-    it.sprite = 'vest_limp';
+    final a = it.angle, lid = PropActor('vest_lid', lidSize, it.pos + _rot(vestLid * it.scale, a), angle: a, scale: it.scale, lift: .3, above: true);
+    it
+      ..sprite = 'vest_limp'
+      ..above = true;
     s.props.add(lid);
-    s.run(.9, (v) => it.glow = lid.glow = _lerp(1.1, 0, v));
-    _move(it, .22, angle: a - .10, scale: .95, curve: Curves.easeOut);
+    s.run(.9, (v) => it.glow = lid.glow = _lerp(1.1, .3, v));
+    _move(it, .22, angle: a - .10, scale: it.scale * .95, curve: Curves.easeOut);
     _lidSpins(lid, side);
     _overTheEdge(it, side, delay: .8);
     await s.wait(.5);
@@ -286,7 +306,7 @@ extension ItemScenes on Choreography {
   /// It lands at .109, again at .218, and spins itself to rest, faster and
   /// flatter, as stove lids do on a kitchen floor.
   Future<void> _lidSpins(PropActor lid, int side) async {
-    final floor = seat(side, const Offset(142, 1846)), a = lid.angle;
+    final floor = seat(side, const Offset(232, 1846)), a = lid.angle;
     await _move(lid, .109, to: Offset.lerp(lid.pos, floor, .62), lift: 0, curve: Curves.easeInQuad);
     hap.tick();
     await _move(lid, .109, to: floor, arc: .18, curve: Curves.linear);
@@ -304,10 +324,10 @@ extension ItemScenes on Choreography {
     s.props.remove(lid);
   }
 
-  /// Nobody needs it any more: off the table, at the corner.
+  /// Nobody needs it any more: off the table, on the side of who wore it.
   Future<void> _overTheEdge(PropActor it, int side, {double delay = 0}) async {
-    _move(it, .2, alpha: 0, delay: delay + .24);
-    await _move(it, .44, to: vestPos(side) + _rot(const Offset(-200, 100), seatAngle(side)), angle: it.angle - .9, scale: .9, lift: 0, curve: Curves.easeInCubic, delay: delay);
+    _move(it, .2, alpha: 0, delay: delay + .26);
+    await _move(it, .46, to: seat(side, const Offset(330, 2330)), angle: it.angle - .9, scale: 1.1, lift: 0, curve: Curves.easeInCubic, delay: delay);
     s.props.remove(it);
   }
 

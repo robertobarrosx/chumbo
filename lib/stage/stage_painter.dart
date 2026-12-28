@@ -12,6 +12,7 @@ import 'assets.dart';
 import 'layout.dart';
 import 'mood.dart';
 import 'stage.dart';
+import 'tacks.dart';
 
 Rgb _mul(Rgb c, double k) => (c.$1 * k, c.$2 * k, c.$3 * k);
 Rgb _add(Rgb a, Rgb b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
@@ -454,8 +455,7 @@ class StagePainter extends CustomPainter {
   }
 
   void _decal(Decal d) {
-    final crack = d.sprite.startsWith('decal_crack');
-    if (crack) return; // Glass lies above everything: see _overlay.
+    if (d is Crack) return; // Glass lies above everything: see _glass.
     _plain(d.sprite, d.pos, d.angle, 1, Size.square(d.size), alpha: d.alpha, light: _add(_ambient(d.pos), _mul(_candleAt(d.pos).$2, .8)));
   }
 
@@ -722,6 +722,7 @@ class StagePainter extends CustomPainter {
       final f = (g.aim * 15).round().clamp(0, 15);
       final light = _add(_ambient(pos), _mul(_candleAt(pos).$2, .7));
       _plain(frames, pos, g.angle - pi / 2, g.scale * (1 + g.recoil * .05), size, cols: 8, rows: 2, frame: f, light: _mul(light, 1.12), alpha: g.alpha);
+      _tacks(pos, g.scale, f);
       if (g.flash > 0) {
         _plain('${name}_aim_flash', pos, g.angle - pi / 2, g.scale * (1 + g.recoil * .05), size, light: _mul(Rig.blast, g.flash * 2.4), alpha: g.alpha, add: true);
       }
@@ -730,6 +731,33 @@ class StagePainter extends CustomPainter {
     _shadow(name, pos, g.angle, scale, gunFrame, g.lift + hop * .4, g.alpha, pivot: pivot);
     _lit(name, pos, g.angle, scale, gunFrame, pivot: pivot, alpha: g.alpha, glow: g.glow, heat: (barrelCut, .028, g.heat), boost: 1.12);
     _lit('pump', pos - s.dir(g.angle) * 52 * g.pump * scale, g.angle, scale, gunFrame, pivot: pivot, alpha: g.alpha, glow: g.glow, boost: 1.12);
+    _tacks(pos, scale);
+  }
+
+  /// The tacks on the stock, which turns them out of sight as the gun goes up.
+  void _tacks(Offset pos, double scale, [int frame = 0]) {
+    if (s.tacks == 0 || frame >= stockRoll.length) return;
+    final g = s.gun, size = stockPart.size / 1.8;
+    Offset at(Offset px) => pos + _turn(onGun(px), g.angle) * scale;
+    c.save();
+    if (frame > 0) {
+      c
+        ..translate(pos.dx, pos.dy)
+        ..rotate(g.angle)
+        ..scale(scale)
+        ..transform(stockRoll[frame].storage)
+        ..scale(1 / scale)
+        ..rotate(-g.angle)
+        ..translate(-pos.dx, -pos.dy);
+    }
+    // Those that are not in the picture yet go one by one.
+    final baked = a.tacks <= s.tacks ? a.tacks : 0;
+    if (baked > 0) _lit('tacks', at(stockPart.center), g.angle, scale, size, alpha: g.alpha, glow: g.glow, boost: 1.12);
+    for (var i = baked; i < s.tacks; i++) {
+      final last = i == s.tacks - 1, up = last ? s.tackUp : 0.0;
+      _lit('tack', at(tackPlaces[i]) - Offset(0, 90 * up), g.angle, scale * (1 + 1.4 * up), const Size.square(tackSize / 1.8), alpha: g.alpha * (1 - up), glow: g.glow + (last ? s.tackHot * 1.4 : 0), boost: 1.12);
+    }
+    c.restore();
   }
 
   void _barrel(Actor b) => _lit(
@@ -815,15 +843,6 @@ class StagePainter extends CustomPainter {
   }
 
   void _overlay(Size size) {
-    // Cracked glass sits on the lens, so it moves with the camera but catches no table light.
-    c.save();
-    c.transform(Float64List.fromList(sceneMatrix(size, s).storage));
-    for (final d in s.decals) {
-      if (!d.sprite.startsWith('decal_crack')) continue;
-      final l = .30 + s.muzzle * .5;
-      _plain(d.sprite, d.pos, d.angle, 1, Size.square(d.size), alpha: d.alpha * .55, add: true, light: (l, l * .93, l * .84));
-    }
-    c.restore();
     _begin(a.fx('overlay'), size);
     _f(s.time);
     _f(.86 + .12 * s.vigil);
@@ -834,10 +853,66 @@ class StagePainter extends CustomPainter {
     _f(s.black);
     _f(s.focus);
     _quad(size);
+    _glass(size);
+  }
+
+  /// The broken glass belongs to the phone, not to the table: whatever the camera
+  /// does, it stays where it is. [fresh]: what of it lies above the words too.
+  void _glass(Size size, {bool fresh = false}) {
+    final cracks = s.decals.whereType<Crack>().where((d) => d.alpha > 0 && (!fresh || d.fresh > 0));
+    if (cracks.isEmpty) return;
+    final k = min(size.width / coreSize.width, size.height / coreSize.height), seen = (1 - s.black) * (1 - s.white);
+    c.save();
+    c.translate(size.width / 2, size.height / 2);
+    c.scale(k);
+    c.translate(-tableCenter.dx, -tableCenter.dy);
+    for (final d in cracks) {
+      final side = d.pos.dy > tableCenter.dy ? 0 : 1, box = Size.square(d.size);
+      Offset inside(Offset o) => _turn(o, -d.angle) / d.size;
+      final flames = [
+        for (final f in s.candles[side])
+          if (f.power > 0) (inside(f.base + seat(side, tableCenter + const Offset(0, -74)) - tableCenter - d.pos) + const Offset(.5, .5), _flicker(f)),
+      ]..sort((a, b) => (a.$1 - const Offset(.5, .5)).distance.compareTo((b.$1 - const Offset(.5, .5)).distance));
+      _at(d.pos, d.angle, 1, box, const Offset(.5, .5), () {
+        _begin(a.glass(d.sprite), box);
+        for (var i = 0; i < 4; i++) {
+          final (at, power) = i < flames.length ? flames[i] : (Offset.zero, 0.0);
+          _f(at.dx);
+          _f(at.dy);
+          _f(power * .62);
+        }
+        _rgb(_add(_mul(_ambient(d.pos), .16), _mul(const (1.0, .93, .84), .05 + s.muzzle * .5 + (fresh ? .30 : 0))));
+        final shade = inside(const Offset(1.6, 2.8));
+        _f(shade.dx);
+        _f(shade.dy);
+        _f(.02 + 1.12 * d.grown);
+        _f(d.alpha * seen * (fresh ? d.fresh : 1));
+        _quad(box);
+      });
+    }
+    c.restore();
   }
 
   @override
   bool shouldRepaint(StagePainter old) => old.s != s;
+}
+
+/// For a moment nothing lies above glass that has just broken: neither a plate
+/// nor a card. It is the phone that was hit.
+class GlassPainter extends StagePainter {
+  GlassPainter(super.s);
+
+  static bool busy(Stage s) => !s.assets.bare && s.decals.any((d) => d is Crack && d.fresh > 0);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    c = canvas;
+    c.save();
+    c.clipRect(Offset.zero & size);
+    _vigil();
+    _glass(size, fresh: true);
+    c.restore();
+  }
 }
 
 /// What a contest of two leaves above the plates of the interface: the matches

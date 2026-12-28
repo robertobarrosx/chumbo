@@ -20,7 +20,7 @@ UI = "ui_tap ui_back ui_press ui_tick ui_bolt ui_card ui_burn ui_chain ui_blocke
 ITEMS = """use_sticks sticks_wait sticks_show sticks_win use_rope rope_creak rope_go rope_tug_1 rope_tug_2 rope_tug_3 rope_slip rope_snap rope_break
 use_blindfold blind_hush blind_open knock_1 knock_2 knock_3""".split()
 LETTERS = """drawer_knock drawer_open drawer_shut wax_tick wax_break paper_open paper_unfold paper_turn pen_write pen_sign gift
-vest_up vest_hit vest_drop vest_fall""".split()
+vest_up vest_hit vest_drop vest_fall tack""".split()
 HOUSE = """house_breath house_beat_1 house_beat_2 house_beat_3 house_open blue_out blue_lit blue_row cup_break pair_win house_win
 use_watch watch_go watch_tick watch_run watch_stop""".split()
 # one music for each table: seconds in one bar (the engine changes parts at a barline) and bars in one lap
@@ -41,7 +41,7 @@ SAMPLES = dict(music_menu=2116800, amb_room=882000, music_last=2963520, pen_writ
                ritual_hold=88200, sticks_wait=88200, rope_creak=88200, blind_hush=88200,
                use_sticks=35280, sticks_show=77175, sticks_win=35280, use_rope=52920, rope_tug_1=5292, rope_tug_2=5292, rope_tug_3=5292,
                rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435,
-               house_breath=132300, use_aspirin=57330, pill_rattle=12348, vest_up=27342, vest_hit=52920, vest_drop=22050, vest_fall=44100)
+               house_breath=132300, use_aspirin=57330, pill_rattle=12348, vest_up=27342, vest_hit=52920, vest_drop=22050, vest_fall=44100, tack=14994)
 LOUD = {f"music_{m}_{p}": (-16.5, -4.0) if p == "t" else (-18.5, -4.5) for m in TABLES for p in "abt"}      # LUFS, and the peak nobody goes over
 # moments the animations wait for, seconds: something has to start there, within 6 ms
 CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert=[.118, .158], heartbeat=[.292],

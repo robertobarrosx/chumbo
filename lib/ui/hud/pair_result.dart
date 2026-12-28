@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -32,8 +33,10 @@ class PairResult extends EndBill {
   /// `golpeFinal`, up to 60 characters.
   final String blow;
 
-  /// `apelidoDaDupla`: the name they earned together, and why.
+  /// `apelidoDaDupla`: the name they earned together, and why. With the picture of
+  /// a tack when it is a new one: see [Nickname].
   final String title, reason;
+  final ui.Image? tack;
 
   /// Matches this pair has won from the house and lost to it, this one included.
   final int won, lost;
@@ -45,6 +48,7 @@ class PairResult extends EndBill {
     required this.blow,
     required this.title,
     required this.reason,
+    this.tack,
     required this.won,
     required this.lost,
     super.mark,
@@ -70,7 +74,7 @@ class PairResult extends EndBill {
   /// The column of figures, and what is left of the width for the story.
   static const _wide = 820.0, _right = 404.0, _gap = 16.0, _left = _wide - _right - _gap;
 
-  static final _plain = Face.body(36, weight: 700, height: 1.09), _small = Face.body(35, weight: 620, italic: true, height: 1.1);
+  static final _plain = Face.body(36, weight: 700, height: 1.09);
 
   /// The blow in up to three lines at full size, parted where it takes a breath
   /// and in as few as will do.
@@ -88,7 +92,7 @@ class PairResult extends EndBill {
   /// letters shrink.
   String get _why {
     final at = reason.indexOf('. ');
-    return at < 0 || Label(reason, _small, maxWidth: _wide).cap >= 34 ? reason : reason.substring(at + 2);
+    return at < 0 || Label(reason, Nickname.small, maxWidth: _wide).cap >= 34 ? reason : reason.substring(at + 2);
   }
 
   @override
@@ -148,15 +152,7 @@ class PairResult extends EndBill {
                     ),
                   ],
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 11,
-                  children: [
-                    WorkedText(title, style: Face.title(54), craft: Craft.letterpress, color: Tone.redInk, maxWidth: _wide, capBox: true),
-                    WorkedText(_why, style: _small, craft: Craft.letterpress, color: Tone.inkSoft, maxWidth: _wide),
-                  ],
-                ),
+                Nickname(title, _why, maxWidth: _wide, tack: tack),
               ],
             ),
           ),

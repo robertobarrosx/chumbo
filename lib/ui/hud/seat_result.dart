@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/widgets.dart';
 
 import '../letters/owed_strip.dart';
@@ -23,8 +25,10 @@ class SeatResult extends EndBill {
   /// One sentence about the last blow, up to 64 characters.
   final String blow;
 
-  /// Nickname earned tonight and why.
+  /// Nickname earned tonight and why, and the picture of a tack when it is a new
+  /// one: see [Nickname].
   final String? title, reason;
+  final ui.Image? tack;
   final String me, rival;
   final int myScore, rivalScore;
 
@@ -46,6 +50,7 @@ class SeatResult extends EndBill {
     required this.blow,
     this.title,
     this.reason,
+    this.tack,
     required this.me,
     required this.rival,
     required this.myScore,
@@ -110,16 +115,7 @@ class SeatResult extends EndBill {
                     // With a debt under it there is no room for both jokes.
                     if (owed == null || stats.isEmpty || title == null)
                       WorkedText(blow, style: Face.body(36, weight: 700, height: 1.12), craft: Craft.letterpress, color: Tone.ink, maxWidth: wide, maxHeight: 82, maxLines: 2, align: align),
-                    if (title != null)
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: stats.isEmpty ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-                        spacing: 11,
-                        children: [
-                          WorkedText(title!, style: Face.title(54), craft: Craft.letterpress, color: Tone.redInk, maxWidth: wide, capBox: true),
-                          if (reason != null) WorkedText(reason!, style: Face.body(35, weight: 620, italic: true, height: 1.1), craft: Craft.letterpress, color: Tone.inkSoft, maxWidth: wide, maxHeight: 78, maxLines: 2, align: align),
-                        ],
-                      ),
+                    if (title case final name?) Nickname(name, reason, maxWidth: wide, reasonLines: 2, align: align, tack: tack),
                   ],
                 ),
               ),

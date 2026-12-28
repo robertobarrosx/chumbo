@@ -151,6 +151,27 @@ class Debt {
 /// for a new debt, more when who owed lost again, and 0 when they won it away.
 typedef Owed = ({int who, String what, int times});
 
+/// A nickname that somebody won for the first time at this table: a brass tack in
+/// the stock of the gun, for good.
+class Tack {
+  /// The nickname, and what it was for that night.
+  final String name, why;
+
+  /// Who won it, as typed: one person, or both of the pair. Empty for guests.
+  final List<String> who;
+  final DateTime at;
+  const Tack(this.name, this.why, this.who, this.at);
+
+  static Tack? _read(Object? j) {
+    if (j is! Map) return null;
+    final name = j['name'], why = j['why'], at = DateTime.tryParse('${j['at']}');
+    if (name is! String || name.trim().isEmpty || at == null) return null;
+    return Tack(name, why is String ? why : '', [..._list(j['who']).whereType<String>()], at);
+  }
+
+  Map<String, Object?> toJson() => {'name': name, 'why': why, if (who.isNotEmpty) 'who': who, 'at': at.toIso8601String()};
+}
+
 /// How the last match of a pair ended.
 typedef LastMatch = ({GameMode mode, FinalBlow blow, DateTime at});
 
@@ -317,6 +338,15 @@ class Ledger {
 
   List<String>? _owners;
 
+  /// The tacks on the stock of the gun, in the order they went in.
+  List<Tack> get tacks => List.unmodifiable(_tacks);
+  final List<Tack> _tacks = [];
+
+  /// How many of them people have already seen go in. The others wait for the
+  /// next match to begin.
+  int get driven => _driven;
+  int _driven = 0;
+
   /// What the last [record] left owing, guests included; null when nothing was
   /// at stake. Not saved. Guests have no page, so this is all that remembers a
   /// double or nothing between them: clear it when they get up.
@@ -356,6 +386,11 @@ class Ledger {
       .._night = DateTime.tryParse('${json['night']}')
       .._opened = min(_count(json['opened']), Gift.values.length)
       .._openedAt = min(_count(json['openedAt']), l.matches);
+    for (final j in _list(json['tacks'])) {
+      final t = Tack._read(j);
+      if (t != null && !l.holds(t.name)) l._tacks.add(t);
+    }
+    l._driven = min(_count(json['driven']), l._tacks.length);
     final names = _list(json['names']);
     if (names case [final String a, final String b]) l.names = [a, b];
     if (_list(json['owners']) case [final String a, final String b] when !guests(a, b)) l._owners = [a, b];
@@ -375,6 +410,10 @@ class Ledger {
     'names': names,
     'hints': [...hints],
     if (_opened > 0) ...{'opened': _opened, 'openedAt': _openedAt},
+    if (_tacks.isNotEmpty) ...{
+      'tacks': [for (final t in _tacks) t.toJson()],
+      'driven': _driven,
+    },
     'night': ?_night?.toIso8601String(),
     'owners': ?_owners,
     'options': {for (final MapEntry(:key, :value) in _options.entries) key.name: value},
@@ -426,6 +465,26 @@ class Ledger {
   List<String>? get owners => _owners;
   set owners(List<String>? two) {
     _owners = two == null ? null : [for (final n in two) n.trim()];
+    save();
+  }
+
+  // ------------------------------------------------------------------- tacks
+
+  bool holds(String nickname) => _tacks.any((t) => t.name == nickname);
+
+  /// [who] left the table with [nickname]. True when nobody ever had here: there
+  /// is a new tack.
+  bool nail(String nickname, String why, {List<String> who = const [], DateTime? at}) {
+    if (holds(nickname)) return false;
+    _tacks.add(Tack(nickname, why, [for (final n in who) if (_key(n).isNotEmpty) n.trim()], at ?? DateTime.now()));
+    save();
+    return true;
+  }
+
+  /// People have seen every one of them go in.
+  void drove() {
+    if (_driven == _tacks.length) return;
+    _driven = _tacks.length;
     save();
   }
 

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../game/letters.dart';
 import '../game/rules.dart';
+import 'apelidos.dart';
 import 'cartas.dart';
 import 'falas.dart';
 import 'itens.dart';
@@ -87,6 +88,9 @@ class VozDaMesa {
 
   /// Na conta final em que uma carta passa a esperar.
   Dito cartaEspera() => dizer(Fala.cartaEspera, vars: const {'caso': 'conta'});
+
+  /// As tachas da coronha passam de [antes] a [agora].
+  Dito tachas(int antes, int agora) => dizer(Fala.tacha, vars: {'caso': ?desenhos.entries.where((d) => antes < d.value && agora >= d.value).firstOrNull?.key});
 
   /// [f] é um dos momentos `fiado*`. [vencedor], quando há um.
   Dito fiado(Fala f, [int? vencedor]) => dizer(f, vars: {if (vencedor != null) ..._final(vencedor)});

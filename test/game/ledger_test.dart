@@ -156,11 +156,60 @@ void main() {
     expect(l.page('Ana', 'Bia'), isNull);
   });
 
+  group('tachas', () {
+    test('cada apelido entra uma vez, e fica com quem o ganhou', () {
+      final l = Ledger();
+      expect(l.nail('Na Mosca', 'Nove tiros, sete no alvo.', who: [' Ana '], at: DateTime(2026, 12, 24)), isTrue);
+      expect(l.nail('Na Mosca', 'De novo.', who: ['Bia']), isFalse);
+      expect(l.nail('Deu Zebra', 'Virou.', who: ['']), isTrue);
+      expect([for (final t in l.tacks) (t.name, t.who.join())], [('Na Mosca', 'Ana'), ('Deu Zebra', '')]);
+      expect((l.holds('Na Mosca'), l.holds('Dedo Mole')), (true, false));
+    });
+
+    test('esperam a próxima partida para entrar na madeira, mesmo com o jogo fechado', () {
+      final l = Ledger()..nail('Na Mosca', '');
+      expect(l.driven, 0);
+      l.drove();
+      l.nail('Deu Zebra', '');
+      final r = reopened(l);
+      expect((r.tacks.length, r.driven), (2, 1));
+      expect(r.tacks.first.at, l.tacks.first.at);
+      r.drove();
+      expect(reopened(r).driven, 2);
+    });
+
+    test('página arrancada não tira tacha', () {
+      final l = Ledger();
+      final page = l.record(won(0), ['Ana', 'Bia'])!;
+      l
+        ..nail('Na Mosca', '', who: ['Ana'])
+        ..erase(page);
+      expect(l.tacks, hasLength(1));
+    });
+
+    test('o que está estragado não entra, e nada se conta duas vezes', () {
+      final l = Ledger.fromJson({
+        'tacks': [
+          {'name': 'Na Mosca', 'why': 3, 'who': ['Ana', 7], 'at': '2026-12-24T22:10:00'},
+          {'name': 'Na Mosca', 'why': '', 'at': '2026-12-25T22:10:00'},
+          {'name': '', 'at': '2026-12-24T22:10:00'},
+          {'name': 'Deu Zebra', 'at': 'ontem'},
+          'x',
+        ],
+        'driven': 9,
+      });
+      expect([for (final t in l.tacks) (t.name, t.why, t.who.join())], [('Na Mosca', '', 'Ana')]);
+      expect(l.driven, 1);
+    });
+  });
+
   group('armazenamento', () {
     Ledger full() => Ledger()
       ..record(won(0), ['Ana', 'Bia'], bestReaction: [240, 260], at: DateTime(2026, 12, 24))
       ..record(won(1, mode: GameMode.quick), ['Ana', 'Caio'], at: DateTime(2026, 12, 25))
       ..hints.addAll(['tocarItem', 'espiar'])
+      ..nail('Na Mosca', 'Nove tiros, sete no alvo.', who: ['Ana'], at: DateTime(2026, 12, 24))
+      ..drove()
       ..[Option.music] = false;
 
     test('nada se perde na ida e na volta', () {

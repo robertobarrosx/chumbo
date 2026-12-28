@@ -105,6 +105,18 @@ const falas = <Fala, List<String>>{
     'Podem entrar. A chave é de vocês.',
     'A sétima também tem primeiras letras.',
   ],
+  Fala.tacha: [
+    'caso=sol|O sol fechou. Agora, uma estrela.',
+    'caso=estrela|Estrela pronta. Falta o losango.',
+    'caso=losango|Losango pronto. Restam as beiradas.',
+    'caso=tudo|Não cabe mais nenhuma. Vocês já foram de tudo.',
+    'Apelido novo entra a martelo.',
+    'Latão não esquece apelido.',
+    'Não é tiro. É elogio.',
+    'Preguei o que vocês aprontaram.',
+    'Esse ninguém tinha levado daqui.',
+    'A coronha pesa mais a cada noite.',
+  ],
   Fala.fiadoAnotado: [
     'Anotado. Eu tenho boa letra.',
     'O combinado não sai caro. Sai suado.',

@@ -103,6 +103,20 @@ def drawer_open(r):
     return small_room(y, -15, .35)[:N]
 
 
+@sfx(-16.5, ceil=-4, out=60)
+def tack(r):
+    """A brass tack goes into walnut with one blow, and whatever is loose on the gun answers."""
+    N = ns(.34)
+    y = np.zeros(N)
+    add(y, at_level(steel(r, ns(.05), size=.50, vel=1, ring=.22), -17))              # the face of a small hammer
+    add(y, at_level(brass(r, ns(.16), size=1.55, vel=1, ring=.34), -21), .0004)      # on a hollow dome
+    add(y, at_level(wood(r, ns(.16), size=.40, vel=1, hard=.85, ring=.5), -15))      # a thick piece of wood, short and dry
+    add(y, at_level(wood(r, ns(.20), size=.95, vel=1, hard=.35, ring=.6), -19), .0008)                      # and the table under it
+    add(y, at_level(steel(r, ns(.09), size=.95, vel=1, ring=.5), -27), .021)
+    add(y, at_level(steel(r, ns(.07), size=.80, vel=1, ring=.4), -32), .047)
+    return small_room(sat(y, 1.3), -16, .35)[:N]
+
+
 @sfx(-15.5, ceil=-5, out=90)
 def drawer_shut(r):
     """Slow, faster, shut. What is inside slides to the back a moment later."""
