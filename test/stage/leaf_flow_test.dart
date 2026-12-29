@@ -128,11 +128,13 @@ void main() {
       d
         ..share()
         ..share();
-      expect(told, hasLength(opens ? 2 : 1), reason: 'enquanto diz que copiou, não copia de novo');
+      expect(told, hasLength(1), reason: 'dois toques, ou um de cada lado, são um só');
       expect(told.first.day, today);
       expect(d.copied, !opens);
       await s.run(3);
       expect(d.copied, false);
+      d.share();
+      expect(told, hasLength(2), reason: 'quem voltou sem mandar pode tentar outra vez');
     }
   });
 }

@@ -1426,17 +1426,21 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   /// Hands how far they got today to somebody who is not here. False where all it could
   /// do was to copy it, and then the bill says so for a moment.
   bool Function(DayMark leaf)? onShare;
-  bool copied = false;
+  bool copied = false, _telling = false;
 
-  /// Somebody at the table wants to tell somebody else.
+  /// Somebody at the table wants to tell somebody else. Each of them has a slip to do it
+  /// with, and two taps are still one.
   void share() {
     final leaf = ending?.leaf;
-    if (leaf == null || onShare == null || copied) return;
+    if (leaf == null || onShare == null || _telling) return;
+    _telling = true;
     audio.play('ui_tap');
     hap.tap();
-    if (onShare!(leaf)) return;
-    set(() => copied = true);
-    stage.wait(2.4).then((_) => set(() => copied = false));
+    set(() => copied = !onShare!(leaf));
+    stage.wait(copied ? 2.4 : 1).then((_) {
+      _telling = false;
+      set(() => copied = false);
+    });
   }
 
   /// How many matches in a row the winner has now, asked right after [onOver].

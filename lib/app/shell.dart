@@ -187,23 +187,43 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _assets = assets;
       _ledger = ledger;
       _place = place;
-      _opening = _greet();
       _mode = GameMode.values.firstWhere((m) => widget.entry.contains(m.name), orElse: () => _ledger.lastMode ?? GameMode.classic);
       _names = _ledger.names.every((n) => n.isEmpty) ? [duplas.first.$1, duplas.first.$2] : _ledger.names.toList();
       _plated = _ledger.owners != null;
       if (_asked('step') && !_asked('pages')) _depth = _ledger.cellar;
       if (_asked('day')) _leaf = _today;
       if (_testing) _names = ['Brasa', 'Cinza'];
+      _opening = _greet();
     });
     _applyOptions();
     _letterArt();
+    _turnPage();
   }
 
-  /// What the calendar says. A rehearsal may ask for another day.
-  Day get _today => switch (_number('day', 0)) {
+  /// What every calendar in here says. It turns at midnight, or when somebody comes back to
+  /// a phone that slept through it: the wall, the plates and the table, all at once.
+  late Day _today = _calendar;
+  Timer? _midnight;
+
+  /// The day it is. A rehearsal may ask for another.
+  Day get _calendar => switch (_number('day', 0)) {
     0 => Day.today(),
     final n => Day(2026, 12, n),
   };
+
+  void _turnPage() {
+    final now = DateTime.now();
+    _midnight?.cancel();
+    _midnight = Timer(DateTime(now.year, now.month, now.day + 1, 0, 0, 1).difference(now), _turnPage);
+    // On the way to the table they have just torn one, and at the table that is the one.
+    if (_walking || _today == _calendar) return;
+    _today = _calendar;
+    if (_place == Place.table) return;
+    setState(() {
+      if (_leaf != null) _leaf = _ledger.torn(_names, _today) == null ? _today : null;
+      if (_place == Place.title) _opening = _greet();
+    });
+  }
 
   /// The leaf of today, for a phone that has a calendar.
   Day? get _hanging => _ledger.daily && _ledger.gifts.contains(Gift.house) ? _today : null;
@@ -358,6 +378,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       await WidgetsBinding.instance.endOfFrame;
     }
     _walking = false;
+    _turnPage();
     keeper.watching = to == Place.table;
     _lightsUp(slow: table);
   }
@@ -409,6 +430,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     // A finger that was on the plate when another one left still counts as it comes up.
     // The leaf of the day must not be spent on a table that never opens.
     if (_walking) return;
+    _turnPage();
     final guest = Ledger.guests(_names[0], _names[1]);
     final page = _ledger.page(_names[0], _names[1]);
     _tally = _mode == GameMode.house ? [page?.houseWon ?? 0, page?.houseLost ?? 0] : [for (final n in _names) page?.wins(n) ?? 0];
@@ -516,11 +538,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     // While hidden there are no frames at all: from outside it looks frozen.
     debugPrint('CHUMBO ${state.name}');
     if (_place != Place.table) audio.suspend(state != AppLifecycleState.resumed);
+    if (state == AppLifecycleState.resumed && _assets != null) _turnPage();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _midnight?.cancel();
     keeper.watching = false;
     _glass.dispose();
     super.dispose();
