@@ -279,6 +279,11 @@ class GameAssets {
   /// Shader for the shadow that [k] throws in it.
   ui.FragmentShader shade(String k) => _own('day shade $k', () => _prog['shade_day']!.fragmentShader()..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium));
 
+  /// And for the blind alone, for whoever keeps it in a layer. That one is drawn as often as
+  /// the engine likes, also once after the morning is over, and a shader that is gone by then
+  /// takes the whole game with it: whoever has the layer disposes of it, and nobody else.
+  ui.FragmentShader blind() => _prog['shade_day']!.fragmentShader()..setImageSampler(0, _flat);
+
   /// Shader for the wax of a letter, whose cracks come from a picture of their own.
   ui.FragmentShader seal() => _own(
     'seal',

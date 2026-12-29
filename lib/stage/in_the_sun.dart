@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show FragmentShader;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -41,6 +42,7 @@ class _RenderInTheSun extends RenderProxyBox {
 
   bool _on = false;
   final _stripes = LayerHandle<_Stripes>();
+  FragmentShader? _blind;
 
   @override
   void attach(PipelineOwner owner) {
@@ -57,8 +59,15 @@ class _RenderInTheSun extends RenderProxyBox {
 
   @override
   void dispose() {
-    _stripes.layer = null;
+    _goes();
     super.dispose();
+  }
+
+  /// First the layer, and then what it draws with.
+  void _goes() {
+    _stripes.layer = null;
+    _blind?.dispose();
+    _blind = null;
   }
 
   /// The sun climbs all the time. Nothing has to be painted again for that: only the
@@ -71,7 +80,7 @@ class _RenderInTheSun extends RenderProxyBox {
       markNeedsPaint();
     } else if (on) {
       (layer as ColorFilterLayer?)?.colorFilter = _light;
-      _stripes.layer?.move(_blind);
+      _stripes.layer?.move(_slats);
     }
   }
 
@@ -89,10 +98,9 @@ class _RenderInTheSun extends RenderProxyBox {
   }
 
   /// `shade_day.frag`, with nothing on the table but the light and the blind. The engine only
-  /// reads its numbers when all of the frame is laid out, so each side has one of its own;
-  /// whatever else lies on the same side has the same numbers.
-  Shader get _blind {
-    final s = _stage, way = side == 0 ? .01 : -.01, sh = s.assets.shade('of the blind $side');
+  /// reads its numbers when all of the frame is laid out, so everybody has one of their own.
+  Shader get _slats {
+    final s = _stage, way = side == 0 ? .01 : -.01, sh = _blind ??= s.assets.blind();
     for (final (i, v) in [size.width, size.height, 0.0, 0.0, -1.0, 0.0, way, 0.0, -tableCenter.dx * way, -tableCenter.dy * way, tan(s.sun * pi / 180), s.slats, 0.0, for (final v in _gives) 1 / v].indexed) {
       sh.setFloat(i, v);
     }
@@ -105,7 +113,8 @@ class _RenderInTheSun extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     if (!alwaysNeedsCompositing) {
-      layer = _stripes.layer = null;
+      layer = null;
+      _goes();
       return super.paint(context, offset);
     }
     layer = context.pushColorFilter(offset, _light, (context, offset) {
@@ -113,7 +122,7 @@ class _RenderInTheSun extends RenderProxyBox {
       it
         ..maskRect = offset & size
         ..blendMode = BlendMode.modulate
-        ..move(_blind);
+        ..move(_slats);
       context.pushLayer(it, super.paint, offset);
     }, oldLayer: layer as ColorFilterLayer?);
   }

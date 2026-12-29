@@ -355,6 +355,20 @@ void main() {
         expect(mean(sunny, what), inInclusiveRange(what(paper) * 1.05, .97), reason: 'side $side');
       }
     }
+
+    // Somebody wants another match, and the table puts the day away after this frame has
+    // begun: what lies over the papers is drawn once more, and it closed the whole game.
+    int stripes() => tester.layers.whereType<ShaderMaskLayer>().length;
+    expect(stripes(), 2);
+    s
+      ..tick(1 / 60)
+      ..clearTable();
+    expect(real.hasDay, false);
+    tester.binding.scheduleFrame();
+    await tester.pump();
+    s.tick(1 / 60);
+    await tester.pump();
+    expect(stripes(), 0);
   });
 
   test('behind the menus the day comes in as the lights of the night go out', () {
