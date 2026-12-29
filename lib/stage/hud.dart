@@ -1326,7 +1326,7 @@ class _Plate extends _Side {
       if (!d.wins(p, w)) return d.treated ?? false ? 'À luz de velas' : 'No escuro';
       return m.under(Cellar.bottom) ? 'Amanheceu' : 'Venceu';
     }
-    if (d.houses) return Rotulo.vezDaCasa;
+    if (d.houses || d.treating) return Rotulo.vezDaCasa;
     if (_bound) return Rotulo.algemado;
     if (d.letter != null) return Rotulo.chegouCarta;
     if (d.phase == Phase.thumbs || m.loads == 0 && m.mode != GameMode.bluff) return m.wins[0] + m.wins[1] > 0 ? '${m.wins[p]} a ${m.wins[1 - p]}' : 'À mesa';

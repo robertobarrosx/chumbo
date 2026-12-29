@@ -231,12 +231,17 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// They tear it as they sit down, and may not change their minds later.
   void _tear(DayMark mark) => _ledger.tear(_names, mark);
 
-  /// What they did with it, in a few lines, for whoever they want to tell. False where
-  /// there is nobody to hand it to but the clipboard.
-  bool _share(DayMark leaf) {
+  /// What they did with it, in a few lines, for whoever they want to tell. True where there
+  /// was nobody to hand it to but the clipboard, and that took it: a browser may refuse.
+  Future<bool> _share(DayMark leaf) async {
     final text = textoParaContar(leaf);
-    kIsWeb ? Clipboard.setData(ClipboardData(text: text)).ignore() : _screen.invokeMethod<void>('share', text).ignore();
-    return !kIsWeb;
+    try {
+      await (kIsWeb ? Clipboard.setData(ClipboardData(text: text)) : _screen.invokeMethod<void>('share', text));
+      return kIsWeb;
+    } on PlatformException catch (e) {
+      debugPrint('CHUMBO could not share: ${e.code}');
+      return false;
+    }
   }
 
   /// The question on the house is still to be asked here. It may come at the end of the

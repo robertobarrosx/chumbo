@@ -1423,24 +1423,24 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   int? Function()? days;
   int? daysRunning;
 
-  /// Hands how far they got today to somebody who is not here. False where all it could
-  /// do was to copy it, and then the bill says so for a moment.
-  bool Function(DayMark leaf)? onShare;
+  /// Hands how far they got today to somebody who is not here. True where all it could do
+  /// was to copy it, and then the bill says so for a moment.
+  Future<bool> Function(DayMark leaf)? onShare;
   bool copied = false, _telling = false;
 
   /// Somebody at the table wants to tell somebody else. Each of them has a slip to do it
   /// with, and two taps are still one.
-  void share() {
+  Future<void> share() async {
     final leaf = ending?.leaf;
     if (leaf == null || onShare == null || _telling) return;
     _telling = true;
     audio.play('ui_tap');
     hap.tap();
-    set(() => copied = !onShare!(leaf));
-    stage.wait(copied ? 2.4 : 1).then((_) {
-      _telling = false;
-      set(() => copied = false);
-    });
+    final copies = await onShare!(leaf);
+    set(() => copied = copies);
+    await stage.wait(copies ? 2.4 : 1);
+    _telling = false;
+    set(() => copied = false);
   }
 
   /// How many matches in a row the winner has now, asked right after [onOver].
@@ -1554,6 +1554,9 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     onOver?.call();
     final s = streak?.call(), debt = worth == null ? null : owed?.call(), step = descent?.call();
     if (match.day != null) daysRunning = days?.call();
+    // What people are called is written down now: the bill may be a long way off, and they may
+    // put the phone away before it. The table looks first whether anybody ever saw the sun.
+    final sum = match.summary(), sunrise = dawn ? voice.amanhece(ledger?.holds) : null, earned = _bills(sum);
     speak(
       dawn
           // Nobody says a word until it is day.
@@ -1571,7 +1574,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       await over;
       if (dawn) {
         set(() => dawning = false);
-        cutIn(voice.amanhece(ledger?.holds), hold: 2.6);
+        cutIn(sunrise, hold: 2.6);
         await stage.wait(reading(1.6, 3.6));
       }
     } else {
@@ -1588,7 +1591,6 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       }
     }
     final m = Marks(bigMark, bigMarkRadius, Rotulo.revanche.toUpperCase(), need: .6);
-    final sum = match.summary();
     // A leaf is as far as they got, and no match won nor lost.
     if (match.day == null) tally[sum.winner]++;
     if (hints.add(_learnt)) onHint?.call();
@@ -1605,12 +1607,14 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       ..still(false, within: 3);
     set(() {
       phase = Phase.over;
+      // Nobody hurries anybody over a bill: that is a pause already.
+      _pauseWanted = false;
       asked = 1 - sum.winner;
       ending = sum;
       settled = debt;
       arrived = next?.call();
       opened = step;
-      bills = _bills(sum);
+      bills = earned;
       caption = null;
       marks = m;
       open = true;

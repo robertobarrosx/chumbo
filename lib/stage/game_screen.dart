@@ -110,7 +110,7 @@ class GameScreen extends StatefulWidget {
 
   /// How many days in a row they have torn one, after [onOver], and where to tell of it.
   final int? Function()? days;
-  final bool Function(DayMark leaf)? onShare;
+  final Future<bool> Function(DayMark leaf)? onShare;
 
   /// The house has a question for them once this match is over: `Treat`.
   final bool Function()? treats;

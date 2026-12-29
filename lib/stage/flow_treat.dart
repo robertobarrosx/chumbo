@@ -20,10 +20,21 @@ mixin Treat on Core, Duo, Turns, House {
   /// The pair, while they are at it, sits at another table.
   bool treating = false;
 
+  /// What that table teaches is taught here every time: whoever put the phone away in the
+  /// middle of it has half a lesson. And it is all forgotten once it is over: whoever opens
+  /// the letter one day learns it again, at a table of their own.
+  void _unlearn() => hints.removeAll([for (final d in const [Dica.casa, Dica.casaOlho, Dica.casaSilencio]) d.name]);
+
   /// Of what whoever lost is [owing] to the other person, the house does not pay a crumb.
   Future<void> _treat({String? owing}) async {
-    final played = match, spoke = voice, first = !hints.contains(Dica.casa.name), glass = stage.decals.where(LetterScenes.broken).toList();
-    speak(voice.dizer(Fala.cortesia), hold: 2.6);
+    final played = match, spoke = voice, glass = stage.decals.where(LetterScenes.broken).toList();
+    _unlearn();
+    // Somebody may have asked for a pause during the last shot, and here there is no turn to
+    // wait for.
+    if (_pauseWanted) _applyPause();
+    // It is an offer, and not small talk: a table that was told to keep quiet makes it too.
+    final offer = voice.dizer(Fala.cortesia);
+    setup.voiceOn ? speak(offer, hold: 2.6) : _put(offer.texto, null, weight: Core._heard, needs: offer.tempo, hold: offer.tempo + Core.linger);
     await stage.wait(reading(1.4, 3.6));
     // It is another table for as long as it lasts, with its own candles and its own words.
     match = Match(GameMode.house, rng: rng, record: false, treat: true)..startRound(first: rng.nextInt(2));
@@ -34,19 +45,18 @@ mixin Treat on Core, Duo, Turns, House {
       roundWinner = null;
     });
     stage.lampBase = 1;
+    show.rest = restAngle(sideOf(match.turn));
     await _tableOf(match.mode, whole: true);
     await show.lightCandles(match.maxLives, seconds: .7);
     await show.houseSits(match.flames);
     while (!match.roundOver) {
       await _question();
     }
+    if (_pauseWanted) _applyPause();
     final right = match.flames <= 0;
     treated = right;
-    // Whoever opens the letter one day learns it all again, at a table of their own.
-    if (first) {
-      hints.removeAll([for (final d in const [Dica.casa, Dica.casaOlho, Dica.casaSilencio]) d.name]);
-      onHint?.call();
-    }
+    _unlearn();
+    onHint?.call();
     onTreat?.call(right);
     final over = show.treatOver(right);
     speak(voice.dizer(right ? Fala.cortesiaPaga : Fala.cortesiaCobra, vars: {if (owing != null) ...{'caso': 'fiado', 'aposta': owing, 'perdedor': names[1 - played.matchWinner]}}), hold: 2.6);
@@ -60,8 +70,13 @@ mixin Treat on Core, Duo, Turns, House {
     // The night goes on where it was, over whatever is still being said.
     audio.tableMusic(played.mode.name);
     ringSays(played.mode);
-    // Whoever goes back into the dark finds it as it was, glass and all.
-    if (!right) stage.wait(.24).then((_) => stage.decals.addAll(glass));
+    // Whoever goes back into the dark finds it as it was, glass and all. What the house has
+    // broken stays at its own table.
+    if (!right) {
+      stage.wait(.24).then((_) => stage.decals
+        ..removeWhere(LetterScenes.broken)
+        ..addAll(glass));
+    }
     await show.treatLeaves(Mood.of(played.mode), played.maxLives, dark: right ? null : sideOf(1 - played.matchWinner));
   }
 

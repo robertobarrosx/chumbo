@@ -1,4 +1,5 @@
 import 'package:chumbo/content/roteiro.dart';
+import 'package:chumbo/game/ledger.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/director.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,8 +87,9 @@ void main() {
   });
 
   test('apagada a última chama do fundo, ninguém fala antes de ser dia', () async {
-    final s = Sim(GameMode.house, 3, day: today), d = s.d, m = s.m;
+    final s = Sim(GameMode.house, 3, day: today), d = s.d, m = s.m, ledger = Ledger();
     d
+      ..ledger = ledger
       ..hints.addAll([for (final it in Dica.values) it.name])
       ..play(first: 0);
     await s.until(() => d.phase == Phase.turn && d.open);
@@ -105,21 +107,25 @@ void main() {
     await s.until(() => d.phase != Phase.turn, within: 3);
     d.padUp(p);
     said.clear();
+    await s.until(() => d.dawning, within: 10);
+    expect([for (final t in ledger.tacks) t.name], ['Viraram a Noite'], reason: 'já é deles, mesmo que fechem o jogo antes do sol');
     await s.until(() => d.ending != null, within: 40);
     expect((d.ending!.leaf!.dawn, d.ending!.winner), (true, 0));
+    expect(d.bills!.map((b) => (b.title.nome, b.fresh)), everyElement(('Viraram a Noite', true)));
     expect(said.where((e) => says(Fala.amanhece, e.$2)), hasLength(1), reason: '$said');
+    expect(says(Fala.amanhece, said.first.$2, 'primeira'), true, reason: 'o primeiro sol desta Caderneta: $said');
     expect(said.first.$1, greaterThan(.95), reason: 'a primeira palavra já é de dia: $said');
     s.quiet();
   });
 
   test('contar para alguém: o aparelho abre o seu, ou diz que copiou', () async {
-    for (final opens in const [true, false]) {
+    for (final copies in const [false, true]) {
       final s = Sim(GameMode.house, 1, day: today), d = s.d, told = <DayMark>[];
       d
         ..days = (() => 4)
-        ..onShare = (leaf) {
+        ..onShare = (leaf) async {
           told.add(leaf);
-          return opens;
+          return copies;
         }
         ..play();
       await s.until(() => d.ending != null, within: 1800);
@@ -130,7 +136,8 @@ void main() {
         ..share();
       expect(told, hasLength(1), reason: 'dois toques, ou um de cada lado, são um só');
       expect(told.first.day, today);
-      expect(d.copied, !opens);
+      await s.run(.2);
+      expect(d.copied, copies);
       await s.run(3);
       expect(d.copied, false);
       d.share();

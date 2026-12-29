@@ -142,7 +142,7 @@ extension LetterScenes on Choreography {
 
   /// The light dies on one table and comes back on another. When that one is [whole], the
   /// candles go too, and nobody has been left in the dark at it: whatever the last shot
-  /// did is not there.
+  /// did is not there, and the gun lies on the leather, at [rest], as good as new.
   Future<void> tableTurns(Mood mood, {bool whole = false}) async {
     await s.wait(.35);
     audio.play('candle_out', vol: .8, rate: .7);
@@ -155,11 +155,24 @@ extension LetterScenes on Choreography {
     if (whole) {
       s
         ..stop('shade')
+        ..stop(Choreography._aim)
         ..cower = 0
         ..vigil = 0
+        ..fuse = 0
+        ..focus = 0
         ..dark.fillRange(0, 2, 0)
         ..blood.fillRange(0, 2, 0)
         ..decals.removeWhere(broken);
+      s.gun
+        ..sawed = false
+        ..heat = 0
+        ..aim = 0
+        ..pump = 0
+        ..pos = tableCenter
+        ..angle = rest
+        ..scale = 1
+        ..lift = 0;
+      audio.play('gun_down', vol: .7);
     }
     await s.wait(.5);
     audio.play('table_creak', rate: .8);
