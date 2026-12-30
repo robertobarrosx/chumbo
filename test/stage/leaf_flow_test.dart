@@ -109,6 +109,17 @@ void main() {
     said.clear();
     await s.until(() => d.dawning, within: 10);
     expect([for (final t in ledger.tacks) t.name], ['Viraram a Noite'], reason: 'já é deles, mesmo que fechem o jogo antes do sol');
+    // Somebody rings, once with the flame on the stairs and once with the sun half in.
+    for (final (scene, there) in [('na escada', () => s.stage.well > .9), ('no sol', () => s.stage.dawn > .5)]) {
+      await s.until(there, within: 12);
+      d.interrupted();
+      expect((d.paused, d.dawning), (true, true), reason: scene);
+      await s.run(1);
+      d.resume();
+      expect(d.paused, false);
+      await s.run(.3);
+      expect(d.caption, null, reason: 'quem volta $scene não ouve nada');
+    }
     await s.until(() => d.ending != null, within: 40);
     expect((d.ending!.leaf!.dawn, d.ending!.winner), (true, 0));
     expect(d.bills!.map((b) => (b.title.nome, b.fresh)), everyElement(('Viraram a Noite', true)));

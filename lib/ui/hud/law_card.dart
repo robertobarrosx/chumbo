@@ -86,8 +86,11 @@ class LawCard extends StatefulWidget {
   final bool instant;
   const LawCard({super.key, required this.nome, required this.frase, required this.emblem, this.twoWays = true, this.instant = false});
 
-  /// The back, which all of them share.
-  static void prepare(double ratio) => _CardPainter._back(size, ratio);
+  /// All that they share: the back, and the card before anything is printed on it.
+  static void prepare(double ratio) {
+    _CardPainter._back(size, ratio);
+    _CardPainter._stock(size, ratio, true);
+  }
 
   @override
   State<LawCard> createState() => _LawCardState();
@@ -165,24 +168,29 @@ class _CardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     // Both sides are ready before it flies: it turns over in the air.
-    final r = Offset.zero & size, box = const EdgeInsets.fromLTRB(52, 26, 52, 86).inflateRect(r);
-    final front = Bakery.get(('law', nome, frase, emblem, twoWays), box, ratio, (c) => _paintFace(c, r));
-    Bakery.draw(canvas, face ? front : _back(size, ratio), box, light: light);
+    final r = Offset.zero & size, box = _bleed.inflateRect(r), printed = Rect.fromCenter(center: r.center, width: 690, height: 700);
+    final words = Bakery.get(('law', nome, frase, emblem, twoWays), printed, ratio, (c) => _print(c, r));
+    if (!face) return Bakery.draw(canvas, _back(size, ratio), box, light: light);
+    Bakery.draw(canvas, _stock(size, ratio, twoWays), box, light: light);
+    Bakery.draw(canvas, words, printed, light: light);
   }
 
-  static ui.Image _back(Size size, double ratio) {
-    final r = Offset.zero & size;
-    return Bakery.get(('law-back', size), const EdgeInsets.fromLTRB(52, 26, 52, 86).inflateRect(r), ratio * .7, (c) => paintCardBack(c, r));
-  }
+  static const _bleed = EdgeInsets.fromLTRB(52, 26, 52, 86);
+  static ui.Image _back(Size size, double ratio) => Bakery.get(('law-back', size), _bleed.inflateRect(Offset.zero & size), ratio * .7, (c) => paintCardBack(c, Offset.zero & size));
+  static ui.Image _stock(Size size, double ratio, bool twoWays) =>
+      Bakery.get(('law-stock', size, twoWays), _bleed.inflateRect(Offset.zero & size), ratio, (c) => _blank(c, Offset.zero & size, twoWays));
 
-  void _paintFace(Canvas c, Rect r) {
+  /// Where the emblem goes, and how big it is.
+  static (Offset, double) _middle(Rect r, bool twoWays) => (twoWays ? r.center : Offset(r.center.dx, 252), twoWays ? 92.0 : 128.0);
+
+  static void _blank(Canvas c, Rect r, bool twoWays) {
     paintCardFace(c, r);
     // What is printed small is worked where it is: a layer over the whole card
     // is the longest part of painting one.
     for (final fan in eachFan(r.deflate(44), 78)) {
       work(c, fan.getBounds(), (cv, p) => cv.drawPath(fan, p), Craft.letterpress, color: Tone.redInk, size: 34);
     }
-    final mid = twoWays ? r.center : Offset(r.center.dx, 252), big = twoWays ? 92.0 : 128.0;
+    final (mid, big) = _middle(r, twoWays);
     // Rays behind the emblem, cut by a clean ring.
     final rays = Path();
     const n = 44;
@@ -196,6 +204,17 @@ class _CardPainter extends CustomPainter {
       ..addOval(Rect.fromCircle(center: mid, radius: big * 1.19))
       ..addOval(Rect.fromCircle(center: mid, radius: big * 1.13));
     work(c, ring.getBounds(), (cv, p) => cv.drawPath(ring, p), Craft.letterpress, size: 34);
+    if (!twoWays) return;
+    // Lozenge rules run from the frame to the rays on both sides.
+    final rules = Path()
+      ..addPath(rulePath(Offset(r.left + 138, mid.dy), 158, weight: 4.4), Offset.zero)
+      ..addPath(rulePath(Offset(r.right - 138, mid.dy), 158, weight: 4.4), Offset.zero);
+    work(c, rules.getBounds(), (cv, p) => cv.drawPath(rules, p), Craft.letterpress, size: 30);
+  }
+
+  /// What is this law's alone.
+  void _print(Canvas c, Rect r) {
+    final (mid, big) = _middle(r, twoWays);
     final art = lawArt(emblem), k = big / 100, place = (Matrix4.translationValues(mid.dx, mid.dy, 0)..scaleByDouble(k, k, 1, 1)).storage;
     final ink = art.ink.transform(place), accent = art.accent.transform(place), area = Rect.fromCircle(center: mid, radius: big * 1.05);
     work(c, area, (cv, p) => cv.drawPath(accent, p), Craft.letterpress, color: Tone.redInk, size: 46);
@@ -207,12 +226,6 @@ class _CardPainter extends CustomPainter {
       say.paint(c, Offset(r.center.dx - say.width / 2, 646 - say.height / 2), Craft.letterpress);
       return;
     }
-
-    // Lozenge rules run from the frame to the rays on both sides.
-    final rules = Path()
-      ..addPath(rulePath(Offset(r.left + 138, mid.dy), 158, weight: 4.4), Offset.zero)
-      ..addPath(rulePath(Offset(r.right - 138, mid.dy), 158, weight: 4.4), Offset.zero);
-    work(c, rules.getBounds(), (cv, p) => cv.drawPath(rules, p), Craft.letterpress, size: 30);
 
     final title = Label(nome, Face.title(90), maxWidth: 600), say = Label(frase, Face.body(39, weight: 720, height: 1.12), maxWidth: 560, maxHeight: 90, maxLines: 2, align: TextAlign.center);
     void half() {

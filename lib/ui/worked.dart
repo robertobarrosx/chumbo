@@ -123,13 +123,17 @@ class PaperSheet extends StatelessWidget {
 
   /// Wet glass ring, as a fraction of the sheet.
   final Alignment? ring;
+
+  /// See [Baked.full].
+  final Size? full;
   final Widget? child;
-  const PaperSheet({super.key, this.seed = 1, this.torn = const {}, this.age = 1, this.foldsX = const [], this.foldsY = const [], this.ring, this.child});
+  const PaperSheet({super.key, this.seed = 1, this.torn = const {}, this.age = 1, this.foldsX = const [], this.foldsY = const [], this.ring, this.full, this.child});
 
   @override
   Widget build(BuildContext context) => Baked(
     bakeKey: ('paper', seed, torn.map((e) => e.index).fold(0, (a, b) => a | 1 << b), age, foldsX.join(), foldsY.join(), ring),
     bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52),
+    full: full,
     paint: (c, s) => paintPaper(c, Offset.zero & s, seed: seed, torn: torn, age: age, foldsX: foldsX, foldsY: foldsY, ring: ring?.alongSize(s)),
     child: child,
   );

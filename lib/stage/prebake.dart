@@ -110,6 +110,10 @@ class _PrebakeState extends State<Prebake> {
       for (final (i, n) in widget.names.indexed)
         for (final (state, mood) in [(Rotulo.suaVez, SeatMood.active), (Rotulo.vezDe(widget.names[1 - i]), SeatMood.waiting)])
           (const Offset(60, 2080), SeatPlate.size, SeatPlate(name: n, mood: mood, state: state)),
+      // How it ends, on the frame after the last shot. A plate that is being polished, or goes
+      // dull, shows the word in both of its colours.
+      for (final state in [Hud.ends.won, Hud.ends.lost, if (asks) Rotulo.vezDaCasa, if (widget.treat) Hud.ends.paid, if (m == GameMode.house && step == Cellar.bottom) Hud.ends.day])
+        for (final mood in const [SeatMood.active, SeatMood.waiting]) (const Offset(60, 2080), SeatPlate.size, SeatPlate(name: widget.names.first, mood: mood, state: state)),
       for (final (left, right) in Choices.of(m)) (MoonPads.origin, MoonPads.size, MoonPads(left: left, right: right, onStart: none, onCancel: none)),
       (PauseNail.origin, PauseNail.size, PauseNail(onStart: none, onCancel: none)),
       // The word on the ring changes on the very frame of the flash.
@@ -124,7 +128,7 @@ class _PrebakeState extends State<Prebake> {
         for (final t in const [Rotulo.parEhSeu, Rotulo.imparEhSeu]) (BetPlaque.origin, BetPlaque.size, BetPlaque(text: t, seal: Rotulo.pronto)),
         (GoStamp.origin, GoStamp.size, const GoStamp(text: Rotulo.ja)),
         (SlateBoard.origin, SlateBoard.size, const SlateBoard(line: Rotulo.mostreDedos, fingers: true)),
-        for (final (w, lit) in const [(Rotulo.segureCorda, false), (Rotulo.bataDedo, true)])
+        for (final (w, lit) in const [(Rotulo.segureCorda, false), (Rotulo.bataDedo, true), (Rotulo.bataDedo, false)])
           (SlateBoard.origin, SlateBoard.size, SlateBoard(left: w.$1, right: w.$2, line: Rotulo.ritmo, lit: lit)),
         _ahead((ratio) => BlindCloth.prepare(ratio, words: const [Rotulo.fecheOsOlhos, Rotulo.olhosFechados, Rotulo.podeOlhar], note: Rotulo.dedoAteOSino)),
         if (widget.count)
@@ -147,7 +151,7 @@ class _PrebakeState extends State<Prebake> {
       if (m == GameMode.wager) ...[
         (BidGrid.origin, BidGrid.size, const BidGrid(count: 8, chosen: 2, committed: 1)),
         for (final n in widget.names)
-          for (final bid in const [1, 2, 3]) (const Offset(190, 930), BidPlaque.size, BidPlaque(n: bid, by: Rotulo.aguenta(n), unit: bid == 1 ? 'clique' : 'cliques')),
+          for (final bid in Choices.bids) (const Offset(190, 930), BidPlaque.size, BidPlaque(n: bid, by: Rotulo.aguenta(n), unit: bid == 1 ? 'clique' : 'cliques')),
         for (final left in const [1, 2]) (const Offset(265, 1250), PullCounter.size, PullCounter(left: left)),
       ],
       if (asks) ...[

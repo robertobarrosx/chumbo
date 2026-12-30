@@ -90,7 +90,7 @@ class SeatResult extends EndBill {
 
   /// The bill with nothing written on it, [EndBill.sheet] in size.
   static PaperSheet blank(bool won, [Widget? child]) =>
-      PaperSheet(seed: won ? 71 : 72, torn: const {AxisDirection.down}, ring: won ? null : const Alignment(.72, -.1), foldsY: const [.5], child: child);
+      PaperSheet(seed: won ? 71 : 72, torn: const {AxisDirection.down}, ring: won ? null : const Alignment(.72, -.1), foldsY: const [.5], full: EndBill.sheet, child: child);
 
   @override
   Widget paper(double foot) => treated == true ? Jolt(at: HouseStamp.hit, child: _paper(foot)) : _paper(foot);

@@ -158,7 +158,7 @@ class PairResult extends EndBill {
 
   /// The bill with nothing written on it, [EndBill.sheet] in size.
   static PaperSheet blank(bool won, [Widget? child]) =>
-      PaperSheet(seed: won ? 73 : 74, torn: const {AxisDirection.down}, ring: won ? null : const Alignment(1, .34), foldsY: const [.5], child: child);
+      PaperSheet(seed: won ? 73 : 74, torn: const {AxisDirection.down}, ring: won ? null : const Alignment(1, .34), foldsY: const [.5], full: EndBill.sheet, child: child);
 
   @override
   Widget paper(double foot) {

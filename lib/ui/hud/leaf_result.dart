@@ -89,8 +89,8 @@ class LeafResult extends EndBill {
   /// The bill with nothing written on it, [EndBill.sheet] in size: that of a night, or of the
   /// [dawn] after it.
   static Widget blank(bool dawn, [Widget? child]) => dawn
-      ? Baked(bakeKey: 'leaf bill by day', bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52), paint: _morning, child: child)
-      : PaperSheet(seed: 75, torn: _torn, foldsY: const [.5], child: child);
+      ? Baked(bakeKey: 'leaf bill by day', bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52), full: EndBill.sheet, paint: _morning, child: child)
+      : PaperSheet(seed: 75, torn: _torn, foldsY: const [.5], full: EndBill.sheet, child: child);
 
   /// Paints ahead all that is known of it before they go down on [day], but for the two
   /// papers: [blank]. What is left for the frame it comes in are the words of these two.

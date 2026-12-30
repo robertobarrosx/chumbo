@@ -1,16 +1,21 @@
+import 'dart:developer' show Timeline;
 import 'dart:ui' show FramePhase;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../ui/bakery.dart';
+
 /// Frame times in the log every two seconds, for builds made with
 /// `--dart-define=PROBE=true`: median, 95th and worst of each thread, and how
 /// many frames missed the refresh of the screen. A frame that anybody would
-/// notice also gets a line of its own, with the time it reached the screen.
+/// notice also gets a line of its own, with the time it reached the screen, and all
+/// that is painted goes by its name into the timeline of the engine.
 const probing = bool.fromEnvironment('PROBE');
 
 void startProbe() {
   if (!probing) return;
+  Bakery.onPaint = (key, pixels) => Timeline.instantSync('PAINT', arguments: {'what': '$key', 'px': pixels});
   final frames = <FrameTiming>[];
   var since = DateTime.now();
   SchedulerBinding.instance.addTimingsCallback((batch) {

@@ -376,6 +376,10 @@ abstract class Core extends ChangeNotifier {
   List<Bill>? bills;
   final List<int> tally;
 
+  /// The same, some seconds before that: all that the bill is going to say is known as soon as
+  /// the smoke of the last shot clears, and whoever paints it can begin.
+  MatchSummary? due;
+
   /// People are still learning this mode: the plates say what to do.
   late final bool guided = !hints.contains(_learnt);
   String get _learnt => 'modo:${match.mode.name}';
@@ -1253,8 +1257,9 @@ abstract class Core extends ChangeNotifier {
       paused = stage.paused = false;
       leaving.fillRange(0, 2, null);
     });
-    // With somebody leaning over the stock, the paper would not fit what they see.
-    if (stage.zoom < 1.25) say(Fala.voltaDaPausa);
+    // With somebody leaning over the stock, the paper would not fit what they see. And from
+    // the last flame until the sun has been spoken for, nobody says a word.
+    if (stage.zoom < 1.25 && !dawning && stage.dawn == 0) say(Fala.voltaDaPausa);
   }
 
   // ------------------------------------------------------------- frame
@@ -1398,8 +1403,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   /// The match has just ended, before anybody chooses what to do next.
   VoidCallback? onOver;
 
-  /// What the match that has just ended left owing, for as long as its bill is
-  /// on the table.
+  /// What the match that has just ended left owing.
   Owed? settled;
 
   /// Where the nicknames of this device are kept, and nailed.
@@ -1556,7 +1560,14 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     if (match.day != null) daysRunning = days?.call();
     // What people are called is written down now: the bill may be a long way off, and they may
     // put the phone away before it. The table looks first whether anybody ever saw the sun.
-    final sum = match.summary(), sunrise = dawn ? voice.amanhece(ledger?.holds) : null, earned = _bills(sum);
+    final sum = match.summary(), sunrise = dawn ? voice.amanhece(ledger?.holds) : null;
+    bills = _bills(sum);
+    settled = debt;
+    arrived = next?.call();
+    opened = step;
+    // A leaf is as far as they got, and no match won nor lost.
+    if (match.day == null) tally[sum.winner]++;
+    stage.wait(.6).then((_) => set(() => due = sum));
     speak(
       dawn
           // Nobody says a word until it is day.
@@ -1591,8 +1602,6 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       }
     }
     final m = Marks(bigMark, bigMarkRadius, Rotulo.revanche.toUpperCase(), need: .6);
-    // A leaf is as far as they got, and no match won nor lost.
-    if (match.day == null) tally[sum.winner]++;
     if (hints.add(_learnt)) onHint?.call();
     if (!together) {
       // The capsule changes hands before the bill covers the table.
@@ -1611,10 +1620,6 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       _pauseWanted = false;
       asked = 1 - sum.winner;
       ending = sum;
-      settled = debt;
-      arrived = next?.call();
-      opened = step;
-      bills = earned;
       caption = null;
       marks = m;
       open = true;

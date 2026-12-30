@@ -22,6 +22,13 @@ class RoundBanner extends StatefulWidget {
   final bool last;
   const RoundBanner({super.key, required this.round, required this.myWins, required this.rivalWins, this.last = false});
 
+  /// The slate by itself, that makes no noise and does not swing.
+  Widget get board => Baked(
+    bakeKey: ('slate', round, myWins, rivalWins, last),
+    bleed: const EdgeInsets.fromLTRB(34, 18, 34, 50),
+    paint: (c, s) => _RoundBannerState._paint(c, s, this),
+  );
+
   @override
   State<RoundBanner> createState() => _RoundBannerState();
 }
@@ -46,11 +53,7 @@ class _RoundBannerState extends State<RoundBanner> {
             arrival: Arrival.drop,
             lean: -.05,
             onLand: () => UiSounds.play(UiCue.cardLand),
-            child: Baked(
-              bakeKey: ('slate', w.round, w.myWins, w.rivalWins, w.last),
-              bleed: const EdgeInsets.fromLTRB(34, 18, 34, 50),
-              paint: (c, s) => _paint(c, s, w),
-            ),
+            child: w.board,
           ),
         ),
       ),

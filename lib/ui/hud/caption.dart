@@ -251,14 +251,19 @@ class _BurnPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paperBox = const EdgeInsets.fromLTRB(34, 20, 34, 52).inflateRect(Offset.zero & size), at = Offset((size.width - label.width) / 2, (size.height - label.height) / 2 - 1);
+    // The paper, the words and their glow are painted a frame apart while it swings up, long
+    // before there is a letter to be seen: the table speaks in the middle of everything.
+    bool enough() => clock.value < .1 && Bakery.busy;
     final paper = Bakery.get('caption-paper', paperBox, ratio, (c) => paintPaper(c, Offset.zero & size, seed: 37, torn: const {AxisDirection.left, AxisDirection.right}, age: .8));
     Bakery.draw(canvas, paper, paperBox, light: light);
+    if (enough()) return;
 
     const pad = 16.0;
     final box = (at & label.size).inflate(pad);
     final burnt = Bakery.get(('burnt', label.text, label.cap), box, ratio, (c) {
       work(c, at & label.size, label.stampAt(at), Craft.letterpress, color: const Color(0xFF1C0A03), size: 40);
     });
+    if (enough()) return;
     final now = clock.value * clock.duration!.inMicroseconds / 1e6, step = Pace.burnLetter.inMicroseconds / 1e6;
     if (clock.value >= 1) return Bakery.draw(canvas, burnt, box, light: light);
 

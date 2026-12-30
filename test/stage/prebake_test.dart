@@ -157,6 +157,21 @@ void main() {
     }
   });
 
+  testWidgets('a piece that is a hair wider while it moves is still the same piece', (tester) async {
+    await prepare(tester, sharp: false);
+    Bakery.clear();
+    var painted = 0;
+    Bakery.onPaint = (_, _) => painted++;
+    void ask(double width) => Bakery.get('plaque', Rect.fromLTWH(0, 0, width, 64), 1, (c) {});
+    ask(620);
+    // What is left between two edges after sums and halves.
+    ask(620 + 1e-9);
+    ask(620 - 1e-9);
+    expect(painted, 1);
+    ask(621);
+    expect(painted, 2);
+  });
+
   testWidgets('what was painted for a match stays, whatever comes and goes', (tester) async {
     await prepare(tester, sharp: false);
     final budget = Bakery.budget, room = Bakery.room;

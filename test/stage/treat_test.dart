@@ -160,7 +160,7 @@ void main() {
   test('quem fecha o jogo no meio da pergunta já tem escrito o apelido da partida', () async {
     final ledger = Ledger();
     final (s, told) = await night(ledger: ledger);
-    expect([...told, s.d.bills], [null]);
+    expect([...told, s.d.ending], [null]);
     final earned = [for (final t in ledger.tacks) t.name];
     expect(earned, isNotEmpty);
     await answer(s, right: true);
@@ -200,8 +200,7 @@ void main() {
     for (final (right, worth) in const [(true, null), (false, null), (true, 'passar o café'), (false, 'passar o café')]) {
       final (s, _) = await night(worth: worth);
       final d = s.d, said = <String>{};
-      // It was asked for when the last candle went out.
-      expect(d.settled, null);
+      expect(d.ending, null);
       d.addListener(() {
         if (d.caption?.text case final t?) said.add(t);
       });

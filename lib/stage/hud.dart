@@ -61,11 +61,25 @@ class Hud extends StatelessWidget {
   /// there is no word that can be read from a chair.
   static const leastLight = .85;
 
+  /// What the plates call each side once it is over.
+  static const ends = (won: 'Venceu', lost: 'No escuro', paid: 'À luz de velas', day: 'Amanheceu');
+
   final Director d;
 
   /// Small switches on the cloth of the pause.
   final List<PauseTool> tools;
   const Hud(this.d, {super.key, this.tools = const []});
+
+  /// What comes down next, for each side, from the moment it is known what it is going to say.
+  (Object, Size, Widget? Function(int side))? get _coming {
+    if (d.ending != null || d.treating) return null;
+    // Both sides of the table get the same letter.
+    if (d.letter case final it? when it.step == LetterStep.coming) return (it, LetterSheet.size, (side) => side == 0 ? _Seat(d, side)._letter(it) : null);
+    if (d.due case final sum?) return (('bill', d.treated), SeatResult.size, (side) => _Result(d, side)._result(sum));
+    if (d.adding case final r?) return (r, SumPlaque.size, (side) => _Seat(d, side)._sum(r));
+    if (d.roundWinner != null && !d.match.matchOver) return (d.match.round, RoundBanner.size, (side) => _Seat(d, side)._banner(d.match.round + 1).board);
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -90,6 +104,18 @@ class Hud extends StatelessWidget {
           ),
         ),
         _Above(d.stage, busy: GlassPainter.busy, painter: GlassPainter.new),
+        // All the words of a bill, or both halves of a score, painted on the very frame where
+        // they come down, would stop the table for as long as it takes to notice.
+        if (_coming case (final Object what, final Size size, final piece))
+          Positioned(
+            key: const ValueKey('coming'),
+            left: 0,
+            top: 0,
+            child: Beforehand(
+              key: ValueKey(what),
+              child: Column(children: [for (final side in const [1, 0]) SizedBox.fromSize(size: size, child: piece(side))]),
+            ),
+          ),
         for (final side in const [1, 0]) _turned(side, _Result(d, side)),
         Positioned.fill(
           child: cloth(
@@ -225,10 +251,13 @@ abstract final class Choices {
   static Choice pull(int left) => Choice(Rotulo.puxar, Rotulo.puxarDetalhe(left), PadTone.lead, arrow: MoonArrow.down);
   static Choice bid(int n) => Choice(Rotulo.aguento(n), Rotulo.aguentoDetalhe(n), PadTone.lead, arrow: MoonArrow.down);
 
+  /// How high most wagers go. Above that they are painted when it comes to it.
+  static const bids = [1, 2, 3, 4, 5];
+
   /// The pairs that come up in [mode].
   static List<(Choice?, Choice?)> of(GameMode mode) => switch (mode) {
     GameMode.bluff => const [(full, empty), (giveBack, face)],
-    GameMode.wager => [(null, bid(1)), (doubt, bid(2)), (doubt, bid(3)), (doubt, null), (null, pull(3)), (null, pull(2)), (null, pull(1))],
+    GameMode.wager => [for (final n in bids) ...[(n == 1 ? null : doubt, bid(n)), (null, pull(n))], (doubt, null)],
     GameMode.chaos => [(rival, self), (spin, null), (vested(rival), vested(self))],
     GameMode.house => [(house, self), (house, vested(self)), (tell, null), (tellTap, null)],
     _ => [(rival, self), (vested(rival), vested(self))],
@@ -610,7 +639,7 @@ class _Seat extends _Side {
               ),
             ),
           ),
-        _at('banner', RoundBanner.origin, RoundBanner.size, IgnorePointer(child: HudSlot(child: d.roundBanner == null ? null : _banner()))),
+        _at('banner', RoundBanner.origin, RoundBanner.size, IgnorePointer(child: HudSlot(child: d.roundBanner == null ? null : _banner(d.roundBanner!)))),
         if (slips > 0)
           _at('bids', BidGrid.origin, BidGrid.size, BidGrid(count: slips, chosen: asked && d.phase == Phase.bid ? d.pick : 0, committed: m.bid)),
         if (m.mode == GameMode.bluff)
@@ -771,8 +800,9 @@ class _Seat extends _Side {
                     ),
             ),
           ),
-        // Folded shut it shows nothing, but the paper is ready when it opens.
-        if (d.letter case final it?)
+        // Folded shut it shows nothing. The paper is ready since the drawer knocked, and the next
+        // marks of the ceremony are made while the seal waits for people.
+        if (d.letter case final it? when it.step != LetterStep.coming) ...[
           _at(
             'letter',
             LetterSheet.origin,
@@ -781,8 +811,6 @@ class _Seat extends _Side {
               child: AnimatedBuilder(animation: it.pages, builder: (context, _) => _letter(it)),
             ),
           ),
-        // The next marks of the ceremony, while the seal waits for people.
-        if (d.letter case final it? when it.step != LetterStep.coming)
           Meanwhile(
             key: const ValueKey('letter marks'),
             [
@@ -790,6 +818,7 @@ class _Seat extends _Side {
                 (ratio) => ThumbMark.prepare(ratio, radius: bigMarkRadius, label: word),
             ],
           ),
+        ],
         _at('stake', StakeSheet.origin, StakeSheet.size, HudSlot(child: d.staking == null ? null : _stake(d.staking!))),
         if (marks != null && d.ending == null)
           Positioned.fromRect(
@@ -887,6 +916,10 @@ class _Seat extends _Side {
     if (r == null) {
       return BetPlaque(key: const ValueKey('bet'), text: asked ? Rotulo.parEhSeu : Rotulo.imparEhSeu, seal: Rotulo.pronto, ready: s.byLuck || s.ready(p), beat: s.knocks);
     }
+    return _sum(r);
+  }
+
+  Widget? _sum(SticksResult r) {
     final sum = r.fingers[0] + r.fingers[1], won = r.winner == d.asked;
     // One side did not show: its slate says so, and there is nothing to add.
     if (sum > 0 && r.fingers.contains(0)) return null;
@@ -978,7 +1011,7 @@ class _Seat extends _Side {
     return QuestionCard(text, key: ValueKey(text), heading: Item.blindfold.texto.nome.toUpperCase());
   }
 
-  Widget _banner() => RoundBanner(round: d.roundBanner!, myWins: m.wins[p], rivalWins: m.wins[1 - p], last: m.wins.every((w) => w == m.mode.winsNeeded - 1));
+  RoundBanner _banner(int round) => RoundBanner(round: round, myWins: m.wins[p], rivalWins: m.wins[1 - p], last: m.wins.every((w) => w == m.mode.winsNeeded - 1));
 
   Widget _card((int, int) card) {
     final it = m.items[card.$1][card.$2]!, t = it.texto;
@@ -1060,16 +1093,16 @@ class _Result extends _Side {
   @override
   Widget build(BuildContext context) => Stack(
     clipBehavior: Clip.none,
-    children: [_at('bill', SeatResult.origin, SeatResult.size, HudSlot(child: d.ending == null || d.closed ? null : _result()))],
+    children: [_at('bill', SeatResult.origin, SeatResult.size, HudSlot(child: d.ending == null || d.closed ? null : _result(d.ending!)))],
   );
 
-  Widget _result() {
-    final won = d.wins(p, d.ending!.winner), bill = d.bills![p], m = d.marks, assets = d.stage.assets;
+  Widget _result(MatchSummary sum) {
+    final won = d.wins(p, sum.winner), bill = d.bills![p], m = d.marks, assets = d.stage.assets;
     final held = m != null && m.held(p) ? ThumbState.held : ThumbState.idle, leaving = ((d.leaving[p] ?? 0) / Core.holdSeconds).clamp(0.0, 1.0);
     final arrived = d.arrived?.carta.chegou, opens = arrived == null ? null : Rotulo.abreNaProxima, seal = assets.has('seal') ? assets.image('seal') : null;
     final tack = bill.fresh ? assets.image('tack') : null;
     void change() => d.end(After.change);
-    if (d.ending!.leaf case final leaf?) {
+    if (sum.leaf case final leaf?) {
       return LeafResult(
         leaf: leaf,
         art: assets.leaf,
@@ -1093,7 +1126,7 @@ class _Result extends _Side {
         seal: seal,
       );
     }
-    if (d.ending!.house case final house?) {
+    if (sum.house case final house?) {
       return PairResult(
         bill: house,
         seat: p,
@@ -1323,8 +1356,8 @@ class _Plate extends _Side {
   String get _state {
     if (d.reactions?[p] case final ms?) return '${(ms / 1000).toStringAsFixed(3).replaceAll('.', ',')} s';
     if (d.roundWinner case final w?) {
-      if (!d.wins(p, w)) return d.treated ?? false ? 'À luz de velas' : 'No escuro';
-      return m.under(Cellar.bottom) ? 'Amanheceu' : 'Venceu';
+      if (!d.wins(p, w)) return d.treated ?? false ? Hud.ends.paid : Hud.ends.lost;
+      return m.under(Cellar.bottom) ? Hud.ends.day : Hud.ends.won;
     }
     if (d.houses || d.treating) return Rotulo.vezDaCasa;
     if (_bound) return Rotulo.algemado;

@@ -22,8 +22,8 @@ mixin Duo on Core {
   ClockDuel? clock;
 
   /// What the sticks added up to, and what the watch tells, while they can be
-  /// read.
-  SticksResult? sum;
+  /// read. [adding] is the same sum while it is still being counted on the table.
+  SticksResult? sum, adding;
   WatchView? times;
 
   /// The order to pull, or to count, has just been given.
@@ -112,12 +112,16 @@ mixin Duo on Core {
       await _takesBack();
       return _handsOff();
     }
+    set(() => adding = r);
     await show.countSticks([
       for (final s in const [0, 1])
         for (final p in [personAt(s)])
           d.tips[p].isEmpty ? List.filled(d.shown[p], null) : [for (final at in d.tips[p]) seat(s, at)],
     ]);
-    set(() => sum = r);
+    set(() {
+      adding = null;
+      sum = r;
+    });
     await (won ? show.winSticks(sideOf(me)) : show.burnSticks());
     await stage.wait(.7);
     // Until something is taken it is still on.
