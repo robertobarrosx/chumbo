@@ -73,6 +73,20 @@ const contestField = Rect.fromLTRB(60, 1560, 940, 1960);
 /// The knot of the rope on the stock, from the middle of the gun.
 const ropeKnot = Offset(-306, 6);
 
+/// Where the cord of the blind ends before anybody has pulled it: the wood that hangs from
+/// it lies under a thumb that is on [bigMark].
+const cordEnd = Offset(500, 1622);
+
+/// Where its two halves meet: on the tube of the gun at rest, clear of the name of it.
+const cordRing = Offset(572, 1111);
+
+/// From there it goes up to the window, which is this way, and into the eyes of whoever looks:
+/// the frame of that part, held at the ring.
+const windowWay = Offset(-.57358, -.81915), riseSize = Size(620, 860), riseFoot = Offset(.95, .96);
+
+/// That piece of wood, held at the top.
+const pullSize = Size(120, 200), pullTop = Offset(.5, .1);
+
 /// Shells lined up on the leather for both players to count.
 Offset shownShellPos(int i, int n) {
   final gap = min(92.0, 640 / n);

@@ -11,12 +11,14 @@
 /// - `itens.dart`: nome, efeito e sabor de cada item.
 /// - `porao.dart`: os degraus do porão da casa, um por regra nova.
 /// - `cartas.dart`: as sete cartas da gaveta. Conta o segredo do jogo.
+/// - `carta_de_voces.dart`: a oitava, que cada dupla escreve: [CartaDeVoces].
 /// - `rotulos.dart`: rótulos, avisos, "como jogar", dicas, apelidos em pares e os dias da folhinha.
 ///
 /// As regras de voz estão em `docs/ROTEIRO.md`.
 library;
 
 export 'apelidos.dart';
+export 'carta_de_voces.dart';
 export 'cartas.dart';
 export 'falas.dart';
 export 'fim.dart';

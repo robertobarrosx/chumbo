@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart' hide Page;
 
+import '../../content/carta_de_voces.dart';
 import '../../content/cartas.dart';
 import '../../content/modos.dart';
 import '../../content/rotulos.dart';
@@ -22,6 +24,10 @@ import '../leaf.dart';
 import '../lettering.dart';
 import '../letters/debt_slips.dart';
 import '../letters/drawer.dart';
+import '../letters/letter_sheet.dart';
+import '../letters/own_reader.dart';
+import '../letters/own_things.dart';
+import '../letters/own_writer.dart';
 import '../motion.dart';
 import '../ornaments.dart';
 import '../shells.dart';
@@ -65,7 +71,7 @@ class LedgerScreen extends StatefulWidget {
   /// The candle of [ColdStub], for people who have won at the bottom of the cellar.
   final Widget Function(double flare)? flame;
 
-  /// A tap strikes out a debt, instead of holding (`Option.tapToShoot`).
+  /// A tap strikes out a debt and seals a letter, instead of holding (`Option.tapToShoot`).
   final bool tapToPay;
 
   /// The day it is, for the calendar of a pair; without it, the one of the phone. And the
@@ -92,6 +98,18 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
   bool _open = false, _ready = false;
   (Gift, LetterSpot)? _held;
 
+  /// What the two of the open page have taken out: the blank sheet while they write, what they
+  /// have sealed until it lies in its place, or the bundle while they read.
+  Theirs? _out;
+  final _writer = GlobalKey<OwnWriterState>(), _reader = GlobalKey<OwnReaderState>();
+  bool get _writing => _out == Theirs.blank || _out == Theirs.parcel;
+
+  /// When they sat down to write: one night for both sheets, even past midnight.
+  DateTime _since = DateTime.now();
+
+  /// For as long as it takes to read it, the front says how many matches of theirs are missing.
+  Timer? _telling;
+
   /// It gives way after a tenth of a second and stops half a second later, which
   /// is when it is heard.
   static double _way(double t) => Curves.easeInOutCubic.transform(((t * 620 - 70) / 460).clamp(0, 1));
@@ -99,6 +117,7 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
   /// Puts back whatever is out: the letter in the hand first, then the drawer.
   /// False when there was nothing, and only then is it time to leave.
   bool back() {
+    if (_writer.currentState?.back() ?? _reader.currentState?.back() ?? false) return true;
     if (_held != null) {
       if (_lift.status == AnimationStatus.reverse) return true;
       UiSounds.sound('paper_turn', or: UiCue.cardSlide, strength: .6);
@@ -119,8 +138,16 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
   /// Nobody has ever played here: there is nothing in it, and it does not open.
   bool get _stuck => widget.ledger.opened == 0 && widget.ledger.due == null;
 
+  /// The drawer opens from inside the ledger: it is the one of the page in front.
+  Ours? get _ours {
+    final page = widget.ledger.recent.elementAtOrNull(_here);
+    if (page == null) return null;
+    final it = Ours(page, blank: widget.ledger.writes([for (final a in page.people) a.name]));
+    return it.nothing ? null : it;
+  }
+
   String get _foot => switch (widget.ledger.matchesToNext) {
-    null => Rotulo.gavetaCompleta,
+    null => _ours?.blank ?? false ? CartaDeVoces.rodape : Rotulo.gavetaCompleta,
     0 => Rotulo.abreNaProxima,
     final n => _stuck ? Rotulo.gavetaVazia : Rotulo.faltamPartidas(n),
   };
@@ -144,14 +171,45 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
   }
 
   void _take(Gift gift, LetterSpot from) {
-    if (_held != null || !_pull.isCompleted) return;
+    if (_held != null || _out != null || !_pull.isCompleted) return;
     UiSounds.sound('paper_open', or: UiCue.cardSlide, strength: .8);
     setState(() => _held = (gift, from));
     _lift.forward(from: 0);
   }
 
+  /// Something of theirs. What is sealed stays where it is, and all it gives away is for how
+  /// long.
+  void _reach(Theirs it, LetterSpot from) {
+    if (_held != null || _out != null || !_pull.isCompleted) return;
+    if (it != Theirs.parcel) {
+      return setState(() {
+        _out = it;
+        _since = DateTime.now();
+      });
+    }
+    _refuse();
+    _telling?.cancel();
+    setState(() => _telling = Timer(const Duration(milliseconds: 3400), () => setState(() => _telling = null)));
+  }
+
+  /// Two thumbs have been on the wax: from here on it is in the drawer.
+  void _sealed(List<String> names, List<String> lines) {
+    widget.ledger.write(names, lines, _since);
+    setState(() {
+      _out = Theirs.parcel;
+      _tied = true;
+    });
+    widget.onChanged();
+  }
+
+  void _put() => setState(() => _out = null);
+
+  /// Their page says something else since they have a letter.
+  bool _tied = false;
+
   @override
   void dispose() {
+    _telling?.cancel();
     _pull.dispose();
     _jolt.dispose();
     _lift.dispose();
@@ -250,7 +308,26 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
         ],
       );
 
-      final held = _held;
+      final held = _held, ours = _ours, inside = Size(core.width, floor - lip), theirs = DrawerPlan(inside, ledger.opened, ours), still = _pull.isCompleted && held == null && _out == null;
+      final falta = switch (ours?.sealed) {
+        final it? => CartaDeVoces.falta(it.wait),
+        null => null,
+      };
+      DrawerFront handle(String line) => DrawerFront(key: ValueKey(line), line: line, under: core.safe.bottom, onTap: _drawer, onTouch: () => _ready || _stuck ? null : setState(() => _ready = true));
+      OwnWriter writer({bool ghost = false}) => OwnWriter(
+        key: ghost ? null : _writer,
+        core: core,
+        top: top + ScreenHead.height,
+        names: ours!.names,
+        night: ghost ? DateTime.now() : _since,
+        from: theirs.blank!.moved(Offset(0, lip)),
+        pencil: theirs.pencil!.moved(Offset(0, lip)),
+        home: theirs.parcel!.moved(Offset(0, lip)),
+        tap: widget.tapToPay,
+        ghost: ghost,
+        onSealed: (lines) => _sealed(ours.names, lines),
+        onDone: _put,
+      );
       return Stack(
         children: [
           Positioned.fill(
@@ -265,7 +342,7 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
             AnimatedBuilder(
               animation: _pull,
               child: DrawerInside(
-                size: Size(core.width, floor - lip),
+                size: inside,
                 opened: ledger.opened,
                 waiting: ledger.due != null,
                 night: _night,
@@ -273,6 +350,10 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
                 held: held?.$1,
                 onRead: _take,
                 onSealed: _refuse,
+                ours: ours,
+                // The bundle stays there while they read what was in it.
+                away: _writing ? _out : null,
+                onOurs: _reach,
               ),
               // The drawer stays where it is: it is the table that uncovers it.
               builder: (context, child) => Positioned(
@@ -292,7 +373,13 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
             height: front,
             child: AnimatedBuilder(
               animation: _jolt,
-              child: DrawerFront(line: _foot, under: core.safe.bottom, onTap: _drawer, onTouch: () => _ready || _stuck ? null : setState(() => _ready = true)),
+              // The next line comes in over the last one, on the same wood.
+              child: AnimatedSwitcher(
+                duration: Pace.exit,
+                switchOutCurve: const Threshold(0),
+                layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),
+                child: handle(_telling != null && falta != null ? falta : _foot),
+              ),
               builder: (context, child) {
                 final t = _jolt.value, k = t == 0 ? 0.0 : (1 - t) * math.sin(t * math.pi * 7);
                 return Transform.translate(offset: Offset(7 * k, 5 * k.abs()), child: child);
@@ -328,12 +415,24 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
                 onClose: back,
               ),
             ),
+          if (_out == Theirs.bundle)
+            Positioned.fill(
+              child: OwnReader(key: _reader, page: ours!.page, from: theirs.bundle!.moved(Offset(0, lip)), room: Rect.fromLTRB(0, lip, core.width, core.height - core.safe.bottom), onDone: _put),
+            ),
+          if (_writing) Positioned.fill(child: writer()),
+          // Whatever they may reach for is painted by then.
+          if (still && ours != null) ...[
+            if (ours.blank) Positioned.fill(child: Beforehand(key: const ValueKey('blank'), child: writer(ghost: true))),
+            if (falta ?? (ledger.matchesToNext == null ? Rotulo.gavetaCompleta : null) case final next?) Positioned(left: 0, right: 0, bottom: 0, height: front, child: Beforehand(key: ValueKey(next), child: handle(next))),
+            if (_tied) Positioned.fill(child: Beforehand(key: const ValueKey('page'), child: table)),
+            if (ours.kept.firstOrNull case final last?) Soon([for (final sheet in OwnReader.sheets(ours.page, last)) (ratio) => LetterSheet.prepare(sheet, ratio)]),
+          ],
           Positioned(
             left: core.left,
             width: 1000,
             top: top,
             child: ScreenHead(
-              title: _open ? Rotulo.gaveta : Rotulo.caderneta,
+              title: _writing ? CartaDeVoces.titulo : (_open ? Rotulo.gaveta : Rotulo.caderneta),
               onBack: () {
                 if (!back()) widget.onBack();
               },
@@ -384,8 +483,13 @@ class _Plan {
   static const width = 800.0, tallest = 1650.0, strip = 74.0, columns = [215.0, 585.0], column = 334.0;
 
   /// The least that each part takes.
-  static const _head = 202.0, _score = 236.0, _won = 168.0, _emblems = 166.0, _row = 60.0, _button = 150.0, _foot = 112.0, _calm = 74.0;
+  static const _head = 202.0, _score = 236.0, _won = 168.0, _emblems = 166.0, _row = 60.0, _button = 150.0, _calm = 74.0;
   final double height;
+
+  /// These two have letters: whoever tears out the page has to read at its foot that they go
+  /// along.
+  final bool tied;
+  double get _foot => tied ? 166 : 112;
 
   /// Debts in sight at a time, and lines of the small table.
   int slips = 0, lines = 0;
@@ -417,7 +521,7 @@ class _Plan {
   /// [claim] keeps room for the rematch, [won] for the capsule of whoever won
   /// the last one; [due] are the debts there are, null before there was such a
   /// thing.
-  _Plan(this.height, {required bool claim, bool won = true, int? due, this.house, this.leaves}) : alone = !won && (house != null || leaves != null) {
+  _Plan(this.height, {required bool claim, bool won = true, int? due, this.house, this.leaves, this.tied = false}) : alone = !won && (house != null || leaves != null) {
     picture = alone && (house == null || leaves == null || height - _head - _foot >= 560 + LeafCalendar.heightOf(4));
     // The tally makes room for the days they came.
     final score = picture ? 560.0 : (alone ? 0.0 : _score - (leaves == null ? 0 : 12));
@@ -472,7 +576,7 @@ class _Plan {
     modes = middle(7) - 20;
     rows = middle(8) - _row * (lines - 1) / 2;
     button = middle(9);
-    foot = tops[10] + (tops[11] - tops[10]) * .42;
+    foot = tops[10] + (tops[11] - tops[10]) * (tied ? .5 : .42);
   }
 
   /// Where a picture goes when it has the page for itself.
@@ -555,13 +659,13 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, box) {
         final leaves = LeafCalendar.of(page, widget.today);
-        final plan = _Plan(box.maxHeight, claim: owed, won: page.streak > 0, due: widget.tab || _due > 0 ? _due : null, house: HouseAccount.of(page, widget.cellar), leaves: leaves);
+        final plan = _Plan(box.maxHeight, claim: owed, won: page.streak > 0, due: widget.tab || _due > 0 ? _due : null, house: HouseAccount.of(page, widget.cellar), leaves: leaves, tied: page.own != null || page.kept.isNotEmpty);
         final days = plan.calendar ?? (plan.days != null ? Rect.fromLTWH(60, plan.days!, 684, LeafCalendar.line) : (plan.picture && plan.house == null ? plan.whole : null));
         // What the calendar pushed off the page goes on the back of it. Where that is too small,
         // or where all there is of it is a line, it is the page that turns over.
         final rest = leaves == null || plan.alone ? null : Rest(page, modes: !plan.emblems, rows: rowsOf(page).skip(plan.lines).toList(), house: plan.against < 0 || plan.brief ? plan.house : null, phrase: plan.against >= 0);
         final more = rest != null && !rest.none, card = more && plan.calendar != null && rest.least <= plan.calendar!.height, turns = more && !card;
-        final name = ('ledger', _name, _due, widget.tab, owed, widget.capsule != null, page.houseBest == null ? null : widget.cellar, leaves == null ? null : (widget.today, widget.leafArt));
+        final name = ('ledger', _name, _due, widget.tab, owed, widget.capsule != null, page.houseBest == null ? null : widget.cellar, leaves == null ? null : (widget.today, widget.leafArt), plan.tied);
         void art(Canvas c, Size s) => _paint(c, s, plan, page, widget.capsule, widget.leafArt, card: card, turns: turns);
 
         Widget front([OverleafState? it]) {
@@ -602,7 +706,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
                 height: 116,
                 child: Semantics(
                   button: true,
-                  label: Rotulo.apagarPagina,
+                  label: plan.tied ? '${Rotulo.apagarPagina}. ${CartaDeVoces.vaiJunto}' : Rotulo.apagarPagina,
                   onLongPress: _start,
                   child: HoldArea(
                     slip: 44,
@@ -1019,7 +1123,7 @@ void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule, LeafArt?
     const months = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
     final day = Label('${l.at.day.toString().padLeft(2, '0')} ${months[l.at.month - 1]} ${(l.at.year % 100).toString().padLeft(2, '0')}', Face.body(36, weight: 820, spacing: turns ? 0 : 2)), box = Rect.fromCenter(center: Offset.zero, width: day.width + (turns ? 28 : 40), height: 58);
     c.save();
-    c.translate((turns ? 82 : 48) + box.width / 2, plan.foot);
+    c.translate((turns && !plan.tied ? 82 : 48) + box.width / 2, plan.foot - (plan.tied ? 50 : 0));
     c.rotate(-.04);
     work(c, box, (cv, p) {
       day.stampAt(Offset(-day.width / 2, -day.height / 2))(cv, p);
@@ -1035,8 +1139,11 @@ void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule, LeafArt?
     }, Craft.rubber, color: const Color(0xFF27406B), size: 34);
     c.restore();
   }
-  final tear = Label(Rotulo.apagarPagina, Face.body(34.5, weight: 660, italic: true), maxWidth: 344);
-  tear.paint(c, Offset(s.width - 44 - 96 - 18 - tear.width, plan.foot - tear.height / 2), Craft.letterpress, color: Tone.inkSoft);
+  final by = s.width - 44 - 96 - 18, style = Face.body(34.5, weight: 660, italic: true), tear = Label(Rotulo.apagarPagina, style, maxWidth: 344), along = plan.tied ? Label(CartaDeVoces.vaiJunto, style, maxWidth: by - 96, maxLines: 2, align: TextAlign.right) : null;
+  final top = plan.foot + (along == null ? 0 : 4) - (tear.height + (along?.height ?? 0)) / 2;
+  tear.paint(c, Offset(by - tear.width, top), Craft.letterpress, color: Tone.inkSoft);
+  // The paper is at its darkest here, and so is the red ink.
+  along?.paint(c, Offset(by - along.width, top + tear.height), Craft.letterpress, color: const Color(0xFF620D0C));
 }
 
 /// Wins as pencil strokes tied five by five; past twenty-five, a number.

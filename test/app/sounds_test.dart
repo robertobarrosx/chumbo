@@ -47,7 +47,7 @@ void main() {
       for (final MapEntry(key: n, value: at) in played.entries)
         if (!GameAudio.effects.contains(n) && !GameAudio.takes.containsKey(n)) n: at,
     }, isEmpty);
-    expect(asked('sound').keys.toSet().difference(GameAudio.effects.toSet()), isEmpty, reason: 'what the interface asks for by name');
+    expect(asked('sound').keys.toSet().difference({...GameAudio.effects, ...GameAudio.takes.keys}), isEmpty, reason: 'what the interface asks for by name');
     expect(asked('bed').keys.toSet().difference(GameAudio.beds.toSet()), isEmpty);
   });
 

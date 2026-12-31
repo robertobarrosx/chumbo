@@ -25,6 +25,12 @@ abstract final class LetterArt {
 
   /// A letter spread out, 9 x 5, with its two folds.
   static ui.Image? paper;
+
+  /// The stub of a pencil, 23 x 6 with some air around it, its tip to the left.
+  static ui.Image? pencil;
+
+  /// [envelope] with both of its long flaps open and the lining in sight, in the same frame.
+  static ui.Image? inside;
 }
 
 /// The red of the seals.
@@ -126,21 +132,23 @@ void paintTwine(Canvas c, Offset a, Offset b, {double k = 1}) {
   }
 }
 
+/// Lighter than on the table, or nobody could read what is written on it.
+const kraftLight = ColorFilter.matrix([1.34, 0, 0, 0, 6, 0, 1.32, 0, 0, 5, 0, 0, 1.24, 0, 2, 0, 0, 0, 1, 0]);
+
 /// The picture of the envelope, or the painted one, with its paper on [r]: 780 x
-/// 510 or the same shape. Lighter than on the table, or nobody could read what
-/// is written on it.
-void drawEnvelope(Canvas c, Rect r, {int seed = 17, bool flaps = true}) {
+/// 510 or the same shape.
+void drawEnvelope(Canvas c, Rect r, {int seed = 17, bool flaps = true, bool shadow = true}) {
   final p = LetterArt.envelope;
-  if (p == null) return paintEnvelope(c, r, seed: seed, flaps: flaps);
+  if (p == null) return paintEnvelope(c, r, seed: seed, flaps: flaps, shadow: shadow);
   final k = r.width / 780;
-  paintShadow(c, Path()..addRect(r.deflate(3)), lift: 18 * k);
+  if (shadow) paintShadow(c, Path()..addRect(r.deflate(3)), lift: 18 * k);
   c.drawImageRect(
     p,
     const Rect.fromLTWH(34, 277, 796, 526),
     Rect.fromLTWH(r.left - 8 * k, r.top - 8 * k, 796 * k, 526 * k),
     Paint()
       ..filterQuality = FilterQuality.medium
-      ..colorFilter = const ColorFilter.matrix([1.34, 0, 0, 0, 6, 0, 1.32, 0, 0, 5, 0, 0, 1.24, 0, 2, 0, 0, 0, 1, 0]),
+      ..colorFilter = kraftLight,
   );
 }
 

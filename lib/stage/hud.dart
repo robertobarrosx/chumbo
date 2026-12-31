@@ -17,6 +17,7 @@ import '../ui/hud/blind_cloth.dart';
 import '../ui/hud/bluff.dart';
 import '../ui/hud/caption.dart';
 import '../ui/hud/card_fuse.dart';
+import '../ui/hud/cord_tag.dart';
 import '../ui/hud/front_panel.dart';
 import '../ui/hud/ghost_thumb.dart';
 import '../ui/hud/item_card.dart';
@@ -52,6 +53,7 @@ import 'stage.dart';
 import 'stage_painter.dart';
 import 'step_in.dart';
 import 'sticks_duel.dart';
+import 'sun_cord.dart';
 
 /// Everything drawn over the table that people read or press: one identical
 /// panel per person, turned to each of them, plus what lies in the middle.
@@ -73,8 +75,8 @@ class Hud extends StatelessWidget {
   /// What comes down next, for each side, from the moment it is known what it is going to say.
   (Object, Size, Widget? Function(int side))? get _coming {
     if (d.ending != null || d.treating) return null;
-    // Both sides of the table get the same letter.
-    if (d.letter case final it? when it.step == LetterStep.coming) return (it, LetterSheet.size, (side) => side == 0 ? _Seat(d, side)._letter(it) : null);
+    // Both sides of the table get the same letter, unless they wrote it to each other.
+    if (d.letter case final it? when it.step == LetterStep.coming) return (it, LetterSheet.size, (side) => side == 0 || it.lines != null ? _Seat(d, side)._letter(it) : null);
     if (d.due case final sum?) return (('bill', d.treated), SeatResult.size, (side) => _Result(d, side)._result(sum));
     if (d.adding case final r?) return (r, SumPlaque.size, (side) => _Seat(d, side)._sum(r));
     if (d.roundWinner != null && !d.match.matchOver) return (d.match.round, RoundBanner.size, (side) => _Seat(d, side)._banner(d.match.round + 1).board);
@@ -313,7 +315,9 @@ class _LitState extends State<_Lit> {
     };
     // From the last flame until it is day nothing shines by itself: there is what the fire
     // throws this far on its way up the stairs, and then the sun.
-    final v = (d.dawning ? max(s.dawn, min(.95, .8 * s.lamp + .2 * s.fill)) : max(floor, s.edgeLight(widget.side))) * 20;
+    // Only what is there to be read as they stand before the blind has to be readable by it.
+    final read = d.cord == null ? s.dawn : max(s.dawn, min(.8, s.dawn + d.cord!.t));
+    final v = (d.dawning ? max(read, min(.95, .8 * s.lamp + .2 * s.fill)) : max(floor, s.edgeLight(widget.side))) * 20;
     if ((v - _level).abs() > .75) setState(() => _level = v.round());
   }
 
@@ -374,6 +378,64 @@ class _ShownState extends State<_Shown> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _clock);
+}
+
+/// What to do with the end of the cord that lies before [p]: it says so on it and, to whoever
+/// still waits for something, a hand shows it.
+class _Cord extends StatefulWidget {
+  final Director d;
+  final SunCord cord;
+  final int p;
+  const _Cord(this.d, this.cord, this.p);
+
+  @override
+  State<_Cord> createState() => _CordState();
+}
+
+class _CordState extends State<_Cord> {
+  /// Seconds before the hand comes for the first time.
+  static const _patience = 1.5;
+  final _clock = ValueNotifier(-1.0);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.d.stage.addListener(_read);
+  }
+
+  @override
+  void dispose() {
+    widget.d.stage.removeListener(_read);
+    _clock.dispose();
+    super.dispose();
+  }
+
+  void _read() => setState(() => _clock.value = widget.cord.pulled[widget.p] > 0 || widget.cord.held(widget.p) || widget.cord.byItself ? -1 : widget.cord.t - _patience);
+
+  @override
+  Widget build(BuildContext context) {
+    final it = widget.cord, lefty = widget.d.setup.leftHanded[widget.p], down = Offset(0, SunCord.travel * it.pulled[widget.p]);
+    const knot = CordTag.knot;
+    return IgnorePointer(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: cordEnd.dx - (lefty ? CordTag.size.width - knot.dx : knot.dx),
+            top: cordEnd.dy - knot.dy + down.dy,
+            child: Opacity(
+              opacity: (min(1.0, it.t / .25) * (1 - (it.pulled[widget.p] - .3) / .4)).clamp(0, 1),
+              child: CordTag(leftHanded: lefty),
+            ),
+          ),
+          Positioned.fromRect(
+            rect: Rect.fromCircle(center: bigMark, radius: bigMarkRadius),
+            child: GhostThumb(clock: _clock, leftHanded: lefty, reach: _Plate.origin.dy - bigMark.dy, pull: SunCord.travel * .8),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The plate of the owners on its way to the ring, in the light it will have
@@ -814,12 +876,13 @@ class _Seat extends _Side {
           Meanwhile(
             key: const ValueKey('letter marks'),
             [
-              for (final word in [Rotulo.virem, it.gift == Gift.owners ? Rotulo.assinem : Rotulo.guardem])
+              for (final word in [if (it.gift != null) Rotulo.virem, it.gift == Gift.owners ? Rotulo.assinem : Rotulo.guardem])
                 (ratio) => ThumbMark.prepare(ratio, radius: bigMarkRadius, label: word),
             ],
           ),
         ],
         _at('stake', StakeSheet.origin, StakeSheet.size, HudSlot(child: d.staking == null ? null : _stake(d.staking!))),
+        if (d.cord case final it?) Positioned.fill(key: const ValueKey('cord'), child: _Cord(d, it, p)),
         if (marks != null && d.ending == null)
           Positioned.fromRect(
             key: const ValueKey('mark'),
@@ -888,13 +951,16 @@ class _Seat extends _Side {
       Gift.watch => 'item_watch',
       _ => null,
     };
+    final gift = it.gift;
     return LetterSheet(
-      letter: LetterText.of(it.gift, year: dataDaCarta(it.night)),
+      letter: gift == null
+          ? LetterText.own(it.lines![p], de: d.names[1 - p], para: d.names[p], noite: it.wrote!)
+          : LetterText.of(gift, year: dataDaCarta(it.night)),
       open: it.open.value,
       ink: it.ink.value,
       turn: it.turn.value,
       paper: assets.has('letter_paper') ? assets.image('letter_paper') : null,
-      back: GiftCard(gift: it.gift, picture: name != null && assets.has(name) ? assets.image(name) : null, note: it.here ? it.gift.carta.agora : null),
+      back: gift == null ? null : GiftCard(gift: gift, picture: name != null && assets.has(name) ? assets.image(name) : null, note: it.here ? gift.carta.agora : null),
     );
   }
 
@@ -1099,7 +1165,7 @@ class _Result extends _Side {
   Widget _result(MatchSummary sum) {
     final won = d.wins(p, sum.winner), bill = d.bills![p], m = d.marks, assets = d.stage.assets;
     final held = m != null && m.held(p) ? ThumbState.held : ThumbState.idle, leaving = ((d.leaving[p] ?? 0) / Core.holdSeconds).clamp(0.0, 1.0);
-    final arrived = d.arrived?.carta.chegou, opens = arrived == null ? null : Rotulo.abreNaProxima, seal = assets.has('seal') ? assets.image('seal') : null;
+    final arrived = d.arrived?.carta.chegou ?? (d.oursNext ? Rotulo.chegouCarta : null), opens = arrived == null ? null : Rotulo.abreNaProxima, seal = assets.has('seal') ? assets.image('seal') : null;
     final tack = bill.fresh ? assets.image('tack') : null;
     void change() => d.end(After.change);
     if (sum.leaf case final leaf?) {
@@ -1211,10 +1277,16 @@ class _Plate extends _Side {
           'plate',
           origin,
           SeatPlate.size,
-          dark
+          dark || dawns && d.cord == null && d.stage.slats < 1
               ? SeatPlate(name: d.names[p], mood: SeatMood.waiting, state: '')
               // By day nobody needs a candle.
-              : SeatPlate(name: d.names[p], mood: _mood, state: _state, prompt: dawns ? null : _news ?? _rule ?? _task, sign: dawns ? Glyph.candleOut : null),
+              : SeatPlate(
+                  name: d.names[p],
+                  mood: d.cord == null ? _mood : (d.cord!.all(p) ? SeatMood.waiting : SeatMood.active),
+                  state: d.cord == null ? _state : Rotulo.puxemCorda,
+                  prompt: d.cord != null ? _pulling(d.cord!) : dawns ? null : _news ?? _rule ?? _task,
+                  sign: dawns ? Glyph.candleOut : null,
+                ),
         ),
       ],
     );
@@ -1263,6 +1335,12 @@ class _Plate extends _Side {
     return null;
   }
 
+  /// Whoever has pulled all there was is waiting for the other one, who reads that it is them.
+  String? _pulling(SunCord it) => switch (it.missing) {
+    null => null,
+    final who => who == p ? Rotulo.cartaFaltaVoce : Rotulo.falta(d.names[who]),
+  };
+
   /// A letter wants both thumbs: whoever is late reads that it is them.
   String? _opening(LetterView it) => switch (it.step) {
     LetterStep.sealed => switch ((d.marks?.held(p) ?? false, d.marks?.held(1 - p) ?? false)) {
@@ -1270,7 +1348,7 @@ class _Plate extends _Side {
       (true, false) => Rotulo.cartaFaltaRival,
       _ => Rotulo.cartaDoisPolegares,
     },
-    LetterStep.reading => Rotulo.cartaVirar,
+    LetterStep.reading => it.gift == null ? Rotulo.cartaLida : Rotulo.cartaVirar,
     LetterStep.gift => it.gift == Gift.owners ? Rotulo.cartaAssinar : Rotulo.cartaGuardar,
     _ => null,
   };

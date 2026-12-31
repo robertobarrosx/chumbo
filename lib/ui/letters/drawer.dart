@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../content/carta_de_voces.dart';
 import '../../content/cartas.dart';
 import '../../content/rotulos.dart';
 import '../../game/letters.dart';
@@ -19,12 +20,15 @@ import 'envelope.dart';
 import 'gift_card.dart';
 import 'initials.dart';
 import 'letter_sheet.dart';
+import 'own_things.dart';
 
 /// How a letter lies: its middle, its size and how far it is turned.
 class LetterSpot {
   final Offset at;
   final double scale, turn;
   const LetterSpot(this.at, this.scale, this.turn);
+
+  LetterSpot moved(Offset by) => LetterSpot(at + by, scale, turn);
 
   static LetterSpot lerp(LetterSpot a, LetterSpot b, double t) => LetterSpot(Offset.lerp(a.at, b.at, t)!, ui.lerpDouble(a.scale, b.scale, t)!, ui.lerpDouble(a.turn, b.turn, t)!);
 }
@@ -37,6 +41,9 @@ class LetterSpot {
 /// out of sight. With the seventh the pile gets put in order, the first one on
 /// top and every page showing how it begins: whoever has just been told to read
 /// the first letters finds them one under the other.
+///
+/// What two people have there of their own ([ours]) lies among all that, half under it, and
+/// covers no name, no beginning and no foot of what the house wrote.
 class DrawerPlan {
   /// How much of the drawer its sides take.
   static const wall = 34.0;
@@ -46,6 +53,7 @@ class DrawerPlan {
 
   final Size size;
   final int opened;
+  final Ours? ours;
 
   /// By letter, for the ones already open.
   late final List<LetterSpot> letters;
@@ -61,30 +69,68 @@ class DrawerPlan {
   bool get whole => opened == Gift.values.length;
   int get sealed => Gift.values.length - opened;
 
-  DrawerPlan(this.size, this.opened) {
-    final h = size.height, sheet = LetterSheet.size;
+  /// Theirs: a blank sheet and where the tip of the pencil lies, what they have sealed, and
+  /// the bundle of those they have read. An envelope here is [envelope], before its scale.
+  LetterSpot? blank, pencil, parcel, bundle;
+
+  DrawerPlan(this.size, this.opened, [this.ours]) {
+    final h = size.height, w = size.width, sheet = LetterSheet.size, mine = ours != null && !ours!.nothing;
     if (whole) {
-      // As much of each page as its woodcut takes, and the last one whole.
-      const show = 226.0;
-      final k = scale = math.min(.92, (h - 60) / (show * 6 + sheet.height)), pitch = math.min(show * 1.08 * k, (h - 60 - sheet.height * k) / 6);
-      final top = (h - pitch * 6 - sheet.height * k) * .45;
-      letters = [for (var i = 0; i < opened; i++) LetterSpot(Offset(size.width / 2, top + sheet.height * k / 2 + pitch * i), k, 0)];
+      // As much of each page as its woodcut takes, and the last one whole. Where the next
+      // envelope always was, there is one more, if these two want to: under the last page,
+      // or beside all of them where the drawer is short.
+      const show = 226.0, theirs = 300.0;
+      final all = show * 6 + sheet.height, under = (h - 60 - theirs) / all, beside = math.min((h - 60) / all, (w - wall * 2 - 354) / sheet.width), aside = mine && beside > under;
+      final k = scale = math.min(.92, !mine ? (h - 60) / all : math.max(under, beside)), room = mine && !aside ? h - theirs : h, pitch = math.min(show * 1.08 * k, (room - 60 - sheet.height * k) / 6);
+      final top = (room - pitch * 6 - sheet.height * k) * .45, x = aside ? wall + 14 + sheet.width * k / 2 : w / 2;
+      letters = [for (var i = 0; i < opened; i++) LetterSpot(Offset(x, top + sheet.height * k / 2 + pitch * i), k, 0)];
       next = null;
+      if (!mine) return;
+      final foot = top + pitch * 6 + sheet.height * k, side = (x + sheet.width * k / 2 + w - wall) / 2, two = ours!.kept.isNotEmpty;
+      if (aside) {
+        _write(Offset(w - wall - 34, h - 74), .74, .13, Offset(side + 2, h - 205), -.42);
+        parcel = LetterSpot(Offset(side + 1, h - 60 - 140), .4, .05);
+        bundle = LetterSpot(Offset(side - 2, h - 60 - 140 - 340), .385, -.07);
+      } else {
+        _write(Offset(w - wall - (two ? 28 : 74), h - 30), .84, .04, Offset(two ? w - 250 : w / 2 + 40, foot + 128), -.2);
+        parcel = LetterSpot(Offset(two ? w - 270 : w / 2, foot + 154), .5, two ? .04 : -.02);
+        bundle = LetterSpot(Offset(248, foot + 140), .43, -.06);
+      }
       return;
     }
-    // A thumb has to find the strip that each of the older ones shows.
-    const least = 114.0;
-    final k = scale = ui.lerpDouble(.84, .92, ((h - 1400) / 400).clamp(0, 1))!, seal = envelope * (k / .92);
-    final tall = sheet.height * k, room = h - 74 - seal.height - step * (sealed - 1);
+    // A thumb has to find the strip that each of the older ones shows. Where the drawer is so
+    // short that nothing of theirs would show, all of it moves closer together.
+    final t = ((h - 1400) / 400).clamp(0.0, 1.0), least = mine ? ui.lerpDouble(90, 114, t)! : 114.0, tight = mine ? ((1400 - h) / 150).clamp(0.0, 1.0) : 0.0;
+    final k = scale = ui.lerpDouble(.84, .92, t)! - .04 * tight, seal = envelope * (k / .92), under = 44 - 24 * tight;
+    final tall = sheet.height * k, room = h - 30 - under - seal.height - step * (sealed - 1);
     final pitch = opened < 2 ? 0.0 : (least + (room - tall - least * (opened - 1)) / (opened + 3)).clamp(least, least + 34);
     final pile = opened == 0 ? 0.0 : tall + pitch * (opened - 1), free = math.max(0.0, room - pile), top = 30 + free * .3;
     letters = [
-      for (var i = 0; i < opened; i++) LetterSpot(Offset(size.width / 2 + _dx[i], top + tall / 2 + pitch * (opened - 1 - i)), k, _turn[i]),
+      for (var i = 0; i < opened; i++) LetterSpot(Offset(w / 2 + _dx[i], top + tall / 2 + pitch * (opened - 1 - i)), k, _turn[i]),
     ];
-    final foot = opened == 0 ? (h + seal.height) / 2 : h - 44 - step * (sealed - 1) - free * .3;
-    next = Rect.fromLTWH((size.width - seal.width) / 2, foot - seal.height, seal.width, seal.height);
+    final foot = opened == 0 ? (h + seal.height) / 2 : h - under - step * (sealed - 1) - free * .3, wax = Rect.fromLTWH((w - seal.width) / 2, foot - seal.height, seal.width, seal.height);
+    next = wax;
+    if (!mine || opened == 0) return;
+    // Between the oldest of those and the wax of the next one, over its upper address:
+    // that one can be read at its foot too. To the sides of the wax there is more room.
+    final from = top + pile, gap = wax.center.dy - from, low = wax.top + wax.height * .7, mid = math.max(from + 134 * k / .84, math.min((from + low) / 2, (from + wax.top + 60) / 2));
+    // The less room there is over the wax, the more askew the sheet lies beside it.
+    final askew = ui.lerpDouble(.1, .17, ((190 - gap) / 70).clamp(0, 1))!, shows = math.min(250.0, gap - 89 + (w / 2 - wall - 51) * math.tan(askew));
+    _write(Offset(w - wall - 51, from + shows), k, askew, Offset(w - 262, from + shows * .47), ui.lerpDouble(.06, -.26, ((shows - 120) / 130).clamp(0, 1))!);
+    parcel = LetterSpot(Offset(w - wall - 4 - 416 * k / 2, mid), .5 * k, .055);
+    bundle = LetterSpot(Offset(wall + 6 + 376 * k / 2, mid - 6), .45 * k, -.07);
+  }
+
+  /// The blank sheet with its lower right corner on [corner], and the pencil across [over].
+  void _write(Offset corner, double scale, double turn, Offset over, double lies) {
+    final half = LetterSheet.size.bottomRight(Offset.zero) * (scale / 2), c = math.cos(turn), s = math.sin(turn);
+    blank = LetterSpot(corner - Offset(half.dx * c - half.dy * s, half.dx * s + half.dy * c), scale, turn);
+    pencil = LetterSpot(over - Offset.fromDirection(lies, 106), 1, lies);
   }
 }
+
+/// What of theirs somebody touched.
+enum Theirs { blank, parcel, bundle }
 
 /// The inside of the drawer, seen from above: what has been read, what waits and
 /// what is still to come. 1000 wide.
@@ -107,7 +153,13 @@ class DrawerInside extends StatefulWidget {
 
   /// Somebody tried the seal of the next one.
   final VoidCallback onSealed;
-  const DrawerInside({super.key, required this.size, required this.opened, required this.waiting, required this.night, required this.shown, this.held, required this.onRead, required this.onSealed});
+
+  /// What the pair of the open page has here, which of it is in somebody's hand, and what
+  /// they do with it.
+  final Ours? ours;
+  final Theirs? away;
+  final void Function(Theirs it, LetterSpot from)? onOurs;
+  const DrawerInside({super.key, required this.size, required this.opened, required this.waiting, required this.night, required this.shown, this.held, required this.onRead, required this.onSealed, this.ours, this.away, this.onOurs});
 
   @override
   State<DrawerInside> createState() => _DrawerInsideState();
@@ -136,9 +188,58 @@ class _DrawerInsideState extends State<DrawerInside> with SingleTickerProviderSt
     super.dispose();
   }
 
+  /// On top of the envelopes, under the letters.
+  List<Widget> _theirs(Ours it, DrawerPlan plan) {
+    final names = it.names;
+    VoidCallback tell(Theirs what, LetterSpot from) => () => widget.onOurs?.call(what, from);
+    return [
+      if (plan.blank case final spot? when it.blank)
+        _Lying(
+          key: const ValueKey(Theirs.blank),
+          spot: spot,
+          size: LetterSheet.size,
+          label: CartaDeVoces.folha,
+          away: widget.away == Theirs.blank,
+          bakeKey: ('blank', LetterArt.paper, LetterArt.pencil, spot.turn, plan.pencil!.turn),
+          bleed: const EdgeInsets.all(40),
+          paint: (c, s) {
+            _lies(c, s);
+            paintBlank(c);
+            // Where the drawer has it, seen from the sheet.
+            final tip = _within(plan.pencil!.at, spot);
+            c
+              ..translate(tip.dx, tip.dy)
+              ..rotate(plan.pencil!.turn - spot.turn)
+              ..scale(1 / spot.scale);
+            paintPencil(c);
+          },
+          onTap: tell(Theirs.blank, spot),
+        ),
+      if (plan.parcel case final spot? when it.sealed != null) Parcel(key: const ValueKey(Theirs.parcel), spot: spot, names: names, wait: it.sealed!.wait, away: widget.away == Theirs.parcel, onTap: tell(Theirs.parcel, spot)),
+      if (plan.bundle case final spot? when it.kept.isNotEmpty)
+        _Lying(
+          key: const ValueKey(Theirs.bundle),
+          spot: spot,
+          size: DrawerPlan.envelope,
+          label: CartaDeVoces.maco(it.kept.length),
+          away: widget.away == Theirs.bundle,
+          bakeKey: ('bundle', names[0], names[1], math.min(4, it.kept.length), LetterArt.envelope, spot.scale),
+          bleed: const EdgeInsets.fromLTRB(50, 30, 50, 130),
+          paint: (c, s) => paintBundle(c, names, it.kept.length, 37 / spot.scale),
+          onTap: tell(Theirs.bundle, spot),
+        ),
+    ];
+  }
+
+  /// [at] of the drawer, in the units of the sheet that lies on [spot].
+  static Offset _within(Offset at, LetterSpot spot) {
+    final d = at - spot.at, c = math.cos(-spot.turn), s = math.sin(-spot.turn);
+    return LetterSheet.size.center(Offset.zero) + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c) / spot.scale;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final plan = DrawerPlan(widget.size, widget.opened), ratio = CoreSpace.ratioOf(context), light = CoreSpace.lightOf(context);
+    final plan = DrawerPlan(widget.size, widget.opened, widget.ours), ratio = CoreSpace.ratioOf(context), light = CoreSpace.lightOf(context);
     return SizedBox.fromSize(
       size: widget.size,
       child: Stack(
@@ -157,6 +258,7 @@ class _DrawerInsideState extends State<DrawerInside> with SingleTickerProviderSt
                 ),
               ),
             ),
+          if (widget.ours case final it?) ..._theirs(it, plan),
           // The newest over the older ones; in order, each over the one before.
           for (final i in [for (var i = 0; i < widget.opened; i++) i])
             Positioned(
@@ -191,6 +293,77 @@ class _DrawerInsideState extends State<DrawerInside> with SingleTickerProviderSt
       ),
     );
   }
+}
+
+/// What two people have sealed, at [spot] of the drawer, with [wait] matches to go.
+class Parcel extends StatelessWidget {
+  final LetterSpot spot;
+  final List<String> names;
+  final int wait;
+  final bool away;
+  final VoidCallback onTap;
+  const Parcel({super.key, required this.spot, required this.names, required this.wait, this.away = false, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => _Lying(
+    spot: spot,
+    size: DrawerPlan.envelope,
+    label: '${CartaDeVoces.envelope(names[0], names[1])}. ${CartaDeVoces.falta(wait)}',
+    away: away,
+    bakeKey: ('parcel', names[0], names[1], LetterArt.envelope, LetterArt.seal, spot.scale),
+    bleed: const EdgeInsets.fromLTRB(50, 30, 50, 70),
+    paint: (c, s) => paintParcel(c, names, 37 / spot.scale),
+    onTap: onTap,
+  );
+}
+
+/// Something of theirs, where it lies.
+class _Lying extends StatelessWidget {
+  final LetterSpot spot;
+  final Size size;
+  final String label;
+  final bool away;
+  final Object bakeKey;
+  final EdgeInsets bleed;
+  final void Function(Canvas c, Size s) paint;
+  final VoidCallback onTap;
+  const _Lying({super.key, required this.spot, required this.size, required this.label, required this.away, required this.bakeKey, required this.bleed, required this.paint, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: spot.at.dx - size.width / 2,
+    top: spot.at.dy - size.height / 2,
+    width: size.width,
+    height: size.height,
+    child: Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.rotationZ(spot.turn)..scaleByDouble(spot.scale, spot.scale, 1, 1),
+      child: CoreSpace(
+        pixelRatio: CoreSpace.ratioOf(context) * spot.scale,
+        light: CoreSpace.lightOf(context),
+        child: Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          onTap: onTap,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => UiSounds.play(UiCue.press, .5),
+            onTap: onTap,
+            child: Visibility(
+              visible: !away,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: RepaintBoundary(
+                child: Baked(bakeKey: bakeKey, bleed: bleed, paint: paint),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Bare boards between two sides, and a front seen from behind.
@@ -512,7 +685,7 @@ class DrawerFront extends StatelessWidget {
     }
 
     // Its name, and how things stand.
-    final k = (window.height / 92).clamp(.92, 1.12), name = Label(Rotulo.gaveta, Face.title(47 * k), maxWidth: 400), say = Label(line, Face.body(36 * k, weight: 720), maxWidth: window.width - 22);
+    final k = (window.height / 92).clamp(.92, 1.12), name = Label(Rotulo.gaveta, Face.title(47 * k), maxWidth: 400), say = Label(line, Face.body(36 * k, weight: 720), maxWidth: window.width - 40);
     final block = name.cap * .8 + 11 * k + say.cap * .72, top = window.center.dy - block / 2 - 5 * k;
     name.paint(c, Offset(mid - name.width / 2, top + name.cap * .4 - name.capMiddle), Craft.letterpress);
     say.paint(c, Offset(mid - say.width / 2, top + name.cap * .8 + 11 * k + say.cap * .36 - say.capMiddle), Craft.letterpress);

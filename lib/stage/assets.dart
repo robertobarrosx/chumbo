@@ -66,6 +66,10 @@ class GameAssets {
     'env_open.webp', 'env_open_sh.webp', 'seal_cracks.webp',
   ];
 
+  /// What two people write to each other with, and close it in. The notebook has a blank sheet
+  /// for them once the house has written.
+  static const ownFiles = ['pencil_stub.webp', 'env_inside.webp'];
+
   static Future<GameAssets> load({ValueChanged<double>? onProgress}) async {
     final a = GameAssets();
     a._flat = await _solid(const ui.Color(0xFF808080));
@@ -149,7 +153,12 @@ class GameAssets {
 
   /// The morning at the end of a cellar: 22 MB of sun on this same table, and what draws
   /// by its light. Like the stairs, it is here while somebody holds it.
-  late final _day = _Loan(this, const ['table_sun.webp'], const ['table_day', 'sprite_day', 'shade_day'], 'day ');
+  late final _day = _Loan(
+    this,
+    const ['table_sun.webp', 'cord_pull.webp', 'cord_pull_n.webp', 'cord_pull_sh.webp', 'cord_ring.webp', 'cord_ring_n.webp', 'cord_ring_sh.webp', 'cord_rise.webp'],
+    const ['table_day', 'sprite_day', 'shade_day'],
+    'day ',
+  );
   Future<void> holdDay(Object who) => _day.hold(who);
   void dropDay(Object who) => _day.drop(who);
   bool get hasDay => _day.here;

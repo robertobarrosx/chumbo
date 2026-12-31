@@ -50,7 +50,10 @@ class StagePainter extends CustomPainter {
 
   /// Physical pixels in one of the canvas, for what has to be baked sharp.
   final double pixels;
-  StagePainter(this.s, {this.pixels = 1}) : super(repaint: s);
+
+  /// Something that lies on the table with the gun on top of it: [Postcard].
+  final void Function(Canvas c, StagePainter by)? under;
+  StagePainter(this.s, {this.pixels = 1, this.under}) : super(repaint: s);
   GameAssets get a => s.assets;
 
   final _paint = Paint();
@@ -98,6 +101,7 @@ class StagePainter extends CustomPainter {
     }
     if (s.seal case final k?) _seal(k);
     if (s.watch case final w?) _watch(w);
+    under?.call(c, this);
     _gun();
     for (final sh in s.shells.where((e) => e.lift > 0)) {
       _shell(sh);
@@ -1289,14 +1293,18 @@ class ContestPainter extends StagePainter {
 
   // ------------------------------------------------------------- the rope
 
-  /// Table pixels across the frame of the strand, whose rope fills five eighths.
-  static const _band = 40.0, _grain = _band / 64;
+  /// Table pixels across the frame of the strand, whose rope fills five eighths; and across
+  /// that of the cord of a blind.
+  static const _band = 40.0, _thin = 23.0;
   static const _cuts = 28;
 
   void _rope(RopeActor r) {
-    final knot = s.gun.pos + _turn(ropeKnot + Offset(r.slide, 0), s.gun.angle) * s.gun.scale;
+    final knot = r.cord ? cordRing : s.gun.pos + _turn(ropeKnot + Offset(r.slide, 0), s.gun.angle) * s.gun.scale;
     for (final side in const [1, 0]) {
       _half(r, side, knot);
+    }
+    if (r.cord) {
+      return _hangs(r, knot);
     }
     // What is left of each strand that gave way sticks out of the knot.
     for (var i = 0; i < r.frayed; i++) {
@@ -1312,10 +1320,32 @@ class ContestPainter extends StagePainter {
     }
   }
 
+  /// The two halves of the cord come together in a ring that hangs a little over the table,
+  /// and from it one goes up to the blind: it swells and blurs on its way to the lens. When
+  /// they are done with it, it is drawn up after the slats.
+  void _hangs(RopeActor r, Offset ring) {
+    final up = Curves.easeInCubic.transform(max(r.loose[0], r.loose[1])), at = ring + windowWay * (420 * up), scale = 1 + .5 * up, seen = r.alpha * (1 - up);
+    if (seen <= 0) return;
+    _shadow('cord_ring', at, 0, scale, const Size(100, 100), .5 + up, seen);
+    if (a.has('cord_rise')) {
+      final img = a.image('cord_rise'), box = riseSize * scale;
+      c.drawImageRect(
+        img,
+        Offset.zero & Size(img.width.toDouble(), img.height.toDouble()),
+        (at - Offset(box.width * riseFoot.dx, box.height * riseFoot.dy)) & box,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          // All of it in one light: the stripes would make it blink as they run under it.
+          ..colorFilter = ColorFilter.mode(_daylight(at + windowWay * 300, seen * min(1, r.out * 1.2), _day ? _mul(Rig.sun, Rig.spriteSun * .5 * s.slats) : null), BlendMode.modulate),
+      );
+    }
+    _lit('cord_ring', at, 0, scale, const Size(100, 100), alpha: seen, boost: 1.15);
+  }
+
   /// One half of the rope, from the knot to the hand of [side]: slack makes it
   /// sag, a pull tightens it and runs along it as a shiver.
   void _half(RopeActor r, int side, Offset knot) {
-    final gone = r.loose[side], reach = r.out * (1 - gone);
+    final gone = r.loose[side], reach = r.out * (1 - gone), band = r.cord ? _thin : _band, grain = band / 64;
     if (r.out <= .01 || gone >= 1 || r.alpha <= 0) return;
     final hand = r.ends[side] + seat(side, tableCenter + Offset(0, 34 * r.jerk[side] + 620 * gone)) - tableCenter;
     // Loose, it is the end at the knot that comes back to the hand.
@@ -1323,7 +1353,9 @@ class ContestPainter extends StagePainter {
     final span = to - from, len = span.distance;
     if (len < 8) return;
     final n = Offset(-span.dy, span.dx) / len, sag = (26 + 90 * r.slack[side]) * min(1, len / 420) * (gone > 0 ? 1.8 : 1);
-    final way = side == 0 ? 1 : -1, shake = r.jerk[side] * 15;
+    // The one they contend for hangs to one side of the table; what they share is the same S
+    // for whoever looks at it.
+    final way = side == 0 || r.cord ? 1 : -1, shake = r.jerk[side] * 15;
     final pts = [
       for (var i = 0; i <= _cuts; i++)
         () {
@@ -1340,7 +1372,7 @@ class ContestPainter extends StagePainter {
       shadow.shift(const Offset(5, 11)),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = _band * .56
+        ..strokeWidth = band * .56
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..color = Color.fromRGBO(0, 0, 0, .5 * r.alpha)
@@ -1353,9 +1385,9 @@ class ContestPainter extends StagePainter {
     var run = 0.0;
     final runs = [0.0, for (var i = 1; i < pts.length; i++) run += (pts[i] - pts[i - 1]).distance];
     for (final (i, p) in pts.indexed) {
-      final d = pts[min(i + 1, _cuts)] - pts[max(i - 1, 0)], u = Offset(-d.dy, d.dx) / max(d.distance, .001) * _band / 2;
+      final d = pts[min(i + 1, _cuts)] - pts[max(i - 1, 0)], u = Offset(-d.dy, d.dx) / max(d.distance, .001) * band / 2;
       final light = _daylight(p, r.alpha);
-      final x = (run - runs[i]) / _grain;
+      final x = (run - runs[i]) / grain;
       pos
         ..add(p - u)
         ..add(p + u);
@@ -1378,13 +1410,19 @@ class ContestPainter extends StagePainter {
     const tip = Size(100, 60);
     void frayed(String name, Offset at, Offset inwards) =>
         _lit(name, at, atan2(-inwards.dy, -inwards.dx), 1, tip, pivot: const Offset(.02, .5), alpha: r.alpha, boost: 1.1);
+    if (r.cord) {
+      final way = (pts[_cuts] - pts[_cuts - 1]).direction - pi / 2 + r.swing[side];
+      _shadow('cord_pull', pts.last, way, 1, pullSize, .12, r.alpha, pivot: pullTop);
+      return _lit('cord_pull', pts.last, way, 1, pullSize, pivot: pullTop, alpha: r.alpha, boost: 1.1);
+    }
     if (gone > 0) frayed('rope_end_a', pts.first, pts[1] - pts[0]);
     frayed('rope_end_b', pts.last, pts[_cuts - 1] - pts[_cuts]);
   }
 
-  /// The light at [p] as a tint for something drawn without a shader.
-  Color _daylight(Offset p, double alpha) {
-    final l = _add(_ambient(p), _mul(_candleAt(p).$2, .8)), hot = _hotAt(p).$2;
+  /// The light at [p] as a tint for something drawn without a shader, with the [sun] that
+  /// falls there.
+  Color _daylight(Offset p, double alpha, [Rgb? sun]) {
+    final l = _add(_add(_ambient(p), sun ?? _sunned(p)), _mul(_candleAt(p).$2, .8)), hot = _hotAt(p).$2;
     int k(double v) => (255 * pow(v.clamp(0, 1), .45)).round();
     return Color.fromARGB((255 * alpha).round().clamp(0, 255), k(l.$1 + hot.$1 * .5), k(l.$2 + hot.$2 * .5), k(l.$3 + hot.$3 * .5));
   }

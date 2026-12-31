@@ -234,6 +234,14 @@ String textoParaContar(DayMark m) {
   ].join('\n');
 }
 
+/// Na placa da foto que vai junto (`lib/stage/postcard.dart`): quem fala é a dupla, para quem
+/// não estava lá. Até 24 letras.
+String placaDaFoto(DayMark m) => m.dawn ? 'VIMOS AMANHECER' : switch (m.at) {
+  Cellar.door => 'PARAMOS NA PORTA',
+  Cellar.bottom => 'PARAMOS NO ÚLTIMO DEGRAU',
+  final c => 'PARAMOS NO ${Rotulo.degrau(c).toUpperCase()}',
+};
+
 /// O que nem toda dupla consegue contra a casa, do mais raro ao mais comum: descer o porão,
 /// arrancar a [folha] do dia por [dias] seguidos, e dizer a verdade no FALAMOS, ou não precisar
 /// dele. Cada segunda frase se entende sozinha: na conta, é ela que fica quando o motivo não cabe.

@@ -68,6 +68,9 @@ abstract final class Rotulo {
   static const cartaFaltaRival = 'Só falta o outro lado';
   static const cartaVirar = 'Leram? Segurem para virar';
   static const cartaGuardar = 'Segurem para guardar';
+
+  /// Na carta que a dupla escreveu não há o que virar: quem leu já guarda.
+  static const cartaLida = 'Leram? Segurem para guardar';
   static const cartaAssinar = 'Assinem com o polegar';
 
   /// No título, com a carta em cima da mesa.
@@ -362,7 +365,11 @@ abstract final class Rotulo {
 
   /// No lugar das duas, com a folha de hoje já arrancada: até onde foram, e o que resta.
   static String folhaArrancada(DayMark m) => m.dawn ? 'Hoje, vocês viram o sol nascer.' : 'Hoje, vocês pararam no degrau ${m.at.index + 1}.';
-  static const amanhaTemOutra = 'Amanhã tem outra.';
+  static const amanhaOutra = 'Amanhã tem outra', amanhaTemOutra = '$amanhaOutra.';
+
+  /// No lugar de [amanhaTemOutra], onde o aparelho deixa pendurar a folhinha na tela inicial e ela
+  /// ainda não está lá. O mesmo limite.
+  static const folhaNaTela = 'Quer na tela do celular? Toque de novo.';
 
   /// Na conta da Casa, saindo de baixo dela, enquanto a folha de hoje está inteira para a dupla: uma
   /// de cada lado do polegar, em duas linhas. Com um degrau ou uma carta ao lado, só a primeira.
@@ -389,6 +396,9 @@ abstract final class Rotulo {
   static const pararamNo = 'PARARAM NO';
   static const paraVoces = 'PARA VOCÊS', amanheceu = 'AMANHECEU';
 
+  /// Quando a noite acaba, na etiqueta presa em cada ponta da corda da persiana, e na placa.
+  static const puxem = 'PUXEM', asDuasPontas = 'as duas pontas', puxemCorda = 'Puxem a corda';
+
   /// Na mesma conta e na Caderneta: dias sem faltar, contando hoje.
   static String diasSeguidos(int n) => n == 1 ? '1 dia' : '$n dias seguidos';
 
@@ -398,6 +408,9 @@ abstract final class Rotulo {
 
   /// Embaixo desse texto: onde quem recebe acha o jogo. Até 34 letras, como as outras linhas.
   static const endereco = 'github.com/robertobarrosx/chumbo';
+
+  /// Na mesma placa, o jogo inteiro numa frase, para quem nunca viu. Até 44 letras.
+  static const oJogoNumaFrase = 'Duas pessoas, um celular, uma folha por dia.';
   static const contarCopiado = 'Copiado. Agora é só colar.';
 
   /// Na Caderneta, em cima do calendário da dupla, e as colunas dele: em toda folhinha a

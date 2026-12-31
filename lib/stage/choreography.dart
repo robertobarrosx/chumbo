@@ -10,6 +10,7 @@ import 'actors.dart';
 import 'layout.dart';
 import 'mood.dart';
 import 'stage.dart';
+import 'sun_cord.dart';
 import 'tacks.dart';
 
 part 'scenes_clock.dart';

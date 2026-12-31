@@ -133,15 +133,20 @@ class _MarkPainter extends CustomPainter {
     c.restore();
   }
 
+  /// The foot of an L runs under the letter after it. On the ring that is off the enamel,
+  /// and what stays on it reads as an I: here it stands on the line like all the others,
+  /// and takes this much more room, in heights of a letter.
+  static const _foot = .16;
+
   /// The letters of [text] along the lane, each with its turn from the top of the
   /// collar.
   List<(Label, double)> _set(String text) {
     final whole = Label(text, Face.title(_letter, spacing: 1)), k = math.min(1.0, _lane * 4.7 / whole.width);
-    var x = -whole.width * k / 2;
+    var x = -(whole.width + _letter * _foot * 'L'.allMatches(text).length) * k / 2;
     return [
       for (final g in text.characters)
         () {
-          final l = Label(g, Face.title(_letter * k)), wide = l.width + 1.2;
+          final l = Label(g, Face.title(_letter * k)), wide = l.width + 1.2 + (g == 'L' ? l.cap * _foot : 0);
           x += wide;
           return (l, (x - wide / 2) / _lane);
         }(),
@@ -155,6 +160,7 @@ class _MarkPainter extends CustomPainter {
         ..save()
         ..translate(radius + math.sin(turn) * _lane, radius - math.cos(turn) * _lane)
         ..rotate(turn);
+      if (l.text == 'L') c..translate(l.cap * -.12, l.cap * -.387)..scale(.86, .8)..translate(0, l.cap * .387);
       l.stampAt(l.centredOn(Offset.zero))(c, p);
       c.restore();
     }

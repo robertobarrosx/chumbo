@@ -8,6 +8,7 @@ import 'layout.dart';
 import 'rope_tug.dart';
 import 'step_in.dart';
 import 'sticks_duel.dart';
+import 'sun_cord.dart';
 
 /// Plays both seats through the same entry points as real fingers. Used by the
 /// soak tests and by the demo build, never in a real match.
@@ -128,7 +129,26 @@ class Bot {
     }
   }
 
+  /// Each of them finds the cord when they find it, and pulls it down as somebody would who
+  /// wants to see.
+  void _pull(SunCord c, double dt) {
+    if (!identical(_at, c)) {
+      _at = c;
+      for (final p in const [0, 1]) {
+        _due[p] = .7 + rng.nextDouble() * 1.1 * pace;
+        _down[p].clear();
+      }
+    }
+    for (final p in const [0, 1]) {
+      if ((_due[p] -= dt) > 0 || c.all(p)) continue;
+      if (_down[p].isEmpty) _put(p, 1);
+      d.fieldMove(_down[p].single, bigMark + Offset(rng.nextDouble() * 8, -_due[p] / .9 * SunCord.travel));
+      if (c.all(p)) _lift(p);
+    }
+  }
+
   void _duo(double dt) {
+    if (d.cord case final c?) return _pull(c, dt);
     if (d.front case final f?) return _step(f, dt);
     final Object at = (d.sticks ?? d.tug ?? d.blind ?? d.clock)!, stage = (d.sticks?.state, d.tug?.state, d.blind?.state);
     final counting = d.clock?.state == ClockState.counting;

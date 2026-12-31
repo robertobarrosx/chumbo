@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show Canvas, Color, PictureRecorder, Size;
 
@@ -13,6 +14,7 @@ import 'package:chumbo/stage/layout.dart';
 import 'package:chumbo/stage/mood.dart';
 import 'package:chumbo/stage/stage.dart';
 import 'package:chumbo/stage/stage_painter.dart';
+import 'package:chumbo/stage/sun_cord.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ShaderMaskLayer;
 import 'package:flutter/widgets.dart' show ColoredBox, Directionality, FittedBox, GlobalKey, Positioned, RepaintBoundary, SizedBox, Stack, TextDirection, Transform;
 import 'package:flutter_soloud/flutter_soloud.dart' show SoundHandle;
@@ -74,11 +76,47 @@ void main() {
     }
   });
 
+  /// The two hands on the cord, for as long as it lies there: how far each of them has pulled
+  /// after so many seconds. Without them there is nobody.
+  SunCord? cord;
+  double Function(int p, double t)? hands;
+  double? opened;
+  setUp(() {
+    cord = null;
+    opened = null;
+    hands = (p, t) => (t - .3) / .5;
+  });
+
   Future<void> tick([double dt = 1 / 60]) async {
     s.tick(dt);
+    if (cord case final c? when !s.paused) {
+      for (final p in const [0, 1]) {
+        if (hands?.call(p, c.t) case final far? when far > 0) {
+          if (!c.held(p)) c.down(p, p, bigMark);
+          c.move(p, bigMark + Offset(0, SunCord.travel * far));
+        }
+      }
+      c.tick(dt);
+      show.cordPulled(c, c.pulled, dt);
+    }
     for (var i = 0; i < 6; i++) {
       await Future<void>.value();
     }
+  }
+
+  /// The whole of it, as `House.daybreak` has it.
+  Future<void> daybreak() async {
+    await show.dawnBreaks();
+    final open = Completer<void>(), c = SunCord();
+    c
+      ..onSlat = show.slatTurns
+      ..onTaut = show.cordTaken
+      ..onOpen = open.complete;
+    cord = c;
+    await open.future;
+    cord = null;
+    opened = s.time;
+    await show.dayComes();
   }
 
   /// Everything that gives any light, as the painter would add it up.
@@ -99,7 +137,7 @@ void main() {
   }
 
   group('the night ends', () {
-    test('in eight seconds and four tenths, and every time of the score is kept, at any pace', () async {
+    test('in six seconds and a half it is up to them, and every time of the score is kept, at any pace', () async {
       for (final dt in const [1 / 60, 1 / 30, 1 / 120]) {
         ears.heard.clear();
         s.wellAt = 0;
@@ -114,7 +152,7 @@ void main() {
           if (landed.length == 8 && s.well <= 0) shut ??= t;
           if (t > 5 && s.lamp > .9) over ??= t;
         }, dt);
-        expect(took, closeTo(DawnScenes.day, dt * 1.6));
+        expect(took, closeTo(DawnScenes.falls + SunCord.falls, dt * 1.6));
         expect(dark, lessThan(.01), reason: 'tudo escuro');
         expect(open, closeTo(DawnScenes.opens, dt * 4));
         for (final (i, t) in DawnScenes.notes.indexed) {
@@ -123,7 +161,7 @@ void main() {
         expect(over, inInclusiveRange(DawnScenes.bursts, DawnScenes.bursts + .15));
         expect(shut, inInclusiveRange(5.7, DawnScenes.snaps), reason: 'the leather is shut before the lamp goes');
         double at(String name) => ears.heard.singleWhere((e) => e.$1 == name).$2;
-        for (final (name, t) in const [('dawn_hush', 0.0), ('well_open', 1.0), ('dawn_climb', 1.6), ('dawn_burst', 5.4)]) {
+        for (final (name, t) in const [('dawn_hush', 0.0), ('well_open', 1.0), ('dawn_climb', 1.6), ('dawn_burst', 5.4), ('cord_falls', 6.1)]) {
           expect(at(name), closeTo(t, dt * 1.6), reason: name);
         }
         s.clearTable();
@@ -136,18 +174,19 @@ void main() {
     test('one light at a time: the blue, none, the golden one, the lamp, and then the sun', () async {
       final sky = <double>[], stripes = <double>[], suns = <double>[], birds = <double>[];
       var drawn = false;
-      await plays(show.dawnBreaks, (t) async {
+      final from = s.time;
+      await plays(daybreak, (t) async {
         if (t > .5) expect(s.cups.where((c) => !c.bare), isEmpty, reason: 'the house has left, $t');
         if (t > 1 && t < 5.3) expect((s.gold, s.lamp, s.dawn < .01), (1, 0, true), reason: '$t');
         if (t > 1.1 && t < 5.9) expect(ears.beds['dawn_bed'] ?? 0, 0);
-        if (t > 6.1) expect(s.lamp, lessThan(.03), reason: 'the cord has snapped, $t');
+        if (t > 6.1) expect(s.lamp, lessThan(.03), reason: 'the cord of the lamp has snapped, $t');
         if (t > 5.6) expect((s.litCount(0), s.litCount(1)), (2, 2), reason: 'everybody has their candles, $t');
-        if (t < DawnScenes.turns) expect(s.mood, Mood.house, reason: 'its colours are the sun\'s to give, $t');
+        if (opened == null) expect(s.mood, Mood.house, reason: 'its colours are the sun\'s to give, $t');
         // It is drawn once in the dark, where nobody can see that it is.
-        if (t < DawnScenes.turns) expect([s.sunlight, s.sunAt(const Offset(900, 1900)), s.dawn], [0, 0, lessThanOrEqualTo(Stage.unseen)], reason: '$t');
+        if (t < DawnScenes.gaps) expect([s.sunlight, s.sunAt(const Offset(900, 1900)), s.dawn], [0, 0, lessThanOrEqualTo(Stage.unseen)], reason: '$t');
         if (t < DawnScenes.opens) drawn |= s.dawn > 0;
         if (s.bird > 0) birds.add(t);
-        if (t > DawnScenes.turns + .05) {
+        if (t > DawnScenes.gaps + .05) {
           sky.add(s.dawn);
           stripes.add(s.slats);
           suns.add(s.sun);
@@ -160,8 +199,8 @@ void main() {
         }
       }
       expect((s.dawn, s.slats, s.mood, s.bird), (1, 1, Mood.classic, 0));
-      expect(birds.first, greaterThan(7.4), reason: 'it needs the stripes to be seen in');
-      expect(birds.last, lessThan(DawnScenes.day));
+      expect(birds.first, greaterThan(opened! - from + DawnScenes.passes), reason: 'it needs the stripes to be seen in');
+      expect(birds.last, lessThan(opened! - from + DawnScenes.passes + .9));
       expect(suns.last - suns.first, inInclusiveRange(.8, 2.5), reason: 'the stripes climb, and take their time');
       expect(ears.beds['dawn_bed'], greaterThan(0));
       expect(ears.stilled, true, reason: 'the bill lets the music back in, not the scene');
@@ -194,8 +233,46 @@ void main() {
       await plays(show.dawnBreaks, (t) async => expect((s.white, s.heart, s.burnt), (0, 0, 0), reason: '$t'));
     });
 
+    test('they let it in: the stripes go with whoever pulls less, one slat at a time, and nobody is kept waiting for ever', () async {
+      // One of them is there at once, and the other one takes a while.
+      hands = (p, t) => p == 0 ? t * 2 : (t - 2) / 2;
+      var alone = 0.0;
+      final slats = <double>[], light = <double>[];
+      var took = await plays(daybreak, (t) async {
+        final c = cord;
+        if (c == null) return;
+        if (c.pulled[0] == 1 && c.pulled[1] == 0) alone = max(alone, s.slats);
+        if (c.pulled[1] > 0) {
+          slats.add(s.slats);
+          light.add(s.dawn);
+        }
+        for (final side in const [0, 1]) {
+          expect(seat(side, s.rope!.ends[side]).dy, inInclusiveRange(cordEnd.dy - 1, cordEnd.dy + SunCord.travel + 1));
+        }
+      });
+      expect(alone, lessThan(DawnScenes.ajar + .05), reason: 'it shivers, and that is all one of them can do');
+      expect(slats.last, greaterThan(.95));
+      expect(light.last, greaterThan(.95));
+      expect(ears.heard.where((e) => e.$1 == 'slat').length, SunCord.slats);
+      expect(ears.heard.where((e) => e.$1 == 'blind_up').length, 1);
+      expect(took, closeTo(DawnScenes.falls + SunCord.falls + 4 + DawnScenes.day, .25));
+      for (var i = 0; i < 60; i++) {
+        await tick();
+      }
+      expect(s.rope, null, reason: 'nobody needs it any more');
+
+      // Nobody is there: what they see is no less than that.
+      s
+        ..clearTable()
+        ..setCandles(2);
+      hands = null;
+      took = await plays(daybreak);
+      expect(took, closeTo(DawnScenes.falls + SunCord.falls + SunCord.alone + 1 / SunCord.fastest + DawnScenes.day, .1));
+      expect((s.dawn, s.slats, s.mood), (1, 1, Mood.classic));
+    });
+
     test('then the candles turn to smoke, one by one, and the sun goes on without anybody', () async {
-      await plays(show.dawnBreaks);
+      await plays(daybreak);
       expect(s.litCount(0) + s.litCount(1), 4);
       final sun = s.sun, left = <int>[];
       for (var t = 0.0; t < 2; t += 1 / 60) {
@@ -229,20 +306,21 @@ void main() {
         before = ears.heard.length.toDouble();
         s.paused = false;
       });
-      expect(took, closeTo(DawnScenes.day, .03), reason: 'on the clock of the stage nothing has happened');
+      expect(took, closeTo(DawnScenes.falls + SunCord.falls, .03), reason: 'on the clock of the stage nothing has happened');
       expect(before, 3);
       expect([for (final (name, _) in ears.heard) name], containsAllInOrder(['dawn_hush', 'well_open', 'dawn_climb', 'dawn_burst']));
     });
 
     test('whoever gets up in the middle leaves nothing burning', () async {
-      for (final when in const [.3, 1.4, 3.0, 5.3, 5.5, 6.5, 7.5]) {
-        show.dawnBreaks().ignore();
+      for (final when in const [.3, 1.4, 3.0, 5.3, 5.5, 6.3, 6.5, 7.2, 7.8]) {
+        daybreak().ignore();
         final from = s.time;
         while (s.time - from < when) {
           await tick();
         }
+        cord = null;
         s.clearTable();
-        expect((s.dawn, s.slats, s.bird, s.gold, s.well, s.wellFire, s.wellGlow, s.sun), (0, 0, 0, 0, 0, 0, 0, Stage.sunrise), reason: 'at $when');
+        expect((s.dawn, s.slats, s.bird, s.gold, s.well, s.wellFire, s.wellGlow, s.sun, s.rope), (0, 0, 0, 0, 0, 0, 0, Stage.sunrise, null), reason: 'at $when');
         expect(s.particles.where((p) => p.kind == Speck.mote && p.z > 0), isEmpty, reason: 'the dust of the sun goes with it');
         expect(a.mornings, isEmpty);
         // The next one has a table of its own.
@@ -257,7 +335,7 @@ void main() {
     });
 
     test('whoever asks for another match shuts the blind first, and it is night', () async {
-      await plays(show.dawnBreaks);
+      await plays(daybreak);
       for (var i = 0; i < 200; i++) {
         await tick();
       }

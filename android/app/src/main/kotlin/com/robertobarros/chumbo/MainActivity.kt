@@ -1,5 +1,6 @@
 package com.robertobarros.chumbo
 
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
@@ -7,6 +8,8 @@ import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.IOException
+import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,16 +24,35 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "steady" -> refreshRate(60.5f)
                 "edges" -> keepEdges(call.arguments == true)
-                "share" -> share(call.arguments as String)
+                "share" -> share(call.argument("text")!!, call.argument("picture"), call.argument("wide") ?: 0)
+                "leaf" -> LeafWidget.tell(this, call.argument("day") ?: -1, call.argument("steps") ?: 0)
+                "nail" -> return@setMethodCallHandler result.success(LeafWidget.nail(this))
+                "hang" -> LeafWidget.hang(this)
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
         }
     }
 
-    /** Hands a few lines of text to whichever app they choose. */
-    private fun share(text: String) {
-        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+    /**
+     * Hands a few lines of text to whichever app they choose, and the picture they go under:
+     * its [dots], four bytes each and so many to a row as it is [wide].
+     */
+    private fun share(text: String, dots: ByteArray?, wide: Int) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        if (dots == null || wide <= 0) return startActivity(Intent.createChooser(send, null))
+        thread {
+            // With no room left on the phone, the words still go.
+            val at = try { BillProvider.put(this, dots, wide) } catch (e: IOException) { null }
+            runOnUiThread {
+                if (at != null) {
+                    send.setType(BillProvider.TYPE).putExtra(Intent.EXTRA_STREAM, at).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    // The list of apps shows it too, and it only reads what is on the clip.
+                    send.clipData = ClipData.newRawUri(null, at)
+                }
+                if (!isFinishing) startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
+        }
     }
 
     /** Whether swipes that start at the sides belong to the game or to the "back" gesture. */

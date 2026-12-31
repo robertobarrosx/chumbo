@@ -23,6 +23,29 @@ class InTheSun extends SingleChildRenderObjectWidget {
   void updateRenderObject(BuildContext context, covariant RenderObject renderObject) => (renderObject as _RenderInTheSun)
     ..side = side
     ..stage = stage;
+
+  /// What the sun gives to red, green and blue. All of it is painted for candles, and the sun
+  /// is whiter than they are; more red than this would burn out on the brass. Behind the slats
+  /// everything stays as it was painted, so that nothing there is harder to read than at night.
+  static const _sun = [1.08, 1.15, 1.22];
+
+  static List<double> _gives(Stage s) => [for (final v in _sun) 1 + (v - 1) * min(1, s.dawn * 3)];
+
+  /// It falls on all of them, less what the slats have taken away before.
+  static ColorFilter light(Stage s) {
+    final [r, g, b] = _gives(s);
+    return ColorFilter.matrix([r, 0, 0, 0, 0, 0, g, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, 1, 0]);
+  }
+
+  /// And that is [with_]: `shade_day.frag`, with nothing on the table but the light and the
+  /// blind, for whatever is as large as the stage and seen from [side]. To be multiplied.
+  static FragmentShader stripes(FragmentShader with_, Stage s, Size size, [int side = 0]) {
+    final way = side == 0 ? .01 : -.01;
+    for (final (i, v) in [size.width, size.height, 0.0, 0.0, -1.0, 0.0, way, 0.0, -tableCenter.dx * way, -tableCenter.dy * way, tan(s.sun * pi / 180), s.slats, 0.0, for (final v in _gives(s)) 1 / v].indexed) {
+      with_.setFloat(i, v);
+    }
+    return with_;
+  }
 }
 
 class _RenderInTheSun extends RenderProxyBox {
@@ -79,33 +102,14 @@ class _RenderInTheSun extends RenderProxyBox {
       markNeedsCompositingBitsUpdate();
       markNeedsPaint();
     } else if (on) {
-      (layer as ColorFilterLayer?)?.colorFilter = _light;
+      (layer as ColorFilterLayer?)?.colorFilter = InTheSun.light(_stage);
       _stripes.layer?.move(_slats);
     }
   }
 
-  /// What the sun gives to red, green and blue. All of it is painted for candles, and the sun
-  /// is whiter than they are; more red than this would burn out on the brass. Behind the slats
-  /// everything stays as it was painted, so that nothing there is harder to read than at night.
-  static const _sun = [1.08, 1.15, 1.22];
-
-  List<double> get _gives => [for (final v in _sun) 1 + (v - 1) * min(1, _stage.dawn * 3)];
-
-  /// It falls on all of them, less what the slats have taken away before.
-  ColorFilter get _light {
-    final [r, g, b] = _gives;
-    return ColorFilter.matrix([r, 0, 0, 0, 0, 0, g, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, 1, 0]);
-  }
-
-  /// `shade_day.frag`, with nothing on the table but the light and the blind. The engine only
-  /// reads its numbers when all of the frame is laid out, so everybody has one of their own.
-  Shader get _slats {
-    final s = _stage, way = side == 0 ? .01 : -.01, sh = _blind ??= s.assets.blind();
-    for (final (i, v) in [size.width, size.height, 0.0, 0.0, -1.0, 0.0, way, 0.0, -tableCenter.dx * way, -tableCenter.dy * way, tan(s.sun * pi / 180), s.slats, 0.0, for (final v in _gives) 1 / v].indexed) {
-      sh.setFloat(i, v);
-    }
-    return sh;
-  }
+  /// The engine only reads its numbers when all of the frame is laid out, so everybody has
+  /// one of their own.
+  Shader get _slats => InTheSun.stripes(_blind ??= _stage.assets.blind(), _stage, size, side);
 
   @override
   bool get alwaysNeedsCompositing => _on && child != null;
@@ -117,7 +121,7 @@ class _RenderInTheSun extends RenderProxyBox {
       _goes();
       return super.paint(context, offset);
     }
-    layer = context.pushColorFilter(offset, _light, (context, offset) {
+    layer = context.pushColorFilter(offset, InTheSun.light(_stage), (context, offset) {
       final it = _stripes.layer ??= _Stripes();
       it
         ..maskRect = offset & size

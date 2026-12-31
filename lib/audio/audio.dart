@@ -32,6 +32,7 @@ class GameAudio {
     'pair_win', 'house_win', 'shot_last', 'breath_last', 'match_last',
     'shh', 'house_hears', 'well_open', 'well_step', 'well_close', 'ghost_tap',
     'dawn_hush', 'dawn_climb', 'dawn_burst', 'dawn_shut', 'leaf_lift', 'leaf_tear', 'stamp_house', 'pencil_ten',
+    'cord_falls', 'blind_up', 'letter_fold',
   ];
 
   /// Several recordings of the same thing, so nobody hears the same bang twice
@@ -49,6 +50,8 @@ class GameAudio {
     'rope_tug': ['rope_tug_1', 'rope_tug_2', 'rope_tug_3'],
     'rope_slip': ['rope_slip', 'rope_slip_2', 'rope_slip_3'],
     'watch_tick': ['watch_tick', 'watch_tick_2', 'watch_tick_3'],
+    'slat': ['slat_1', 'slat_2', 'slat_3', 'slat_4'],
+    'pencil': ['pencil_1', 'pencil_2', 'pencil_3'],
   };
 
   /// Brings the takes of one thing to the same loudness: the loudest tenth of a
@@ -66,7 +69,7 @@ class GameAudio {
   };
 
   /// Loops that lie under one scene.
-  static const beds = ['fuse_loop', 'sticks_wait', 'rope_creak', 'blind_hush', 'dawn_bed'];
+  static const beds = ['fuse_loop', 'sticks_wait', 'rope_creak', 'blind_hush', 'dawn_bed', 'cord_creak'];
 
   /// Loops that are always at hand. The music of a table comes when somebody
   /// chooses it: see [prepare].
@@ -171,7 +174,7 @@ class GameAudio {
 
   /// What a scene tells with one long recording, in step with what is seen. Whatever is asked
   /// again from the start after a pause, as a contest is, has no place here.
-  static const _told = {'dawn_hush', 'dawn_climb', 'dawn_burst', 'well_open', 'well_close', 'match_last', 'match_win', 'pair_win', 'house_win', 'round_win', 'round_start'};
+  static const _told = {'dawn_hush', 'dawn_climb', 'dawn_burst', 'cord_falls', 'blind_up', 'well_open', 'well_close', 'match_last', 'match_win', 'pair_win', 'house_win', 'round_win', 'round_start'};
 
   /// Those being heard, and how loud each of them is.
   final _telling = <SoundHandle, double>{};

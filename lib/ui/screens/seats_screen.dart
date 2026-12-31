@@ -70,6 +70,10 @@ class SeatsScreen extends StatefulWidget {
   final ValueChanged<bool>? onLeaf;
   final LeafArt? leafArt;
 
+  /// Hangs the calendar on the wall of the phone as well, for the leaves to come. Null where it
+  /// hangs already, or there is no such wall.
+  final VoidCallback? onHang;
+
   /// Both people on the same edge of the phone: nothing is upside down.
   final bool sideBySide;
   const SeatsScreen({
@@ -92,6 +96,7 @@ class SeatsScreen extends StatefulWidget {
     this.leafChosen = false,
     this.onLeaf,
     this.leafArt,
+    this.onHang,
     this.sideBySide = false,
   });
 
@@ -120,18 +125,29 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
   /// They have asked for the leaf that they tore already, and the plates say how it went.
   bool _asked = false;
 
+  /// So long that another touch is an answer to [SeatsScreen.onHang], and not the second half
+  /// of the same one.
+  bool _offered = false;
+
   /// For as long as it takes to read, the plates of both people say something else.
   void _tell({Cellar? shut, bool leaf = false}) {
     _reading?.cancel();
+    _offered = false;
     setState(() {
       _shut = shut;
       _asked = leaf;
     });
-    if (shut != null || leaf) {
-      _reading = Timer(const Duration(milliseconds: 2800), () => setState(() {
-        _shut = null;
-        _asked = false;
-      }));
+    void quiet() => setState(() {
+      _shut = null;
+      _asked = _offered = false;
+    });
+    if (leaf && widget.onHang != null) {
+      _reading = Timer(const Duration(milliseconds: 700), () {
+        _offered = true;
+        _reading = Timer(const Duration(milliseconds: 3700), quiet);
+      });
+    } else if (shut != null || leaf) {
+      _reading = Timer(const Duration(milliseconds: 2800), quiet);
     }
   }
 
@@ -160,7 +176,11 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
 
   void _touchLeaf() {
     if (_gone) return;
-    if (widget.torn != null) return _tell(leaf: true);
+    if (widget.torn != null) {
+      final hang = _offered ? widget.onHang : null;
+      _tell(leaf: hang == null);
+      return hang?.call();
+    }
     _tell();
     UiSounds.sound('leaf_lift', or: UiCue.cardSlide, strength: .8);
     // Whoever touches it again is shown what it wants: it gives a little, and holds.
@@ -386,7 +406,7 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
   );
 
   Widget _says() {
-    if (_shut == null && (_day || _asked)) return DayPlate(key: ValueKey(_asked), day: widget.leaf!, mark: _asked ? widget.torn : null);
+    if (_shut == null && (_day || _asked)) return DayPlate(key: ValueKey(_asked), day: widget.leaf!, mark: _asked ? widget.torn : null, nail: _asked && widget.onHang != null);
     final step = _shut ?? widget.depth;
     return StepPlate(key: ValueKey(step), step: step, open: widget.cellar);
   }

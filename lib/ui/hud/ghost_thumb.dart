@@ -27,7 +27,10 @@ class GhostThumb extends StatelessWidget {
   /// From the middle of the mark to the plate with the name, which the wrist goes
   /// under: nothing is drawn over a word that is there to be read.
   final double reach;
-  const GhostThumb({super.key, required this.clock, this.radius = 130, this.leftHanded = false, this.reach = double.infinity});
+
+  /// How far it takes along what it has landed on, down to its person, before it lets go.
+  final double pull;
+  const GhostThumb({super.key, required this.clock, this.radius = 130, this.leftHanded = false, this.reach = double.infinity, this.pull = 0});
 
   /// How much of the ring it fills, 0..1, [t] seconds after it first came.
   static double fill(double t) {
@@ -47,7 +50,7 @@ class GhostThumb extends StatelessWidget {
     child: ExcludeSemantics(
       child: SizedBox.square(
         dimension: radius * 2,
-        child: RepaintBoundary(child: CustomPaint(painter: _GhostPainter(clock, radius / 130, leftHanded, reach, CoreSpace.ratioOf(context)))),
+        child: RepaintBoundary(child: CustomPaint(painter: _GhostPainter(clock, radius / 130, leftHanded, reach, pull, CoreSpace.ratioOf(context)))),
       ),
     ),
   );
@@ -206,9 +209,9 @@ abstract final class _Engraving {
 
 class _GhostPainter extends CustomPainter {
   final ValueListenable<double> clock;
-  final double scale, reach, ratio;
+  final double scale, reach, pull, ratio;
   final bool lefty;
-  _GhostPainter(this.clock, this.scale, this.lefty, this.reach, this.ratio) : super(repaint: clock);
+  _GhostPainter(this.clock, this.scale, this.lefty, this.reach, this.pull, this.ratio) : super(repaint: clock);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -228,11 +231,12 @@ class _GhostPainter extends CustomPainter {
         ..blendMode = BlendMode.plus
         ..color = Tone.flame.withValues(alpha: .6 * (1 - rings)));
     }
-    final hand = GhostThumb.prepare(ratio);
+    final hand = GhostThumb.prepare(ratio), taken = pull * Curves.easeInOutCubic.transform(((k - GhostThumb.lands - .15) / (GhostThumb.lifts - GhostThumb.lands - .2)).clamp(0, 1));
     canvas
       ..save()
       ..translate(size.width / 2, size.height / 2)
       ..clipRect(Rect.fromLTRB(-1000, -1000, 1000, math.min(reach, 1000)))
+      ..translate(0, taken)
       ..scale(lefty ? -scale : scale, scale)
       ..rotate(-.42)
       ..translate(26 * high, 118 * high)
@@ -242,5 +246,5 @@ class _GhostPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GhostPainter old) => old.scale != scale || old.lefty != lefty || old.reach != reach || old.ratio != ratio;
+  bool shouldRepaint(_GhostPainter old) => old.scale != scale || old.lefty != lefty || old.reach != reach || old.pull != pull || old.ratio != ratio;
 }

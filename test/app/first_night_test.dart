@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:chumbo/app/sample_pages.dart';
 import 'package:chumbo/app/shell.dart';
 import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/ledger.dart';
@@ -293,6 +294,19 @@ class Night {
     table.bot = bot;
   }
 
+  /// The letter that waits for them is read and put away, by whoever has the hands.
+  Future<void> letterRead() async {
+    final d = table.director;
+    d.now = () => SchedulerBinding.instance.currentSystemFrameTimeStamp + _ahead;
+    table.bot = Bot(d, rng: _luck);
+    for (var n = 0; d.letter == null || d.letter!.step != LetterStep.leaving; n++) {
+      if (n > 200) fail('no letter was put away');
+      await _hurry(() => d.letter?.step == LetterStep.leaving);
+    }
+    await _hurry(() => d.letter == null);
+    table.bot = null;
+  }
+
   // ------------------------------------------------------------- the night
 
   /// The letter that comes to match [n], if any does, and the matches to go after this one
@@ -305,7 +319,7 @@ class Night {
   Future<void> evening(List<(GameMode, Then)> tables) async {
     first = tables.first.$1.winsNeeded > 1 ? 1 : 2;
     expect(tables.length, last, reason: 'the letter of the house takes over the last of them');
-    expect([title.leaf, title.leafIn, title.letter], [null, null, false]);
+    expect([title.leaf, title.leafIn, title.torn, title.letter], [null, null, null, false]);
     for (final (mode, then) in tables) {
       if (!there(GameScreen)) await choose(mode);
       if (there(SeatsScreen)) await sit();
@@ -359,14 +373,17 @@ class Night {
   /// The calendar in the bar between two matches: behind a seal since the question, and whole
   /// after the letter that brings it.
   void _hangs() {
-    expect([title.leaf, title.leafIn, title.letter], match < 2 ? [null, null, true] : [Day.today(), _wait, match < last]);
+    expect([title.leaf, title.leafIn, title.torn, title.letter], match < 2 ? [null, null, null, true] : [Day.today(), _wait, null, match < last]);
     expect([for (final it in all<LeafPad>()) it.wait], [if (match > 1) _wait]);
+    // The first time it is whole, the table speaks of nothing else.
+    if (match == last) expect(falas[Fala.aberturaFolha], contains(title.pending));
   }
 
-  /// The same with the leaf of today torn: until tomorrow there is none to show.
+  /// The same with the leaf of today torn as far as [mark]: it says that there is one tomorrow.
   void torn(DayMark mark) {
-    expect([title.leaf, title.leafIn, title.letter], [null, null, false]);
-    expect(all<LeafPad>(), isEmpty);
+    expect([title.leaf, title.leafIn, title.torn?.toJson(), title.letter], [Day.today(), null, mark.toJson(), false]);
+    expect([for (final it in all<LeafPad>()) it.torn?.toJson()], [mark.toJson()]);
+    expect(all<Pressable>().where((it) => it.label?.contains(Rotulo.amanhaTemOutra) ?? false), isNotEmpty);
   }
 }
 
@@ -382,35 +399,41 @@ class Night {
 /// table that is not rehearsing takes no seed: the one of a [Night] rules the hands alone, and
 /// no two runs are the same night. All of this has to hold in any of them.
 void main() {
-  void night(
-    String name,
-    Night Function(WidgetTester tester) people, {
-    required List<(GameMode, Then)> tables,
-    required Set<int> stakes,
-    required Future<void> Function(Night n) leaf,
-  }) => testWidgets(name, (tester) async {
+  /// Whatever happens on a phone that remembers [kept], or has never been played on.
+  Future<void> phone(WidgetTester tester, Future<void> Function() live, {Map<String, Object?>? kept}) async {
     // What the game has to say only matters when something is wrong.
     final aloud = debugPrint;
     debugPrint = (text, {wrapWidth}) => printOnFailure('$text');
     try {
       await prepare(tester, sharp: false);
       SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+      if (kept != null) await PrefsStore().write(jsonEncode(kept));
       // What it keeps from an earlier test waits for a clock that has stopped.
       rootBundle.clear();
       final wire = tester.binding.defaultBinaryMessenger;
       wire.setMockStreamHandler(const EventChannel('dev.fluttercommunity.plus/sensors/accelerometer'), MockStreamHandler.inline(onListen: (_, _) {}));
       wire.setMockMethodCallHandler(const MethodChannel('dev.fluttercommunity.plus/sensors/method'), (_) async => null);
-      final n = people(tester);
-      await n.open();
-      await n.evening(tables);
-      expect(n.stakes, stakes);
-      await leaf(n);
-      await n.close();
-      expect(n.questions, [2], reason: 'one question on the house in the life of a phone');
+      await live();
     } finally {
       debugPrint = aloud;
     }
-  });
+  }
+
+  void night(
+    String name,
+    Night Function(WidgetTester tester) people, {
+    required List<(GameMode, Then)> tables,
+    required Set<int> stakes,
+    required Future<void> Function(Night n) leaf,
+  }) => testWidgets(name, (tester) => phone(tester, () async {
+    final n = people(tester);
+    await n.open();
+    await n.evening(tables);
+    expect(n.stakes, stakes);
+    await leaf(n);
+    await n.close();
+    expect(n.questions, [2], reason: 'one question on the house in the life of a phone');
+  }));
 
   night(
     'the same table all night, and the leaf off the wall',
@@ -467,4 +490,29 @@ void main() {
       n.torn(DayMark(Day.today()));
     },
   );
+
+  testWidgets('another night: what they wrote to each other is announced until they read it', (tester) => phone(tester, kept: {
+    'matches': 99,
+    'opened': Gift.values.length,
+    'owners': ['Ana', 'Beto'],
+    'night': '2026-12-24T22:10:00',
+    'names': ['Ana', 'Beto'],
+    'pages': samplePages(Cellar.door, Day.today())..first.addAll(sampleLetters(own: 0)),
+  }, () async {
+    final n = Night(tester, seed: 4);
+    await n.open();
+    expect((n.title.letter, says(Fala.cartaEspera, n.title.pending)), (true, true));
+    await n.choose(GameMode.classic);
+    await n.sit();
+    await n.letterRead();
+    expect(n.steps, [LetterStep.values.where((it) => it != LetterStep.gift)], reason: 'it brings nothing but what it says');
+    // They get up in the middle of that match, and the bar has no letter for them any more.
+    expect(await tester.binding.handlePopRoute(), true);
+    await n.leave(Rotulo.levantar.toUpperCase());
+    expect((n.title.letter, says(Fala.cartaEspera, n.title.pending)), (false, false));
+    await n.close();
+    await n.open();
+    expect(n.title.letter, false);
+    await n.close();
+  }));
 }

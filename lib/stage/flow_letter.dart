@@ -3,9 +3,15 @@ part of 'director.dart';
 /// Where a letter is, between the drawer and the two people.
 enum LetterStep { coming, sealed, opening, reading, gift, leaving }
 
-/// A letter of the house being opened: `docs/CARTAS.md`, section 2.
+/// A letter being opened: one of the seven of the house (`docs/CARTAS.md`, section 2), or the
+/// one that these two sealed for each other on some other night.
 class LetterView {
-  final Gift gift;
+  /// What it brings, or null: theirs only says what it says.
+  final Gift? gift;
+
+  /// By person, what the other one wrote to them, and when.
+  final List<String>? lines;
+  final DateTime? wrote;
   LetterStep step = LetterStep.coming;
 
   /// How far both sheets have unfolded, how much of the ink is on them, and how
@@ -19,14 +25,24 @@ class LetterView {
   /// What came along is already on this table. The other side of the sheet says so, and
   /// is painted long before anybody turns it.
   final bool here;
-  LetterView(this.gift, {required this.here});
+  LetterView(Gift this.gift, {required this.here}) : lines = null, wrote = null;
+
+  LetterView.own(List<String> this.lines, DateTime this.wrote) : gift = null, here = false;
 
   bool get written => ink.value >= 1;
+
+  /// How much there is to write on the fuller of the two sheets, in letters: the line, and
+  /// about as many again as whom it is for, the date and the name. Both hands put the pencil
+  /// down at the same time.
+  int get letters => max(lines![0].length, lines![1].length) + 34;
 }
 
-/// The seven letters: only both thumbs together open one.
+/// The letters of the drawer: only both thumbs together open one.
 mixin Letters on Core {
   LetterView? letter;
+
+  /// Where the one these two sealed for each other comes from, and goes back to.
+  Ledger? get ledger;
 
   /// Both have read it: it will not come sealed again.
   void Function(Gift gift)? onLetter;
@@ -106,6 +122,54 @@ mixin Letters on Core {
     cutIn(Dito(Fala.cartaChega, gift.carta.linhaDaMesa, null), hold: 2.4);
   }
 
+  /// The one that these two wrote. Nobody knows it is theirs until the table says whose it is;
+  /// and there is nothing to be turned over: what it brings is who sits there. Only to those
+  /// who have read the last of its own does the table say that this one is not.
+  Future<void> openOwn(Own own) async {
+    final page = ledger!.page(names[0], names[1])!;
+    final v = LetterView.own([for (final p in const [1, 0]) page.wrote(own, names[p])], own.at);
+    void step(LetterStep s) => set(() => v.step = s);
+    set(() => letter = v);
+    stage.wait(1.1).then((_) => cutIn(voice.cartaDeVoces(confissao: ledger!.night, anterior: page.kept.firstOrNull?.read), hold: 2.8));
+    await show.letterComes();
+
+    step(LetterStep.sealed);
+    await thumbs(Rotulo.quebrem, seconds: .9);
+    _hush();
+    step(LetterStep.opening);
+    await show.sealBreaks();
+    show.lampTo(t: 1);
+    audio
+      ..still(true)
+      ..play('paper_unfold');
+    await stage.run(.7, (x) => v.open.value = x, curve: Curves.easeInOutCubic);
+
+    // Slower than the table writes: it was written by somebody who stopped to think.
+    step(LetterStep.reading);
+    var strokes = 0;
+    await stage.run(v.letters * _pencilSeconds, (x) {
+      v.ink.value = x;
+      // Two hands at once, one on each side. Now and then one of them lifts off the paper.
+      if (x * v.letters / 2 < strokes + 1) return;
+      strokes++;
+      if (rng.nextInt(6) > 0) audio.play('pencil', vol: .5 + .2 * rng.nextDouble(), pan: strokes.isEven ? .22 : -.22, jitter: .05);
+    }, tag: _writing);
+    // They look up from it before anything asks for their thumbs.
+    await stage.wait(1.8);
+    await thumbs(Rotulo.guardem, seconds: .9);
+    _finishInk();
+    ledger!.ownRead(names);
+    step(LetterStep.leaving);
+    audio.play('letter_fold');
+    await stage.run(.4, (x) => v.open.value = 1 - x, curve: Curves.easeInCubic);
+    await show.letterLeaves();
+    set(() => letter = null);
+    audio.still(false);
+    cutIn(voice.dizer(Fala.cartaDeVocesLida), hold: 2.8);
+  }
+
+  static const _pencilSeconds = .05;
+
   SoundHandle? _pen;
 
   void _finishInk() {
@@ -125,7 +189,7 @@ mixin Letters on Core {
   void resume() {
     super.resume();
     if (letter case final v? when v.step == LetterStep.reading && !v.written) {
-      _pen = audio.play('pen_write', vol: .5, skip: v.gift.carta.corpo.length * _letterSeconds * v.ink.value);
+      if (v.gift case final gift?) _pen = audio.play('pen_write', vol: .5, skip: gift.carta.corpo.length * _letterSeconds * v.ink.value);
     }
   }
 

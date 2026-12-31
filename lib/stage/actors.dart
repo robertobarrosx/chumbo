@@ -123,8 +123,16 @@ class StickActor extends Actor {
 
 /// The rope of a tug: tied to the stock of the gun, one half for each side.
 class RopeActor {
+  /// It is the [cord] of the blind instead: thinner, joined over the middle of the table,
+  /// and with a piece of turned wood at each end to hold it by.
+  final bool cord;
+  RopeActor({this.cord = false});
+
   /// Where each half ends, by side of the table.
   final ends = [seat(0, bigMark), seat(1, bigMark)];
+
+  /// How far what hangs from each end is turned, for having just fallen or been let go.
+  final swing = [0.0, 0.0];
 
   /// How far each half has come out of the knot.
   double out = 0;

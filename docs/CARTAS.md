@@ -6,6 +6,8 @@ O que se abre entre uma noite e outra. A gaveta da mesa guarda sete cartas lacra
 
 A sétima conta a verdade: nunca houve dono nenhum. As seis primeiras cartas começam com as letras **C, H, U, M, B, O**. Foi a Mesa que escreveu todas, para ver se alguém voltava. E alguém voltou.
 
+Há ainda uma oitava, que a casa não escreve: está na seção 6.
+
 ## 1. Quando chega
 
 | Carta | Partidas no aparelho | Quem assina | Presente |
@@ -173,11 +175,43 @@ A sétima carta era a última coisa que havia para abrir. O porão é o que vem 
 
 **O que falta saber.** Ninguém mediu quanto um par de verdade perde com menos tempo e com o espelho. A conta supõe que a pessoa erra 5% mais vezes na piscada, 20% mais no espelho e 15% mais na pressa. Se for o dobro disso, o fundo cai de 21% para 12%; se não for nada, sobe para 30%. A sintonia de cada partida é que vai dizer. Os números todos estão em `BALANCO.md`, *O porão*.
 
-## 6. Pronto quando
+## 6. A oitava
+
+As sete cartas são da Mesa. A oitava é da dupla: **uma linha de cada pessoa para a outra**, a lápis, lacrada numa noite e devolvida noutra. É a única da gaveta que a Mesa não escreveu, e a única que ela não leu.
+
+**A cena.** Na gaveta, meio debaixo das cartas, há uma folha em branco e um toco de lápis. Uma pessoa escreve enquanto a outra fecha os olhos, dobra a folha e passa o celular. A outra faz o mesmo, e os dois polegares assentam a cera. Dez partidas depois, antes do saque, vêm as três batidas e o envelope. Cada pessoa lê, do seu lado, o que a outra escreveu numa noite de que já não lembrava. Quando o lápis para, nada pede os polegares por quase dois segundos: é quando as duas levantam os olhos.
+
+**As regras** (`Own` e `Ledger`, em `lib/game/ledger.dart`)
+
+- Acha papel a dupla com página na Caderneta, num aparelho que já abriu alguma carta da casa, se não tiver uma sua lacrada (`Ledger.writes`). Visita não escreve.
+- Uma linha por pessoa, até 90 letras. Sem as duas, não se lacra nada.
+- Volta no começo da décima partida da dupla depois de lacrada, em qualquer mesa, e nunca antes de doze horas. Partida com outra gente não conta. Carta da casa vai na frente: nenhuma partida traz duas.
+- Quem levanta antes de guardar encontra a carta lacrada da próxima vez. Lida, ela fica no maço, e a gaveta tem papel de novo. Arrancar a página da dupla leva todas, lidas ou não.
+- A Mesa fala do papel uma vez na vida do aparelho, no título, a uma dupla que já jogou cinco partidas e nunca escreveu. E não manda escrever: a sexta carta já disse por que certas coisas ficam a lápis, "porque nisso ninguém manda".
+
+**O segredo passa por aqui.** A folha aparece com a primeira carta da casa. Quem escreve já na primeira noite pode receber a sua na partida onze, três antes da confissão. Por isso a Mesa diz de quem é esta carta, e nunca de quem ela não é: "não é letra minha" contaria quem escreveu as outras. Só depois da sétima existem "Acabaram as minhas", no pé da gaveta, e "Esta não fui eu", a resposta a "Os sete fui eu", na primeira carta que a dupla recebe dali em diante (`VozDaMesa.cartaDeVoces`).
+
+**As frases** (`lib/content/carta_de_voces.dart`, e três baralhos em `linhas.dart`)
+
+| Quando | O que se lê |
+| --- | --- |
+| No título, uma destas, uma vez | "Nem tudo se diz à mesa. Tem papel na gaveta." "Papel e lápis na gaveta. Sei guardar segredo." "Tem uma folha em branco me olhando da gaveta." "Tem papel na gaveta e assunto na mesa." |
+| No pé da gaveta, com as sete abertas | "Acabaram as minhas. Agora é com vocês." |
+| Escrevendo | "Uma linha de cada lado". "Ana escreve." "Beto fecha os olhos." Na folha: "Para Beto, uma verdade pequena, para outra noite" |
+| Passando o celular | "Agora o lápis é de Beto." "A folha está dobrada. Nem eu li." |
+| Desistindo no meio | "Rasgar a folha? Ninguém vai saber o que dizia." |
+| A cera assentou | "Guardei. Devolvo quando esquecerem." |
+| Tocando no envelope | "Faltam 6 partidas de vocês", e no fim "Só falta vocês voltarem" |
+| O envelope vem pela mesa | "Vocês esqueceram isto aqui." "Bateram. Eram vocês." "Carta para vocês. De vocês." "Quem mandou está à sua frente." |
+| Leram e guardaram | "Não olhem para mim." "Foi a lápis. Ainda dá para negar." "Resposta, só por escrito." "Eu tinha uma frase pronta. Não serve." "E agora, quem atira primeiro?" "Este minuto eu não cobro." |
+| No maço | "Dormiu na gaveta de 2 de outubro a 24 de dezembro." |
+
+## 7. Pronto quando
 
 - Uma pessoa que nunca viu o jogo abre a primeira carta sem ajuda, só pelo que está na mesa.
 - Nenhuma carta segura quem quer jogar por mais de cinco segundos.
 - As duas pessoas leem a mesma carta ao mesmo tempo, cada uma do seu lado, sem girar o celular.
+- Quem acha a folha em branco entende sem ajuda que ela é para escrever, e quem lê a oitava olha para a outra pessoa antes de guardar.
 - Toda regra nova cabe em duas linhas no cartão e é aprendida na primeira vez em que aparece.
 - Colete e Relógio ficam entre 45% e 55% de vitórias para quem usa bem contra quem não tem.
 - A Casa Joga dá de 40% a 55% de vitórias para um par atento, e pelo menos 15 pontos a menos para um par que entra sempre ou nunca.

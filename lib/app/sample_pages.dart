@@ -18,6 +18,23 @@ List<Map<String, Object?>> samplePages(Cellar best, [Day? today]) => [
   _page(('Wanderleia', {'classic': 9, 'quick': 6, 'bluff': 5, 'chaos': 4, 'wager': 1}, 6, 1204), ('Maximilian', {'classic': 14, 'bluff': 13, 'wager': 12}, 11, 198), streak: 11, holder: 1, at: '2026-12-19T21:05:00'),
 ];
 
+/// What the first of them have written to each other: one to be read [own] matches from now,
+/// and [kept] that they have read already.
+Map<String, Object?> sampleLetters({int? own, int kept = 0}) => {
+  if (own != null) 'own': {'lines': _wrote.first, 'at': '2026-12-02T23:10:00', 'wait': own},
+  if (kept > 0)
+    'kept': [
+      for (var i = 0; i < kept; i++) {'lines': _wrote[(i + 1) % _wrote.length], 'at': '2026-1${1 - i % 2}-0${9 - i % 9}T23:10:00', 'read': '2026-1${1 - i % 2}-2${8 - i % 9}T21:40:00'},
+    ],
+};
+
+/// By Ana, and by Beto.
+const _wrote = [
+  ['Se você está lendo isto, ainda me deve aquele café.', 'Eu deixei você ganhar uma vez. Uma só.'],
+  ['Oi.', 'Hoje choveu o dia inteiro e mesmo assim você veio. Achei bom você saber que eu notei isso.'],
+  ['Na próxima, quem traz o amendoim é você.', 'Trago. Se eu lembrar.'],
+];
+
 typedef _Side = (String name, Map<String, int> wins, int best, int? draw);
 
 Map<String, Object?> _page(_Side a, _Side b, {required int streak, int holder = 0, required String at}) => {

@@ -43,6 +43,10 @@ enum Fala {
   /// Abertura com a folha de hoje ainda na parede.
   aberturaFolha(Olhar.ambos, 3),
 
+  /// Abertura com a folha de hoje já arrancada pela última dupla: na parede está a de amanhã,
+  /// e na tira ao lado dela já se lê que amanhã tem outra.
+  aberturaAmanha(Olhar.ambos, 3),
+
   /// Abertura com a folhinha na parede e o lacre nela: já responderam à pergunta da Casa, e a
   /// carta que a traz ainda não chegou. Toda linha diz que é uma folha por dia.
   aberturaLacre(Olhar.ambos, 3),
@@ -64,6 +68,18 @@ enum Fala {
   /// Três batidas vindas de baixo, a gaveta range e o envelope desliza. Divide a tela
   /// com ele. `{'carta': '1'}` a `'7'`.
   cartaChega(Olhar.ambos, 3),
+
+  /// O mesmo, com a carta que a dupla escreveu a si mesma (`CartaDeVoces`): é aqui que as duas
+  /// pessoas descobrem de quem ela é. `{'caso': 'setima'}` responde à confissão da sétima carta,
+  /// e só vale depois dela: `VozDaMesa.cartaDeVoces`.
+  cartaDeVoces(Olhar.ambos, 3),
+
+  /// As duas pessoas leram, e ela volta para a gaveta. A Mesa não sabe o que estava escrito.
+  cartaDeVocesLida(Olhar.ambos, 3),
+
+  /// Abertura, uma vez só, quando a dupla já jogou cinco vezes e nunca escreveu: há papel
+  /// na gaveta.
+  aberturaPapel(Olhar.ambos, 3),
 
   /// Abertura do app depois que o bar passou a ser da dupla: `{a}` e `{b}`.
   aberturaDonos(Olhar.ambos, 3),

@@ -19,6 +19,7 @@ import '../stage/backdrop.dart';
 import '../stage/director.dart';
 import '../stage/game_screen.dart';
 import '../stage/glass.dart';
+import '../stage/postcard.dart';
 import '../stage/prebake.dart';
 import '../stage/stock_view.dart';
 import '../stage/well_view.dart';
@@ -96,7 +97,10 @@ class Shell extends StatefulWidget {
   /// where one does it. "+treat" is the second match of a phone, the one that ends with a
   /// question on the house. "+dawn" leaves the last flame of the house and a live shell to
   /// put it out with: "play-house+step8+dawn", and "title+morning" is the bar after that.
-  /// "+seed12" is another night of bots.
+  /// "title+gifts+torn4" is the wall after today's leaf went as far as the fourth step.
+  /// "+own" has on the table what the first of those pairs wrote to each other,
+  /// "play-classic+own"; with "+own6" there are six matches to go, and "+kept2" has two more of
+  /// them read and put away: "ledger+gifts+own6+kept2". "+seed12" is another night of bots.
   final String entry;
   const Shell({super.key, this.entry = ''});
 
@@ -132,7 +136,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   bool get _testing => widget.entry.startsWith('demo') || widget.entry.startsWith('play');
   bool get _rehearsing => _testing || widget.entry.contains(RegExp('[-+]'));
-  bool _asked(String option) => widget.entry.contains('+$option');
+  /// "+owned" is not "+own".
+  bool _asked(String option) => widget.entry.contains(RegExp('\\+$option(?![a-z])'));
   int _number(String option, int otherwise) => int.tryParse(RegExp('\\+$option(\\d+)').firstMatch(widget.entry)?[1] ?? '') ?? otherwise;
 
   /// A rehearsal has a ledger of its own, with the letters and the switches the
@@ -146,7 +151,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (_asked('treat')) ...{'matches': 1, 'mode': 'classic'},
       if (_asked('known')) ...{'matches': 2, 'opened': 2, 'openedAt': 1, 'treat': true},
       if (_asked('morning')) 'morning': true,
-      if (_asked('pages')) ...{'names': ['Ana', 'Beto'], 'pages': samplePages(step(4), _today)},
+      if (_asked('pages') || _asked('own')) ...{
+        'names': ['Ana', 'Beto'],
+        'pages': samplePages(step(4), _today)..first.addAll(sampleLetters(own: _asked('own') ? _number('own', 0) : null, kept: _number('kept', 0))),
+      },
       'light': _number('light', 0),
       if (!_asked('treat') && !_asked('known')) ...{'matches': owned ? 99 : letter?.after ?? 0, 'opened': owned ? Gift.values.length : letter?.index ?? 0},
       if (owned) ...{'owners': ['Ana', 'Beto'], 'night': '2026-12-24T22:10:00'},
@@ -208,13 +216,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _plated = _ledger.owners != null;
       if (_asked('step') && !_asked('pages')) _depth = _ledger.cellar;
       if (_asked('day')) _leaf = _today;
-      if (_testing) _names = ['Brasa', 'Cinza'];
+      if (_testing && !_asked('own')) _names = ['Brasa', 'Cinza'];
+      if (_asked('torn')) _tear(DayMark(_today, steps: _number('torn', 5) - 1));
       _mat = _green;
       _opening = _greet();
     });
     _applyOptions();
     _letterArt();
     _turnPage();
+    _lookForNail();
   }
 
   /// What every calendar in here says. It turns at midnight, or when somebody comes back to
@@ -245,8 +255,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// The leaf of today, for a phone that has a calendar.
   Day? get _hanging => _ledger.daily ? _today : null;
 
-  /// The same, while these two have not torn it.
-  Day? get _whole => _hanging != null && _ledger.torn(_names, _today) == null ? _today : null;
+  /// How far these two got with it, once they have torn it.
+  DayMark? get _torn => _hanging == null ? null : _ledger.torn(_names, _today);
+
+  /// The leaf of today, while these two have not torn it.
+  Day? get _whole => _torn == null ? _hanging : null;
 
   /// There is a seal on it: they have answered the question of the house, and there are so many
   /// matches left before the letter that brings its calendar.
@@ -266,16 +279,50 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// They tear it as they sit down, and may not change their minds later.
   void _tear(DayMark mark) => _ledger.tear(_names, mark);
 
-  /// What they did with it, in a few lines, for whoever they want to tell. True where there
-  /// was nobody to hand it to but the clipboard, and that took it: a browser may refuse.
+  /// What they did with it, for whoever they want to tell: a photograph, and a few lines under
+  /// it. True where there was nobody to hand it to but the clipboard, and that took the lines:
+  /// a browser may refuse.
   Future<bool> _share(DayMark leaf) async {
     final text = textoParaContar(leaf);
     try {
-      await (kIsWeb ? Clipboard.setData(ClipboardData(text: text)) : _screen.invokeMethod<void>('share', text));
-      return kIsWeb;
+      if (kIsWeb) {
+        await Clipboard.setData(ClipboardData(text: text));
+        return true;
+      }
+      await _screen.invokeMethod<void>('share', {'text': text, 'picture': await _photograph(leaf), 'wide': Postcard.size.width.round()});
+      return false;
     } on PlatformException catch (e) {
       debugPrint('CHUMBO could not share: ${e.code}');
       return false;
+    }
+  }
+
+  /// The same calendar on the wall of the phone, for whoever has put it there: they see it when
+  /// they leave, and by then nobody is about to tear another.
+  void _toWall() {
+    if (!kIsWeb) _screen.invokeMethod<void>('leaf', {'day': _torn == null ? -1 : _today.number, 'steps': _torn?.steps ?? 0}).ignore();
+  }
+
+  /// There is such a wall here, and nothing of ours on it.
+  bool _nail = false;
+  Future<void> _lookForNail() async {
+    if (kIsWeb) return;
+    final nail = await _screen.invokeMethod<bool>('nail').onError((_, _) => false) ?? false;
+    if (mounted && nail != _nail) setState(() => _nail = nail);
+  }
+
+  void _hang() {
+    _toWall();
+    _screen.invokeMethod<void>('hang').ignore();
+  }
+
+  /// Whatever may be wrong with the picture, the words go.
+  Future<Uint8List?> _photograph(DayMark leaf) async {
+    try {
+      return await Postcard.dots(_assets!, leaf);
+    } catch (e) {
+      debugPrint('CHUMBO took no photograph: $e');
+      return null;
     }
   }
 
@@ -287,16 +334,27 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// first night: there it comes only when asked for.
   Gift? get _midway => _rehearsing && !_asked('midway') ? null : _ledger.midway;
 
+  /// What these two once wrote to each other, when it is time: their next match begins with
+  /// it. Found out when its pictures are, so that neither comes without the other.
+  Own? _ours;
+
   /// A letter that waits needs its pictures, and so does the one that comes in the
   /// middle of the first match, which nothing announces.
   Future<void> _letterArt() async {
     final a = _assets!;
+    _ours = _ledger.ownDue(_names);
     // The wax also closes the poster of the sixth table, and the rest of it lies
     // in the drawer.
-    await a.bring((_ledger.due ?? _midway) != null ? GameAssets.letterFiles : ['seal.webp', if (_ledger.opened > 0) ...['env.webp', 'letter_paper.webp']]);
-    LetterArt.seal = a.has('seal') ? a.image('seal') : null;
-    LetterArt.envelope = a.has('env') ? a.image('env') : null;
-    LetterArt.paper = a.has('letter_paper') ? a.image('letter_paper') : null;
+    await a.bring([
+      ...(_ledger.due ?? _midway ?? _ours) != null ? GameAssets.letterFiles : ['seal.webp', if (_ledger.opened > 0) ...['env.webp', 'letter_paper.webp']],
+      if (_ledger.opened > 0) ...GameAssets.ownFiles,
+    ]);
+    ui.Image? of(String name) => a.has(name) ? a.image(name) : null;
+    LetterArt.seal = of('seal');
+    LetterArt.envelope = of('env');
+    LetterArt.paper = of('letter_paper');
+    LetterArt.pencil = of('pencil_stub');
+    LetterArt.inside = of('env_inside');
     // After the first match there may be a calendar on the wall, with a seal on it.
     if (_ledger.daily || _ledger.matches > 0) await a.bring(GameAssets.leafFiles);
     if (mounted && _place != Place.table) setState(() {});
@@ -353,17 +411,35 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   /// What the table has to say at the door, drawn once per visit.
   late String _opening = _greet();
-  String _greet() => abertura(
-    devedor: _ledger.recent.firstOrNull?.pending,
-    carta: _ledger.due != null,
-    manha: _ledger.morning,
-    folha: _whole != null,
-    lacre: _sealed != null,
-    donos: switch (_ledger.owners) {
-      [final a, final b] => (a, b),
-      _ => null,
-    },
-  );
+  String _greet() {
+    final letter = _ledger.due != null || _ledger.ownDue(_names) != null, still = !letter && !_ledger.morning;
+    // Of what it has to tell once, one thing at a time: the calendar when it is first seen there,
+    // and the blank sheet on some other visit.
+    final first = still && _whole != null && _ledger.hints.add('parede'), paper = still && !first && _sealed == null && _paper;
+    if (paper) _ledger.hints.add('papel');
+    if (first || paper) _ledger.save();
+    return abertura(
+      devedor: _ledger.recent.firstOrNull?.pending,
+      carta: letter,
+      manha: _ledger.morning,
+      folha: _whole != null,
+      estreia: first,
+      arrancada: _torn != null,
+      lacre: _sealed != null,
+      papel: paper,
+      donos: switch (_ledger.owners) {
+        [final a, final b] => (a, b),
+        _ => null,
+      },
+    );
+  }
+
+  /// There is a blank sheet in the drawer for these two, who come here often and have never
+  /// touched it. The table mentions it once in the life of a device.
+  bool get _paper {
+    final page = _ledger.page(_names[0], _names[1]);
+    return page != null && page.played >= 5 && page.kept.isEmpty && _ledger.writes(_names) && !_ledger.hints.contains('papel');
+  }
 
   bool _walking = false;
 
@@ -402,6 +478,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final table = to == Place.table || _place == Place.table;
     await _curtain.currentState?.close(slow: table);
     if (to == Place.stock) _wood = await _assets!.stock(_ledger.tacks.length);
+    // The title says whether a letter waits, and they may have read it at the table they left.
+    if (to == Place.table || to == Place.title) await _letterArt();
     if (!mounted) return;
     setState(() {
       then?.call();
@@ -414,6 +492,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (to == Place.seats) _mat = _green;
       _place = to;
     });
+    if (to == Place.seats) _lookForNail();
     if (!await _bake()) return;
     _edges(to == Place.table);
     if (to == Place.table) {
@@ -426,6 +505,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     for (var i = 0; i < 3; i++) {
       await WidgetsBinding.instance.endOfFrame;
     }
+    if (!mounted) return;
     _walking = false;
     _turnPage();
     keeper.watching = to == Place.table;
@@ -590,7 +670,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     // While hidden there are no frames at all: from outside it looks frozen.
     debugPrint('CHUMBO ${state.name}');
     audio.suspend(state != AppLifecycleState.resumed);
-    if (state == AppLifecycleState.resumed && _assets != null) _turnPage();
+    if (_assets == null) return;
+    if (state == AppLifecycleState.resumed) {
+      _turnPage();
+      _lookForNail();
+    } else if (state == AppLifecycleState.hidden) {
+      _toWall();
+    }
   }
 
   @override
@@ -614,14 +700,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     Place.title => TitleScreen(
       logo: a.has('logo') ? a.image('logo') : null,
       pending: _opening,
-      letter: _ledger.due != null,
+      letter: _ledger.due != null || _ours != null,
       owners: _ledger.owners,
       // Whoever has only been to look at the poster of the house has chosen nothing.
       onPlay: () => _go(Place.modes, then: () => _mode == GameMode.house && !_ledger.gifts.contains(Gift.house) ? _mode = _ledger.lastMode ?? GameMode.classic : null),
       onHowTo: () => _go(Place.howTo),
       onOptions: () => _go(Place.options),
       onLedger: () => _go(Place.ledger),
-      leaf: _whole ?? (_sealed == null ? null : _today),
+      leaf: _hanging ?? (_sealed == null ? null : _today),
+      torn: _torn,
       leafIn: _sealed,
       onLeaf: _sealed == null ? _toLeaf : _toPoster,
       leafArt: a.leaf,
@@ -658,6 +745,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       leafChosen: _leaf != null,
       onLeaf: (on) => _set(() => _leaf = on ? _today : null),
       leafArt: a.leaf,
+      onHang: _nail ? _hang : null,
       // A leaf goes down steps that no key of theirs has opened yet.
       well: (chosen, onTouch) => WellView(assets: a, open: _leaf != null && _ledger.torn(_names, _leaf!) == null ? Cellar.bottom : _ledger.cellar, chosen: chosen, onChoose: onTouch, daylight: _options.light / Ledger.brightest),
       onShuffle: _shuffleNames,
@@ -732,6 +820,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       gifts: () => _ledger.gifts,
       letter: () => _ledger.due,
+      ours: () => _ours,
       midway: () => _midway,
       onLetter: _letterRead,
       depth: stepFor(_ledger, _names, _depth),

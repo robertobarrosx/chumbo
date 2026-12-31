@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../audio/audio.dart';
 import '../audio/haptics.dart';
-import '../game/ledger.dart' show Ledger, Owed;
+import '../game/ledger.dart' show Ledger, Owed, Own;
 import '../game/letters.dart';
 import '../game/rules.dart';
 import '../ui/core_space.dart';
@@ -99,6 +99,9 @@ class GameScreen extends StatefulWidget {
   /// The letter that comes between the first two rounds.
   final Gift? Function()? midway;
 
+  /// What these two wrote to each other, when a match may begin with it.
+  final Own? Function()? ours;
+
   /// `house`: how far down the cellar people sit. After a match that opened a
   /// step, [descent], they go down to it.
   final Cellar depth;
@@ -169,6 +172,7 @@ class GameScreen extends StatefulWidget {
     this.plate,
     this.plated = false,
     this.midway,
+    this.ours,
     this.depth = Cellar.door,
     this.descent,
     this.leaf,
@@ -296,6 +300,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       ..ledger = widget.ledger
       ..next = widget.letter
       ..midway = widget.midway
+      ..ours = widget.ours
       ..descent = widget.descent
       ..onStep = (() => widget.onTear?.call(director.match.mark!))
       ..hangs = widget.hangs
@@ -322,7 +327,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   Future<void> _run(Director d, int? before, Gift? sealed, GameMode chosen, Cellar? from) async {
     // Against the house nobody loses to anybody, also when it is a letter that takes them there.
     final fresh = sealed == Gift.tab, stakes = _mode != GameMode.house && (before == null || fresh) ? widget.stakes?.call(letter: fresh) : null;
-    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty && widget.brink == null && !widget.dawn ? null : 0, sealed: sealed, guise: chosen, stakes: stakes, from: from);
+    d.play(rematch: before != null, before: before, first: widget.tray.isEmpty && widget.brink == null && !widget.dawn ? null : 0, sealed: sealed, own: sealed == null ? widget.ours?.call() : null, guise: chosen, stakes: stakes, from: from);
     if (widget.brink case final left?) _burnDown(d, left);
     if (widget.tray.isNotEmpty) _rehearse(d);
     if (widget.dawn && before == null) _lastFlame(d);

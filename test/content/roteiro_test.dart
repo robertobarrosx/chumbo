@@ -46,7 +46,7 @@ const deCena = {
 
 /// Tudo o que divide a tela com outra coisa: as cenas, a carta da lei, o saque, o envelope
 /// e a pergunta da casa.
-const deRelance = {...deCena, Fala.lei, Fala.saqueDemora, Fala.cartaChega, Fala.relogioConta, Fala.casaCochicho};
+const deRelance = {...deCena, Fala.lei, Fala.saqueDemora, Fala.cartaChega, Fala.cartaDeVoces, Fala.relogioConta, Fala.casaCochicho};
 
 /// O que só existe depois de alguma carta.
 const dasCartas = {
@@ -73,6 +73,7 @@ Set<String> ditosDe(Fala f) {
     Fala.vendaSai => const [{'n': '3'}],
     Fala.cartaEspera => const [{'caso': 'conta'}, {'caso': 'abertura'}, <String, String>{}],
     Fala.cartaChega => const [{'carta': '7'}, {'carta': '1'}],
+    Fala.cartaDeVoces => const [{'caso': 'setima'}, <String, String>{}],
     Fala.relogioSegurou || Fala.relogioFaltou => const [{'caso': 'ambos'}, <String, String>{}],
     Fala.falou => const [{'caso': 'algema'}, <String, String>{}],
     Fala.ultimaVela => const [{'caso': 'casa'}, <String, String>{}],
@@ -1715,10 +1716,10 @@ void main() {
       }
     });
 
-    test('o título: o lacre da folhinha, a carta, a manhã, quem deve, a folha de hoje e a gerência, nessa ordem', () {
-      Set<String> em({bool lacre = false, bool carta = false, bool manha = false, String? devedor, bool folha = false, (String, String)? donos, int hora = 22}) => {
+    test('o título: o lacre da folhinha, a carta, a manhã, o papel na gaveta, quem deve, a folha de hoje e a gerência, nessa ordem', () {
+      Set<String> em({bool lacre = false, bool carta = false, bool manha = false, bool papel = false, String? devedor, bool folha = false, bool estreia = false, bool arrancada = false, (String, String)? donos, int hora = 22}) => {
         for (var i = 0; i < 400; i++)
-          abertura(lacre: lacre, carta: carta, manha: manha, devedor: devedor, folha: folha, donos: donos, agora: DateTime(2026, 1, 1, hora), narrador: Narrador(Random(i)), rng: Random(i + 1000)),
+          abertura(lacre: lacre, carta: carta, manha: manha, papel: papel, devedor: devedor, folha: folha, estreia: estreia, arrancada: arrancada, donos: donos, agora: DateTime(2026, 1, 1, hora), narrador: Narrador(Random(i)), rng: Random(i + 1000)),
       };
       const eles = ('Tião', 'Bia');
       Set<String> de(Fala f) => {for (final l in falas[f]!) l.replaceAll('{perdedor}', 'Tião').replaceAll('{a}', 'Tião').replaceAll('{b}', 'Bia')};
@@ -1727,14 +1728,20 @@ void main() {
       for (final l in falas[Fala.aberturaLacre]!) {
         expect(l, allOf(matches(RegExp('por dia|todo dia', caseSensitive: false)), contains('cartas')), reason: 'há uma por dia, e abre com as cartas');
       }
-      expect(em(carta: true, manha: true, devedor: 'Tião', folha: true, donos: eles), soEm(Fala.cartaEspera, 'abertura'));
+      expect(em(carta: true, manha: true, papel: true, devedor: 'Tião', folha: true, donos: eles), soEm(Fala.cartaEspera, 'abertura'));
       for (final hora in const [2, 22]) {
-        expect(em(manha: true, devedor: 'Tião', folha: true, donos: eles, hora: hora), de(Fala.aberturaManha), reason: 'de manhã, ela não olha o relógio');
+        expect(em(manha: true, papel: true, devedor: 'Tião', folha: true, donos: eles, hora: hora), de(Fala.aberturaManha), reason: 'de manhã, ela não olha o relógio');
       }
+      expect(em(papel: true, devedor: 'Tião', folha: true, donos: eles), de(Fala.aberturaPapel), reason: 'é uma vez na vida do aparelho');
+      expect(em(estreia: true, papel: true, devedor: 'Tião', folha: true, donos: eles), de(Fala.aberturaFolha), reason: 'a primeira vez que ela está inteira ali');
       expect(em(devedor: 'Tião', folha: true, donos: eles), de(Fala.revanchePendente));
       expect(em(folha: true), {...de(Fala.aberturaFolha), ...de(Fala.abertura)});
       expect(em(folha: true, donos: eles), {...de(Fala.aberturaFolha), ...de(Fala.aberturaDonos), ...de(Fala.abertura)});
       expect(em(donos: eles).intersection(de(Fala.aberturaFolha)), isEmpty, reason: 'sem folha na parede, não se fala dela');
+      // A de hoje já saiu, e quem está lá é a de amanhã: não há hora em que se diga que ela espera.
+      expect(em(arrancada: true), {...de(Fala.aberturaAmanha), ...de(Fala.abertura)});
+      expect(em(arrancada: true, devedor: 'Tião'), de(Fala.revanchePendente));
+      expect(em(arrancada: true, manha: true), de(Fala.aberturaManha));
     });
 
     test('contar para alguém: quatro linhas, a escada em oito bolinhas, nada de quem, e onde se acha o jogo', () {
@@ -1837,7 +1844,7 @@ void main() {
         expect(c.ano.isEmpty, g == Gift.owners);
       }
       expect([for (final g in seis) int.parse(g.carta.ano)], orderedEquals([1911, 1929, 1947, 1962, 1978, 1991]));
-      expect([dataDaCarta(DateTime(2026, 12, 24)), dataDaCarta(DateTime(2027, 3))], ['24 de dezembro', '1 de março']);
+      expect([dataDaCarta(DateTime(2026, 12, 24)), dataDaCarta(DateTime(2027, 3))], ['24 de dezembro', '1º de março']);
     });
 
     test('o presente tem o mesmo nome em toda parte', () {
@@ -2003,7 +2010,7 @@ void main() {
         Rotulo.fazVer, Rotulo.fazTrocar, Rotulo.fazDizer, Rotulo.fazSegurar, Rotulo.fazPausar, Rotulo.fazCobrar, Rotulo.fazCobrarToque, Rotulo.fazVigiar, Rotulo.fazPerguntar, Rotulo.fazDecidir, Rotulo.fazResponder, Rotulo.fazEspiar,
         Rotulo.fazAguardar, Rotulo.fazLance, Rotulo.fazPuxar, Rotulo.fazContar, Rotulo.fazLevar, Rotulo.fazPerder,
         Rotulo.pausaDepoisDoTiro, Rotulo.pausaDepoisDaDisputa, Rotulo.toqueCortado, Rotulo.toqueCortadoSorte,
-        Rotulo.cartaDoisPolegares, Rotulo.cartaFaltaVoce, Rotulo.cartaFaltaRival, Rotulo.cartaVirar, Rotulo.cartaGuardar, Rotulo.cartaAssinar,
+        Rotulo.cartaDoisPolegares, Rotulo.cartaFaltaVoce, Rotulo.cartaFaltaRival, Rotulo.cartaVirar, Rotulo.cartaGuardar, Rotulo.cartaLida, Rotulo.cartaAssinar,
         Rotulo.fazAcusar, Rotulo.fazEntrar, Rotulo.fazEntrarToque, Rotulo.segureEcubraToque, Rotulo.fazAssumir, Rotulo.falta(longos[0]), Rotulo.dedoEscapou, ...Rotulo.esperas.skip(1),
         Rotulo.cobraram, Rotulo.vocePerdeAProxima, Rotulo.rivalPerdeAProxima, Rotulo.ninguemPerdeAVez,
       ];
@@ -2153,7 +2160,7 @@ void main() {
       expect([for (final n in [1, 12]) ...[Rotulo.folhas(n), Rotulo.viramOSol(n)]], ['1 folha', 'Viram o sol uma vez', '12 folhas', 'Viram o sol 12 vezes']);
       expect(Rotulo.amanha.length, lessThanOrEqualTo(7), reason: 'enorme, no pé da folha');
       for (final s in [
-        Rotulo.descidaDoDia, Rotulo.folhaRegra, Rotulo.folhaSabor, Rotulo.amanhaTemOutra, Rotulo.contarParaAlguem, Rotulo.contarCopiado, Rotulo.porContaDaCasa, //
+        Rotulo.descidaDoDia, Rotulo.folhaRegra, Rotulo.folhaSabor, Rotulo.amanhaTemOutra, Rotulo.folhaNaTela, Rotulo.contarParaAlguem, Rotulo.contarCopiado, Rotulo.porContaDaCasa, //
         for (var n = 0; n <= 8; n++) Rotulo.folhaArrancada(DayMark(_dia, steps: n)),
       ]) {
         expect(s.length, lessThanOrEqualTo(Limite.aviso), reason: s);

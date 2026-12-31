@@ -51,6 +51,12 @@ const falas = <Fala, List<String>>{
     'A folhinha não espera. Eu espero.',
     'A escada de hoje só tem hoje.',
   ],
+  Fala.aberturaAmanha: [
+    'Já sei a escada de amanhã. Não conto.',
+    'Hoje acabou a folha. A noite, não.',
+    'Essa só sai amanhã. Nem adianta puxar.',
+    'A de hoje vocês já gastaram.',
+  ],
   Fala.aberturaLacre: [
     'Uma folha por dia, depois das cartas. Já pendurei.',
     'Todo dia, uma folha. O lacre sai com as cartas.',
@@ -117,6 +123,31 @@ const falas = <Fala, List<String>>{
     'Conheço essa letra.',
     'Cuidado com o dedo na gaveta.',
     'Cera fria, notícia velha.',
+  ],
+  // A dupla pode receber a sua antes de abrir a sétima. As sem condição dizem de quem é esta,
+  // nunca de quem não é: contaria quem escreveu as outras.
+  Fala.cartaDeVoces: [
+    'caso=setima|Esta não fui eu.',
+    'Vocês esqueceram isto aqui.',
+    'Bateram. Eram vocês.',
+    'Carta para vocês. De vocês.',
+    'Quem mandou está à sua frente.',
+  ],
+  // A Mesa não leu, e não sabe se foi declaração ou provocação: cada linha serve às duas.
+  Fala.cartaDeVocesLida: [
+    'Não olhem para mim.',
+    'Foi a lápis. Ainda dá para negar.',
+    'Resposta, só por escrito.',
+    'Eu tinha uma frase pronta. Não serve.',
+    'E agora, quem atira primeiro?',
+    'Este minuto eu não cobro.',
+  ],
+  // Só uma destas se ouve, uma vez na vida do aparelho: cada uma diz sozinha o que há, e onde.
+  Fala.aberturaPapel: [
+    'Nem tudo se diz à mesa. Tem papel na gaveta.',
+    'Papel e lápis na gaveta. Sei guardar segredo.',
+    'Tem uma folha em branco me olhando da gaveta.',
+    'Tem papel na gaveta e assunto na mesa.',
   ],
   Fala.aberturaDonos: [
     'Este bar nunca teve dono. Agora tem dois.',

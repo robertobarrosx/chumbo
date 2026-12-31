@@ -95,6 +95,65 @@
    "face": "skull",
    "k": 1.0
   },
+  "cord_pull": {
+   "size": [
+    240,
+    400
+   ],
+   "units": [
+    1.2,
+    2.0
+   ],
+   "pxPerUnit": 200,
+   "tilt": 0.0,
+   "pivot": [
+    120.0,
+    40.0
+   ],
+   "cordWidth": 0.1438,
+   "axis": "the cord comes in from above, at the pivot",
+   "k": 1.0
+  },
+  "cord_ring": {
+   "size": [
+    256,
+    256
+   ],
+   "units": [
+    1.0,
+    1.0
+   ],
+   "pxPerUnit": 256,
+   "tilt": 0.0,
+   "anchor": "ring centre = frame centre",
+   "window": [
+    -0.57358,
+    -0.81915
+   ],
+   "k": 1.0
+  },
+  "cord_rise": {
+   "size": [
+    620,
+    860
+   ],
+   "units": [
+    6.2,
+    8.6
+   ],
+   "pxPerUnit": 100,
+   "tilt": 0.0,
+   "pivot": [
+    589.0,
+    825.6
+   ],
+   "way": [
+    -0.57358,
+    -0.81915
+   ],
+   "grows": 3.0,
+   "k": 1.0
+  },
   "cup": {
    "size": [
     336,
@@ -442,6 +501,21 @@
     220.0,
     440.0
    ],
+   "k": 1.0
+  },
+  "pencil_stub": {
+   "size": [
+    690,
+    180
+   ],
+   "units": [
+    2.3,
+    0.6
+   ],
+   "pxPerUnit": 300,
+   "tilt": 0.0,
+   "axis": "lies along x, the point on the left",
+   "length": 2.1,
    "k": 1.0
   },
   "pill": {

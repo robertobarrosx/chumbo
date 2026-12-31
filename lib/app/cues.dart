@@ -50,6 +50,7 @@ void wireCues(GameAudio audio, Haptics hap) {
   UiSounds.onSound = (name, k) {
     // The pencil is heard over strokes that are drawn one by one.
     name == 'pencil_ten' ? audio.play(name, vol: k, jitter: 0) : audio.play(name, vol: k);
-    name.startsWith('drawer') || name == 'stamp_house' ? hap.clunk() : hap.tick();
+    // A pencil is not to be felt, and the keys that move it have a tick of their own.
+    if (name != 'pencil') name.startsWith('drawer') || name == 'stamp_house' ? hap.clunk() : hap.tick();
   };
 }

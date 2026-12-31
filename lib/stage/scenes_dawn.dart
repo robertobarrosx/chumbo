@@ -1,18 +1,24 @@
 part of 'choreography.dart';
 
 /// What nobody sees who has not beaten the house at the bottom of its cellar: the night
-/// ends. `docs/FOLHINHA.md`, section 2, is the score of it, and `dawn_*` were recorded over
-/// these times, in seconds from the last flame, on the clock of the stage.
+/// ends, and the two of them open the blind. `docs/FOLHINHA.md`, section 2, is the score of
+/// it, and `dawn_*` were recorded over these times, in seconds from the last flame, on the
+/// clock of the stage.
 extension DawnScenes on Choreography {
   /// The leather gives; the golden flame gets to each of the steps, from the bottom up; all
-  /// of them leave the stairs, and burst over the table; the cord of the lamp snaps; the
-  /// slats turn; something flies past them; and it is day.
-  static const opens = 1.0, notes = [1.60, 2.30, 2.92, 3.46, 3.92, 4.32, 4.66, 4.94], leaps = 5.16, bursts = 5.4, snaps = 6.0, turns = 6.25, passes = 7.46, day = 8.4;
+  /// of them leave the stairs, and burst over the table; the cord of the lamp snaps; that of
+  /// the blind falls out of the dark; and the light finds the gaps.
+  static const opens = 1.0, notes = [1.60, 2.30, 2.92, 3.46, 3.92, 4.32, 4.66, 4.94], leaps = 5.16, bursts = 5.4, snaps = 6.0, falls = 6.1, gaps = 6.25;
+
+  /// And from when the blind is open: something flies past it, and it is day.
+  static const passes = .10, day = 1.0;
+
+  /// How far the slats stand open, and how much of the day there is, before anybody pulls.
+  static const ajar = .22, dim = .34;
 
   static const _gold = Color(0xFFFFB45A);
 
-  /// Done when it is day, and the Mesa may speak: the candles go out after that, one by one,
-  /// and nobody waits for them. Then the sun climbs by itself for as long as people look.
+  /// Done when the ends of the cord have come down, one in front of each of them.
   Future<void> dawnBreaks() async {
     final from = s.time, a = s.assets;
     Future<void> at(double t) => s.wait(from + t - s.time);
@@ -83,9 +89,32 @@ extension DawnScenes on Choreography {
     _bursts(fires);
     await at(snaps);
     _snaps();
-    await at(turns);
-    _sunComes();
-    await at(day);
+    await at(falls);
+    _cordFalls();
+    await at(gaps);
+    _sunFinds();
+    await at(falls + SunCord.falls);
+  }
+
+  /// The blind is open. Done when it is day, and the Mesa may speak: the candles go out after
+  /// that, one by one, and nobody waits for them. Then the sun climbs by itself for as long as
+  /// people look.
+  Future<void> dayComes() async {
+    audio
+      ..bed('cord_creak', 0, t: .05)
+      ..bed('dawn_bed', .8, t: 1.2)
+      ..play('blind_up', jitter: 0);
+    hap.win();
+    final d = s.dawn;
+    s
+      ..slats = 1
+      ..run(.3, (v) => s.dawn = _lerp(d, 1, v), tag: _dawn)
+      ..trauma = max(s.trauma, .16)
+      ..knock(tableCenter, .22)
+      ..gust(tableCenter, .5)
+      ..run(.88, (v) => s.bird = v % 1, delay: passes, tag: _dawn);
+    _cordGoes();
+    await s.wait(day);
     // By now the sun has been everywhere, and that is what the table looks like.
     s.mood = Mood.classic;
     _paleOnes();
@@ -266,18 +295,33 @@ extension DawnScenes on Choreography {
     s
       ..trauma = max(s.trauma, .10)
       ..run(.12, (v) => s.fill = _lerp(f, .16, v), tag: _dawn);
-    audio.bed('dawn_bed', .8, t: 2.4);
+    // From behind the slats it is not much yet.
+    audio.bed('dawn_bed', .34, t: 2.4);
   }
 
-  /// First the light finds the gaps, then the slats turn, and the stripes go over the wood,
-  /// with the dust of a whole night in them.
-  void _sunComes() {
+  /// Out of the dark over the table, and an end of it lands before each of them.
+  void _cordFalls() {
+    final r = s.rope = RopeActor(cord: true)..out = 1;
+    audio.play('cord_falls', jitter: 0);
+    for (final side in const [0, 1]) {
+      // The wood is there with each of the two knocks that were recorded.
+      final t = side == 0 ? .36 : .43;
+      s
+        ..run(t, (v) => r.ends[side] = seat(side, Offset.lerp(tableCenter, cordEnd, v)!), curve: Curves.easeInCubic, tag: _dawn).then((_) {
+          hap.tick();
+          s.knock(r.ends[side], .12);
+        })
+        ..run(1.5, (v) => r.swing[side] = .42 * exp(-4 * v) * sin(v * 15) * (1 - v), delay: t, tag: _dawn);
+    }
+  }
+
+  /// The light finds the gaps, with the dust of a whole night in them. That is how it stays
+  /// until somebody does something about it.
+  void _sunFinds() {
     var up = 0.0;
     s
-      ..run(day - .25 - turns, (v) => s.dawn = max(.001, v), curve: Curves.easeInOutSine, tag: _dawn)
-      ..run(.14, (v) => s.slats = .22 * v, curve: Curves.easeOutCubic, tag: _dawn)
-      ..run(.85, (v) => s.slats = _lerp(.22, 1, v), curve: Curves.easeInOutCubic, delay: .34, tag: _dawn)
-      ..run(.88, (v) => s.bird = v % 1, delay: passes - turns, tag: _dawn)
+      ..run(.55, (v) => s.dawn = max(.001, dim * v), curve: Curves.easeOutSine, tag: _dawn)
+      ..run(.14, (v) => s.slats = ajar * v, curve: Curves.easeOutCubic, tag: _dawn)
       // On its way when people first see it, and when they stop looking.
       ..run(3.2, (v) {
         s.sun += 1.5 * (v - up);
@@ -287,6 +331,56 @@ extension DawnScenes on Choreography {
       _dustRises();
       s.sunDust(70);
     }
+  }
+
+  /// A hand takes its end of the cord, or lets go of it.
+  void cordTaken(int side, bool on) {
+    final r = s.rope;
+    if (r == null) return;
+    final from = r.slack[side], to = on ? .12 : .4;
+    s.run(.16, (v) => r.slack[side] = _lerp(from, to, v), curve: Curves.easeOut, tag: ('slack', side));
+    if (on) {
+      audio.play('rope_tug', vol: .22, pan: 0);
+      return hap.tap();
+    }
+    // What is not held any more swings, and lies still where it was pulled to.
+    s.run(1.1, (v) => r.swing[side] = .24 * exp(-4 * v) * sin(v * 13) * (1 - v), tag: ('swing', side));
+  }
+
+  /// As far as the two of them have pulled it: the slats go with whoever has pulled less, and
+  /// shiver for the other one.
+  void cordPulled(SunCord c, List<double> bySide, double dt) {
+    final r = s.rope;
+    if (r == null || c.done) return;
+    audio.bed('cord_creak', pow(min(1, c.speed / 3), .6).toDouble(), t: .08);
+    for (final side in const [0, 1]) {
+      // It goes with the thumb, and after a touch that was all of it at once.
+      r.ends[side] = Offset.lerp(r.ends[side], seat(side, cordEnd + Offset(0, SunCord.travel * bySide[side])), min(1, dt * 24))!;
+    }
+    final alone = (bySide[0] - bySide[1]).abs() * (1 - c.open);
+    s
+      ..slats = _lerp(ajar, 1, c.open) + (c.still < .5 ? .035 * alone * sin(s.time * 47) : 0)
+      ..dawn = max(s.dawn, _lerp(dim, 1, c.open));
+  }
+
+  /// One more of them has turned.
+  void slatTurns(int n) {
+    audio.play('slat', vol: .5 + .3 * n / SunCord.slats, pan: -.35, jitter: .04);
+    hap.tick();
+  }
+
+  /// Nobody holds it any more, and it runs up to where it came from.
+  void _cordGoes() {
+    final r = s.rope;
+    if (r == null) return;
+    s.run(.55, (v) {
+      r
+        ..loose[0] = v
+        ..loose[1] = v
+        ..alpha = 1 - ((v - .55) / .45).clamp(0, 1);
+    }, curve: Curves.easeIn, tag: _dawn).then((_) {
+      if (s.rope == r) s.rope = null;
+    });
   }
 
   /// In the sun they were hardly burning. One by one there is smoke in their place.

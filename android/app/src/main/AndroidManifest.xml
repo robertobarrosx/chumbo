@@ -29,6 +29,26 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- The leaf of today, for whoever wants it on the wall of the phone. -->
+        <receiver
+            android:name=".LeafWidget"
+            android:exported="false"
+            android:label="@string/leaf_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/leaf_widget"/>
+        </receiver>
+        <!-- The picture of a bill, for the app it is sent with and nobody else. -->
+        <provider
+            android:name=".BillProvider"
+            android:authorities="${applicationId}.conta"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

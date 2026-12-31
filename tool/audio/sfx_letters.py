@@ -5,6 +5,7 @@ Moments (seconds), set against lib/stage/scenes_letter.dart, flow_letter.dart an
   paper_open flap stands .150 | paper_unfold folds .200 and .420 | paper_turn lands .430 | drawer_shut hits .500
   gift keeps three beats of .345 | pen_sign last stroke .430 to .740 | vest_up touches wood .150, knuckles .300 and .420
   vest_hit strikes iron .045 (starts with the shot), and off it whistles | vest_drop lands .335 | vest_fall hits .109 and .218, turns from .285, flat .950
+  pencil_1 to pencil_3 one letter each, and the third one is lifted and comes down again .046 | letter_fold lies down .170 and .390, a nail runs along it .500 to .800
 """
 from sfx import *
 from sfx_modes import OAK
@@ -325,6 +326,79 @@ def pen_sign(r):
     u = tt(k) / .310
     sing = sweep_bp(r.standard_normal(k), [0, .14, .31], [2100, 3900, 2600], .8, 512, 128) * np.sin(np.pi * u ** .8) ** 1.2
     add(y, at_level(sing, -22), .430)
+    return small_room(y, -20, .2)[:N]
+
+
+# ---------------------------------------------------------------- the letter the two of them write
+def graphite(r, N, strokes):
+    """The pencil that lay in the drawer, made for marking wood: a flat lead as wide as a match, that goes soft over the tooth of a thick sheet, and the cedar
+    around it, that tells the fingers. strokes = [(second, seconds, how hard, how high its voice)]"""
+    wax, stick, board, lands = (np.zeros(N) for _ in range(4))
+    for at, d, v, up in strokes:
+        k = ns(d + .010)
+        u = np.clip(tt(k) / d, 0, 1)
+        speed = np.clip(u / .16, 0, 1) ** .8 * np.clip((1 - u) / .22, 0, 1) ** .7 * (.75 + .45 * np.sin(np.pi * u))
+        e = v * speed * np.clip(1 + wander(r, k, 60, .25), .2, 2)
+        g = grains(r, k, 5200 * np.clip(speed, .05, 2), heavy=.45) * e + .6 * r.standard_normal(k) * e
+        add(wax, sweep_bp(g, [0, d * .5, d], np.array([1750, 2700, 2050]) * up, 1.5, 256, 64), at)
+        add(stick, modal(g, np.array([560, 890, 1390, 2210]) * r.uniform(.97, 1.03), [.009, .008, .006, .004], [.7, 1, .8, .5], k), at)
+        add(board, bp(r.standard_normal(k), 170, 560) * e, at)
+        z = hit(r, [310, 520, 860, 1420, 2350], [.016, .014, .011, .008, .005], [.7, 1, .9, .5, .25], ns(.045), contact=.9, noise=.35, noise_ms=1.2, jit=.04)
+        add(lands, z / np.abs(z).max() * v, max(0, at - .0004))
+    y = sum(at_level(x, L) for x, L in ((wax, -20), (stick, -25), (board, -29), (lands, -26.5)))
+    return lp(y, 6800, 2)
+
+
+# One for each letter somebody types, so they stay behind the fingers; and three letters, not one letter three times
+@sfx(-32.5, ceil=-17, out=16, lo=120)
+def pencil_1(r):
+    """Down, and that is all of it: an i, an l."""
+    return graphite(r, ns(.066), [(.0005, .050, 1.0, .85)])
+
+
+@sfx(-32.5, ceil=-17, out=16, lo=120)
+def pencil_2(r):
+    """Round: it goes over the top slowly and comes back fast."""
+    return graphite(r, ns(.080), [(.0005, .030, .75, 1.14), (.0285, .038, 1.0, 1.03)])
+
+
+@sfx(-32.5, ceil=-17, out=16, lo=120)
+def pencil_3(r):
+    """Down, up from the paper, and across."""
+    return graphite(r, ns(.090), [(.0005, .033, 1.0, .88), (.046, .031, .80, 1.30)])
+
+
+CREASE = .500, .800                                                                  # from here to there the nail is on its way
+
+
+@sfx(-19.5, ceil=-7, out=60)
+def letter_fold(r):
+    """In three, as every letter in that drawer. One third comes over and lies down, the other one comes over it, thicker already, and then a thumbnail goes
+    along the fold, slow at first and then all the way: after that it will stay shut by itself."""
+    N = ns(.92)
+    y = np.zeros(N)
+    for a, b, size, L in ((0, .170, 1.10, 0), (.245, .390, .85, -1.5)):              # bends, comes over, lies down
+        k = ns(b - a + .03)
+        T = b - a
+        e = curve(k, [(0, .25), (T * .35, .55), (T * .90, 1), (T, .35), (T + .03, 0)])
+        add(y, at_level(crinkle(r, e, 250, 1.15 * size, .9), -26 + L), a)
+        air = sweep_bp(r.standard_normal(k), [0, T * .8, T + .03], [480 / size, 1500 / size, 700 / size], 1.8) * e * np.clip(1 + wander(r, k, 26, .3), 0, 2)
+        add(y, at_level(air, -25.5 + L), a)
+        add(y, at_level(flap(r, .13, size, .32), -19.5 + L), b)
+        add(y, at_level(hit(r, [175, 262, 390, 585], [.030, .026, .020, .014], [.8, 1, .7, .4], ns(.10), contact=2.4, noise=.2, noise_ms=3), -29 + L), b + .004)     # and the board under it
+    a, b = CREASE
+    k = ns(b - a)
+    u = tt(k) / (b - a)
+    add(y, at_level(hit(r, [150, 230, 345, 520], [.034, .028, .022, .015], [.9, 1, .7, .4], ns(.10), contact=3.2, noise=.25, noise_ms=4), -28), a - .012)         # the thumb comes down on it
+    speed = np.clip(u / .10, 0, 1) * (.38 + .62 * np.clip(u / .75, 0, 1) ** 1.6) * np.clip((1 - u) / .035, 0, 1) ** .6
+    e = speed * np.clip(1 + wander(r, k, 42, .22), .3, 1.8)
+    g = grains(r, k, 7200 * np.clip(speed, .05, 1), heavy=.35) * e + .45 * r.standard_normal(k) * e       # fibre after fibre of it
+    nail = sweep_bp(g, [0, .10, .24, b - a], [1700, 2300, 3700, 4100], 1.5, 256, 64)
+    horn = modal(g, np.array([1180, 2140, 3390, 4870]), [.0045, .0038, .0030, .0022], [.6, 1, .9, .5], k)
+    sheet = modal(g, [240, 370, 590, 920], [.012, .011, .009, .007], [.6, .9, .8, .5], k)
+    for x, L in ((nail, -21.5), (horn, -25), (sheet, -28)):
+        add(y, at_level(x, L), a)
+    add(y, at_level(flap(r, .04, .6, .6), -31), b)                                   # off the end of it
     return small_room(y, -20, .2)[:N]
 
 

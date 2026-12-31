@@ -39,7 +39,7 @@ SHEETS = dict(shell_live_tumble=16, shell_blank_tumble=16, shell_live_spent_tumb
 GRIDS = dict(env_open=(8, 4, 2))      # lit sheets: frames, columns, rows. They get _n (half size) and _sh sheets too
 SPARE = ('env',)                  # normals in fewer numbers: half the bytes, and at the size it is shown no point of it changes by more than 11 in 255
 MASKS = ('seal_cracks',)          # plain numbers, not a picture: opaque, lossless, one meaning per channel
-SOFT = ('letter_paper', 'letter_fold', 'vest_up', 'vest_shot', 'vest_limp')      # half the normals are enough: wide, almost flat paper, and vests drawn at 150 px from a picture of 360
+SOFT = ('letter_paper', 'letter_fold', 'vest_up', 'vest_shot', 'vest_limp', 'cord_pull', 'cord_ring', 'pencil_stub')      # half the normals are enough: wide, almost flat paper, a flat pencil, and vests, pulls and ring drawn at half their pixels or less
 
 def srgb(x):
     x = np.clip(x, 0, 1); return np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
@@ -169,7 +169,7 @@ def names():
     for p in glob.glob(os.path.join(RAW, '*_b.npy')):
         n = os.path.basename(p)[:-6]
         if n[-3:-2] == '_' and n[-2:].isdigit(): n = n[:-3]
-        if n.split('_')[0] in ('item', 'shell', 'coin', 'card', 'candle', 'decal', 'cuffs', 'stick', 'rope', 'blind', 'env', 'seal', 'letter', 'vest', 'pill', 'watch', 'cup'): r.add(n)
+        if n.split('_')[0] in ('item', 'shell', 'coin', 'card', 'candle', 'decal', 'cuffs', 'stick', 'rope', 'blind', 'env', 'seal', 'letter', 'vest', 'pill', 'watch', 'cup', 'cord', 'pencil'): r.add(n)
     r |= {n for n in MASKS if has(n)}
     return sorted(r) + [n for n in FLAT if os.path.exists(os.path.join(TEX, n + '.png'))]
 

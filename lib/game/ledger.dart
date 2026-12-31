@@ -172,6 +172,54 @@ class Tack {
   Map<String, Object?> toJson() => {'name': name, 'why': why, if (who.isNotEmpty) 'who': who, 'at': at.toIso8601String()};
 }
 
+/// The eighth letter, which the house does not write: one line from each of a pair to the
+/// other, sealed on one night and given back on another, when both have forgotten it.
+class Own {
+  /// Letters of the longest line, and matches of these two before it comes back.
+  static const longest = 90, matches = 9;
+
+  /// Nor does it come back on the night it was written, however much they play.
+  static const _rest = Duration(hours: 12);
+
+  /// What each of [Page.people] wrote, for the other to read.
+  final List<String> _lines;
+
+  /// When it was sealed, and when they read it.
+  final DateTime at;
+  DateTime? get read => _read;
+  DateTime? _read;
+
+  /// Matches to go: at 0 it waits for the next one to begin.
+  int get wait => _wait;
+  int _wait;
+
+  Own._(this._lines, this.at, this._wait, [this._read]);
+
+  bool _ripe(DateTime now) => _wait == 0 && now.difference(at).abs() >= _rest;
+
+  /// What is left of [typed] on paper: one line, with no more air than there is ink. Whoever
+  /// types it is stopped at [longest], as people count letters. For a phone one picture may be
+  /// a dozen of them: here nobody is cut short, only what cannot have been typed.
+  static String tidy(String typed) {
+    final line = typed.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return line.runes.length <= longest * 12 ? line : String.fromCharCodes(line.runes.take(longest)).trimRight();
+  }
+
+  static Own? _from(Object? j) {
+    if (j is! Map) return null;
+    final lines = [for (final l in _list(j['lines'])) l is String ? tidy(l) : ''], at = DateTime.tryParse('${j['at']}');
+    if (lines.length != 2 || lines.any((l) => l.isEmpty) || at == null) return null;
+    return Own._(lines, at, min(_count(j['wait']), matches), DateTime.tryParse('${j['read']}'));
+  }
+
+  Map<String, Object?> toJson() => {
+    'lines': _lines,
+    'at': at.toIso8601String(),
+    if (_wait > 0) 'wait': _wait,
+    'read': ?_read?.toIso8601String(),
+  };
+}
+
 /// How the last match of a pair ended.
 typedef LastMatch = ({GameMode mode, FinalBlow blow, DateTime at});
 
@@ -209,6 +257,14 @@ class Page {
   /// A year of them, and a bit: nobody turns back further than that.
   static const _mostDays = 400;
 
+  /// The letter these two have sealed and not read yet, or null.
+  Own? get own => _own;
+  Own? _own;
+
+  /// Those they have read, newest first.
+  List<Own> get kept => List.unmodifiable(_kept);
+  final List<Own> _kept;
+
   Page._(
     this.people, {
     this._holder = 0,
@@ -222,8 +278,11 @@ class Page {
     this.inTune = 0,
     this.houseBest,
     List<DayMark>? days,
+    this._own,
+    List<Own>? kept,
   }) : debts = debts ?? [],
-       _days = days ?? [];
+       _days = days ?? [],
+       _kept = kept ?? [];
 
   /// Who won the last match: the capsule is on their side, with a notch for
   /// every other match of the [streak].
@@ -238,6 +297,12 @@ class Page {
 
   /// The side of [name], which must be one of the pair.
   Account operator [](String name) => people.firstWhere((a) => _key(a.name) == _key(name));
+
+  /// What [name] wrote on [letter], for the other one to read.
+  String wrote(Own letter, String name) => letter._lines[people.indexOf(this[name])];
+
+  /// Matches these two have finished, whoever they were against.
+  int get played => people[0].wins + people[1].wins + houseWon + houseLost + _days.length;
 
   /// Matches won by [name], in total or in one [mode].
   int wins(String name, [GameMode? mode]) => mode == null ? this[name].wins : this[name].winsByMode[mode] ?? 0;
@@ -283,6 +348,7 @@ class Page {
       if (ms > 0 && (best == null || ms < best)) a.fastestDraw = ms;
     }
     last = (mode: s.mode, blow: s.blow, at: at);
+    if (_own case final it? when it._wait > 0) it._wait--;
     // Side by side against the house nobody beats anybody: the capsule, the
     // streak and the rematch wait for the next duel.
     if (s.house case final bill?) {
@@ -334,6 +400,8 @@ class Page {
       // Before there was a cellar, whoever beat the house did it at the door.
       houseBest: _named(Cellar.values, j['houseBest']) ?? (_count(j['houseWon']) > 0 ? Cellar.door : null),
       days: _readDays(j['days']),
+      own: Own._from(j['own']),
+      kept: [for (final it in _list(j['kept'])) ?Own._from(it)],
       last: mode == null || blow == null || at == null ? null : (mode: mode, blow: blow, at: at),
     );
   }
@@ -353,6 +421,8 @@ class Page {
     'owed': _owed,
     if (debts.isNotEmpty) 'debts': [for (final d in debts) d.toJson()],
     if (_days.isNotEmpty) 'days': [for (final m in _days) m.toJson()],
+    'own': ?_own?.toJson(),
+    if (_kept.isNotEmpty) 'kept': [for (final it in _kept) it.toJson()],
     if (houseWon + houseLost > 0 || asked > 0) ...{
       'houseWon': houseWon,
       'houseLost': houseLost,
@@ -588,6 +658,39 @@ class Ledger {
   /// What a `Match` may use: what came in the letters opened so far or, with
   /// [Option.openDrawer], everything.
   Set<Gift> get gifts => {...Gift.values.take(this[Option.openDrawer] ? Gift.values.length : _opened)};
+
+  /// Whether there is a blank sheet in the drawer for these two: they have a page, have
+  /// opened a letter at this table, and none of their own is on its way.
+  bool writes(List<String> names) {
+    final it = page(names[0], names[1]);
+    return _opened > 0 && it != null && it._own == null;
+  }
+
+  /// Both have sealed what they wrote to each other: [lines] goes by seat, like [names].
+  void write(List<String> names, List<String> lines, [DateTime? at]) {
+    final clean = [for (final l in lines) Own.tidy(l)], it = page(names[0], names[1]);
+    if (it == null || !writes(names) || clean.any((l) => l.isEmpty)) return;
+    it._own = Own._([for (final a in it.people) clean[_key(a.name) == _key(names[0]) ? 0 : 1]], at ?? DateTime.now(), Own.matches);
+    save();
+  }
+
+  /// The one that waits for the next match of these two to begin. A letter of the house
+  /// goes before it: no match brings two.
+  Own? ownDue(List<String> names, [DateTime? now]) => due != null ? null : switch (page(names[0], names[1])?._own) {
+    final it? when it._ripe(now ?? DateTime.now()) => it,
+    _ => null,
+  };
+
+  /// Both have read what the other wrote: it goes back to the drawer, and stays.
+  void ownRead(List<String> names, [DateTime? at]) {
+    final it = page(names[0], names[1]);
+    if (it?._own case final letter?) {
+      it!
+        .._own = null
+        .._kept.insert(0, letter.._read = at ?? DateTime.now());
+      save();
+    }
+  }
 
   /// The two names engraved on the ring, once the bar is theirs.
   List<String>? get owners => _owners;

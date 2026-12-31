@@ -64,7 +64,7 @@ void main() {
       await s.until(() => d.dawning, within: 9);
 
       final from = s.t;
-      var lit = 0.0, dark = 1.0;
+      var lit = 0.0, dark = 1.0, waited = false;
       while (d.ending == null) {
         await s.step();
         await tester.pump(const Duration(microseconds: 33333));
@@ -78,12 +78,21 @@ void main() {
           }
           // The fire that bursts over the table is seen in the brass as well.
           lit = max(lit, t > 5.4 ? light(tester) : 0);
-        } else if (sun > .1) {
+        } else if (d.cord case final c?) {
+          // It stays behind the slats until they let it in, and that is what there is to be read.
+          expect(said, {Rotulo.puxemCorda}, reason: '$t');
+          expect([for (final w in plates(tester, d)) w.mood], [for (final p in const [0, 1]) c.all(p) ? SeatMood.waiting : SeatMood.active], reason: '$t');
+          expect(light(tester), greaterThan(sun - .12), reason: 'there is light to read it by, $t');
+          waited = true;
+        } else if (s.stage.slats < 1) {
+          expect(said, {''}, reason: 'it is not day yet, $t');
+        } else {
           expect(said, {'Amanheceu'}, reason: '$t');
           expect(light(tester), closeTo(sun, .12), reason: 'it comes with the sun, $t');
         }
         if (t > .3) expect([find.byType(StepSeal).evaluate().length, find.byType(PauseNail).evaluate().length], [0, 0], reason: 'nothing to pause nor to look up, $t');
       }
+      expect(waited, isTrue);
       expect(dark, lessThan(.06), reason: 'it gets as dark as the table');
       expect(lit, greaterThan(.6), reason: 'and catches the fire on its way up');
       await tester.pump(const Duration(seconds: 1));

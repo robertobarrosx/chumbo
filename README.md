@@ -22,7 +22,7 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 | Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
 | Duvido | Quantos cliques você aguenta? | 2 a 4 min |
 
-Na parede há ainda um sexto cartaz, lacrado. Ele se abre depois de quatro partidas, e é o mais fundo de todos. Com ele se abre também uma folhinha de arrancar, dessas de parede: uma prova por dia, a mesma para todo mundo.
+Na parede há ainda um sexto cartaz, lacrado. Ele se abre depois de quatro partidas, e é o mais fundo de todos. Com ele se abre também uma folhinha de arrancar, dessas de parede: uma prova por dia, a mesma para todo mundo. No fim da folha dá para mandar a alguém uma foto da mesa como ela ficou. E a folhinha pode morar na tela inicial do celular, onde vira sozinha à meia-noite.
 
 Cada modo tem a sua mesa e a sua música. Quando o próximo cheio pode decidir a partida, a luminária se apaga e sobra a luz das velas.
 
@@ -40,7 +40,7 @@ Quem não quiser ou não puder disputar no toque troca tudo por sorteio em Opç�
 
 ## Cartas
 
-A mesa tem uma gaveta com sete cartas lacradas. Elas chegam uma de cada vez, conforme vocês jogam, a primeira já no meio da primeira partida, e só abrem com os dois polegares ao mesmo tempo. Cada uma traz um presente que muda o jogo, e as abertas ficam guardadas na Caderneta.
+A mesa tem uma gaveta com sete cartas lacradas. Elas chegam uma de cada vez, conforme vocês jogam, a primeira já no meio da primeira partida, e só abrem com os dois polegares ao mesmo tempo. Cada uma traz um presente que muda o jogo, e as abertas ficam guardadas na Caderneta. No fundo da gaveta há também uma folha em branco e um lápis. Essa parte é com vocês.
 
 Quem só tem uma noite pode ligar **Abrir a gaveta** em Opções e usar todos os presentes na hora. As cartas continuam chegando no tempo delas.
 
@@ -74,6 +74,8 @@ Atalhos de teste, na barra de endereço do navegador (`/#demo-chaos~40`) ou com 
 - `play-house+step4`: o sexto modo numa dificuldade mais alta, de 1 a 8.
 - `play-classic+midway`: a primeira partida de um aparelho, com a carta no meio dela. `play-classic+treat`: a segunda, com o que vem depois do último tiro.
 - `seats-house+day` e `play-house+day24`: a folha de hoje, e a de 24 de dezembro de 2026. `play-house+step8+dawn`: o último tiro do sexto modo.
+- `title+gifts+torn4`: a parede de quem já arrancou a folha de hoje e parou no quarto degrau.
+- `play-classic+own`: a partida começa com a carta que duas pessoas escreveram uma para a outra. `ledger+gifts+own6+kept2` mostra a gaveta de quem espera uma e já guardou duas.
 - `+tacks12`: a arma já tem 12 tachas, e as duas últimas são pregadas na hora. `ledger+tacks40` mostra a Caderneta de quem tem 40.
 - `+letter1` a `+letter7`: a partida começa com essa carta. `+gifts` traz os presentes de todas, `+lawful` põe uma lei em cada carga, `+stakes` pergunta o que a partida vale e `+owned` mostra o jogo com as sete já abertas.
 - `modes`, `seats`, `howTo`, `options`, `ledger`: abre cada tela. Aceitam as mesmas marcas, como `ledger+owned`.

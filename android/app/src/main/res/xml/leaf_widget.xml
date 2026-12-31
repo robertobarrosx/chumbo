@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two cells by two, and larger if there is room. The clock that turns it is its own (LeafWidget):
+     twice a day the phone asks as well, in case that one was lost. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/leaf_widget"
+    android:previewImage="@drawable/leaf_widget_preview"
+    android:previewLayout="@layout/leaf_widget_preview"
+    android:description="@string/leaf_widget"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="50dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="43200000"
+    android:widgetCategory="home_screen"/>

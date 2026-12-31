@@ -57,7 +57,7 @@ Em Palitinho, Corda, Venda e Relógio as duas pessoas agem ao mesmo tempo, e a t
 
 ## Junto com a carta e com o saque
 
-A carta da lei, as marcas do saque e o envelope também disputam os olhos com a faixa: valem os mesmos trinta caracteres.
+A carta da lei, as marcas do saque e o envelope, o da casa ou o da dupla, também disputam os olhos com a faixa: valem os mesmos trinta caracteres.
 
 - **A lei queima junto com a carta.** A linha comenta, não repete o que está escrito nela, e só fala do que ainda vai acontecer: nada apagou, girou nem passou.
 - **O clarão vale até alguém soltar.** Quem demora ouve cobrança, nunca que ele não valeu. E quem soltou devagar não teve mão rápida.
@@ -86,6 +86,7 @@ A carta da lei, as marcas do saque e o envelope também disputam os olhos com a 
 | o porão, um degrau, descer, abrir, o fundo | fase, nível, dificuldade, desbloquear |
 | a folhinha, a folha de hoje, arrancar, dias seguidos | desafio diário, missão, recorde, resgatar |
 | entrar na frente, ficar de fora, olhar mal lido | salvar, proteger, se sacrificar, erro, falha |
+| a folha, o lápis, dobrar, lacrar, rasgar, devolver | mensagem, texto, enviar, salvar, cancelar |
 
 Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre ferir a si de propósito. Atirar em si é apostar no vazio, e entrar na frente é ter lido o olhar da outra pessoa: nenhum dos dois é sacrifício.
 
@@ -160,6 +161,25 @@ O que a partida vale é tarefa de casa, leve, possível no mesmo dia e boa de co
 - Cada momento é um baralho: nada volta antes de as outras linhas saírem, nem de uma revanche para a outra.
 - Uma descida do dia pode ter quarenta falas, e é onde os baralhos de A Casa Joga mais trabalham. Hoje, três em cada cem voltam na mesma folha. Quem tirar linha de `casaItem`, `casaVazio`, `casaDevolvido` ou `casaSorte` põe outra no lugar.
 
+## Medidas
+
+Em letras, contando os espaços e nomes de dez. Estas são as que mais se usam: todas moram em `Limite` (`roteiro.dart`), e as da carta da dupla, ao lado de cada frase (`carta_de_voces.dart`). Os testes conferem.
+
+| O quê | Até |
+|---|---|
+| Fala da Mesa e golpe final | 64, e o normal é 45 |
+| Fala que divide a tela com outra coisa: disputa, lei, saque, qualquer envelope, cochicho da casa | 30 |
+| Fala de quando a dupla acaba de ler a própria carta | 41: fica 2,8 segundos na tela |
+| Dica | 46, em oito palavras |
+| Aviso de que alguma coisa se perde, ao rasgar a folha ou arrancar a página | 46 |
+| Aviso, pé da gaveta, o que está escrito na folha em branco e em volta dela | 40 |
+| O que fica valendo, da lista da casa ou escrito pela dupla | 26 |
+| Título de cartão e de tela | 22 |
+| Placa do nome | 20 em cada uma das duas linhas |
+| Anel de polegar | 12, e 8 no que assenta a cera |
+| Nome de quem joga, e botão na tela de escrever | 10 |
+| O que uma pessoa escreve para a outra | 90 (`Own.longest`, em `ledger.dart`) |
+
 ## Escrever uma linha nova
 
 1. Ache o momento em `falas.dart` e leia quem é `{vez}`, `{rival}` e `{alvo}` ali.
@@ -183,9 +203,16 @@ Os textos moram em `cartas.dart`; o que as cartas trazem e quando chegam está e
 
 **As vozes.** Cada dono é uma pessoa inteira em quarenta e cinco palavras: um ofício, uma teimosia, uma coisa que fez por quem não voltou e não admite. A graça vem do ofício, o aperto vem no fim, e a carta termina antes de explicar. O presente nasce de um objeto da história, não de uma apresentação.
 
-**A Mesa e as cartas.** Ela comenta cada uma ao guardar, e sempre escorrega um pouco: "Carvalho. Madeira boa. Digo, gente boa." Nunca pede que voltem, só quem assina pede: "Quem pede é Salgueiro. Eu não peço nada." Depois da sétima ela pede uma vez, por escrito, no pé da gaveta: "Acabou o pretexto. Voltem mesmo assim."
+**A Mesa e as cartas.** Ela comenta cada uma ao guardar, e sempre escorrega um pouco: "Carvalho. Madeira boa. Digo, gente boa." Nunca pede que voltem, só quem assina pede: "Quem pede é Salgueiro. Eu não peço nada." Depois da sétima ela pede uma vez, por escrito, no pé da gaveta: "Acabou o pretexto. Voltem mesmo assim." Enquanto há ali uma folha em branco para a dupla, o pé passa a palavra: "Acabaram as minhas. Agora é com vocês."
 
 **A sétima** se lê em silêncio. "Levantem os olhos" é a última linha, e depois dela a tela não faz nada por três segundos: nesse tempo, quem está ali se olha.
+
+**A oitava** é da dupla, e nela a Mesa só guarda. A cena e as regras estão em `CARTAS.md`, seção 6; as palavras, em `carta_de_voces.dart`.
+
+- **Na folha não há piada.** Quem está com o lápis procura o que dizer, e graça alheia atrapalha. O convite pede pouco, para que saia alguma coisa: "uma verdade pequena, para outra noite".
+- **Ela promete e cumpre.** Ao guardar: "Devolvo quando esquecerem." Ao devolver, como quem corre atrás de um freguês com o guarda-chuva dele: "Vocês esqueceram isto aqui."
+- **Depois de lida, ela não sabe de nada.** Não comenta, não quer saber, não se comove. Diz o que ajuda duas pessoas em silêncio, e a mesma frase tem de servir a uma declaração e a uma provocação, a um casal, a dois irmãos e a quem divide a louça: "Foi a lápis. Ainda dá para negar."
+- **Só depois da sétima ela diz que esta não é dela** (`caso=setima`). Antes, contaria quem escreveu as outras.
 
 ## O fim da noite
 

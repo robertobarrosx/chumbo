@@ -394,10 +394,29 @@ mixin House on Core, Duo, Turns {
         : show.fireBlank(side, vest: vest));
   }
 
+  // ------------------------------------------------------------- the morning
+
+  /// The cord of the blind, from when it lies before them until the sun is in.
+  SunCord? cord;
+
+  /// The night ends (`docs/FOLHINHA.md`, section 2), and it is these two who let the day in.
+  Future<void> daybreak() async {
+    await show.dawnBreaks();
+    final open = Completer<void>(), c = SunCord(tapHolds: setup.tapToArm);
+    c
+      ..onSlat = show.slatTurns
+      ..onTaut = ((p, on) => show.cordTaken(sideOf(p), on))
+      ..onOpen = open.complete;
+    set(() => cord = c);
+    await open.future;
+    set(() => cord = null);
+    await show.dayComes();
+  }
+
   // ------------------------------------------------------------- hands and eyes
 
   @override
-  bool get contest => super.contest || front != null;
+  bool get contest => super.contest || front != null || cord != null;
 
   @override
   bool get _mayLook => front?.showing ?? super._mayLook;
@@ -441,12 +460,17 @@ mixin House on Core, Duo, Turns {
 
   @override
   void fieldDown(int p, int id, Offset at, Duration when) {
+    if (cord case final c? when !paused) return c.down(p, id, at);
     if (front == null) return super.fieldDown(p, id, at, when);
     if (id < 0) eyeDown(_keys[id] = p);
   }
 
   @override
+  void fieldMove(int id, Offset at) => cord == null ? super.fieldMove(id, at) : cord!.move(id, at);
+
+  @override
   void fieldUp(int id, Duration when, {bool cancelled = false}) {
+    cord?.up(id);
     final p = _keys.remove(id);
     if (front == null || p == null) return super.fieldUp(id, when, cancelled: cancelled);
     eyeUp(p);
@@ -455,6 +479,10 @@ mixin House on Core, Duo, Turns {
   @override
   void contesting(double dt) {
     super.contesting(dt);
+    if (cord case final c?) {
+      c.tick(dt);
+      return show.cordPulled(c, [for (final s in const [0, 1]) c.pulled[personAt(s)]], dt);
+    }
     final f = front;
     if (f == null) return;
     f.tick(dt, now());
@@ -465,6 +493,7 @@ mixin House on Core, Duo, Turns {
   @override
   void interrupted() {
     front?.interrupted();
+    cord?.interrupted();
     super.interrupted();
   }
 

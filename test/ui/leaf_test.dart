@@ -190,8 +190,8 @@ void main() {
 
   /// Sixty-four letters, the longest that the table ever says at the door.
   const long = 'Wanderleia, a última conta desta mesa ainda está bem atravessada.';
-  Widget cover({Day? leaf = today, int? wait, LeafArt? art, bool letter = false, String? pending = long, VoidCallback? onLeaf, VoidCallback? onPlay, List<String>? owners}) =>
-      TitleScreen(key: UniqueKey(), logo: heroLogo, pending: pending, letter: letter, leaf: leaf, leafIn: wait, leafArt: art, onLeaf: onLeaf ?? nop, owners: owners, onPlay: onPlay ?? nop, onHowTo: nop, onOptions: nop, onLedger: nop);
+  Widget cover({Day? leaf = today, DayMark? torn, int? wait, LeafArt? art, bool letter = false, String? pending = long, VoidCallback? onLeaf, VoidCallback? onPlay, List<String>? owners}) =>
+      TitleScreen(key: UniqueKey(), logo: heroLogo, pending: pending, letter: letter, leaf: leaf, torn: torn, leafIn: wait, leafArt: art, onLeaf: onLeaf ?? nop, owners: owners, onPlay: onPlay ?? nop, onHowTo: nop, onOptions: nop, onLedger: nop);
 
   testWidgets('the tip on the cover: how it looks', (tester) async {
     for (final (name, size) in sizes) {
@@ -206,6 +206,8 @@ void main() {
         ('_shut', cover(art: art, letter: true, wait: 2, pending: falas[Fala.aberturaLacre]!.last)),
         ('_long', cover(art: art, owners: const [longA, longB])),
         ('_alone', cover(art: art, pending: null)),
+        ('_torn', cover(art: art, torn: const DayMark(today, steps: 4), pending: falas[Fala.aberturaAmanha]!.first)),
+        ('_torn_letter', cover(art: art, torn: const DayMark(today, steps: 8), letter: true, pending: 'Tem carta na mesa. Uma pessoa só não abre.')),
         ('_letter', cover(art: art, letter: true, owners: const [longA, longB], pending: 'Tem carta na mesa. Uma pessoa só não abre.')),
       ]) {
         await show(tester, Hero3(key: UniqueKey(), child: it));
@@ -217,20 +219,28 @@ void main() {
     expect(type.under(onTable), isEmpty);
   });
 
-  testWidgets('the tip on the cover: it leads to the stairs, and nothing makes way for it', (tester) async {
+  testWidgets('the tip on the cover: it leads to the stairs, and only the plate makes way for it', (tester) async {
     for (final (_, size) in sizes) {
       await prepare(tester, physical: size, sharp: false);
       var down = 0, played = 0;
-      List<Rect> rest() => [
-        for (final f in [find.byType(PlateButton), find.byType(StudButton)])
-          for (final e in f.evaluate()) onScreen(e.renderObject! as RenderBox),
-      ];
+      List<Rect> of(Type t) => [for (final e in find.byType(t).evaluate()) onScreen(e.renderObject! as RenderBox)];
+      final unit = size.width / 3 / 1000;
       await show(tester, cover(leaf: null));
       await settle(tester);
-      final before = rest();
+      final before = of(StudButton), alone = of(PlateButton).single;
+      // A little of it on either side, and still in the middle to the eye: the day is to be seen
+      // whole on a low screen too.
+      void rest() {
+        expect(of(StudButton), before);
+        final now = of(PlateButton).single;
+        expect((now.top, now.bottom), (alone.top, alone.bottom), reason: 'at $size');
+        expect((now.center.dx - alone.center.dx).abs() / unit, lessThanOrEqualTo(10), reason: 'at $size');
+        expect((tester.getRect(find.byType(LeafPad)).right - now.left) / unit, lessThanOrEqualTo(24), reason: 'at $size');
+      }
+
       await show(tester, cover(onLeaf: () => down++, onPlay: () => played++));
       await settle(tester);
-      expect(rest(), before);
+      rest();
 
       // What there is to touch of it above the plate: a thumb fits on the block, and on the card.
       final plate = tester.getRect(find.byType(PlateButton)), block = tester.getRect(find.byType(LeafPad)), card = tester.getRect(find.byType(Pressable).first);
@@ -246,11 +256,20 @@ void main() {
       expect((down, played), (2, 1));
       expect(find.bySemanticsLabel(RegExp('^${Rotulo.descidaDoDia} 28')), findsOneWidget);
 
+      // Torn, tomorrow's hangs in its place, and the way down is the same: to how far they got.
+      await show(tester, cover(torn: const DayMark(today, steps: 4), onLeaf: () => down++));
+      await settle(tester);
+      rest();
+      await tester.tapAt(Offset(block.center.dx, (block.top + plate.top) / 2));
+      await settle(tester, 300);
+      expect(down, 3);
+      expect(find.bySemanticsLabel(RegExp(RegExp.escape(Rotulo.amanhaTemOutra))), findsOneWidget);
+
       // A letter has the word, and the block hangs next to it: whole, or with its seal on.
       for (final wait in const [null, 2, 0]) {
         await show(tester, cover(letter: true, wait: wait, onLeaf: () => down++, onPlay: () => played++));
         await settle(tester, 2600);
-        expect(rest(), before);
+        rest();
         (down, played) = (0, 0);
         final paper = tester.getRect(find.byType(WaitingLetter)), pad = tester.getRect(find.byType(LeafPad)), k = size.width / 3 / 1000;
         expect(paper.left + 32 * k, greaterThan(pad.right - 8 * k), reason: 'the wax of the letter is clear of it at $size');
@@ -279,6 +298,13 @@ void main() {
     expect(shot.contrast(Rect.fromLTRB(block.left + 8, block.top + block.width * 1.02, plate.left - 2, block.top + block.width * 1.24)), greaterThan(4.5), reason: 'the month');
     expect(shot.contrast(Rect.fromLTRB(block.right + 8, card.top + 6, card.right - 12, plate.top - 4)), greaterThan(4.5), reason: 'the card');
 
+    // Tomorrow's has less of the light: it is not its turn yet. It is to be read all the same.
+    await show(tester, Hero3(key: UniqueKey(), child: cover(art: await real(tester), torn: const DayMark(today, steps: 4))));
+    await settle(tester);
+    final next = await pixels(tester);
+    expect(next.contrast(Rect.fromLTRB(block.left + 8, block.top + block.width * .5, block.right - 8, plate.top - 4)), greaterThan(4.5), reason: 'the day after');
+    expect(next.contrast(Rect.fromLTRB(block.right + 8, card.top + 6, card.right - 12, plate.top - 4)), greaterThan(4.5), reason: 'the card of the day after');
+
     // The string goes under the day, and the wax with it.
     await show(tester, Hero3(key: UniqueKey(), child: cover(art: await real(tester), letter: true, wait: 2)));
     await settle(tester, 2600);
@@ -290,7 +316,7 @@ void main() {
 
   /// The seats of the house, for two people who can go down to [cellar] and are at [at].
   /// Remembers what they touch, as the shell does.
-  Widget stairs({Day? leaf = today, LeafArt? art, DayMark? torn, bool chosen = false, Cellar at = Cellar.mirror, Cellar cellar = Cellar.mute, bool side = false, List<Object>? log, List<String> names = const ['Brasa', 'Cinza']}) {
+  Widget stairs({Day? leaf = today, LeafArt? art, DayMark? torn, bool chosen = false, Cellar at = Cellar.mirror, Cellar cellar = Cellar.mute, bool side = false, bool nail = false, List<Object>? log, List<String> names = const ['Brasa', 'Cinza']}) {
     var depth = at, up = chosen;
     return StatefulBuilder(
       key: UniqueKey(),
@@ -311,6 +337,7 @@ void main() {
         leafArt: art,
         torn: torn,
         leafChosen: up,
+        onHang: nail ? () => log?.add('hang') : null,
         onLeaf: (on) {
           log?.add(on);
           set(() => up = on);
@@ -338,13 +365,15 @@ void main() {
         ('wait', stairs(art: art, names: const [longA, longB]), 1.0),
         ('chosen', stairs(art: art, chosen: true), 1.0),
         ('torn', stairs(art: art, torn: stopped), 1.0),
+        ('torn_nail', stairs(art: art, torn: stopped, nail: true), 1.0),
+        ('torn_nail_large', stairs(art: art, torn: stopped, nail: true), 1.5),
         ('dawn', stairs(art: art, torn: dawn), 1.0),
         ('large', stairs(art: art, chosen: true), 1.5),
         ('side', stairs(art: art, chosen: true, side: true), 1.0),
       ]) {
         await show(tester, Hero3(key: UniqueKey(), reading: true, child: it), textScale: scale);
         await settle(tester, 2600);
-        if (look == 'torn' || look == 'dawn') {
+        if (look.startsWith('torn') || look == 'dawn') {
           await tester.tap(find.byType(LeafPad).last);
           await settle(tester, 900);
         }
@@ -560,6 +589,57 @@ void main() {
       await tester.timedDrag(find.byType(LeafPad).last, const Offset(0, 90), const Duration(milliseconds: 200));
       await settle(tester, 600);
       expect(all<LeafPad>(tester).last.off.value, 0);
+    }
+    expect(log, isEmpty);
+  });
+
+  testWidgets('the leaf on the stairs: once torn, the phone may keep it on its own wall', (tester) async {
+    final log = <Object>[];
+    await prepare(tester, sharp: false);
+    await show(tester, stairs(torn: stopped, nail: true, log: log));
+    await settle(tester);
+    final pad = find.byType(LeafPad).last, told = '${Rotulo.folhaFalada(today, stopped)} ${Rotulo.folhaNaTela}';
+    expect(find.bySemanticsLabel(told), findsNothing, reason: 'nobody asked');
+
+    // A double tap is one touch: a window of the system is not to come up out of nowhere.
+    await tester.tap(pad);
+    await settle(tester, 200);
+    expect(find.bySemanticsLabel(told), findsOneWidget);
+    await tester.tap(pad);
+    await settle(tester, 600);
+    expect(log, isEmpty);
+    expect(all<DayPlate>(tester).map((p) => p.nail), [true, true]);
+
+    // Once it had time to be read, another one is a yes, and the plate has nothing left to ask.
+    await settle(tester, 300);
+    await tester.tap(find.byType(LeafPad).first);
+    await settle(tester, 200);
+    expect(log, ['hang']);
+    expect(find.byType(DayPlate), findsNothing);
+
+    // Nobody answered: the offer goes with the plate, and what comes next only asks again.
+    await tester.tap(pad);
+    await settle(tester, 4000);
+    expect(find.byType(DayPlate), findsNWidgets(2));
+    await settle(tester, 700);
+    expect(find.byType(DayPlate), findsNothing);
+    await tester.tap(pad);
+    await settle(tester, 300);
+    // Nor does it wait behind a step that they went to in the meantime.
+    await tester.tapAt(step(tester, Cellar.door));
+    await settle(tester, 1000);
+    await tester.tap(pad);
+    await settle(tester, 300);
+    expect(log, ['hang', Cellar.door]);
+
+    // Where it hangs already, the second touch only says the same.
+    log.clear();
+    await show(tester, stairs(torn: stopped, log: log));
+    await settle(tester);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(pad);
+      await settle(tester, 1200);
+      expect(all<DayPlate>(tester).map((p) => p.nail), [false, false]);
     }
     expect(log, isEmpty);
   });

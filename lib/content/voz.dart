@@ -26,14 +26,19 @@ class Dito {
 /// embora sem revanche. Com o [lacre] na folhinha, é dela que se fala, ao lado da carta que
 /// espera: são três visitas, se tanto. Com [carta], há uma em cima da mesa, e só se fala dela;
 /// de [manha] (`Ledger.morning`), só do dia que entrou. Com a [folha] de hoje ainda na
-/// parede, metade das vezes a Mesa aponta para ela. [donos] são os nomes gravados no latão:
-/// metade das outras, fala com eles.
+/// parede, ou já [arrancada], metade das vezes a Mesa aponta para o que está lá; na [estreia],
+/// a primeira vez que a dupla a vê inteira ali, sempre. [donos] são os nomes gravados no latão:
+/// metade das outras, fala com eles. Com [papel], conta uma vez que há folha em branco na
+/// gaveta: só a carta, a manhã e a estreia vão na frente.
 String abertura({
   String? devedor,
   bool carta = false,
   bool manha = false,
   bool folha = false,
+  bool estreia = false,
+  bool arrancada = false,
   bool lacre = false,
+  bool papel = false,
   (String, String)? donos,
   DateTime? agora,
   Narrador? narrador,
@@ -44,8 +49,11 @@ String abertura({
     _ when lacre => Fala.aberturaLacre,
     _ when carta => Fala.cartaEspera,
     _ when manha => Fala.aberturaManha,
+    _ when estreia => Fala.aberturaFolha,
+    _ when papel => Fala.aberturaPapel,
     _ when devedor != null => Fala.revanchePendente,
     _ when folha && sorte.nextBool() => Fala.aberturaFolha,
+    _ when arrancada && sorte.nextBool() => Fala.aberturaAmanha,
     _? when sorte.nextBool() => Fala.aberturaDonos,
     _ => tarde ? Fala.aberturaMadrugada : Fala.abertura,
   };
@@ -95,6 +103,14 @@ class VozDaMesa {
 
   /// A carta voltou para a gaveta. Na sétima, deixe passar o silêncio antes.
   Dito cartaGuardada(Gift g) => Dito(Fala.cartaChega, g.carta.linhaDaMesa, null);
+
+  /// O envelope que a dupla lacrou para si. [confissao] é a noite em que a sétima foi aberta
+  /// (`Ledger.night`), e [anterior], quando a dupla leu a última das suas, se já leu alguma. Na
+  /// primeira depois da confissão a Mesa responde a ela. Antes, contaria quem escreveu as outras.
+  Dito cartaDeVoces({DateTime? confissao, DateTime? anterior}) => dizer(
+    Fala.cartaDeVoces,
+    vars: {if (confissao != null && !(anterior?.isAfter(confissao) ?? false)) 'caso': 'setima'},
+  );
 
   /// Na conta final em que uma carta passa a esperar.
   Dito cartaEspera() => dizer(Fala.cartaEspera, vars: const {'caso': 'conta'});

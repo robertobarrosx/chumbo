@@ -29,11 +29,11 @@ UI = "ui_tap ui_back ui_press ui_tick ui_bolt ui_card ui_burn ui_chain ui_blocke
 ITEMS = """use_sticks sticks_wait sticks_show sticks_win use_rope rope_creak rope_go rope_tug_1 rope_tug_2 rope_tug_3 rope_slip rope_snap rope_break
 use_blindfold blind_hush blind_open knock_1 knock_2 knock_3""".split()
 LETTERS = """drawer_knock drawer_open drawer_shut wax_tick wax_break paper_open paper_unfold paper_turn pen_write pen_sign gift
-vest_up vest_hit vest_drop vest_fall tack""".split()
+vest_up vest_hit vest_drop vest_fall tack pencil_1 pencil_2 pencil_3 letter_fold""".split()
 HOUSE = """house_breath house_beat_1 house_beat_2 house_beat_3 house_open blue_out blue_lit blue_row cup_break pair_win house_win
 use_watch watch_go watch_tick watch_run watch_stop""".split()
 CELLAR = "shh house_hears well_open well_step well_close ghost_tap".split()
-DAWN = "dawn_hush dawn_climb dawn_burst dawn_bed dawn_shut".split()
+DAWN = "dawn_hush dawn_climb dawn_burst cord_falls cord_creak slat_1 slat_2 slat_3 slat_4 blind_up dawn_bed dawn_shut".split()
 LEAF = "leaf_lift leaf_tear stamp_house pencil_ten".split()
 # one music for each table: seconds in one bar (the engine changes parts at a barline) and bars in one lap
 TABLES = dict(classic=(157500, 18), quick=(66150, 40), chaos=(253000, 12), wager=(112000, 28), bluff=(211680, 12), house=(132300, 24))
@@ -60,14 +60,15 @@ LEAD = dict(house=0)                                                            
 TAKES = {f"{of}_{k}": of for of, n in dict(shot=3, shot_sawed=2, click_empty=3, rack_back=3, rack_fwd=3, shell_insert=3, heartbeat=2, candle_out=3, watch_tick=3, rope_slip=3).items()
          for k in range(2, n + 1)}
 SFX = GUNS + DUEL + MODES + UI + ITEMS + LETTERS + HOUSE + CELLAR + DAWN + LEAF + list(TAKES)
-LOOPS = set(MUSIC) | {"ritual_hold", "fuse_loop", "sticks_wait", "rope_creak", "blind_hush", "pen_write", "dawn_bed"}
+LOOPS = set(MUSIC) | {"ritual_hold", "fuse_loop", "sticks_wait", "rope_creak", "blind_hush", "pen_write", "dawn_bed", "cord_creak"}
 SAMPLES = dict(music_menu=2116800, amb_room=882000, music_last=2963520, pen_write=529200, **{f"music_{m}_{p}": b * n for m, (b, n) in TABLES.items() for p in "abt"}, bottle_spin=88200, fuse_loop=88200,
                ritual_hold=88200, sticks_wait=88200, rope_creak=88200, blind_hush=88200,
                use_sticks=35280, sticks_show=77175, sticks_win=35280, use_rope=52920, rope_tug_1=5292, rope_tug_2=5292, rope_tug_3=5292,
                rope_snap=30870, rope_break=30870, use_blindfold=48510, blind_open=55125, knock_1=15435, knock_2=15435, knock_3=15435,
                house_breath=132300, use_aspirin=57330, pill_rattle=12348, vest_up=27342, vest_hit=52920, vest_drop=22050, vest_fall=44100, tack=14994,
                shh=41895, house_hears=57330, well_open=101430, well_step=50715, well_close=59535, ghost_tap=6615,
-               dawn_hush=24696, dawn_climb=216090, dawn_burst=246960, dawn_bed=1587600, dawn_shut=49392, leaf_lift=10584, leaf_tear=26460, stamp_house=29106, pencil_ten=76734)
+               dawn_hush=24696, dawn_climb=216090, dawn_burst=246960, dawn_bed=1587600, dawn_shut=49392, leaf_lift=10584, leaf_tear=26460, stamp_house=29106, pencil_ten=76734,
+               cord_falls=39690, cord_creak=88200, slat_1=3881, slat_2=3881, slat_3=3881, slat_4=3881, blind_up=194040, pencil_1=2911, pencil_2=3528, pencil_3=3969, letter_fold=40572)
 LOUD = {f"music_{m}_{p}": (-16.5, -4.0) if p == "t" else (-18.5, -4.5) for m in TABLES for p in "abt"}      # LUFS, and the peak nobody goes over
 # moments the animations wait for, seconds: something has to start there, within 6 ms
 CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert=[.118, .158], heartbeat=[.292],
@@ -77,7 +78,7 @@ CUES = dict(click_empty=[.0075], rack_back=[.100], rack_fwd=[.090], shell_insert
             gift=[.690], use_aspirin=[.460, .740], vest_up=[.150, .300, .420], vest_hit=[.045], vest_fall=[.109, .218, .948],
             house_open=[.100], blue_lit=[.100], use_watch=[.250, .660],
             house_hears=[.660], well_open=[1.300], well_step=[.075], well_close=[.800],
-            dawn_climb=[.700, 1.320, 1.860, 2.320, 2.720, 3.060, 3.340], dawn_burst=[.600, 2.040], dawn_shut=[.500, .587, .742], leaf_lift=[.105], leaf_tear=[.335],
+            dawn_climb=[.700, 1.320, 1.860, 2.320, 2.720, 3.060, 3.340], dawn_burst=[.600], cord_falls=[.360, .430], letter_fold=[.170, .390], dawn_shut=[.500, .587, .742], leaf_lift=[.105], leaf_tear=[.335],
             pencil_ten=[.140, .280, .430, .860, 1.010, 1.150, 1.290])
 CUES |= {k: CUES[of] for k, of in TAKES.items() if of in CUES}
 SLACK = dict(rack_back=.014, rack_fwd=.014)                                          # their first steel touches 13 ms before the big one
@@ -93,9 +94,9 @@ def moment(x, at, reach=.014):
     """Where, near `at`, the sound rises the most: (seconds, rise in dB)."""
     k = 44
     y = (hp(np.atleast_2d(x), 250, 2) ** 2).sum(0)
-    e = np.add.reduceat(y, np.arange(0, len(y), k))[: len(y) // k] + 1e-12           # 1 ms steps
+    e = np.add.reduceat(y, np.arange(0, len(y), k))[: len(y) // k] + 1e-12           # steps of nearly 1 ms: eight seconds in, that is not 1 ms any more
     best = (0.0, -99.0)
-    for i in range(max(8, int((at - reach) * 1000)), min(len(e) - 5, int((at + reach) * 1000) + 1)):
+    for i in range(max(8, int((at - reach) * SR / k)), min(len(e) - 5, int((at + reach) * SR / k) + 1)):
         rise = 10 * np.log10(e[i:i + 5].mean() / e[i - 8:i].mean())
         if rise > best[1]:
             best = (i * k / SR, float(rise))
@@ -322,28 +323,35 @@ def saved():
 
 
 def dawn():
-    """The end of the night, as lib/stage/scenes_dawn.dart plays it and at the times it says, out of a shot that was still ringing. How loud the nothing
-    is that comes before the leather opens; how much each step rises out of the one before it, and how far from its light; how far the burst stands
-    above anything else a match against the house has in it; and the peak of it all in the middle of the pan."""
+    """The end of the night, as lib/stage/scenes_dawn.dart plays it and at the times it says, out of a shot that was still ringing, and the blind jerked
+    open as soon as its cord lies there. How loud the nothing is that comes before the leather opens; how much each step rises out of the one before it,
+    and how far from its light; the same for the two ends of the cord, that land in what is left of the burst, and for every slat over the cord that
+    runs; how far the burst stands above anything else a match against the house has in it; and the peak of it all in the middle of the pan."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib", "stage", "scenes_dawn.dart"), encoding="utf-8") as f:
         s = f.read()
     s = s[s.index("static const opens"):]
     at = {k: [float(q) for q in re.findall(r"[\d.]+", v)] for k, v in re.findall(r"(\w+) = (\[[^\]]*\]|[\d.]+)", s[: s.index(";")])}
-    pre, y = 1.5, np.zeros((2, ns(11)))
+    pre, y = 1.5, np.zeros((2, ns(14)))
+    lies = at["falls"][0] + .55                                                      # lib/stage/sun_cord.dart: from then on, and in no less than 1 / 1.2 s
+    turns = [lies + n / 13 / 1.2 for n in range(1, 14)]
     of = lambda n, vol=1.0: asset(n) * min(vol, MOST.get(n, vol)) * TRIM.get(n, 1)
     add(y, of("shot"), 0)
     add(y, asset("ear_ring"), 0, .5)
     y *= np.clip(1 - (tt(y.shape[-1]) - pre) / .3, 0, 1)                             # what the engine does to them: see _nightOver
-    for n, t, vol in (("dawn_hush", 0, 1), ("well_open", at["opens"][0], .6), ("dawn_climb", at["notes"][0], 1), ("dawn_burst", at["bursts"][0], 1), ("gun_down", at["bursts"][0] + .48, .6)):
+    for n, t, vol in (("dawn_hush", 0, 1), ("well_open", at["opens"][0], .6), ("dawn_climb", at["notes"][0], 1), ("dawn_burst", at["bursts"][0], 1), ("gun_down", at["bursts"][0] + .48, .6),
+                      ("cord_falls", at["falls"][0], 1), *((f"slat_{1 + n % 4}", t, .5 + .3 * (n + 1) / 13) for n, t in enumerate(turns)), ("blind_up", turns[-1], 1)):
         add(y, of(n, vol), pre + t)
-    add(y, asset("dawn_bed") * np.clip(tt(asset("dawn_bed").shape[-1]) / 2.4, 0, 1) * .8, pre + at["snaps"][0])
+    add(y, asset("cord_creak")[:, : ns(turns[-1] - lies)], pre + lies)
+    street, t = asset("dawn_bed"), at["snaps"][0]
+    add(y, street * np.interp(tt(street.shape[-1]), [0, turns[-1] - t, turns[-1] - t + 1.2], [0, .34 * (turns[-1] - t) / 2.4, .8]), pre + t)
     k = _kfilt(y[:, ns(pre + .52): ns(pre + at["opens"][0] - .01)])
     nothing = -.691 + 10 * np.log10((k ** 2).sum(0).mean() + 1e-12)
-    steps = [(got - pre - t, rise) for t, (got, rise) in ((t, moment(y, pre + t)) for t in at["notes"][1:])]
+    rises = lambda ts: [(got - pre - t, rise) for t, (got, rise) in ((t, moment(y, pre + t)) for t in ts)]
+    steps, ends, slats = rises(at["notes"][1:]), rises([at["falls"][0] + q for q in CUES["cord_falls"]]), rises(turns[:-1])
     burst = lfast(asset("dawn_burst"))
-    match = max((float(lfast(of(n, v))), n) for v, ks in ((1, HOUSE + CELLAR + "shell_insert shells_reveal rack_back rack_fwd gun_lift gun_down aim_swing click_empty good bad candle_lit".split()),
+    match = max((float(lfast(of(n, v))), n) for v, ks in ((1, HOUSE + CELLAR + "shell_insert shells_reveal rack_back rack_fwd gun_lift gun_down aim_swing click_empty good bad candle_lit blind_up".split()),
                                                           (.8, "round_start round_win turn_change".split())) for n in ks)
-    return nothing, steps, burst, match, float(todb(np.abs(y[:, ns(pre):]).max() * .7071))
+    return nothing, steps, ends, slats, burst, match, float(todb(np.abs(y[:, ns(pre):]).max() * .7071))
 
 
 def main(names):
@@ -400,10 +408,14 @@ def main(names):
         vest = saved()
         print(f"the vest over the shot it stops: {vest[0][0]:.1f} dB at worst ({vest[0][1]}), {np.mean([v[0] for v in vest]):.1f} dB on average, together {max(v[2] for v in vest):.1f} dBFS")
         bad += vest[0][0] < 3 or max(v[2] for v in vest) > -1
-        nothing, steps, burst, match, peak = dawn()
+        nothing, steps, ends, slats, burst, match, peak = dawn()
         print(f"the end of the night: {nothing:.0f} dB of nothing, steps rise " + " ".join(f"{q:.0f}" for _, q in steps) + f" dB, within {max(abs(q) for q, _ in steps) * 1000:.0f} ms of their light, "
               f"the burst {burst - match[0]:.1f} dB over anything in that match ({match[1]}) and {guns[0][0] - burst:.1f} under any gun, peak {peak:.1f} dBFS")
         bad += nothing > -70 or min(q for _, q in steps) < 3 or max(abs(q) for q, _ in steps) > .010 or burst < match[0] + 3 or peak > -1
+        four = [R[f"slat_{k}"]["fast"] for k in range(1, 5)]
+        print(f"the blind: both ends of the cord land {min(q for _, q in ends):.0f} dB over what is left of the burst, within {max(abs(q) for q, _ in ends) * 1000:.0f} ms of the wood; as fast as it goes "
+              f"no slat rises less than {min(q for _, q in slats):.0f} dB, and the four are within {max(four) - min(four):.1f} dB of each other; it opens {burst - R['blind_up']['fast']:.1f} dB under the burst")
+        bad += min(q for _, q in ends + slats) < 3 or max(abs(q) for q, _ in ends) > .006 or max(four) - min(four) > 1
         print(f"quietest gunshot {guns[0][1]} {guns[0][0]:.1f} | loudest other {rest[-1][1]} {rest[-1][0]:.1f} | "
               f"loudest interface {ui[-1][1]} {ui[-1][0]:.1f}, quietest {ui[0][1]} {ui[0][0]:.1f}")
         bad += guns[0][0] < rest[-1][0] + 3
@@ -413,7 +425,7 @@ def main(names):
         five = sum(R[n]["kb"] for n in MODE_MUSIC if n in R)
         print(f"total {tot / 1024:.2f} MB in {len(R)}/{len(SFX + MUSIC)} files, music of the tables {five / 1024:.2f} MB" + (f"  unexpected: {extra}" if extra else ""))
         bad += five > 17 * 1024
-        bad += tot > 22 * 1024
+        bad += tot > 22.5 * 1024
     print("ALL RULES PASS" if not bad else f"{bad} PROBLEM(S)")
     return bad
 

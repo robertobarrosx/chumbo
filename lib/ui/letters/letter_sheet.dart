@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../content/carta_de_voces.dart';
 import '../../content/cartas.dart';
 import '../../game/letters.dart';
 import '../bakery.dart';
@@ -13,6 +14,8 @@ import '../surfaces.dart';
 import '../theme.dart';
 import 'envelope.dart' show LetterArt;
 import 'initials.dart';
+import 'pen.dart';
+import 'pencil.dart';
 
 /// What one of the letters says.
 class LetterText {
@@ -27,7 +30,10 @@ class LetterText {
 
   /// The first letter of [body] is a woodcut, three lines high.
   final bool capital;
-  const LetterText(this.number, this.body, {required this.signature, this.year = '', this.capital = true});
+
+  /// Whom one of the two wrote it to. Null when it was the house.
+  final String? to;
+  const LetterText(this.number, this.body, {required this.signature, this.year = '', this.capital = true, this.to});
 
   /// The letter that brings [gift]. The last one has no year: [year] is the night
   /// it was opened, "24 de dezembro".
@@ -36,17 +42,35 @@ class LetterText {
     return LetterText(gift.index + 1, c.corpo, signature: c.assinatura, year: c.ano.isEmpty ? year : c.ano, capital: c.capitular);
   }
 
-  (int, String, String, String, bool) get key => (number, body, signature, year, capital);
+  /// The one that the house does not write: [linha], in pencil, from [de] to [para], on the
+  /// night the two of them sealed it. There is nothing on its other side.
+  LetterText.own(String linha, {required String de, required String para, required DateTime noite}) : this(8, linha, signature: de, year: dataDaCarta(noite), capital: false, to: para);
+
+  (int, String, String, String, bool, String?) get key => (number, body, signature, year, capital, to);
+
+  /// All of it, for whoever listens.
+  String get spoken => [if (year.isNotEmpty) year, if (to case final who?) CartaDeVoces.para(who), body, signature].join(' ');
+}
+
+/// What is written on a sheet, as one picture: [page] is what [paint] covers. Each of the
+/// [strokes] is a strip of that picture, how far it lies from its place on the sheet, and
+/// how long the hand takes over it, in letters.
+abstract interface class Writing {
+  LetterText get letter;
+  Rect get page;
+  List<(Rect, Offset, double)> get strokes;
+  void paint(Canvas c);
 }
 
 /// Where every word of a letter goes on its sheet: the year at the head, a
 /// woodcut capital three lines high, the largest type that fits beside and below
 /// it, and the name at the foot.
-class LetterPlan {
+class LetterPlan implements Writing {
   /// From the edge of the paper to the words, and to the line the name stands on.
   static const side = 56.0, foot = 47.0;
   static const _most = 7, _lead = 1.25;
 
+  @override
   final LetterText letter;
 
   /// Size of the type.
@@ -56,9 +80,12 @@ class LetterPlan {
   final (Label, Offset) signature;
   final (Label, Offset)? year;
 
-  /// What the ink does, in order: the strip of paper it crosses and how long it
-  /// takes, in letters.
-  final List<(Rect, double)> strokes;
+  /// What the ink does, in order.
+  @override
+  final List<(Rect, Offset, double)> strokes;
+
+  @override
+  Rect get page => _box;
   const LetterPlan._(this.letter, this.size, this.cap, this.lines, this.signature, this.year, this.strokes);
 
   static final _made = <Object, LetterPlan>{};
@@ -126,10 +153,10 @@ class LetterPlan {
     ];
     Rect strip((Label, Offset) l, [double more = 0]) => (l.$2 & l.$1.size).inflate(more);
     return LetterPlan._(letter, size, cap, lines, signed, dated, [
-      if (dated != null) (strip(dated, 12), 4.0 + year!.text.length),
-      if (cap != null) (cap.inflate(4), 9),
-      for (final l in lines) (strip(l), l.$1.text.length.toDouble()),
-      (strip(signed, 14), sign.text.length * 1.5 + 5),
+      if (dated != null) (strip(dated, 12), Offset.zero, 4.0 + year!.text.length),
+      if (cap != null) (cap.inflate(4), Offset.zero, 9),
+      for (final l in lines) (strip(l), Offset.zero, l.$1.text.length.toDouble()),
+      (strip(signed, 14), Offset.zero, sign.text.length * 1.5 + 5),
     ]);
   }
 
@@ -170,6 +197,7 @@ class LetterPlan {
   }
 
   /// All of it, dry. Bake-time only.
+  @override
   void paint(Canvas c) {
     final area = Offset.zero & LetterSheet.size;
     if (cap case final r?) paintInitial(c, r, letter.body.characters.first.toUpperCase(), seed: letter.number - 1);
@@ -219,6 +247,91 @@ class LetterPlan {
   }
 }
 
+/// Where everything goes on the sheet of a letter that somebody wrote by hand: whom it is for
+/// and the night at the head, the line, and the name at the foot with a stroke under it.
+class OwnPlan implements Writing {
+  @override
+  final LetterText letter;
+  final PencilWord to, date, name;
+  final PencilLine line;
+  final List<Offset> _under;
+
+  @override
+  final List<(Rect, Offset, double)> strokes;
+  @override
+  final Rect page;
+  OwnPlan._(this.letter, this.to, this.date, this.name, this.line, this._under, this.strokes, this.page);
+
+  /// What the line may cover.
+  static const room = Rect.fromLTRB(LetterPlan.side, 90, 900 - LetterPlan.side, 400);
+  static const _head = 62.0;
+  static final _made = <Object, OwnPlan>{};
+
+  static OwnPlan of(LetterText letter) {
+    if (_made.length > 24) _made.clear();
+    return _made[letter.key] ??= OwnPlan._lay(letter, letter.to ?? '');
+  }
+
+  factory OwnPlan._lay(LetterText letter, String to) {
+    final hand = Hand.of(letter.signature, to), wide = LetterSheet.size.width - LetterPlan.side * 2;
+    PencilWord write(String s, double size, double most, Offset Function(double width) at) {
+      final all = PencilWord.measure(s, hand), fit = math.min(size, most / all);
+      return PencilWord(s, at(all * fit), fit, hand, lean: hand.climb);
+    }
+
+    final date = write(letter.year, 46, wide * .46, (w) => Offset(LetterPlan.side + wide - w, _head));
+    final greeting = write(CartaDeVoces.para(to), 54, wide - date.width - 30, (_) => const Offset(LetterPlan.side - 4, _head + 4));
+    final name = write(letter.signature, 58, wide * .6, (w) => Offset(LetterPlan.side + wide - 14 - w, LetterSheet.size.height - LetterPlan.foot));
+    final line = PencilLine(letter.body, room, hand);
+    final from = name.foot + const Offset(-12, 19), long = name.width + 26;
+    final under = [for (var i = 0; i <= 20; i++) from + Offset(long * i / 20, -9 * i / 20 - 4 * math.sin(i / 20 * math.pi))];
+
+    // A tail of one row hangs over the next one. Each gets a strip of its own in the
+    // picture, so that no letter shows before the hand gets there.
+    final strokes = <(Rect, Offset, double)>[];
+    var y = 0.0;
+    void strip(Rect r, double long) {
+      strokes.add((r.shift(Offset(0, y - r.top)), Offset(0, r.top - y), long));
+    }
+
+    Rect round(PencilWord w) => Rect.fromLTRB(math.max(0, w.foot.dx - w.size * .5), w.foot.dy - w.size * 1.3 - 8, math.min(LetterSheet.size.width, w.foot.dx + w.width + w.size * .45), w.foot.dy + w.size * .95 + 8);
+    // Those two share a row: they never meet.
+    strip(round(greeting), greeting.text.length + 4);
+    strip(Rect.fromLTRB(date.foot.dx - 18, round(greeting).top, LetterSheet.size.width, round(greeting).bottom), date.text.length * .8);
+    y += round(greeting).height;
+    for (final (foot, words) in line.rows) {
+      final r = Rect.fromLTRB(0, foot.dy - line.size * 1.3 - 12, LetterSheet.size.width, foot.dy + line.size * .95 + 12);
+      strip(r, words.fold(2.0, (n, w) => n + w.text.characters.length + 1));
+      y += r.height;
+    }
+    strip(round(name), name.text.length * 1.4 + 3);
+    y += round(name).height;
+    final u = Rect.fromLTRB(from.dx - 6, from.dy - 22, from.dx + long + 6, from.dy + 10);
+    strip(u, 4);
+    y += u.height;
+    return OwnPlan._(letter, greeting, date, name, line, under, strokes, Rect.fromLTWH(0, 0, LetterSheet.size.width, y));
+  }
+
+  @override
+  void paint(Canvas c) => _put(c, page, (i) => -strokes[i].$2);
+
+  /// All of it in its place on the sheet.
+  void lay(Canvas c) => _put(c, Offset.zero & LetterSheet.size, (_) => Offset.zero);
+
+  /// Each part [by] so much from its place, in the same order as the strokes.
+  void _put(Canvas c, Rect area, Offset Function(int i) by) => graphite(c, area, (c) {
+    to.moved(by(0)).paint(c);
+    date.moved(by(1)).paint(c);
+    for (final (i, (_, words)) in line.rows.indexed) {
+      for (final w in words) {
+        w.moved(by(2 + i)).paint(c);
+      }
+    }
+    name.moved(by(strokes.length - 2)).paint(c);
+    c.drawPath(penLine([for (final p in _under) p + by(strokes.length - 1)], 5.4), Paint());
+  });
+}
+
 /// One of the letters, all the way through: it comes folded in three out of the
 /// middle of the table and unfolds ([open]), writes itself ([ink]) and turns
 /// over to what it brought ([turn], with [back] on the other side). Folding it
@@ -241,12 +354,19 @@ class LetterSheet extends StatelessWidget {
   /// A picture of the paper, 9 x 5: [LetterArt.paper] without one, and without
   /// that the paper of the house.
   final ui.Image? paper;
-  const LetterSheet({super.key, required this.letter, this.open = 1, this.ink = 1, this.turn = 0, this.back, this.paper});
+
+  /// It is folded where it lies, and stays there: at 0 it is a small packet with the writing
+  /// inside, as long as the sheet and a third as high.
+  final bool still;
+  const LetterSheet({super.key, required this.letter, this.open = 1, this.ink = 1, this.turn = 0, this.back, this.paper, this.still = false});
+
+  /// Paints all of [letter] beforehand, for a sheet that will not wait.
+  static void prepare(LetterText letter, double ratio) => _SheetPainter(letter.to == null ? LetterPlan.of(letter, size) : OwnPlan.of(letter), const Fold(0), 1, LetterArt.paper, ratio, const Color(0xFFFFFFFF)).prepare();
 
   @override
   Widget build(BuildContext context) {
     final t = turn.clamp(0.0, 1.0), over = t >= .5 && back != null, turning = t > 0 && t < 1;
-    final light = CoreSpace.lightOf(context), ratio = CoreSpace.ratioOf(context), fold = Fold(open.clamp(0, 1));
+    final light = CoreSpace.lightOf(context), ratio = CoreSpace.ratioOf(context), fold = Fold(open.clamp(0, 1), still: still);
     var m = Matrix4.identity(), dim = light;
     if (turning) {
       // Lifted off the table, the near edge first.
@@ -261,7 +381,7 @@ class LetterSheet extends StatelessWidget {
     // turn; then out of the way until its side comes up.
     final warming = !over && !turning && (fold.open == 0 || ink > 0 && ink < .25);
     return Semantics(
-      label: over || fold.open == 0 ? null : '${letter.year} ${letter.body} ${letter.signature}'.trim(),
+      label: over || fold.open == 0 ? null : letter.spoken,
       child: SizedBox.fromSize(
         size: size,
         child: Stack(
@@ -300,7 +420,7 @@ class LetterSheet extends StatelessWidget {
                 child: Transform(
                   transform: m,
                   alignment: Alignment.center,
-                  child: CustomPaint(painter: _SheetPainter(LetterPlan.of(letter, size), fold, ink.clamp(0, 1), paper ?? LetterArt.paper, ratio, dim)),
+                  child: CustomPaint(painter: _SheetPainter(letter.to == null ? LetterPlan.of(letter, size) : OwnPlan.of(letter), fold, ink.clamp(0, 1), paper ?? LetterArt.paper, ratio, dim)),
                 ),
               ),
           ],
@@ -341,17 +461,20 @@ class _Hidden extends CustomClipper<Rect> {
 /// A sheet folded in three across, [open] so far.
 class Fold {
   final double open;
-  const Fold(this.open);
+
+  /// It does not come from anywhere.
+  final bool still;
+  const Fold(this.open, {this.still = false});
 
   static const _w = 900.0, _h = 500.0, third = _h / 3;
 
   double _part(double a, double b, Curve curve) => curve.transform(((open - a) / (b - a)).clamp(0, 1));
 
   /// How much of the way from the middle of the table is behind it.
-  double get way => _part(0, .66, Curves.easeOutQuad);
+  double get way => still ? 1 : _part(0, .66, Curves.easeOutQuad);
 
   /// Out of the envelope, not out of thin air.
-  double get alpha => _part(0, .1, Curves.linear);
+  double get alpha => still ? 1 : _part(0, .1, Curves.linear);
 
   /// What is left to turn of the upper flap and of the lower one.
   double get upper => math.pi * (1 - _part(.12, .74, Curves.easeInOutSine));
@@ -359,6 +482,7 @@ class Fold {
 
   /// Folded it is as wide as the sheet; in the air it looks a little larger.
   Matrix4 get whole {
+    if (still) return Matrix4.identity();
     final k = ui.lerpDouble(.58, 1, way)! * (1 + .06 * math.sin(math.pi * open));
     return Matrix4.translationValues(_w / 2, _h / 2 + LetterSheet.fromCentre * (1 - way), 0)
       ..scaleByDouble(k, k, 1, 1)
@@ -456,7 +580,7 @@ class _BlankPainter extends CustomPainter {
 }
 
 class _SheetPainter extends CustomPainter {
-  final LetterPlan plan;
+  final Writing plan;
   final Fold fold;
   final double ink;
   final ui.Image? picture;
@@ -466,11 +590,15 @@ class _SheetPainter extends CustomPainter {
 
   static const _dark = EdgeInsets.fromLTRB(34, 20, 34, 52);
 
+  ui.Image get _front => picture ?? Bakery.get('letter paper', _out, ratio, (c) => paintLetterPaper(c, _box));
+  ui.Image get _words => Bakery.get(('letter ink', plan.letter.key), plan.page, ratio, plan.paint);
+  ui.Image get _shade => Bakery.get('letter shadow', _dark.inflateRect(_box), ratio / 2, (c) => paintShadow(c, Path()..addRect(_box.deflate(2)), lift: 15));
+
+  void prepare() => (_front, _words, _shade, _blank(ratio));
+
   @override
   void paint(Canvas c, Size size) {
-    final front = picture ?? Bakery.get('letter paper', _out, ratio, (c) => paintLetterPaper(c, _box)), whole = picture == null ? _out : _box;
-    final words = Bakery.get(('letter ink', plan.letter.key), _box, ratio, plan.paint);
-    final shade = Bakery.get('letter shadow', _dark.inflateRect(_box), ratio / 2, (c) => paintShadow(c, Path()..addRect(_box.deflate(2)), lift: 15));
+    final front = _front, whole = picture == null ? _out : _box, words = _words, shade = _shade;
     if (fold.open >= 1) {
       Bakery.draw(c, shade, _dark.inflateRect(_box));
       Bakery.draw(c, front, whole, light: light);
@@ -478,11 +606,13 @@ class _SheetPainter extends CustomPainter {
       return;
     }
     final back = _blank(ratio), open = fold.open, alpha = fold.alpha;
-    if (open <= 0) return;
+    if (open <= 0 && !fold.still) return;
     c
       ..save()
       ..transform(fold.whole.storage);
-    Bakery.draw(c, shade, _dark.inflateRect(fold.reach).translate(0, 10 * math.sin(math.pi * open)), opacity: alpha);
+    // What lies still throws no more of it than there is paper.
+    final less = fold.still ? fold.reach.height / _box.height : 1.0, dark = EdgeInsets.fromLTRB(_dark.left, _dark.top * less, _dark.right, _dark.bottom * less);
+    Bakery.draw(c, shade, dark.inflateRect(fold.reach).translate(0, 10 * math.sin(math.pi * open)), opacity: alpha);
 
     void third(int i) {
       final over = fold.hidden(i), tone = fold.shade(i, light), part = Fold.strip(i, _spill), image = over ? back : front, all = over ? _out : whole;
@@ -527,14 +657,16 @@ class _SheetPainter extends CustomPainter {
   /// The ink so far.
   void _write(Canvas c, ui.Image words, Color light) {
     if (ink <= 0) return;
-    if (ink >= 1) return Bakery.draw(c, words, _box, light: light);
-    final px = words.width / _box.width, py = words.height / _box.height;
-    void lay(Rect r, double opacity, {Color? wet, double grow = 1}) {
+    final page = plan.page, dry = plan is OwnPlan;
+    if (ink >= 1 && !dry) return Bakery.draw(c, words, page, light: light);
+    final px = words.width / page.width, py = words.height / page.height;
+    void lay(Rect r, Offset by, double opacity, {Color? wet, double grow = 1}) {
       if (r.width <= 0 || opacity <= 0) return;
+      final to = r.shift(by);
       c.drawImageRect(
         words,
         Rect.fromLTRB(r.left * px, r.top * py, r.right * px, r.bottom * py),
-        grow == 1 ? r : Rect.fromCenter(center: r.center, width: r.width * grow, height: r.height * grow),
+        grow == 1 ? to : Rect.fromCenter(center: to.center, width: r.width * grow, height: r.height * grow),
         Paint()
           ..isAntiAlias = false
           ..filterQuality = FilterQuality.medium
@@ -543,33 +675,34 @@ class _SheetPainter extends CustomPainter {
       );
     }
 
-    const soft = 72.0, steps = 9;
-    var left = ink * plan.strokes.fold(0.0, (a, s) => a + s.$2);
-    for (final (r, long) in plan.strokes) {
+    // A pencil leaves all of it at once, a pen what has already dried.
+    final soft = dry ? 26.0 : 72.0, steps = dry ? 4 : 9;
+    var left = ink * plan.strokes.fold(0.0, (a, s) => a + s.$3);
+    for (final (r, by, long) in plan.strokes) {
       final f = math.min(1.0, left / long);
       left -= long;
       if (f <= 0) break;
       if (f >= 1) {
-        lay(r, 1);
-      } else if (plan.cap?.inflate(4) == r) {
+        lay(r, by, 1);
+      } else if (plan case LetterPlan(cap: final cap?) when cap.inflate(4) == r) {
         // The capital comes down like a stamp.
-        lay(r, Curves.easeOut.transform(f), grow: 1 + .16 * math.pow(1 - f, 3));
+        lay(r, by, Curves.easeOut.transform(f), grow: 1 + .16 * math.pow(1 - f, 3));
       } else {
         final body = r.left + (r.width + soft) * f - soft;
-        lay(Rect.fromLTRB(r.left, r.top, math.min(body, r.right), r.bottom), 1);
+        lay(Rect.fromLTRB(r.left, r.top, math.min(body, r.right), r.bottom), by, 1);
         for (var s = 0; s < steps; s++) {
           final x = body + soft / steps * s;
-          lay(Rect.fromLTRB(math.max(r.left, x), r.top, math.min(r.right, x + soft / steps), r.bottom), 1 - (s + .5) / steps);
+          lay(Rect.fromLTRB(math.max(r.left, x), r.top, math.min(r.right, x + soft / steps), r.bottom), by, 1 - (s + .5) / steps);
         }
         // Wet, it still shines.
-        for (var s = 0; s < steps; s++) {
+        for (var s = 0; !dry && s < steps; s++) {
           final x = body - soft * 1.2 + soft * 2 / steps * s, k = math.sin((s + .5) / steps * math.pi);
-          lay(Rect.fromLTRB(math.max(r.left, x), r.top, math.min(r.right, x + soft * 2 / steps), r.bottom), .34 * k, wet: const Color(0xFF9A6A38));
+          lay(Rect.fromLTRB(math.max(r.left, x), r.top, math.min(r.right, x + soft * 2 / steps), r.bottom), by, .34 * k, wet: const Color(0xFF9A6A38));
         }
       }
     }
   }
 
   @override
-  bool shouldRepaint(_SheetPainter old) => old.plan != plan || old.fold.open != fold.open || old.ink != ink || old.picture != picture || old.ratio != ratio || old.light != light;
+  bool shouldRepaint(_SheetPainter old) => old.plan != plan || old.fold.open != fold.open || old.fold.still != fold.still || old.ink != ink || old.picture != picture || old.ratio != ratio || old.light != light;
 }

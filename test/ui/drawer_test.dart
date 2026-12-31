@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:chumbo/content/carta_de_voces.dart';
 import 'package:chumbo/content/cartas.dart';
 import 'package:chumbo/content/rotulos.dart';
 import 'package:chumbo/game/ledger.dart';
@@ -24,7 +25,7 @@ Map<String, Object?> debt(Owing d) => {'who': d.who, 'what': d.what, 'times': d.
 
 /// A ledger with [opened] letters read, [matches] played since the last one, and
 /// a pair with [debts] and [house] matches (won, lost, asked, in tune).
-Ledger drawer(int opened, {int after = 0, List<Owing> debts = const [], List<int>? house, bool duels = true, bool claim = true, int pairs = 2}) => Ledger.fromJson({
+Ledger drawer(int opened, {int after = 0, List<Owing> debts = const [], List<int>? house, bool duels = true, bool claim = true, int pairs = 2, String a = 'Brasa', String b = 'Cinza', Map<String, Object?>? own, List<Map<String, Object?>> kept = const []}) => Ledger.fromJson({
   'opened': opened,
   'openedAt': opened == 0 ? 0 : Gift.values[opened - 1].after,
   'matches': (opened == 0 ? 0 : Gift.values[opened - 1].after) + after,
@@ -32,13 +33,15 @@ Ledger drawer(int opened, {int after = 0, List<Owing> debts = const [], List<int
   'pages': [
     if (pairs > 0) {
       ...page(
-        (name: 'Brasa', wins: duels ? {'classic': 4, 'quick': 2, 'chaos': 1} : {}, best: duels ? 4 : 0, draw: duels ? 231 : null),
-        (name: 'Cinza', wins: duels ? {'classic': 3, 'chaos': 2} : {}, best: duels ? 2 : 0, draw: duels ? 287 : null),
+        (name: a, wins: duels ? {'classic': 4, 'quick': 2, 'chaos': 1} : {}, best: duels ? 4 : 0, draw: duels ? 231 : null),
+        (name: b, wins: duels ? {'classic': 3, 'chaos': 2} : {}, best: duels ? 2 : 0, draw: duels ? 287 : null),
         streak: duels ? 3 : 0,
         owed: duels && claim,
       ),
       'debts': [for (final d in debts) debt(d)],
       if (house case [final won, final lost, final asked, final tuned]) ...{'houseWon': won, 'houseLost': lost, 'asked': asked, 'inTune': tuned},
+      'own': ?own,
+      if (kept.isNotEmpty) 'kept': kept,
     },
     if (pairs > 1) page((name: 'Zé', wins: {'wager': 1}, best: 1, draw: null), (name: 'Jú', wins: {}, best: 0, draw: null)),
   ],
@@ -78,11 +81,12 @@ Future<void> loadLetters(WidgetTester tester) async {
   LetterArt.seal = await picture(tester, 'seal');
   LetterArt.envelope = await picture(tester, 'env');
   LetterArt.paper = await picture(tester, 'letter_paper');
+  LetterArt.pencil = await picture(tester, 'pencil_stub');
 }
 
 void main() {
   final type = TypeAudit()..listen();
-  tearDown(() => LetterArt.seal = LetterArt.envelope = LetterArt.paper = null);
+  tearDown(() => LetterArt.seal = LetterArt.envelope = LetterArt.paper = LetterArt.pencil = null);
 
   Finder front() => find.byType(DrawerFront);
 
@@ -208,7 +212,8 @@ void main() {
         (drawer(5), Rotulo.faltamPartidas(wait)),
         (drawer(5, after: wait - 1), Rotulo.faltamPartidas(1)),
         (drawer(5, after: wait), Rotulo.abreNaProxima),
-        (drawer(7), Rotulo.gavetaCompleta),
+        (drawer(7), CartaDeVoces.rodape),
+        (drawer(7, pairs: 0), Rotulo.gavetaCompleta),
       ]) {
         await open(tester, l);
         expect(find.bySemanticsLabel('${Rotulo.gaveta}. $line'), findsOneWidget, reason: line);
@@ -220,7 +225,7 @@ void main() {
       await open(tester, drawer(2, after: 2), pull: true);
       UiSounds.onCue = (c, _) => cues.add(c);
       addTearDown(() => UiSounds.onCue = null);
-      final inside = tester.getRect(find.byType(DrawerInside)), k = inside.width / 1000, plan = DrawerPlan(inside.size / k, 2);
+      final inside = tester.getRect(find.byType(DrawerInside)), k = inside.width / 1000, plan = DrawerPlan(inside.size / k, 2, tester.widget<DrawerInside>(find.byType(DrawerInside)).ours);
       await tester.tapAt(inside.topLeft + plan.next!.center * k);
       await settle(tester, 900);
       expect(cues, contains(UiCue.blocked));
@@ -291,7 +296,7 @@ void main() {
       for (final size in const [phone, short]) {
         for (var n = 1; n <= 7; n++) {
           await open(tester, drawer(n), size: size, pull: true);
-          final inside = tester.getSize(find.byType(DrawerInside)), plan = DrawerPlan(inside, n);
+          final inside = tester.getSize(find.byType(DrawerInside)), plan = DrawerPlan(inside, n, tester.widget<DrawerInside>(find.byType(DrawerInside)).ours);
           Rect lie(int i, Rect part) {
             final s = plan.letters[i], from = part.topLeft - LetterSheet.size.center(Offset.zero);
             return (s.at + from * s.scale) & (part.size * s.scale);

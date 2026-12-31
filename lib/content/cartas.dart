@@ -56,7 +56,7 @@ class Carta {
 
 /// A data da sétima, no lugar do ano: "24 de dezembro". Guarde a da noite em que ela foi
 /// aberta, para quem reler.
-String dataDaCarta(DateTime noite) => '${noite.day} de ${_meses[noite.month - 1]}';
+String dataDaCarta(DateTime noite) => '${noite.day == 1 ? '1º' : noite.day} de ${_meses[noite.month - 1]}';
 
 const _meses = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', //

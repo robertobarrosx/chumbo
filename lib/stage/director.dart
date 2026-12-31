@@ -10,7 +10,7 @@ import 'package:flutter_soloud/flutter_soloud.dart' show SoundHandle;
 import '../audio/audio.dart';
 import '../audio/haptics.dart';
 import '../content/roteiro.dart';
-import '../game/ledger.dart' show Ledger, Owed;
+import '../game/ledger.dart' show Ledger, Owed, Own;
 import '../game/letters.dart';
 import '../game/rules.dart';
 import '../ui/letters/owners_plate.dart' show OwnersArrival;
@@ -25,6 +25,7 @@ import 'rope_tug.dart';
 import 'stage.dart';
 import 'step_in.dart';
 import 'sticks_duel.dart';
+import 'sun_cord.dart';
 
 part 'flow_duo.dart';
 part 'flow_turns.dart';
@@ -1413,12 +1414,18 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   /// What the match that has just ended left owing.
   Owed? settled;
 
-  /// Where the nicknames of this device are kept, and nailed.
+  /// Where the nicknames of this device are kept, and nailed, and the letters of these two.
+  @override
   Ledger? ledger;
 
   /// The letter that waits after it, asked right after [onOver].
   Gift? Function()? next;
   Gift? arrived;
+
+  /// The one these two sealed for each other, when it is its turn, and whether it waits for
+  /// the match after this one.
+  Own? Function()? ours;
+  bool oursNext = false;
 
   /// The letter that waits for the first round to end, asked then and there. See
   /// `Ledger.midway`.
@@ -1493,10 +1500,11 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   /// Plays the whole match. [first] skips the ritual, for tests and demos.
   /// After a rematch, [before] is who won the last one. A [sealed] letter comes
   /// before anything else, and one of them turns the table people had chosen,
-  /// [guise], into another. With [stakes], both agree on what it is worth. In the
+  /// [guise], into another; or it is their [own]. With [stakes], both agree on what it is worth. In the
   /// cellar, the flame comes down [from] another step, or from the one they sit at.
-  Future<After> play({int? first, bool rematch = false, int? before, Gift? sealed, GameMode? guise, StakeView? stakes, Cellar? from}) async {
+  Future<After> play({int? first, bool rematch = false, int? before, Gift? sealed, Own? own, GameMode? guise, StakeView? stakes, Cellar? from}) async {
     landing = match.depth;
+    final letter = sealed != null || own != null;
     final down = match.mode == GameMode.house && landing != Cellar.door ? from : null, leaf = match.day;
     // Whoever asks for another one with the sun still on the table brings the night back.
     final morning = ledger?.morning ?? false;
@@ -1516,32 +1524,32 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     show.lampTo(t: 1, k: .3);
     final nailed = await _nailTacks();
     // What comes next takes the middle of the table, and that is where the paper lies.
-    if (nailed && (sealed != null || stakes != null || down != null || leaf != null)) await stage.wait(reading(0, 3));
-    if (sealed != null) {
+    if (nailed && (letter || stakes != null || down != null || leaf != null)) await stage.wait(reading(0, 3));
+    if (letter) {
       await stage.wait(.6);
-      await openLetter(sealed);
+      await (sealed == null ? openOwn(own!) : openLetter(sealed));
       if (guise != null && guise != match.mode) await _tableOf(match.mode);
     } else if (await plateComes(after: 1.1)) {
       cutIn(voice.dizer(Fala.aberturaDonos, vars: {'a': names[0], 'b': names[1]}), hold: 2.4);
       await stage.wait(reading(1.6, 3.4));
     }
     if (stakes != null) {
-      if (sealed == null) await stage.wait(.6);
+      if (!letter) await stage.wait(.6);
       await agreeStake(stakes);
     }
     // After a hammer, a letter or a stake, the table has already said what it had to.
     if (leaf != null) {
-      await stage.wait(reading(sealed == null ? .5 : 0, 2.6));
+      await stage.wait(reading(letter ? 0 : .5, 2.6));
       _hush();
       await _tearsOff(leaf);
       cutIn(voice.inicio(match), hold: 2.4);
     } else if (down != null) {
       // Nobody reads over an open well.
-      await stage.wait(reading(sealed == null && stakes == null ? .6 : 0, 2.6));
+      await stage.wait(reading(letter || stakes != null ? 0 : .6, 2.6));
       _hush();
       await _goesDown(down);
       cutIn(voice.degrau(match), hold: 2.4);
-    } else if (nailed || sealed != null || stakes != null) {
+    } else if (nailed || letter || stakes != null) {
       if (caption == null) speak(voice.inicio(match), hold: 3);
     } else if (before != null) {
       speak(voice.revanche(before, manha: morning), hold: 2);
@@ -1591,7 +1599,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     // the shot: nobody should cool down on the way to a rematch.
     final won = wins(0, match.matchWinner), dawn = won && match.under(Cellar.bottom);
     if (dawn) set(() => dawning = true);
-    final over = !together ? show.roundOver(sideOf(match.matchWinner), last: true) : (dawn ? show.dawnBreaks() : show.houseOver(won));
+    final over = !together ? show.roundOver(sideOf(match.matchWinner), last: true) : (dawn ? daybreak() : show.houseOver(won));
     onOver?.call();
     final s = streak?.call(), debt = worth == null ? null : owed?.call(), step = descent?.call();
     match.day == null ? hanging = hangs?.call(together) : daysRunning = days?.call();
@@ -1601,6 +1609,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     bills = _bills(sum);
     settled = debt;
     arrived = next?.call();
+    oursNext = arrived == null && ours?.call() != null;
     opened = step;
     // A leaf is as far as they got, and no match won nor lost.
     if (match.day == null) tally[sum.winner]++;
@@ -1666,7 +1675,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       open = true;
     });
     m.done.future.then((_) => end(After.rematch));
-    if (arrived != null) _knocking().ignore();
+    if (arrived != null || oursNext) _knocking().ignore();
     return _after.future;
   }
 

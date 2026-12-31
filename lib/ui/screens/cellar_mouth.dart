@@ -249,16 +249,19 @@ class StepPlate extends StatelessWidget {
 class DayPlate extends StatelessWidget {
   final Day day;
   final DayMark? mark;
-  const DayPlate({super.key, required this.day, this.mark});
+
+  /// There is room for the calendar on the wall of the phone, and another touch puts it there.
+  final bool nail;
+  const DayPlate({super.key, required this.day, this.mark, this.nail = false});
 
   @override
   Widget build(BuildContext context) {
     final large = StepPlate.enlarged(context), mark = this.mark;
     return Semantics(
       liveRegion: true,
-      label: Rotulo.folhaFalada(day, mark),
+      label: nail ? '${Rotulo.folhaFalada(day, mark)} ${Rotulo.folhaNaTela}' : Rotulo.folhaFalada(day, mark),
       child: Baked(
-        bakeKey: ('day plate', day, mark?.at, mark?.dawn, large),
+        bakeKey: ('day plate', day, mark?.at, mark?.dawn, nail, large),
         bleed: _bleed,
         paint: (c, s) => _paintPlate(
           c,
@@ -269,7 +272,8 @@ class DayPlate extends StatelessWidget {
           name: Rotulo.descidaDoDia,
           more: day.data,
           rule: mark == null ? Rotulo.folhaRegra : Rotulo.folhaArrancada(mark),
-          joke: mark == null ? Rotulo.folhaSabor : Rotulo.amanhaTemOutra,
+          joke: mark == null ? Rotulo.folhaSabor : (nail ? Rotulo.folhaNaTela : Rotulo.amanhaTemOutra),
+          owed: nail,
         ),
       ),
     );
@@ -279,8 +283,9 @@ class DayPlate extends StatelessWidget {
 const _bleed = EdgeInsets.fromLTRB(34, 14, 34, 50);
 
 /// Navy enamel in a brass frame, with a [coin] on it; without one it is bare iron, and has
-/// a lock. The [joke] is only told where there is room for it.
-void _paintPlate(Canvas c, Size s, double large, {required int seed, String? coin, required String name, String? more, required String rule, String? joke}) {
+/// a lock. The [joke] is only told where there is room for it, unless it is [owed]: then the
+/// rule makes way for it.
+void _paintPlate(Canvas c, Size s, double large, {required int seed, String? coin, required String name, String? more, required String rule, String? joke, bool owed = false}) {
   final r = Offset.zero & s, shape = PlateShape(r, corner: 26), shut = coin == null;
   paintShadow(c, shape.at(), lift: 15);
   paintMetal(c, shape, metal: shut ? Metal.iron : Metal.brass, seed: 70 + seed, depth: 8, bevel: 6, groove: false, tarnish: shut ? .8 : .5, shine: shut ? 1 : 1.3);
@@ -332,9 +337,15 @@ void _paintPlate(Canvas c, Size s, double large, {required int seed, String? coi
   // The rule, in one line unless its letters would have to shrink for it, and under
   // it whatever fits without taking anything from it.
   final top = row + big + 3, room = s.height - 21 - top;
-  Label asked(int lines) => Label(rule, Face.body(41 * large, weight: 640, height: 1.16), maxWidth: s.width - 84, maxHeight: room, maxLines: lines, align: TextAlign.center);
-  final one = asked(1), says = one.scale > .92 ? one : asked(2);
+  Label asked(String text) {
+    Label set(int lines) => Label(text, Face.body(41 * large, weight: 640, height: 1.16), maxWidth: s.width - 84, maxHeight: room, maxLines: lines, align: TextAlign.center);
+    final one = set(1);
+    return one.scale > .92 ? one : set(2);
+  }
+
+  var says = asked(rule);
   final laugh = joke == null ? null : Label(joke, Face.body(36 * math.min(large, 1.1), weight: 580, italic: true, height: 1.14), maxWidth: s.width - 84), both = laugh != null && says.height + laugh.height <= room;
+  if (owed && !both) says = asked(joke!);
   final from = top + (room - says.height - (both ? laugh.height : 0)) / 2;
   print(says, Offset((s.width - says.width) / 2, from), shut ? const Color(0xFFE6E3DC) : cream);
   if (both) print(laugh, Offset((s.width - laugh.width) / 2, from + says.height), blue);

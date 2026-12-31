@@ -9,6 +9,7 @@ import '../ui/hud/blind_cloth.dart';
 import '../ui/hud/bluff.dart';
 import '../ui/hud/end_bill.dart';
 import '../ui/hud/first_bill.dart' show HouseStamp;
+import '../ui/hud/cord_tag.dart';
 import '../ui/hud/front_panel.dart';
 import '../ui/hud/ghost_thumb.dart';
 import '../ui/hud/item_card.dart';
@@ -179,6 +180,12 @@ class _PrebakeState extends State<Prebake> {
             (StepSeal.origin, StepSeal.size, StepSeal(step: c)),
             (StepNote.origin, StepNote.sizeOf(c), StepNote(depth: c)),
           ],
+      ],
+      // And the cord of the blind, for whoever may get to see it.
+      if (m == GameMode.house && step == Cellar.bottom) ...[
+        for (final lefty in widget.leftHanded.toSet()) (Offset.zero, CordTag.size, CordTag(leftHanded: lefty)),
+        for (final prompt in [null, Rotulo.cartaFaltaVoce, for (final n in widget.names) Rotulo.falta(n)])
+          (const Offset(60, 2080), SeatPlate.size, SeatPlate(name: widget.names.first, mood: SeatMood.active, state: Rotulo.puxemCorda, prompt: prompt)),
       ],
       // Last of all, what the last candle leaves in front of people. After the leaf of the day
       // comes a match like any other, and no curtain between the two.

@@ -27,7 +27,7 @@ Código: `lib/stage/flow_treat.dart`, `lib/stage/scenes_treat.dart`, `Match(trea
 
 ## 2. Amanhece
 
-Só quando uma dupla apaga a última chama do **fundo**, no porão ou na folha do dia. São nove segundos, sem nada para tocar, e depois o sol fica: a conta só desce com um toque em qualquer lugar da mesa, ou oito segundos depois de ser dia (`Director.sunny`).
+Só quando uma dupla apaga a última chama do **fundo**, no porão ou na folha do dia. São seis segundos e meio sem nada para tocar. Aí cai na mesa a corda da persiana, e **quem abre a janela são as duas pessoas**. Depois o sol fica: a conta só desce com um toque em qualquer lugar da mesa, ou oito segundos depois de ser dia (`Director.sunny`).
 
 | Segundo | O que se vê | O que se ouve |
 | --- | --- | --- |
@@ -35,15 +35,19 @@ Só quando uma dupla apaga a última chama do **fundo**, no porão ou na folha d
 | 1,0 | o couro se abre sobre a escada. Lá no fundo acende uma chama pequena, **dourada** | `well_open` |
 | 1,6 a 5,0 | ela sobe os oito degraus, cada vez mais depressa. Em cada um fica uma vela dourada | `dawn_climb`: oito notas, em 1,60 2,30 2,92 3,46 3,92 4,32 4,66 4,94 |
 | 5,4 | salta do poço e estoura sobre a mesa. Por um instante só há luz, dourada, com um raio para cada degrau, e ela sai das pontas antes de sair do meio. O couro se fecha embaixo dela | `dawn_burst` |
-| 5,4 a 8,4 | a lâmpada apaga com um estalo do cordão. Pela persiana entra o sol: listras de luz atravessam a mesa e sobem devagar pela madeira, com pó dentro | persiana, asas, os primeiros passarinhos |
-| 8,4 | as velas, pálidas no sol, viram fumaça uma a uma. A Mesa fala | `dawn_bed`, em laço: passarinhos, a rua longe, um ônibus |
+| 6,0 | a lâmpada apaga com um estalo do cordão. Só pelas frestas da persiana entra algum sol: riscos finos atravessam a mesa, com pó dentro | o estalo, e `dawn_bed` baixinho |
+| 6,1 | cai do escuro a corda da persiana, uma ponta na frente de cada pessoa, e em cada ponta uma etiqueta: **PUXEM as duas pontas** | `cord_falls`: duas batidas de madeira |
+| até abrir | cada polegar puxa a sua ponta para si. As listras de sol se alargam e correm pela madeira embaixo dos dedos | `slat`, uma palheta por vez, e `cord_creak` enquanto a corda está esticada |
+| aberta | a corda sobe atrás das palhetas e as pontas escorregam para fora. Alguma coisa passa voando na janela | `blind_up`, e `dawn_bed` inteiro, em laço: passarinhos, a rua longe, um ônibus |
+| 1,0 depois | as velas, pálidas no sol, viram fumaça uma a uma. A Mesa fala | |
 
+- **A corda é de quem está ali.** A persiana abre pela **menor** das duas puxadas (`SunCord`): uma pessoa sozinha estica a ponta dela até o fim e não entra mais sol, e a placa da outra diz que só falta o polegar dela. O que já foi puxado fica: soltar não volta. Sem ninguém na corda por quatro segundos, ou cinco depois que só uma pessoa puxou, ela corre sozinha: quem não quiser tocar em nada vê o mesmo amanhecer. Com "Toque em vez de segurar", um toque na ponta vale a puxada inteira.
 - **A luz é a prova.** Listras de sol com sombra de verdade nos cartuchos, no latão do anel e nas tachas do couro: um passe a mais do mesmo render da mesa. Quem viu os dois finais tem de saber na hora qual é o do fundo.
 - Até a próxima partida começar (`Ledger.morning`), o bar da tela de título também está de manhã.
 - `Stage.dawn`, de 0 a 1, é quanto do dia já entrou. Volta a 0 quando a mesa é limpa.
 - **Entre a última chama e a primeira dourada, nenhum quadro é mais claro que o anterior.** A manhã é desenhada uma vez nesse escuro, para não custar um quadro na hora do sol, e com `Stage.unseen` ela não acende nada. As imagens dela já estão na mesa desde que a dupla chega ao fundo.
 
-Código: `lib/stage/scenes_dawn.dart` (`dawnBreaks`). Entrada de ensaio: `demo-house+step8+dawn~end`.
+Código: `lib/stage/scenes_dawn.dart` (`dawnBreaks`, a corda, `dayComes`), `lib/stage/sun_cord.dart`, `lib/ui/hud/cord_tag.dart`. Entradas de ensaio: `play-house+step8+dawn` (as mãos são suas), `demo-house+step8+dawn`, `demo-house+step8+dawn~end`.
 
 ## 3. A descida do dia
 
@@ -78,14 +82,34 @@ Uma folhinha de parede, dessas de arrancar, pendurada ao lado da escada. **Uma f
 
 ### Onde aparece
 
-- **Tela de título**: enquanto a folha de hoje não foi arrancada pela última dupla, a folhinha aparece atrás da placa JOGAR, sozinha ou ao lado da carta que espera. Tocar nela leva direto à escada.
+- **Tela de título**: a folhinha aparece atrás da placa JOGAR, sozinha ou ao lado da carta que espera. Tocar nela leva direto à escada. Depois que a última dupla arrancou a folha de hoje, o que está lá é a de amanhã, embaixo do canhoto com as chamas dos degraus vencidos, e na tira se lê **Amanhã tem outra** (`TitleScreen.torn`, `Fala.aberturaAmanha`): a parede nunca fica vazia para quem tem folhinha.
 - **Antes da carta da Casa**, para quem já respondeu à pergunta dela: a folhinha já está no título, com o dia de hoje e o lacre das cartas (`TitleScreen.leafIn`). A Mesa diz que é uma folha por dia (`Fala.aberturaLacre`), um toque leva ao cartaz da Casa, que conta quantas partidas faltam, e as contas das outras mesas dizem o mesmo numa tira ao lado da carta (`LeafTag.wait`). É assim que a primeira noite acaba sabendo que há uma segunda.
 - **Escada** (tela das cadeiras da Casa): a folha do dia pendurada na boca do poço. Tocar escolhe a descida do dia; tocar num degrau volta ao porão. Já arrancada, mostra até onde a dupla foi e que amanhã tem outra. A luz só começa a cair depois que o papel se solta. Quem nunca sentou contra a Casa encontra as regras no tapete em vez da escada, a não ser que venha com a folha na mão.
 - **Conta de uma partida comum da Casa**: enquanto a folha de hoje está inteira para a dupla, uma tira da folhinha sai de baixo da conta, com o dia, e diz que há uma hoje e outra amanhã (`LeafTag`). Um toque leva até a escada com ela escolhida.
-- **Conta da folha**: até que degrau, oito chamas em fila, sintonia, quantos dias seguidos, e **Contar para alguém**, que abre o compartilhar do aparelho com um texto curto e o endereço do jogo.
+- **Conta da folha**: até que degrau, oito chamas em fila, sintonia, quantos dias seguidos, e **Contar para alguém**, que abre o compartilhar do aparelho com uma foto da mesa e um texto curto, com o endereço do jogo. No navegador vai só o texto, para a área de transferência.
 - **Caderneta**: na página de cada dupla, a folhinha: um dia, uma chama, na altura do degrau. Dourada quando amanheceu. O que ela empurrou para fora da página (placar por modo, saque mais rápido, melhor sequência, a conta contra a Casa) fica no verso: um canto levantado, com uma seta, diz que há outro lado, e um toque vira. Vira a folhinha, ou a página inteira onde a folhinha é pequena demais para os números (`Overleaf`, `CalendarCard`).
 
-Código: `lib/game/day.dart`, `Match(day:)`, `Match.mark`, `Page.days`, `Ledger.torn`. Entradas de ensaio: `seats-house+day`, `play-house+day`, `demo-house+day24~60`.
+### A foto
+
+O que chega a quem não estava lá: a mesa como ficou depois que a dupla se levantou (`lib/stage/postcard.dart`). A folha arrancada em cima do couro, a arma por cima dela para não voar, e em volta uma chama para cada degrau vencido. O pires em que pararam acabou de apagar: o pavio ainda está em brasa. Com o sol, tudo dourado.
+
+- **Em pé, 1080 por 1350**, para se ler na miniatura de uma conversa: o nome do jogo, o dia e as chamas têm de sobreviver a 300 pixels de largura.
+- **Fala quem jogou**: PARAMOS NO DEGRAU 5, VIMOS AMANHECER (`placaDaFoto`). Nome de gente não vai, como no texto.
+- Embaixo, o jogo numa frase e o endereço, para quem nunca viu.
+- Quem pinta é o mesmo pintor da mesa, com a mesma luz, na hora do toque. Ela não aparece dentro do jogo: só na lista de aplicativos do aparelho, antes de mandar.
+- Se a foto falhar, por falta de espaço ou de memória, o texto vai do mesmo jeito.
+
+### Na parede do celular
+
+A mesma folhinha, na tela inicial do Android, para quem quiser. Não chama ninguém, não conta sequência, não pisca: fica pendurada, como a do bar.
+
+- **Vira à meia-noite com o jogo fechado.** Com a folha de hoje arrancada pela última dupla que se sentou, mostra o que mostra na capa: o canhoto com uma chama para cada degrau vencido, por cima da de amanhã.
+- **Um toque abre o jogo**, na capa.
+- **O jogo só oferece a quem já arrancou uma folha**, e na hora em que essa pessoa procura outra: um toque no canhoto, na boca da escada, diz até onde foram, e a placa pergunta "Quer na tela do celular? Toque de novo.". Quem não tocar de novo não ouve falar disso outra vez. Dois toques seguidos valem por um. Depois do segundo, quem pergunta é o próprio Android.
+- Com ela já pendurada, ou onde o aparelho não deixa, a placa diz "Amanhã tem outra." e mais nada.
+- Usa o papel e a letra do jogo, e é impressa pelo próprio Android (`Leaf.kt`, que acompanha `lib/ui/leaf.dart`): não acorda o jogo para isso. Gasta um despertador por dia, que não tira o aparelho do sono.
+
+Código: `lib/game/day.dart`, `Match(day:)`, `Match.mark`, `Page.days`, `Ledger.torn`, `android/…/LeafWidget.kt`. Entradas de ensaio: `seats-house+day`, `play-house+day`, `demo-house+day24~60`, `title+gifts+torn4`.
 
 ## 4. Quem faz o quê
 
