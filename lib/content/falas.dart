@@ -657,15 +657,13 @@ class Narrador {
 
   static String _nua(String linha) => linha.replaceFirst(_condicao, '');
 
-  static String _dizer(String nome, String valor) {
-    final n = int.tryParse(valor);
-    if (n == null) return valor;
-    return switch (nome) {
-      'cheios' => '${porExtenso(n)} ${n == 1 ? 'cheio' : 'cheios'}',
-      'vazios' => '${porExtenso(n)} ${n == 1 ? 'vazio' : 'vazios'}',
-      _ => porExtenso(n),
-    };
-  }
+  /// Só o que se conta sai por extenso: quem assinou "7" na placa continua "7" na boca da Mesa.
+  static String _dizer(String nome, String valor) => switch ((nome, int.tryParse(valor))) {
+    ('n', final n?) => porExtenso(n),
+    ('cheios', final n?) => '${porExtenso(n)} ${n == 1 ? 'cheio' : 'cheios'}',
+    ('vazios', final n?) => '${porExtenso(n)} ${n == 1 ? 'vazio' : 'vazios'}',
+    _ => valor,
+  };
 
   static final _condicao = RegExp(r'^(\w+)=(\w+)\|');
   static final _variavel = RegExp(r'\{(\w+)\}');

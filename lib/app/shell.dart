@@ -55,6 +55,15 @@ Cellar stepFor(Ledger ledger, List<String> names, [Cellar? pointed]) {
   return at.index > open.index ? open : at;
 }
 
+/// Which of [names] has the trophy of the pair, and how many wins in a row. Until their
+/// first duel nobody does: a page may have nothing but the house on it, or a leaf.
+(int, int)? trophyFor(Ledger ledger, List<String> names) {
+  final page = ledger.page(names[0], names[1]);
+  if (page == null || page.streak == 0) return null;
+  final who = names.indexWhere((n) => page[n].name == page.holder);
+  return who < 0 ? null : (who, page.streak);
+}
+
 /// The whole game: loads everything, then walks between the screens and the
 /// table with the lights going down and up in between.
 class Shell extends StatefulWidget {
@@ -263,7 +272,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     LetterArt.envelope = a.has('env') ? a.image('env') : null;
     LetterArt.paper = a.has('letter_paper') ? a.image('letter_paper') : null;
     if (_ledger.daily) await a.bring(GameAssets.leafFiles);
-    if (mounted && _place == Place.title) setState(() {});
+    if (mounted && _place != Place.table) setState(() {});
   }
 
   Future<void> _ready() async {
@@ -329,6 +338,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   );
 
   bool _walking = false;
+
+  /// [change] what people sit down to. A finger that was on a screen when the curtain began
+  /// to fall comes up to nothing: the other person has already said that they are ready.
+  void _set(VoidCallback change) {
+    if (!_walking) setState(change);
+  }
 
   /// The stock of the gun from close by, while people look at it.
   late (ui.Image, ui.Image) _wood;
@@ -483,17 +498,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     return StakeView([?open, ...ideas.take(open == null ? 3 : 2), Rotulo.fiadoNada], again: open != null);
   }
 
-  /// Person with the trophy of this pair, and how many wins in a row.
-  (int, int)? get _capsule {
-    final page = _ledger.page(_names[0], _names[1]);
-    if (page == null) return null;
-    final who = _names.indexWhere((n) => page[n].name == page.holder);
-    return who < 0 ? null : (who, page.streak);
-  }
-
   /// A mode was picked: the pair that has just played goes straight back, unless
   /// there is a step to be chosen first.
   void _picked(GameMode m) {
+    if (_walking) return;
     _mode = m;
     _leaf = null;
     audio.prepare(m.name);
@@ -530,7 +538,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   /// Other people sit down. How far the last two got in the cellar says nothing of
   /// them, but a step that they pointed at themselves stays.
-  void _rename(List<String> names) => setState(() {
+  void _rename(List<String> names) => _set(() {
     _names = names;
     if (_seated) _depth = null;
   });
@@ -542,7 +550,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // While hidden there are no frames at all: from outside it looks frozen.
     debugPrint('CHUMBO ${state.name}');
-    if (_place != Place.table) audio.suspend(state != AppLifecycleState.resumed);
+    audio.suspend(state != AppLifecycleState.resumed);
     if (state == AppLifecycleState.resumed && _assets != null) _turnPage();
   }
 
@@ -584,7 +592,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       on: _chooser != null && _chooserAbove,
       child: ModeScreen(
         selected: _mode,
-        onSelect: (m) => setState(() => _mode = m),
+        onSelect: (m) => _set(() => _mode = m),
         onConfirm: _picked,
         onBack: _back,
         house: _ledger.gifts.contains(Gift.house),
@@ -598,18 +606,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       mode: _mode,
       rules: _mode.texto.primeiraVez,
       stakes: _ledger.gifts.contains(Gift.tab) ? _ledger[Option.stakes] : null,
-      onStakes: (on) => setState(() => _ledger[Option.stakes] = on),
+      onStakes: (on) => _set(() => _ledger[Option.stakes] = on),
       onName: (p, n) => _rename([for (final (i, was) in _names.indexed) i == p ? n : was]),
       depth: stepFor(_ledger, _names, _depth),
       cellar: _ledger.cellar,
-      onDepth: (c) => setState(() {
+      onDepth: (c) => _set(() {
         _depth = c;
         _leaf = null;
       }),
       leaf: _hanging,
       torn: _ledger.torn(_names, _today),
       leafChosen: _leaf != null,
-      onLeaf: (on) => setState(() => _leaf = on ? _today : null),
+      onLeaf: (on) => _set(() => _leaf = on ? _today : null),
       leafArt: a.leaf,
       // A leaf goes down steps that no key of theirs has opened yet.
       well: (chosen, onTouch) => WellView(assets: a, open: _leaf != null && _ledger.torn(_names, _leaf!) == null ? Cellar.bottom : _ledger.cellar, chosen: chosen, onChoose: onTouch, daylight: _options.light / Ledger.brightest),
@@ -678,7 +686,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       onHint: _ledger.save,
       lesson: !_testing && _ledger.matches == 0,
       tally: _tally,
-      capsule: _capsule,
+      capsule: trophyFor(_ledger, _names),
       streak: () => switch (_ledger.page(_names[0], _names[1])) {
         final p? => (run: p.streak, broken: p.broken),
         null => null,

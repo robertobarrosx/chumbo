@@ -117,6 +117,9 @@ class Stage extends ChangeNotifier {
   /// The tag of everything that brings the day in.
   static const daybreak = 'dawn';
 
+  /// What brings the table out of the [black]: one at a time, or it blinks.
+  static const curtain = 'curtain';
+
   /// How much of the sun gets to [p], [z] pixels over the table: `sun.glsl`, for what has
   /// no shader to ask it.
   double sunAt(Offset p, [double z = 0]) {

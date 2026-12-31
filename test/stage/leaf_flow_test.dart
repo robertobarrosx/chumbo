@@ -45,6 +45,8 @@ void main() {
       final written = <DayMark>[], cards = <Cellar>[];
       d.onStep = () => written.add(m.mark!);
       d.play();
+      var early = 0, light = s.stage.fill;
+      double? woke;
       while (d.ending == null) {
         await s.step();
         final where = 'folha $leaf, degrau ${m.depth.name}, ${s.t.toStringAsFixed(1)} s';
@@ -53,12 +55,23 @@ void main() {
           cards.add(c);
           expect((c, m.depth), (m.depth, Cellar.values[m.row]), reason: where);
           expect(d.caption, null, reason: 'ninguém lê por cima do poço, $where');
+          expect(s.ears.played, isNot(contains('cup_break')), reason: 'as taças só quebram na última fileira, $where');
+          expect(d.seats.map((it) => it.note), everyElement(false), reason: where);
         }
+        // Whoever looks at the coin on the leather may not know before the gun does.
+        if (d.landing != m.depth) {
+          early++;
+          expect((d.landing.next, d.open, d.front, d.stepCard), (m.depth, false, null, null), reason: 'a mesa só troca de degrau na escada, $where');
+        }
+        if (d.stepCard != null) woke = s.t;
+        if (woke case final t? when d.stepCard == null && s.t - t < 2.5) expect((s.stage.fill - light).abs(), lessThan(.2), reason: 'a luz não pula, $where');
+        light = s.stage.fill;
         if (s.t > 3600) fail('parado em ${d.phase}, $where');
       }
       s.quiet();
       final mark = d.ending!.leaf!;
       expect(cards, Cellar.values.skip(1).take(mark.dawn ? 7 : mark.steps), reason: 'um cartão por degrau, na ordem');
+      expect(early > 0, cards.isNotEmpty);
       expect([for (final w in written) w.steps], [for (var i = 1; i <= cards.length; i++) i], reason: 'escrito antes de o couro abrir');
       expect(written.every((w) => w.day == leaf), true);
       expect((mark.day, mark.dawn), (leaf, m.matchWinner == 0));
@@ -113,10 +126,10 @@ void main() {
     for (final (scene, there) in [('na escada', () => s.stage.well > .9), ('no sol', () => s.stage.dawn > .5)]) {
       await s.until(there, within: 12);
       d.interrupted();
-      expect((d.paused, d.dawning), (true, true), reason: scene);
+      expect((d.paused, d.dawning, s.ears.frozen), (true, true, true), reason: scene);
       await s.run(1);
       d.resume();
-      expect(d.paused, false);
+      expect((d.paused, s.ears.frozen), (false, false), reason: 'as notas voltam de onde pararam');
       await s.run(.3);
       expect(d.caption, null, reason: 'quem volta $scene não ouve nada');
     }

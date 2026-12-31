@@ -1,5 +1,5 @@
 import 'package:chumbo/app/sample_pages.dart';
-import 'package:chumbo/app/shell.dart' show stepFor;
+import 'package:chumbo/app/shell.dart' show stepFor, trophyFor;
 import 'package:chumbo/game/ledger.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +39,26 @@ void main() {
     expect(stepFor(ledger, pair, Cellar.door), Cellar.door);
     expect(stepFor(ledger, guests, Cellar.blink), Cellar.blink);
     expect(stepFor(ledger, pair, Cellar.greed), Cellar.mirror);
+  });
+
+  test('the trophy waits for a duel: a leaf, or a night against the house, gives it to nobody', () {
+    final ledger = phone(Cellar.mirror, Cellar.lean)..tear(['Lia', 'Caio'], const DayMark(Day(2026, 12, 30)));
+    expect(ledger.page('Caio', 'Lia'), isNotNull, reason: 'a leaf opens a page');
+    expect([trophyFor(ledger, others), trophyFor(ledger, pair), trophyFor(ledger, guests)], everyElement(null));
+
+    final duel = Match(GameMode.classic);
+    while (!duel.matchOver) {
+      duel
+        ..startRound(first: 1)
+        ..lives[0] = 1
+        ..chamber.add(Shell.live)
+        ..shoot(0)
+        ..finishRound();
+    }
+    ledger.record(duel, others);
+    expect(trophyFor(ledger, others), (1, 1));
+    expect(trophyFor(ledger, others.reversed.toList()), (0, 1), reason: 'whichever side they sit on');
+    expect(trophyFor(ledger, pair), null);
   });
 
   test('the pages of a rehearsal are read as they were meant', () {

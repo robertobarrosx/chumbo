@@ -288,6 +288,10 @@ abstract class Core extends ChangeNotifier {
   /// `house`: the card of the step these two sit at, while the table shows it.
   Cellar? stepCard;
 
+  /// The step that the table is laid for. Down a leaf, the rules are on the next one as soon
+  /// as the last flame is paid for, and the table only once the leather has opened over it.
+  late Cellar landing = match.depth;
+
   /// The leaf they have just torn off the calendar, while it lies in front of both.
   Day? leafCard;
 
@@ -1189,6 +1193,7 @@ abstract class Core extends ChangeNotifier {
     _pauseWanted = false;
     if (paused) return;
     audio
+      ..freeze(true)
       ..play('cloth')
       ..fuse(false)
       ..tension(0);
@@ -1251,7 +1256,9 @@ abstract class Core extends ChangeNotifier {
 
   void resume() {
     if (!paused) return;
-    audio.play('cloth', rate: 1.15);
+    audio
+      ..freeze(false)
+      ..play('cloth', rate: 1.15);
     if (_burning && !_stands) audio.fuse(true);
     set(() {
       paused = stage.paused = false;
@@ -1330,7 +1337,7 @@ abstract class Core extends ChangeNotifier {
 
   /// How long the small print stays open: of a law, or of every step of the
   /// cellar down to where these two sit. Null when nothing of the kind is in force.
-  double? get _smallPrint => lawSeal != null ? 6 : (match.mode == GameMode.house && match.depth != Cellar.door ? 6 + 1.4 * match.depth.index : null);
+  double? get _smallPrint => lawSeal != null ? 6 : (match.mode == GameMode.house && landing != Cellar.door ? 6 + 1.4 * landing.index : null);
 
   /// Opens or folds it, for [p] alone.
   int _notes = 0;
@@ -1461,7 +1468,8 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   /// [guise], into another. With [stakes], both agree on what it is worth. In the
   /// cellar, the flame comes down [from] another step, or from the one they sit at.
   Future<After> play({int? first, bool rematch = false, int? before, Gift? sealed, GameMode? guise, StakeView? stakes, Cellar? from}) async {
-    final down = match.mode == GameMode.house && match.depth != Cellar.door ? from : null, leaf = match.day;
+    landing = match.depth;
+    final down = match.mode == GameMode.house && landing != Cellar.door ? from : null, leaf = match.day;
     // Whoever asks for another one with the sun still on the table brings the night back.
     final morning = ledger?.morning ?? false;
     ledger?.dusk();
@@ -1471,11 +1479,12 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     audio.tableMusic((guise ?? match.mode).name);
     stage
       ..lampBase = 1
+      ..stop(Stage.curtain)
       ..lamp = .02
       ..fill = 1
       ..black = 1;
     ringSays(guise ?? match.mode);
-    stage.run(rematch ? .4 : 1, (v) => stage.black = 1 - v);
+    stage.run(rematch ? .4 : 1, (v) => stage.black = 1 - v, tag: Stage.curtain);
     show.lampTo(t: 1, k: .3);
     final nailed = await _nailTacks();
     // What comes next takes the middle of the table, and that is where the paper lies.

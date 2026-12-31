@@ -115,4 +115,63 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 20));
   });
+
+  testWidgets('a revanche de uma folha pela metade mostra o degrau da dupla, e a do mesmo degrau não', (tester) async {
+    await prepare(tester, sharp: false);
+    for (final (leaf, stairs) in const [(Day(2026, 12, 30), Cellar.mirror), (null, null)]) {
+      await show(
+        tester,
+        Opacity(
+          opacity: 0,
+          child: GameScreen(
+            key: ValueKey(leaf),
+            assets: GameAssets(),
+            audio: Ears(),
+            haptics: Haptics(),
+            mode: GameMode.house,
+            names: const ['Brasa', 'Cinza'],
+            depth: Cellar.mirror,
+            leaf: leaf,
+            hints: {for (final d in Dica.values) d.name},
+            tray: const [Item.saw],
+            seed: 3,
+          ),
+        ),
+      );
+      final table = tester.state<GameScreenState>(find.byType(GameScreen)), first = table.director;
+      Future<void> until(bool Function() there, double within) async {
+        for (var t = 0.0; !there(); t += .05) {
+          if (t > within) fail('$leaf: esperou $within s em ${table.director.phase}');
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      await until(() => first.phase == Phase.turn && first.open, 40);
+      // The last candle of each, and a live one in the barrel.
+      first.match
+        ..lives.fillRange(0, 2, 1)
+        ..chamber[0] = Shell.live;
+      final p = first.asked;
+      first.padDown(p, 1);
+      await until(() => first.phase != Phase.turn, 4);
+      first.padUp(p);
+      await until(() => first.ending != null, 40);
+      expect(first.ending!.leaf?.dawn, leaf == null ? null : false);
+      first.end(After.rematch);
+      await until(() => table.director != first, 10);
+      final again = table.director;
+      expect((again.match.day, again.match.depth), (null, Cellar.mirror), reason: 'uma partida comum, no degrau da dupla');
+      Cellar? card;
+      var black = 1.0;
+      await until(() {
+        card ??= again.stepCard;
+        expect(table.stage.black, lessThanOrEqualTo(black), reason: 'a mesa sai do escuro uma vez só');
+        black = table.stage.black;
+        return again.phase == Phase.turn && again.open || again.marks != null;
+      }, 60);
+      expect(card, stairs, reason: '$leaf');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 20));
+    }
+  });
 }

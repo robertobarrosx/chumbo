@@ -169,6 +169,43 @@ class GameAudio {
     _rings.clear();
   }
 
+  /// What a scene tells with one long recording, in step with what is seen. Whatever is asked
+  /// again from the start after a pause, as a contest is, has no place here.
+  static const _told = {'dawn_hush', 'dawn_climb', 'dawn_burst', 'well_open', 'well_close', 'match_last', 'match_win', 'pair_win', 'house_win', 'round_win', 'round_start'};
+
+  /// Those being heard, and how loud each of them is.
+  final _telling = <SoundHandle, double>{};
+  bool _frozen = false;
+
+  /// The table stands still in the middle of a scene, and so does what it was telling. Then
+  /// both go on from there.
+  void freeze(bool on) => _guard(() {
+    _frozen = on;
+    _telling.removeWhere((h, _) => !_so.getIsValidVoiceHandle(h));
+    for (final MapEntry(key: h, value: loud) in _telling.entries) {
+      if (on) {
+        _so
+          ..fadeVolume(h, 0, _d(.05))
+          ..schedulePause(h, _d(.05));
+      } else {
+        _so
+          ..setPause(h, false)
+          ..fadeVolume(h, loud, _d(.05));
+      }
+    }
+  });
+
+  /// Nobody came back to a table that was left in the middle of a scene.
+  void _forget() {
+    if (_frozen) {
+      for (final h in _telling.keys) {
+        _so.stop(h).ignore();
+      }
+    }
+    _frozen = false;
+    _telling.clear();
+  }
+
   /// When each recording was last heard, in milliseconds.
   final _heard = <String, int>{};
   final _clock = Stopwatch()..start();
@@ -191,7 +228,7 @@ class GameAudio {
     // Longer than any held breath: a match somebody has left holds none.
     final low = _held.isRunning && _held.elapsedMilliseconds < 1300 ? .12 : 1.0;
     try {
-      final h = _so.play(s, volume: min(vol, _most[name] ?? vol) * (_trim[take] ?? 1) * low, pan: pan.clamp(-1, 1).toDouble(), paused: skip > 0);
+      final loud = min(vol, _most[name] ?? vol) * (_trim[take] ?? 1) * low, h = _so.play(s, volume: loud, pan: pan.clamp(-1, 1).toDouble(), paused: skip > 0);
       if (skip > 0) {
         _so.seek(h, _d(skip));
         _so.setPause(h, false);
@@ -200,6 +237,7 @@ class GameAudio {
       if ((r - 1).abs() > .002) _so.setRelativePlaySpeed(h, r);
       if (_rings.length > 15) _rings.removeAt(0);
       _rings.add(h);
+      if (_told.contains(name)) _telling[h] = loud;
       return h;
     } catch (_) {
       return null;
@@ -224,6 +262,7 @@ class GameAudio {
 
   void stop(SoundHandle? h, {double fade = .05}) {
     if (h == null || !_ready) return;
+    _telling.remove(h);
     try {
       _so.fadeVolume(h, 0, _d(fade), thenStop: true);
     } catch (_) {}
@@ -361,7 +400,10 @@ class GameAudio {
     _noVigil();
     _conductor?.cancel();
     _conductor = null;
-    _guard(() => _mix(2));
+    _guard(() {
+      _forget();
+      _mix(2);
+    });
   }
 
   /// The music of [mode], from its beginning unless it is on already. Whoever sits
@@ -373,7 +415,10 @@ class GameAudio {
     _hushed = _still = false;
     _noVigil();
     prepare(mode);
-    _guard(() => _mix(1.5));
+    _guard(() {
+      _forget();
+      _mix(1.5);
+    });
   }
 
   /// Brings the music of [mode] to hand, and lets go of any other. A table that

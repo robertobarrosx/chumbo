@@ -60,7 +60,7 @@ Uma folhinha de parede, dessas de arrancar, pendurada ao lado da escada. **Uma f
 - FALAMOS vale como sempre.
 - A folha é arrancada quando a dupla senta (`Ledger.tear`), e o que ela já desceu fica escrito a cada degrau. Fechar o jogo no meio não devolve o dia.
 - A folhinha aparece quando o segundo degrau do porão se abre no aparelho (`Ledger.daily`). Descer por ela não abre degrau nenhum do porão, nem conta como partida ganha ou perdida contra a Casa.
-- Depois da folha do dia, a revanche é uma partida comum da Casa.
+- Depois da folha do dia, a revanche é uma partida comum da Casa, no degrau da dupla. Quem parou no meio da folha desce até ele com o cartão que diz a regra; quem viu o sol volta direto para a noite.
 
 ### A mesma sorte
 

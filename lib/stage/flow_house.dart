@@ -151,7 +151,7 @@ mixin House on Core, Duo, Turns {
   @override
   Future<void> _fire(int target, {bool forced = false}) async {
     if (target != Match.house) return super._fire(target, forced: forced);
-    final torn = match.row > 0, r = match.shoot(target), line = voice.tiro(match, r), owed = match.houseCollects();
+    final torn = _lastRow, r = match.shoot(target), line = voice.tiro(match, r), owed = match.houseCollects();
     // Nobody is taught anything over the last flame. What was waiting for its turn on
     // paper comes back another night.
     if (r.killed) _dropRules(Dica.values);
@@ -164,6 +164,9 @@ mixin House on Core, Duo, Turns {
     if (match.relit) await _nextRow();
     if (owed > 0) await show.houseHears(owed);
   }
+
+  /// Nothing comes after these flames, and their cups go with them.
+  bool get _lastRow => match.row > 0 && match.row == match.rows - 1;
 
   /// The first row is gone. It gets dark, and the house lights the second. Down a leaf of
   /// the calendar, it lights it one step below.
@@ -180,10 +183,19 @@ mixin House on Core, Duo, Turns {
   Future<void> _nextStep() async {
     final to = match.depth;
     onStep?.call();
+    // Whoever was reading the rules folds them: there are others down there.
+    set(() {
+      for (final it in seats) {
+        it.note = false;
+      }
+    });
     await stage.wait(reading(0, 1.6));
     _hush();
     // Seven of these in a night: the first of them had all the time in the world.
-    await show.descends(Cellar.values[to.index - 1], to, brisk: to.index > 1, card: (on) => set(() => stepCard = on ? to : null));
+    await show.descends(Cellar.values[to.index - 1], to, brisk: to.index > 1, card: (on) => set(() {
+      landing = to;
+      stepCard = on ? to : null;
+    }));
     if (stage.candles.any((row) => row.length != match.maxLives)) await show.lightCandles(match.maxLives, seconds: .8);
     speak(voice.degrau(match), hold: 2.4);
   }
@@ -199,7 +211,7 @@ mixin House on Core, Duo, Turns {
     // The rules of a turn leave with it.
     _dropRules(const [Dica.casaItens, Dica.casaVela, Dica.casaFalamos]);
     // The very first one there is on this phone goes slowly, and shows it all.
-    final lesson = !hints.contains(Dica.casa.name), torn = match.row > 0;
+    final lesson = !hints.contains(Dica.casa.name), torn = _lastRow;
     set(() {
       phase = Phase.busy;
       counted = null;

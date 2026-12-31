@@ -469,6 +469,9 @@ void main() {
       final cargas = {for (var i = 0; i < 40; i++) n.falar(Fala.cargaVazia, vars: {'cheios': '1', 'vazios': '3'})};
       expect(cargas, contains('Um cheio, três vazios. Hoje a coragem está barata.'));
       expect(n.falar(Fala.clique, vars: {'n': '9'}), anyOf('Nove.', 'Mais um.'));
+      final placa = {for (var i = 0; i < 40; i++) n.falar(Fala.ultimaVela, vars: {for (final k in gente.keys) k: '7'})};
+      expect(placa.where((l) => l.contains('7')), isNotEmpty);
+      expect(placa.where((l) => l.toLowerCase().contains('sete')), isEmpty, reason: 'nome não é conta: $placa');
       for (final f in [Fala.lanceBaixo, Fala.duvido, Fala.quaseNoFim, Fala.clique]) {
         for (final _ in falas[f]!) {
           expect(n.falar(f, vars: {...gente, 'n': '1'}), isNot(matches(RegExp(r'\bum,? (um|\w+s)\b', caseSensitive: false))), reason: f.name);

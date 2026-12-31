@@ -533,7 +533,7 @@ abstract class _Side extends StatelessWidget {
 
   /// The step of the cellar they play on, while its coin lies on the table. On the
   /// first one there is nothing that the table has not taught.
-  Cellar? get depth => m.mode == GameMode.house && m.depth != Cellar.door && d.stepCard == null && m.loads > 0 && d.ending == null && !dawns ? m.depth : null;
+  Cellar? get depth => m.mode == GameMode.house && d.landing != Cellar.door && d.stepCard == null && m.loads > 0 && d.ending == null && !dawns ? d.landing : null;
 
   /// They are reading the small print of the law, or of all those steps; and that has
   /// to wait while the house asks.
@@ -766,7 +766,7 @@ class _Seat extends _Side {
           ),
         ),
         // Paper to be read in a dark room, and by whoever asked for it.
-        _at('steps', StepNote.origin, StepNote.sizeOf(m.depth), IgnorePointer(child: HudSlot(child: !noting || step == null ? null : _Lit(d, side, floor: Hud.leastLight, child: StepNote(depth: step))))),
+        _at('steps', StepNote.origin, StepNote.sizeOf(d.landing), IgnorePointer(child: HudSlot(child: !noting || step == null ? null : _Lit(d, side, floor: Hud.leastLight, child: StepNote(depth: step))))),
         _at(
           'descent',
           StepCard.origin,

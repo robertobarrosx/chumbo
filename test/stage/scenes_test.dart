@@ -191,6 +191,13 @@ void main() {
     }
   });
 
+  test('a vest that nobody shot at goes away with the rest of the table', () async {
+    s.props.add(s.vests[1] = PropActor('vest_up', vestSize, vestPos(1)));
+    await time(show.sweep(1));
+    expect(s.vests, [null, null], reason: 'the barrel would find it there, and make it ring');
+    expect(s.props, isEmpty);
+  });
+
   group('the house hears', () {
     Future<void> sit(int lit) async {
       await time(show.houseSits(8));

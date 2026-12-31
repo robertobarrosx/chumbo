@@ -321,8 +321,10 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     if (after != After.rematch) return widget.onExit?.call(after, d);
     await show.resetTable();
     if (!mounted) return;
-    // On the same step again there is nothing new to be shown.
-    setState(() => _open(before: d.match.matchWinner, flipped: d.flipped, from: _depth == was ? null : was));
+    // On the same step again there is nothing new to be shown. But a leaf has stairs of its
+    // own: whoever stopped half way down them has to be told which step is theirs.
+    final above = d.match.mark?.dawn == false ? Cellar.door : (_depth == was ? null : was);
+    setState(() => _open(before: d.match.matchWinner, flipped: d.flipped, from: above));
     d.dispose();
   }
 
@@ -347,6 +349,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       ..row = d.match.rows - 1
       ..flames = 1
       ..chamber[0] = Shell.live;
+    d.landing = d.match.depth;
     for (final c in stage.cups.skip(1)) {
       c
         ..lit = false
@@ -400,12 +403,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      widget.audio.suspend(false);
-    } else {
-      widget.audio.suspend(true);
-      director.interrupted();
-    }
+    if (state != AppLifecycleState.resumed) director.interrupted();
   }
 
   @override
@@ -465,7 +463,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
     // The rules of the steps lie over the tray: a touch folds them, and that is all.
     for (final s in const [0, 1]) {
       final p = d.personAt(s);
-      if (d.match.mode == GameMode.house && d.seats[p].note && (StepNote.origin & StepNote.sizeOf(d.match.depth)).contains(seat(s, c))) return d.readLaw(p);
+      if (d.match.mode == GameMode.house && d.seats[p].note && (StepNote.origin & StepNote.sizeOf(d.landing)).contains(seat(s, c))) return d.readLaw(p);
     }
     for (var s = 0; s < 2; s++) {
       for (var i = 0; i < Match.slots; i++) {

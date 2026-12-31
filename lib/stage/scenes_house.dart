@@ -127,7 +127,7 @@ extension HouseScenes on Choreography {
     audio.still(false, within: 2.5);
     // The bulb feels it too, and shows the dust.
     lampTo(t: .15, k: .5);
-    s.run(.8, (v) => s.fill = _lerp(.4, f, v));
+    s.run(.8, (v) => s.fill = _lerp(.4, f, v), tag: _stairs);
     gunHome();
     // The paper takes .14 to fall. Then there is a bare table, for a moment, and only
     // then something to put a thumb on.
@@ -186,6 +186,8 @@ extension HouseScenes on Choreography {
 
   /// A row catches fire out of the dark, one flame after the other.
   Future<void> houseRow(int n) async {
+    // Down a leaf the room was still waking up from the stairs.
+    s.stop(_stairs);
     final f = s.fill;
     s.run(.4, (v) => s.fill = _lerp(f, .55, v));
     await lampTo(t: .4, k: .25);

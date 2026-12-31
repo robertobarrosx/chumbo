@@ -122,8 +122,8 @@ void main() {
       expect(d.caption, null);
       expect(read.keys.first, Dica.tacha.texto);
       expect(read.length, sealed == null ? 1 : 3, reason: '$read');
-      // The one that comes with the envelope waits for nobody.
-      for (final MapEntry(key: t, value: v) in read.entries) {
+      // The one that comes with the envelope waits for nobody: these two break the seal at once.
+      for (final MapEntry(key: t, value: v) in read.entries.where((e) => !says(Fala.cartaChega, e.key))) {
         expect(v, greaterThan(.5 + t.length / 18 - .1), reason: t);
       }
     }

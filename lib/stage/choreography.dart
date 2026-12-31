@@ -645,6 +645,9 @@ class Choreography {
     for (final list in [s.slips[0], s.slips[1], s.files[0], s.files[1], s.shells]) {
       list.clear();
     }
+    s
+      ..props.removeWhere(s.vests.contains)
+      ..vests.fillRange(0, 2, null);
   }
 
   /// The lamp leans over whoever won. The other side keeps enough light to read
@@ -691,6 +694,6 @@ class Choreography {
       ..timeScale = 1
       ..gun.angle = 0;
     _hulls = 0;
-    s.run(.5, (v) => s.black = 1 - v);
+    s.run(.5, (v) => s.black = 1 - v, tag: Stage.curtain);
   }
 }

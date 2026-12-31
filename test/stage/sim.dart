@@ -29,7 +29,7 @@ bool says(Fala f, String? text, [String? caso]) =>
 /// Keeps what would be heard, without playing any of it: whatever somebody turns
 /// down has to be turned up again.
 class Ears extends GameAudio {
-  bool hushed = false, stilled = false;
+  bool hushed = false, stilled = false, frozen = false;
   double tense = 0;
   final beds = <String>{}, played = <String>[];
 
@@ -47,6 +47,9 @@ class Ears extends GameAudio {
 
   @override
   void still(bool on, {double? within}) => stilled = on;
+
+  @override
+  void freeze(bool on) => frozen = on;
 
   @override
   void tension(double v) => tense = v;
