@@ -10,6 +10,7 @@ import 'package:chumbo/ui/buttons.dart';
 import 'package:chumbo/ui/deck.dart';
 import 'package:chumbo/ui/lettering.dart';
 import 'package:chumbo/ui/screens/calendar_card.dart';
+import 'package:chumbo/ui/screens/cold_stub.dart';
 import 'package:chumbo/ui/screens/leaf_calendar.dart';
 import 'package:chumbo/ui/screens/ledger_screen.dart';
 import 'package:chumbo/ui/screens/overleaf.dart';
@@ -219,6 +220,48 @@ void main() {
         expect(find.byType(Overleaf), findsNothing, reason: '$name, $size');
       }
     }
+  });
+
+  testWidgets('the blue candle stands before the foot of a low page, and leaves its corner alone', (tester) async {
+    final heard = <String>[];
+    UiSounds.onSound = (name, _) => heard.add(name);
+    addTearDown(() => UiSounds.onSound = null);
+    var covered = 0;
+    for (final size in const [...sizes, Size(360, 720), Size(384, 800)]) {
+      await prepare(tester, physical: size * 2, dpr: 2, sharp: false);
+      for (final more in [const <Map<String, Object?>>[], [others()]]) {
+        final reason = '$size, ${more.length + 1} pages';
+        await show(tester, LedgerScreen(key: UniqueKey(), ledger: Ledger.fromJson({'pages': [pairOf(), ...more], 'cellar': 'greed', 'bottomed': true}), today: eve, leafArt: leafArt, onBack: () {}, onChanged: () {}, onRematch: (_, _) {}));
+        await settle(tester, 2600);
+        final stub = tester.getRect(find.byType(ColdStub)), unit = stub.width / ColdStub.size.width;
+        // Where there is room only the calendar turns, high above the candle.
+        if (find.byType(CalendarCard).evaluate().isEmpty) {
+          for (final (x, y) in const [(14.0, 60.0), (34.0, 34.0), (60.0, 14.0)]) {
+            await tester.tapAt(_spot(tester));
+            await settle(tester, 700);
+            expect(_it(tester).over, isTrue, reason: reason);
+            final corner = tester.getRect(_paper).bottomRight - Offset(x, y) * unit;
+            if (stub.contains(corner)) covered++;
+            await tester.tapAt(corner);
+            await settle(tester, 700);
+            expect(_it(tester).over, isFalse, reason: '$reason: ($x, $y) from the corner');
+          }
+          expect(heard, isNot(contains('blue_lit')), reason: reason);
+        }
+        // The tip of the flame, the wick and the wax are still the candle's.
+        for (final at in const [Offset(87, 52), Offset(87, 120), Offset(70, 200)]) {
+          heard.clear();
+          await tester.tapAt(stub.topLeft + at * unit);
+          await settle(tester, 200);
+          expect(heard, contains('blue_lit'), reason: '$reason: $at of the candle');
+        }
+        expect((_at(tester), _it(tester).over), (0, false), reason: reason);
+        heard.clear();
+        await settle(tester, 3600);
+      }
+    }
+    expect(covered, greaterThan(3), reason: 'it was in the way on some screens');
+    expect(tester.takeException(), isNull);
   });
 
   for (final (kind, size, label) in [('the calendar', const Size(407, 904), Rotulo.virarFolhinha), ('the page', const Size(375, 667), Rotulo.virarPagina)]) {

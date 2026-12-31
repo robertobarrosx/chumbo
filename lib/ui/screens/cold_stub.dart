@@ -23,7 +23,11 @@ class ColdStub extends StatefulWidget {
   /// The candle as the table lights it, with its fire at `flare` from 0 to 1. Without
   /// it there is only the light.
   final Widget Function(double flare)? candle;
-  const ColdStub({super.key, this.candle});
+
+  /// What a finger on its box means the page with, not the candle: on a low screen the flame
+  /// stands before the foot of the page, right where the corner is that turns it back.
+  final Rect page;
+  const ColdStub({super.key, this.candle, this.page = Rect.zero});
 
   @override
   State<ColdStub> createState() => _ColdStubState();
@@ -60,15 +64,19 @@ class _ColdStubState extends State<ColdStub> with SingleTickerProviderStateMixin
             button: true,
             label: Rotulo.chamaDoFundo,
             child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
               onTap: _touch,
-              child: AnimatedBuilder(
-                animation: _flare,
-                builder: (context, _) {
-                  // Up in a breath, and slowly back.
-                  final up = math.sin(math.pi * math.pow(_flare.value, .4));
-                  return widget.candle?.call(up) ?? CustomPaint(painter: _LightPainter(up, CoreSpace.ratioOf(context)));
-                },
+              child: CustomPaint(
+                painter: _Reach(widget.page),
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _flare,
+                    builder: (context, _) {
+                      // Up in a breath, and slowly back.
+                      final up = math.sin(math.pi * math.pow(_flare.value, .4));
+                      return widget.candle?.call(up) ?? CustomPaint(painter: _LightPainter(up, CoreSpace.ratioOf(context)));
+                    },
+                  ),
+                ),
               ),
             ),
           ),
@@ -81,6 +89,21 @@ class _ColdStubState extends State<ColdStub> with SingleTickerProviderStateMixin
       ],
     ),
   );
+}
+
+/// Paints nothing: it is where a touch is for the candle.
+class _Reach extends CustomPainter {
+  final Rect page;
+  const _Reach(this.page);
+
+  @override
+  void paint(Canvas canvas, Size size) {}
+
+  @override
+  bool hitTest(Offset position) => !page.contains(position);
+
+  @override
+  bool shouldRepaint(_Reach old) => false;
 }
 
 class _LightPainter extends CustomPainter {

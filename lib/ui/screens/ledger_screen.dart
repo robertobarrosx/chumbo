@@ -184,6 +184,7 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
       final front = 166 + 24 * core.tall + core.safe.bottom, floor = core.height - front, lip = top + ScreenHead.height + 16 + TableEdge.height;
       final belt = floor - TableEdge.height - 8 - 14 * core.tall - Belt.height;
       final h = math.min(_Plan.tallest, belt - 26 - under), at = under + (belt - 26 - under - h) * .5;
+      final stub = Offset(core.left + 847, floor - TableEdge.height - 4 - ColdStub.foot);
       double edge() => ui.lerpDouble(floor, lip, _way(_pull.value))!;
 
       final table = Stack(
@@ -242,9 +243,9 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
           ),
           if (ledger.bottomed)
             Positioned(
-              left: core.left + 847,
-              top: floor - TableEdge.height - 4 - ColdStub.foot,
-              child: Entrance(order: 5, child: ColdStub(candle: widget.flame)),
+              left: stub.dx,
+              top: stub.dy,
+              child: Entrance(order: 5, child: ColdStub(candle: widget.flame, page: Rect.fromLTWH((core.width - _Plan.width) / 2, at, _Plan.width, h).shift(-stub))),
             ),
         ],
       );
