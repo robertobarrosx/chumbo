@@ -64,6 +64,15 @@ Cellar stepFor(Ledger ledger, List<String> names, [Cellar? pointed]) {
   return who < 0 ? null : (who, page.streak);
 }
 
+/// What the score of a bill goes on from: matches each of [names] has won off the other or, at
+/// the table of the house, the two of them off her and she off them. A pair of guests begins
+/// with nothing each time they sit down.
+List<int> tallyOf(Ledger ledger, List<String> names, GameMode mode) {
+  final page = ledger.page(names[0], names[1]);
+  if (page == null) return [0, 0];
+  return mode == GameMode.house ? [page.houseWon, page.houseLost] : [for (final n in names) page.wins(n)];
+}
+
 /// The whole game: loads everything, then walks between the screens and the
 /// table with the lights going down and up in between.
 class Shell extends StatefulWidget {
@@ -113,9 +122,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// The leaf of the calendar they are about to tear.
   Day? _leaf;
   List<String> _names = ['', ''];
-
-  /// Matches won at this sitting, or by the pair since ever.
-  List<int> _tally = [0, 0];
 
   /// The pair has just got up to change tables: names and places stay.
   bool _seated = false;
@@ -476,7 +482,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _turnPage();
     final guest = Ledger.guests(_names[0], _names[1]);
     final page = _ledger.page(_names[0], _names[1]);
-    _tally = _mode == GameMode.house ? [page?.houseWon ?? 0, page?.houseLost ?? 0] : [for (final n in _names) page?.wins(n) ?? 0];
     _ledger
       ..names = guest ? const ['', ''] : _names.toList()
       ..lastMode = _mode
@@ -719,7 +724,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       hints: _testing ? null : _ledger.hints,
       onHint: _ledger.save,
       lesson: !_testing && _ledger.matches == 0,
-      tally: _tally,
+      tally: (mode) => tallyOf(_ledger, _names, mode),
       capsule: trophyFor(_ledger, _names),
       streak: () => switch (_ledger.page(_names[0], _names[1])) {
         final p? => (run: p.streak, broken: p.broken),

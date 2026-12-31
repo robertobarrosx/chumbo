@@ -43,8 +43,9 @@ class GameScreen extends StatefulWidget {
   /// First match ever on this device.
   final bool lesson;
 
-  /// Matches won at this table so far, by person. Updated here.
-  final List<int>? tally;
+  /// Matches won so far at the table of a mode, by person or, against the house, by the two
+  /// of them and by her. Updated here.
+  final List<int> Function(GameMode mode)? tally;
 
   /// A match has just ended: the moment to save it.
   final void Function(Director d)? onOver;
@@ -194,10 +195,12 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   late final show = Choreography(stage, widget.audio, widget.haptics);
   late Director director;
   Bot? bot;
-  late final _tally = widget.tally ?? [0, 0];
 
-  /// The table people sit at. One of the letters takes them to another.
+  /// The table people sit at. One of the letters takes them to another, where nobody has won
+  /// anything yet.
   late GameMode _mode = widget.mode;
+  late List<int> _tally = _won;
+  List<int> get _won => widget.tally?.call(_mode) ?? [0, 0];
   late Cellar _depth = widget.depth;
 
   /// What they agreed to play for, until they get up.
@@ -252,7 +255,10 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
 
   void _open({int? before, bool flipped = false, Cellar? from}) {
     final sealed = widget.letter?.call(), chosen = _mode;
-    if (sealed == Gift.house) _mode = GameMode.house;
+    if (sealed == Gift.house && _mode != GameMode.house) {
+      _mode = GameMode.house;
+      _tally = _won;
+    }
     stage
       ..shakeGain = widget.shake ? 1 : 0
       ..calmFlashes = !widget.flashes
@@ -314,7 +320,8 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
   void back() => director.phase == Phase.over ? director.end(After.leave) : director.askPause();
 
   Future<void> _run(Director d, int? before, Gift? sealed, GameMode chosen, Cellar? from) async {
-    final fresh = sealed == Gift.tab, stakes = before == null || fresh ? widget.stakes?.call(letter: fresh) : null;
+    // Against the house nobody loses to anybody, also when it is a letter that takes them there.
+    final fresh = sealed == Gift.tab, stakes = _mode != GameMode.house && (before == null || fresh) ? widget.stakes?.call(letter: fresh) : null;
     d.play(rematch: before != null, before: before, first: widget.tray.isEmpty && widget.brink == null && !widget.dawn ? null : 0, sealed: sealed, guise: chosen, stakes: stakes, from: from);
     if (widget.brink case final left?) _burnDown(d, left);
     if (widget.tray.isNotEmpty) _rehearse(d);

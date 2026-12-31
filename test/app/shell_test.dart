@@ -1,5 +1,5 @@
 import 'package:chumbo/app/sample_pages.dart';
-import 'package:chumbo/app/shell.dart' show stepFor, trophyFor;
+import 'package:chumbo/app/shell.dart' show stepFor, tallyOf, trophyFor;
 import 'package:chumbo/game/ledger.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +59,26 @@ void main() {
     expect(trophyFor(ledger, others), (1, 1));
     expect(trophyFor(ledger, others.reversed.toList()), (0, 1), reason: 'whichever side they sit on');
     expect(trophyFor(ledger, pair), null);
+  });
+
+  test('what they won off each other is no score against the house', () {
+    final ledger = Ledger.fromJson({
+      'pages': [
+        {
+          'people': [
+            {'name': 'Ana', 'wins': {'classic': 2, 'chaos': 1}},
+            {'name': 'Beto', 'wins': {'quick': 1}},
+          ],
+          'houseWon': 4,
+          'houseLost': 6,
+        },
+      ],
+    });
+    for (final mode in GameMode.values) {
+      expect(tallyOf(ledger, pair, mode), mode == GameMode.house ? [4, 6] : [1, 3], reason: mode.name);
+      expect(tallyOf(ledger, guests, mode), [0, 0]);
+      expect(tallyOf(ledger, others, mode), [0, 0]);
+    }
   });
 
   test('the pages of a rehearsal are read as they were meant', () {

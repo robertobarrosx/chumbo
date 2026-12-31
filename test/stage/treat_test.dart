@@ -226,6 +226,41 @@ void main() {
     }
   });
 
+  test('acabe a partida como acabar, o convite fica no papel o tempo de ler, antes de a luz mudar', () async {
+    // In the dark of a vigil there is a pause before it. Most nights end without one, with the
+    // last word on the match still on the paper.
+    var bright = 0;
+    for (final mode in GameMode.values.where((m) => m != GameMode.house)) {
+      for (final (seed, mine, hers) in const [(4, 1, 1), (5, 2, 1), (6, 1, 2), (7, 2, 1)]) {
+        final s = Sim(mode, seed), d = s.d, night = Mood.of(mode), where = '${mode.name}, semente $seed';
+        d.treats = () => true;
+        s.stage.mood = night;
+        await s.brink(mine, hers);
+        String? offer;
+        double read = 0, last = 0, words = 0;
+        final before = <String>{};
+        while (s.stage.mood == night) {
+          await s.step();
+          final t = d.caption?.text;
+          if (says(Fala.cortesia, t)) {
+            offer = t;
+            read += dt;
+          } else if (t != null && s.m.matchOver && offer == null) {
+            if (before.add(t)) last = 0;
+            words = .5 + t.length / 18;
+            last += dt;
+          }
+          if (s.t > 400) fail('$where: a Casa não veio');
+        }
+        if (s.m.lives[s.m.matchWinner] > 1) bright++;
+        expect(offer, isNotNull, reason: '$where: ninguém foi convidado');
+        expect(read, greaterThan(offer!.length / 18), reason: '$where: "$offer"');
+        if (before.isNotEmpty) expect(last, greaterThan(words - .5), reason: '$where: e o que se disse antes também: "${before.last}"');
+      }
+    }
+    expect(bright, greaterThan(4), reason: 'as que acabam com a lâmpada acesa');
+  });
+
   test('com as falas da Mesa desligadas, o convite é feito mesmo assim, e só ele', () async {
     final s = Sim(GameMode.classic, 4, setup: const TableSetup(voiceOn: false)), d = s.d, said = <String>{};
     d

@@ -32,10 +32,14 @@ mixin Treat on Core, Duo, Turns, House {
     // Somebody may have asked for a pause during the last shot, and here there is no turn to
     // wait for.
     if (_pauseWanted) _applyPause();
-    // It is an offer, and not small talk: a table that was told to keep quiet makes it too.
+    // What the table has just said of the match is heard out first. Behind it in the queue the
+    // offer would be gone with all the rest as soon as the table turns.
+    await stage.wait(reading(0, 3.6));
+    // It is an offer, and not small talk: a table that was told to keep quiet makes it too,
+    // also with a finger still on the trigger.
     final offer = voice.dizer(Fala.cortesia);
-    setup.voiceOn ? speak(offer, hold: 2.6) : _put(offer.texto, null, weight: Core._heard, needs: offer.tempo, hold: offer.tempo + Core.linger);
-    await stage.wait(reading(1.4, 3.6));
+    _put(offer.texto, offer.para, weight: Core._heard, needs: offer.tempo, hold: offer.tempo + Core.linger);
+    await stage.wait(offer.tempo);
     // It is another table for as long as it lasts, with its own candles and its own words.
     match = Match(GameMode.house, rng: rng, record: false, treat: true)..startRound(first: rng.nextInt(2));
     voice = VozDaMesa(names, casa: true);
