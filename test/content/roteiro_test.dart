@@ -1161,6 +1161,19 @@ void main() {
       expect(de(rival, 'Corda Bamba'), startsWith('Perdeu 2 velas na corda.'));
       expect([for (final t in eu) t.nome], isNot(contains('Corda Bamba')));
     });
+
+    test('o relógio também é disputa, para quem venceu e para quem perdeu', () {
+      final m = table(GameMode.classic, const [C, C, V, V, V], mine: List.filled(4, Item.watch));
+      for (final (eu, rival) in const [(7000, 9000), (7000, 9000), (7000, 9000), (9000, 9000)]) {
+        m
+          ..use(0, m.items[0].indexWhere((i) => i != null))
+          ..settleWatch(eu, rival)
+          ..cuffed.fillRange(0, 2, false);
+      }
+      String de(int p, String nome) => titulosPara(p, m).firstWhere((t) => t.nome == nome).motivo;
+      expect(de(0, 'Braço de Ferro'), startsWith('Venceu 3 de 4 disputas.'));
+      expect(de(1, 'Dedo Podre'), startsWith('Perdeu 3 de 4 disputas.'));
+    });
   });
 
   group('A Casa Joga', () {

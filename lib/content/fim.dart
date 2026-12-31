@@ -333,8 +333,8 @@ List<Titulo> titulosPara(int jogador, Match m, {int dias = 0}) {
   final calou = vezes(Deed.silence), correu = vezes(Deed.fear), tremeu = vezes(Deed.flinch);
   final leis = m.mode == GameMode.chaos ? quantos((e) => e.deed == Deed.load) : 0;
   final cumpriu = eu.hits, pagou = rival.hits;
-  // Palitinho e Corda
-  final disputas = quantos((e) => e.deed == Deed.sticks || e.deed == Deed.rope);
+  // Palitinho, Corda e Relógio: as mesmas que a conta soma em duelsWon.
+  final disputas = quantos((e) => e.deed == Deed.sticks || e.deed == Deed.rope || e.deed == Deed.watch);
   final dedos = [for (final e in m.log) if (e.deed == Deed.sticks) e.fingers![p]];
   final levou = vezes(Deed.take), entregou = quantos((e) => e.deed == Deed.take && e.who == o);
   final naCorda = m.log.where((e) => e.deed == Deed.rope && e.target == p).fold(0, (n, e) => n + e.amount);
