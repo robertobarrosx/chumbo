@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../../content/rotulos.dart';
@@ -26,6 +28,9 @@ class LeafTag extends StatelessWidget {
   /// What the bill and the buttons leave in sight, but for the mark in the middle, and where
   /// the words go in it.
   static const _seen = Rect.fromLTRB(0, 22, 880, 120), _band = 75.0;
+
+  /// The mark, with all that it takes for a finger on it.
+  static final _mark = Rect.fromCircle(center: const Offset(440, 149), radius: 156);
   final Day day;
   final int? wait;
   final bool beside, covered;
@@ -47,11 +52,16 @@ class LeafTag extends StatelessWidget {
             rect: box,
             child: wait != null
                 ? Semantics(label: Rotulo.folhinhaLacrada(wait!), child: const SizedBox.expand())
-                : Pressable(
-                    onTap: onTap,
-                    label: '${Rotulo.folhinhaNaParede}. ${Rotulo.umaPorDia}.',
-                    // It gives a little light under the finger: there is no room for it to sink.
-                    builder: (context, sink) => ColoredBox(color: Color.fromRGBO(255, 240, 205, .22 * sink.clamp(0, 1)), child: const SizedBox.expand()),
+                : ClipPath(
+                    clipper: _Around(_mark.shift(-box.topLeft)),
+                    child: _Lain(
+                      child: Pressable(
+                        onTap: onTap,
+                        label: '${Rotulo.folhinhaNaParede}. ${Rotulo.umaPorDia}.',
+                        // It gives a little light under the finger: there is no room for it to sink.
+                        builder: (context, sink) => ColoredBox(color: Color.fromRGBO(255, 240, 205, .22 * sink.clamp(0, 1)), child: const SizedBox.expand()),
+                      ),
+                    ),
                   ),
           ),
         ],
@@ -94,4 +104,49 @@ class LeafTag extends StatelessWidget {
     printStampLeaf(c, Rect.fromCenter(center: Offset.zero, width: 74, height: 88), day);
     c.restore();
   }
+}
+
+/// All of it but [hole]: whoever holds the mark by its rim holds only the mark.
+class _Around extends CustomClipper<Path> {
+  final Rect hole;
+  const _Around(this.hole);
+
+  @override
+  Path getClip(Size size) => Path()
+    ..fillType = PathFillType.evenOdd
+    ..addRect(Offset.zero & size)
+    ..addOval(hole);
+
+  @override
+  bool shouldReclip(_Around old) => old.hole != hole;
+}
+
+/// Deaf until it has lain there for a moment: people may still be tapping at the sun, to make
+/// it hurry.
+class _Lain extends StatefulWidget {
+  final Widget child;
+  const _Lain({required this.child});
+
+  @override
+  State<_Lain> createState() => _LainState();
+}
+
+class _LainState extends State<_Lain> {
+  bool _on = false;
+  late final Timer _wait;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait = Timer(const Duration(milliseconds: 1500), () => setState(() => _on = true));
+  }
+
+  @override
+  void dispose() {
+    _wait.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(ignoring: !_on, child: widget.child);
 }

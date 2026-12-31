@@ -298,7 +298,7 @@ void main() {
         names: names,
         mode: GameMode.house,
         onName: (_, _) {},
-        onShuffle: nop,
+        onShuffle: () => log?.add('shuffle'),
         onStart: () => log?.add('start'),
         onBack: nop,
         cellar: cellar,
@@ -521,6 +521,25 @@ void main() {
     expect(log, ['start', 'start']);
     expect(heard, isNot(contains('leaf_tear')));
     expect(all<LeafPad>(tester).last.off.value, 0);
+  });
+
+  testWidgets('the leaf on the stairs: while it comes off, no other finger sits them down to something else', (tester) async {
+    final log = <Object>[];
+    await prepare(tester, sharp: false);
+    await show(tester, stairs(chosen: true, log: log));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(Rotulo.descer));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final off = all<LeafPad>(tester).last.off.value;
+    await tester.tapAt(step(tester, Cellar.values[1]));
+    await tester.tap(find.byType(LeafPad).last);
+    await tester.tap(find.bySemanticsLabel(Rotulo.sortearNomes));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(all<LeafPad>(tester).last.off.value, greaterThan(off), reason: 'it does not go back on the block');
+    await settle(tester, 900);
+    expect(log, ['start']);
   });
 
   testWidgets('the leaf on the stairs: once torn, how far they got, and tomorrow', (tester) async {

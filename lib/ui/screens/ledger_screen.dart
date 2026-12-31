@@ -668,7 +668,7 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
             current: widget.current,
             time: const Duration(milliseconds: 500),
             // Not out of the hand that is tearing it out.
-            free: () => _rip.value == 0 && !_gone,
+            free: () => _rip.value == 0 && !_rip.isAnimating && !_gone,
             builder: (context, it) {
               const cloth = _Strip(false, back: true);
               Widget strip(Widget child) => Positioned(left: -14, right: -14, top: -_Strip.over, height: _Plan.strip + _Strip.over, child: child);

@@ -136,8 +136,19 @@ void main() {
       expect(await touch(200, 75), arrived == null ? 1 : 0, reason: 'at the left of the mark, $why');
       expect(await touch(730, 75), opened == null ? 1 : 0, reason: 'and at the right, $why');
       expect([await touch(440, 75), await touch(200, 5), await touch(200, 150)], [0, 0, 0], reason: 'the mark, the bill and the button lie over it, $why');
+      expect([await touch(298, 98), await touch(582, 98)], [0, 0], reason: 'whoever holds the mark by its rim holds only that, $why');
       expect(find.bySemanticsLabel('${Rotulo.folhinhaNaParede}. ${Rotulo.umaPorDia}.'), findsOneWidget);
     }
+    // Somebody may still be tapping at the sun when the bill comes down.
+    var early = 0;
+    await alone(tester, bill(house(won: false), 0, short, hanging: eve, onLeaf: () => early++), 700);
+    final strip = tester.getRect(find.byType(LeafTag)), left = strip.topLeft + const Offset(200, 75) * (strip.width / LeafTag.size.width);
+    await tester.tapAt(left);
+    await settle(tester, 1200);
+    expect(early, 0);
+    await tester.tapAt(left);
+    await settle(tester, 200);
+    expect(early, 1);
     // Three are too many: the leaf is still there after the next match.
     await alone(tester, bill(house(), 0, short, hanging: eve, opened: Cellar.blink, arrived: Gift.lawful));
     expect([find.byType(LeafTag), find.byType(StepTag), find.byType(ArrivedTag)].map((f) => f.evaluate().length), [0, 1, 1]);

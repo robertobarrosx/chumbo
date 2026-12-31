@@ -136,6 +136,7 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
   }
 
   void _step(Cellar c) {
+    if (_gone) return;
     final shut = c.index > widget.cellar.index;
     _tell(shut: shut ? c : null);
     if (!shut && (_day || c != widget.depth)) widget.onDepth?.call(c);
@@ -149,7 +150,8 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
   double _pulled = 0;
   bool? _firm;
 
-  /// It came off, and they are on their way down.
+  /// It came off, and they are on their way down: whatever else a finger does until they are
+  /// there would sit them down to something else.
   bool _gone = false;
   Timer? _down;
 
@@ -157,6 +159,7 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
   bool get _day => widget.leafChosen && widget.leaf != null && (widget.torn == null || _gone);
 
   void _touchLeaf() {
+    if (_gone) return;
     if (widget.torn != null) return _tell(leaf: true);
     _tell();
     UiSounds.sound('leaf_lift', or: UiCue.cardSlide, strength: .8);
@@ -194,7 +197,7 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
   }
 
   void _pick(int person) {
-    if (_who != null) return;
+    if (_who != null || _gone) return;
     UiSounds.play(UiCue.cardSlide);
     _text.value = TextEditingValue(text: widget.names[person], selection: TextSelection(baseOffset: 0, extentOffset: widget.names[person].length));
     setState(() {
@@ -346,7 +349,7 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
               child: PlateButton(label: stairs != null && (_day || widget.depth != Cellar.door) ? Rotulo.descer : 'SENTAR', onTap: _start, height: 176, sweep: true, grand: true),
             ),
           ),
-          for (final (x, glyph, label, caption, tap) in [(121.0, Glyph.back, Rotulo.voltar, Rotulo.voltar, widget.onBack), (879.0, Glyph.chance, Rotulo.sortearNomes, Rotulo.sortear, widget.onShuffle)])
+          for (final (x, glyph, label, caption, tap) in [(121.0, Glyph.back, Rotulo.voltar, Rotulo.voltar, widget.onBack), (879.0, Glyph.chance, Rotulo.sortearNomes, Rotulo.sortear, () => _gone ? null : widget.onShuffle())])
             Positioned(
               left: core.left + x - 80,
               width: 160,
