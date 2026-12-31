@@ -31,7 +31,7 @@ void main() {
       // Who wrote what does not depend on who sat where, and each is told to whom it was for.
       expect(says('12 de setembro Para Beto, Da próxima vez quem lava a louça é você, e eu escolho a música. Ana'), findsOneWidget);
       expect(says('12 de setembro Para Ana, Você riu primeiro. Eu vi. Beto'), findsOneWidget);
-      expect(says(CartaDeVoces.datas('12 de setembro', '30 de dezembro')), findsOneWidget);
+      expect(says('Dormiu na gaveta de 12 de setembro a 30 de dezembro.'), findsOneWidget);
       Rect sheet(String line) => tester.getRect(find.byWidgetPredicate((w) => w is LetterSheet && w.letter.body.startsWith(line)));
       final a = sheet('Da próxima'), b = sheet('Você riu'), dates = tester.getRect(find.byWidgetPredicate((w) => w is WorkedText && w.text.contains('12 de setembro')));
       expect(a.bottom, lessThan(b.top));
@@ -45,7 +45,7 @@ void main() {
         await tester.drag(find.byType(Deck).last, Offset(-view.width * .7, 0));
         await settle(tester, 1000);
         expect(sheet(line).center.dx, closeTo(view.width / 2, 2), reason: line);
-        expect(says(CartaDeVoces.datas(from, to)), findsOneWidget, reason: '$from $to');
+        expect(says('Dormiu na gaveta de $from a $to.'), findsOneWidget, reason: '$from $to');
       }
       // A touch puts it back, and so does the way out.
       for (final leave in <Future<void> Function()>[() => tester.tapAt(Offset(view.width / 2, view.height * .4)), () async => expect(it.screen.back(), isTrue)]) {
@@ -67,7 +67,7 @@ void main() {
     await it.open();
     await tester.tap(find.bySemanticsLabel(CartaDeVoces.maco(1)));
     await settle(tester, 1200);
-    expect(find.bySemanticsLabel(RegExp(CartaDeVoces.datas('31 de dezembro', '31 de dezembro'))), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Escrita e lida em 31 de dezembro')), findsOneWidget);
     // There is nothing to its side.
     expect(find.descendant(of: find.byType(OwnReader), matching: find.byType(Belt)), findsNothing);
   });

@@ -40,6 +40,7 @@ export function hands(b, { W, H, D }, out) {
         if (op === 'd') await down(a[0], a[1], a[2]);
         if (op === 'm') { fingers.set(a[0], at(+a[1], +a[2])); await send('move', a[0], fingers.get(a[0])); }
         if (op === 'u') await lift(a[0]);
+        if (op === 'k') for (const c of step.slice(2)) { await b.cmd('Input.insertText', { text: c }); await sleep(70); }
         if (op === 's') { await b.shot(join(out, a[0] + '.png')); shot(a[0]); }
         if (op === 'r') await roll(a[0]);
         if (op === 'x') await roll();

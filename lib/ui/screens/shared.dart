@@ -91,7 +91,7 @@ class ScreenHead extends StatelessWidget {
           bottom: 0,
           child: Center(
             // Only the ledger changes its title, when the drawer comes out.
-            child: AnimatedSwitcher(duration: Pace.exit * 1.5, child: NightTitle(title, key: ValueKey(title))),
+            child: AnimatedSwitcher(duration: Pace.exit * 1.5, transitionBuilder: fades, child: NightTitle(title, key: ValueKey(title))),
           ),
         ),
         Positioned(

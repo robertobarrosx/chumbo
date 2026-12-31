@@ -5,6 +5,7 @@ import 'dart:ui' show Color, Offset;
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_soloud/flutter_soloud.dart' show SoundHandle;
 
 import '../audio/audio.dart';

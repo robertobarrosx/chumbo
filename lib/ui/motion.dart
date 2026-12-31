@@ -50,6 +50,10 @@ class Faint extends StatelessWidget {
   Widget build(BuildContext context) => Opacity(opacity: math.max(opacity, 1 / 255), child: child);
 }
 
+/// For an [AnimatedSwitcher]: one thing over another. Its own fade is known by the key of what
+/// it shows, and whatever comes back before it has gone would be there twice.
+Widget fades(Widget child, Animation<double> there) => FadeTransition(opacity: there, child: child);
+
 /// How a piece arrives. None of them needs a fade layer over a big area.
 enum Arrival {
   /// Slides in from below with a little lean, like a card pushed over wood.

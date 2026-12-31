@@ -11,6 +11,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.nio.ByteBuffer
 
 /**
@@ -53,12 +54,18 @@ class BillProvider : ContentProvider() {
         /** Always the same file: the last one that was sent. */
         fun file(context: Context) = File(context.cacheDir, "conta.jpg")
 
-        /** Under a new address every time, or some apps would send what they still remember of the last one. */
+        /**
+         * Under a new address every time, or some apps would send what they still remember of the
+         * last one. It takes the place of the last one only once it is whole: somebody may still be
+         * reading that.
+         */
         fun put(context: Context, dots: ByteArray, wide: Int): Uri {
             val picture = Bitmap.createBitmap(wide, dots.size / 4 / wide, Bitmap.Config.ARGB_8888)
             picture.copyPixelsFromBuffer(ByteBuffer.wrap(dots))
-            file(context).outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            val fresh = File(context.cacheDir, "conta.nova")
+            val whole = fresh.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             picture.recycle()
+            if (!whole || !fresh.renameTo(file(context))) throw IOException("no room for the picture")
             return Uri.parse("content://${context.packageName}.conta/chumbo-${System.currentTimeMillis()}.jpg")
         }
     }

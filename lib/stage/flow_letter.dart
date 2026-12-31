@@ -33,8 +33,8 @@ class LetterView {
 
   /// How much there is to write on the fuller of the two sheets, in letters: the line, and
   /// about as many again as whom it is for, the date and the name. Both hands put the pencil
-  /// down at the same time.
-  int get letters => max(lines![0].length, lines![1].length) + 34;
+  /// down at the same time. A family is one drawing, however many are in it.
+  int get letters => max(lines![0].characters.length, lines![1].characters.length) + 34;
 }
 
 /// The letters of the drawer: only both thumbs together open one.

@@ -3,6 +3,8 @@
 /// em `Own`, em `lib/game/ledger.dart`.
 library;
 
+import 'cartas.dart';
+
 abstract final class CartaDeVoces {
   // ---------------------------------------------------------------- na gaveta
 
@@ -28,10 +30,14 @@ abstract final class CartaDeVoces {
   /// O maço das que já foram lidas, para quem só ouve a tela. Até 40.
   static String maco(int n) => n == 1 ? 'Uma carta de vocês, já lida' : '$n cartas de vocês, já lidas';
 
-  /// Embaixo de uma delas: a noite em que foi escrita e a noite em que foi lida, como em
-  /// `dataDaCarta`. A que se escreve de madrugada pode ser lida no mesmo dia. Até 64.
-  static String datas(String escrita, String lida) =>
-      escrita == lida ? 'Escrita e lida em $lida.' : 'Dormiu na gaveta de $escrita a $lida.';
+  /// Embaixo de uma delas: a noite em que foi escrita e a noite em que foi lida. A que se escreve
+  /// de madrugada pode ser lida no mesmo dia, e uma dupla que só se vê no Natal lê no outro. As
+  /// datas não dizem o ano: quando ele passa, a frase diz. Até 64.
+  static String datas(DateTime escrita, DateTime lida) {
+    final de = dataDaCarta(escrita), a = dataDaCarta(lida), voltou = (lida.month, lida.day) == (escrita.month, escrita.day);
+    if (voltou) return lida.year == escrita.year ? 'Escrita e lida em $a.' : 'Dormiu na gaveta de um $de a outro.';
+    return lida.isAfter(DateTime(escrita.year + 1, escrita.month, escrita.day)) ? 'Mais de um ano na gaveta, de $de a $a.' : 'Dormiu na gaveta de $de a $a.';
+  }
 
   // ----------------------------------------------------------------- escrever
 

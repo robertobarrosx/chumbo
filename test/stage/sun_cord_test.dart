@@ -32,6 +32,37 @@ void main() {
 
   const low = Offset(0, SunCord.travel);
 
+  test('a hand may catch it in the air: what it does there counts from when the cord lies', () {
+    c = SunCord(falling: SunCord.falls);
+    listen();
+    expect(c.lies, false);
+    runs(.2);
+    c
+      ..down(0, 1, bigMark)
+      ..move(1, bigMark + low * .5)
+      ..down(1, 2, bigMark)
+      ..up(2);
+    expect([c.pulled[0], c.held(0), c.held(1)], [closeTo(.5, .001), true, false]);
+    expect(taut, isEmpty, reason: 'nothing hangs from it yet');
+    runs(.3);
+    expect([c.open, c.still, c.speed, slats], [0, 0, 0, isEmpty]);
+    runs(.1);
+    expect(c.lies, true);
+    expect(taut, [(0, true)], reason: 'whoever let go of it in the air has never had it');
+    expect(c.speed, 0, reason: 'nothing runs through it at once');
+    c
+      ..move(1, bigMark + low)
+      ..down(1, 3, bigMark)
+      ..move(3, bigMark + low);
+    runs(3);
+    expect((c.done, opened), (true, 1));
+
+    // Whom nobody helps waits as long as ever, from when it lies there.
+    c = SunCord(falling: SunCord.falls);
+    listen();
+    expect(runs(20), closeTo(SunCord.falls + SunCord.alone + 1 / SunCord.fastest, .05));
+  });
+
   test('it opens as far as whoever has pulled less, one slat at a time, and what was pulled stays', () {
     listen();
     runs(.2);

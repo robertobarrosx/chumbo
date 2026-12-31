@@ -10,7 +10,8 @@ void main() {
   const novas = [Fala.cartaDeVoces, Fala.cartaDeVocesLida, Fala.aberturaPapel];
 
   test('cada frase cabe onde vai', () {
-    final noites = [for (var mes = 1; mes <= 12; mes++) dataDaCarta(DateTime(2026, mes, 28))];
+    // Lidas no mesmo ano, no outro e dois depois.
+    final noites = [for (var mes = 1; mes <= 36; mes++) DateTime(2026, mes, mes.isEven ? 28 : 27)];
     final medidas = {
       Limite.aviso: [
         CartaDeVoces.folha, CartaDeVoces.rodape, CartaDeVoces.convite, CartaDeVoces.dobrada, //
@@ -20,7 +21,7 @@ void main() {
       ],
       Limite.cartaoTitulo: const [CartaDeVoces.titulo],
       Limite.dica: const [CartaDeVoces.perde, CartaDeVoces.vaiJunto],
-      Limite.fala: [CartaDeVoces.guardada, for (final a in noites) for (final b in noites) CartaDeVoces.datas(a, b)],
+      Limite.fala: [CartaDeVoces.guardada, for (final a in noites) for (final b in noites) if (!b.isBefore(a)) CartaDeVoces.datas(a, b)],
       10: const [CartaDeVoces.pronto, CartaDeVoces.minhaVez, CartaDeVoces.rasgar, CartaDeVoces.ficar],
       8: const [CartaDeVoces.lacrem],
     };
@@ -34,8 +35,16 @@ void main() {
   test('quanto falta, e de quando a quando ela dormiu', () {
     expect([for (final n in const [0, 1, 9]) CartaDeVoces.falta(n)], ['Só falta vocês voltarem', 'Falta 1 partida de vocês', 'Faltam 9 partidas de vocês']);
     expect([for (final n in const [1, 3]) CartaDeVoces.maco(n)], ['Uma carta de vocês, já lida', '3 cartas de vocês, já lidas']);
-    expect(CartaDeVoces.datas('2 de outubro', '24 de dezembro'), 'Dormiu na gaveta de 2 de outubro a 24 de dezembro.');
-    expect(CartaDeVoces.datas('3 de maio', '3 de maio'), 'Escrita e lida em 3 de maio.', reason: 'escrita de madrugada, lida à noite');
+    String de(DateTime a, DateTime b) => CartaDeVoces.datas(a, b);
+    final natal = DateTime(2026, 12, 24, 22);
+    expect(de(DateTime(2026, 10, 2, 22), natal), 'Dormiu na gaveta de 2 de outubro a 24 de dezembro.');
+    expect(de(DateTime(2026, 5, 3, 1), DateTime(2026, 5, 3, 21)), 'Escrita e lida em 3 de maio.', reason: 'escrita de madrugada, lida à noite');
+    expect(de(natal, DateTime(2027, 1, 1, 0, 30)), 'Dormiu na gaveta de 24 de dezembro a 1º de janeiro.');
+    expect(de(natal, DateTime(2027, 12, 23, 23)), 'Dormiu na gaveta de 24 de dezembro a 23 de dezembro.', reason: 'ainda não fez um ano');
+    // Quem só se vê no Natal.
+    expect(de(natal, DateTime(2027, 12, 24, 20)), 'Dormiu na gaveta de um 24 de dezembro a outro.');
+    expect(de(natal, DateTime(2028, 12, 24, 23)), 'Dormiu na gaveta de um 24 de dezembro a outro.');
+    expect(de(natal, DateTime(2028, 1, 3, 20)), 'Mais de um ano na gaveta, de 24 de dezembro a 3 de janeiro.');
   });
 
   // A folha em branco aparece com a primeira carta da casa. A confissão é a sétima.

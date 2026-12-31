@@ -217,7 +217,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (_asked('step') && !_asked('pages')) _depth = _ledger.cellar;
       if (_asked('day')) _leaf = _today;
       if (_testing && !_asked('own')) _names = ['Brasa', 'Cinza'];
-      if (_asked('torn')) _tear(DayMark(_today, steps: _number('torn', 5) - 1));
+      if (_asked('torn')) {
+        _ledger.names = _names.toList();
+        _tear(DayMark(_today, steps: _number('torn', 5) - 1));
+      }
       _mat = _green;
       _opening = _greet();
     });
@@ -241,7 +244,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _turnPage() {
     final now = DateTime.now();
     _midnight?.cancel();
-    _midnight = Timer(DateTime(now.year, now.month, now.day + 1, 0, 0, 1).difference(now), _turnPage);
+    _midnight = Timer(DateTime(now.year, now.month, now.day + 1, 0, 0, 1).difference(now), _later);
     // On the way to the table they have just torn one, and at the table that is the one.
     if (_walking || _today == _calendar) return;
     _today = _calendar;
@@ -250,6 +253,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (_leaf != null) _leaf = _ledger.torn(_names, _today) == null ? _today : null;
       if (_place == Place.title) _opening = _greet();
     });
+  }
+
+  /// Time went by with the game open. What these two wrote to each other may have slept enough
+  /// by now: the title has it, and at the table so does their next match.
+  void _later() {
+    _turnPage();
+    if (_walking) return;
+    final had = _ours;
+    _letterArt();
+    if (_place == Place.title && _ours != had) setState(() => _opening = _greet());
   }
 
   /// The leaf of today, for a phone that has a calendar.
@@ -298,9 +311,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   /// The same calendar on the wall of the phone, for whoever has put it there: they see it when
-  /// they leave, and by then nobody is about to tear another.
+  /// they leave, and by then nobody is about to tear another. It hangs there for the last two
+  /// who sat down: other names, tried on and left, have torn nothing.
   void _toWall() {
-    if (!kIsWeb) _screen.invokeMethod<void>('leaf', {'day': _torn == null ? -1 : _today.number, 'steps': _torn?.steps ?? 0}).ignore();
+    if (kIsWeb) return;
+    final torn = _hanging == null ? null : _ledger.torn(_ledger.names, _today);
+    _screen.invokeMethod<void>('leaf', {'day': torn == null ? -1 : _today.number, 'steps': torn?.steps ?? 0}).ignore();
   }
 
   /// There is such a wall here, and nothing of ours on it.
@@ -672,7 +688,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     audio.suspend(state != AppLifecycleState.resumed);
     if (_assets == null) return;
     if (state == AppLifecycleState.resumed) {
-      _turnPage();
+      _later();
       _lookForNail();
     } else if (state == AppLifecycleState.hidden) {
       _toWall();

@@ -106,13 +106,12 @@ void main() {
 
   /// The whole of it, as `House.daybreak` has it.
   Future<void> daybreak() async {
-    await show.dawnBreaks();
-    final open = Completer<void>(), c = SunCord();
+    final open = Completer<void>(), c = SunCord(falling: SunCord.falls);
     c
       ..onSlat = show.slatTurns
       ..onTaut = show.cordTaken
       ..onOpen = open.complete;
-    cord = c;
+    await show.dawnBreaks(() => cord = c);
     await open.future;
     cord = null;
     opened = s.time;
@@ -240,7 +239,7 @@ void main() {
       final slats = <double>[], light = <double>[];
       var took = await plays(daybreak, (t) async {
         final c = cord;
-        if (c == null) return;
+        if (c == null || !c.lies) return;
         if (c.pulled[0] == 1 && c.pulled[1] == 0) alone = max(alone, s.slats);
         if (c.pulled[1] > 0) {
           slats.add(s.slats);

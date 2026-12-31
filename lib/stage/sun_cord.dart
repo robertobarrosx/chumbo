@@ -10,10 +10,13 @@ import 'dart:ui' show Offset;
 class SunCord {
   /// "Tap instead of hold": one touch is all of it.
   final bool tapHolds;
-  SunCord({this.tapHolds = false});
 
-  /// Seconds the ends take to come down, before there is anything to be pulled; how long it
-  /// waits for the first hand, and how long for whoever is missing after that.
+  /// It may still have so many seconds to fall. A hand can catch it in the air, and all that
+  /// it does counts from when the cord lies there.
+  SunCord({this.tapHolds = false, double falling = 0}) : t = -falling;
+
+  /// Seconds the ends take to come down; how long it waits for the first hand, and how long
+  /// for whoever is missing after that.
   static const falls = .55, alone = 4.0, late = 5.0;
 
   /// How far a thumb takes it, on the table, and how many times in a second the slats could
@@ -39,9 +42,10 @@ class SunCord {
   final pulled = [0.0, 0.0];
   double open = 0;
 
-  /// Seconds since it lay before them, and since anybody pulled; and how much of it runs
+  /// Seconds since it lies before them, and since anybody pulled; and how much of it runs
   /// through in a second right now, both ends together.
-  double t = 0, still = 0, speed = 0;
+  double t, still = 0, speed = 0;
+  bool get lies => t >= 0;
   double _was = 0;
 
   /// It goes by itself: they were not there, or one of them was not.
@@ -59,7 +63,7 @@ class SunCord {
     if (done) return;
     final had = held(p);
     _hands[id] = (p: p, from: at.dy, had: pulled[p]);
-    if (!had) onTaut?.call(p, true);
+    if (!had && lies) onTaut?.call(p, true);
     if (tapHolds || id < 0) _pull(p, 1);
   }
 
@@ -69,7 +73,7 @@ class SunCord {
 
   void up(int id) {
     final h = _hands.remove(id);
-    if (h != null && !held(h.p)) onTaut?.call(h.p, false);
+    if (h != null && lies && !held(h.p)) onTaut?.call(h.p, false);
   }
 
   void _pull(int p, double to) {
@@ -84,7 +88,16 @@ class SunCord {
 
   void tick(double dt) {
     if (done) return;
+    final fell = !lies;
     t += dt;
+    if (fell) {
+      _was = pulled[0] + pulled[1];
+      if (!lies) return;
+      still = 0;
+      for (final p in const [0, 1]) {
+        if (held(p)) onTaut?.call(p, true);
+      }
+    }
     still += dt;
     if (still >= (pulled[0] + pulled[1] > 0 ? late : alone)) byItself = true;
     if (byItself) {

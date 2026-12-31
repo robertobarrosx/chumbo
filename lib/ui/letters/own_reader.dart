@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart' hide Page;
 
 import '../../content/carta_de_voces.dart';
-import '../../content/cartas.dart';
 import '../../game/ledger.dart';
 import '../deck.dart';
 import '../lettering.dart';
@@ -70,7 +69,7 @@ class OwnReaderState extends State<OwnReader> with SingleTickerProviderStateMixi
   double _part(double from, double to, [Curve curve = Curves.easeInOutCubic]) => curve.transform(((_t.value - from) / (to - from)).clamp(0, 1));
 
   Widget _dates(Own letter) => Center(
-    child: WorkedText(CartaDeVoces.datas(dataDaCarta(letter.at), dataDaCarta(letter.read ?? letter.at)), style: Face.body(40, weight: 620, italic: true, height: 1.1), craft: Craft.night, color: Tone.ivorySoft, maxWidth: 900),
+    child: WorkedText(CartaDeVoces.datas(letter.at, letter.read ?? letter.at), style: Face.body(40, weight: 620, italic: true, height: 1.1), craft: Craft.night, color: Tone.ivorySoft, maxWidth: 900),
   );
 
   @override

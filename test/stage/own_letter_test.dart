@@ -83,6 +83,32 @@ void main() {
     expect((d.arrived, d.oursNext), (null, false));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  test('o lápis leva o tempo do que se vê: uma família é um desenho só', () {
+    const family = '👨‍👩‍👧‍👦';
+    LetterView of(String a, [String b = 'Oi.']) => LetterView.own([Own.tidy(a), b], DateTime(2026, 10, 2));
+    expect(of(family * 10).letters, of('a' * 10).letters);
+    expect(of('Oi.', family * Own.longest).letters, of('a' * Own.longest).letters, reason: 'dos dois lados');
+  });
+
+  test('a linha mais comprida que cabe segura as duas pessoas por oito segundos, e não mais', () async {
+    for (final line in ['a' * Own.longest, '👨‍👩‍👧‍👦' * Own.longest]) {
+      final l = book(), s = sit(l), d = s.d;
+      l.page('Brasa', 'Cinza')!;
+      l.ownRead(d.names);
+      l.write(d.names, [line, 'Oi.'], DateTime(2026, 10, 3));
+      d.play(own: l.page('Brasa', 'Cinza')!.own, guise: GameMode.classic);
+      await s.until(() => d.letter?.step == LetterStep.sealed);
+      d
+        ..thumbDown(0, s.now)
+        ..thumbDown(1, s.now);
+      await s.until(() => d.letter!.step == LetterStep.reading, within: 5);
+      final from = s.t;
+      await s.until(() => d.marks != null, within: 60);
+      expect(s.t - from, inInclusiveRange(7, 8.1));
+      d.dispose();
+    }
+  });
+
   test('quem levanta antes de guardar encontra a carta lacrada na outra noite', () async {
     final l = book(), s = sit(l), d = s.d;
     d.play(own: l.ownDue(d.names));

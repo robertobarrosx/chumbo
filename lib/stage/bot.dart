@@ -135,7 +135,7 @@ class Bot {
     if (!identical(_at, c)) {
       _at = c;
       for (final p in const [0, 1]) {
-        _due[p] = .7 + rng.nextDouble() * 1.1 * pace;
+        _due[p] = SunCord.falls + .7 + rng.nextDouble() * 1.1 * pace;
         _down[p].clear();
       }
     }

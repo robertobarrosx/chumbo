@@ -42,8 +42,14 @@ class MainActivity : FlutterActivity() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         if (dots == null || wide <= 0) return startActivity(Intent.createChooser(send, null))
         thread {
-            // With no room left on the phone, the words still go.
-            val at = try { BillProvider.put(this, dots, wide) } catch (e: IOException) { null }
+            // With no room left on the phone, or in its memory, the words still go.
+            val at = try {
+                BillProvider.put(this, dots, wide)
+            } catch (e: IOException) {
+                null
+            } catch (e: OutOfMemoryError) {
+                null
+            }
             runOnUiThread {
                 if (at != null) {
                     send.setType(BillProvider.TYPE).putExtra(Intent.EXTRA_STREAM, at).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

@@ -187,6 +187,8 @@ As sete cartas são da Mesa. A oitava é da dupla: **uma linha de cada pessoa pa
 - Uma linha por pessoa, até 90 letras. Sem as duas, não se lacra nada.
 - Volta no começo da décima partida da dupla depois de lacrada, em qualquer mesa, e nunca antes de doze horas. Partida com outra gente não conta. Carta da casa vai na frente: nenhuma partida traz duas.
 - Quem levanta antes de guardar encontra a carta lacrada da próxima vez. Lida, ela fica no maço, e a gaveta tem papel de novo. Arrancar a página da dupla leva todas, lidas ou não.
+- O jogo não manda a carta para lugar nenhum: ela mora na Caderneta, dentro do celular. Quem deixa o Android guardar cópia dos aplicativos na própria conta leva a Caderneta inteira para o celular novo, com as cartas.
+- Metade de uma carta não se guarda. Se o Android fechar o jogo antes da cera, a folha some, e ninguém fica sabendo o que dizia.
 - A Mesa fala do papel uma vez na vida do aparelho, no título, a uma dupla que já jogou cinco partidas e nunca escreveu. E não manda escrever: a sexta carta já disse por que certas coisas ficam a lápis, "porque nisso ninguém manda".
 
 **O segredo passa por aqui.** A folha aparece com a primeira carta da casa. Quem escreve já na primeira noite pode receber a sua na partida onze, três antes da confissão. Por isso a Mesa diz de quem é esta carta, e nunca de quem ela não é: "não é letra minha" contaria quem escreveu as outras. Só depois da sétima existem "Acabaram as minhas", no pé da gaveta, e "Esta não fui eu", a resposta a "Os sete fui eu", na primeira carta que a dupla recebe dali em diante (`VozDaMesa.cartaDeVoces`).
@@ -204,12 +206,12 @@ As sete cartas são da Mesa. A oitava é da dupla: **uma linha de cada pessoa pa
 | Tocando no envelope | "Faltam 6 partidas de vocês", e no fim "Só falta vocês voltarem" |
 | O envelope vem pela mesa | "Vocês esqueceram isto aqui." "Bateram. Eram vocês." "Carta para vocês. De vocês." "Quem mandou está à sua frente." |
 | Leram e guardaram | "Não olhem para mim." "Foi a lápis. Ainda dá para negar." "Resposta, só por escrito." "Eu tinha uma frase pronta. Não serve." "E agora, quem atira primeiro?" "Este minuto eu não cobro." |
-| No maço | "Dormiu na gaveta de 2 de outubro a 24 de dezembro." |
+| No maço | "Dormiu na gaveta de 2 de outubro a 24 de dezembro." "Dormiu na gaveta de um 24 de dezembro a outro.", para quem só se vê no Natal. "Mais de um ano na gaveta, de 24 de dezembro a 3 de janeiro." |
 
 ## 7. Pronto quando
 
 - Uma pessoa que nunca viu o jogo abre a primeira carta sem ajuda, só pelo que está na mesa.
-- Nenhuma carta segura quem quer jogar por mais de cinco segundos.
+- Quem não quer ler vira a carta da casa assim que ela se abre. Só duas pedem que se espere o fim: a sétima, uma vez na vida do aparelho, leva doze segundos para se escrever, e a da dupla nunca mais de oito, com as duas linhas cheias.
 - As duas pessoas leem a mesma carta ao mesmo tempo, cada uma do seu lado, sem girar o celular.
 - Quem acha a folha em branco entende sem ajuda que ela é para escrever, e quem lê a oitava olha para a outra pessoa antes de guardar.
 - Toda regra nova cabe em duas linhas no cartão e é aprendida na primeira vez em que aparece.

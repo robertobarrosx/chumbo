@@ -145,6 +145,7 @@ class _StockScreenState extends State<StockScreen> with SingleTickerProviderStat
                   foldsX: const [.5],
                   child: AnimatedSwitcher(
                     duration: Pace.exit,
+                    transitionBuilder: fades,
                     child: KeyedSubtree(key: ValueKey(_at), child: _read()),
                   ),
                 ),

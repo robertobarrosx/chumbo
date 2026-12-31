@@ -1,7 +1,10 @@
 import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/ledger.dart';
 import 'package:chumbo/game/rules.dart';
+import 'package:chumbo/stage/choreography.dart';
 import 'package:chumbo/stage/director.dart';
+import 'package:chumbo/stage/layout.dart';
+import 'package:chumbo/stage/sun_cord.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'sim.dart';
@@ -144,22 +147,114 @@ void main() {
     s.quiet();
   });
 
+  /// Two people who have just put out the last flame of the last step, and take their hands off
+  /// the table.
+  Future<Sim> lastFlame() async {
+    final s = Sim(GameMode.house, 3, day: today), d = s.d, m = s.m;
+    d
+      ..hints.addAll([for (final it in Dica.values) it.name])
+      ..play(first: 0);
+    await s.until(() => d.phase == Phase.turn && d.open);
+    s.hands = false;
+    m.row = m.rows - 1;
+    s
+      ..row(1)
+      ..load([Shell.live]);
+    final p = d.asked;
+    d.padDown(p, 0);
+    await s.until(() => d.phase != Phase.turn, within: 3);
+    d.padUp(p);
+    return s;
+  }
+
+  test('com a corda na mão, quem chama lá fora não faz nada ranger debaixo do pano', () async {
+    final s = await lastFlame(), d = s.d;
+    await s.until(() => d.cord?.lies ?? false, within: 30);
+    Future<void> pull(int id, double from, double to) async {
+      d.fieldDown(0, id, bigMark, s.now);
+      for (var i = 1; i <= 12; i++) {
+        d.fieldMove(id, bigMark + Offset(0, SunCord.travel * (to - from) * i / 12));
+        await s.step();
+      }
+    }
+
+    await pull(1, 0, .5);
+    expect(s.ears.beds, contains('cord_creak'));
+    d.interrupted();
+    await s.run(8);
+    expect([d.paused, d.cord!.byItself, d.cord!.pulled[0]], [true, false, closeTo(.5, .001)], reason: 'ninguém perde a vez de abrir');
+    expect(s.ears.beds, isNot(contains('cord_creak')));
+    // Quem volta pega a corda onde a deixou.
+    d.resume();
+    await pull(2, .5, .8);
+    expect(d.cord!.pulled[0], closeTo(.8, .001));
+    expect(s.ears.beds, contains('cord_creak'));
+    await s.until(() => d.ending != null, within: 60);
+    s.quiet();
+  });
+
+  test('quem estende a mão antes de a corda chegar já está com ela na mão', () async {
+    // O polegar pousa tantos segundos antes, e depois faz o mesmo caminho até o fim.
+    for (final early in const [3.0, .5, .25, .05]) {
+      final s = await lastFlame(), d = s.d;
+      await s.until(() => d.dawning, within: 10);
+      final from = s.t;
+      await s.until(() => s.t - from >= DawnScenes.falls + SunCord.falls - early, within: 12);
+      for (final p in const [0, 1]) {
+        d.fieldDown(p, 7 + p, bigMark, s.now);
+      }
+      await s.until(() => d.cord != null, within: 6);
+      expect(d.cord!.lies, false, reason: 'ela ainda está no ar');
+      for (var i = 1; !d.cord!.all(0); i++) {
+        if (i > 40) fail('$early s antes, puxou ${d.cord!.pulled}');
+        for (final p in const [0, 1]) {
+          d.fieldMove(7 + p, bigMark + Offset(0, 20.0 * i));
+        }
+        await s.step();
+      }
+      await s.until(() => d.cord == null, within: 1.8);
+      await s.until(() => d.ending != null, within: 40);
+      s.quiet();
+    }
+
+    // Quem já tirou a mão, ou foi chamado lá fora, não puxa nada.
+    for (final called in const [false, true]) {
+      final s = await lastFlame(), d = s.d;
+      await s.until(() => d.dawning, within: 10);
+      await s.run(3);
+      d.fieldDown(0, 7, bigMark, s.now);
+      await s.run(.5);
+      if (called) {
+        d.interrupted();
+        await s.run(1);
+        d.resume();
+      } else {
+        d.fieldUp(7, s.now);
+      }
+      await s.until(() => d.cord?.lies ?? false, within: 6);
+      expect(d.cord!.held(0), false);
+    }
+  });
+
+  test('com a corda na mesa, o "voltar" do telefone cobre a mesa na hora', () async {
+    for (final alone in const [false, true]) {
+      final s = await lastFlame(), d = s.d;
+      await s.until(() => alone ? d.cord?.byItself ?? false : d.cord != null, within: 40);
+      final open = d.cord!.open;
+      d.askPause();
+      expect((d.paused, d.pausePending), (true, false), reason: 'ali ninguém ganha tempo de ninguém');
+      await s.run(6);
+      expect((d.cord!.open, d.ending), (open, null));
+      d.resume();
+      await s.until(() => d.ending != null, within: 60);
+      expect((d.paused, d.pausePending), (false, false));
+      s.quiet();
+    }
+  });
+
   test('o sol é de quem o ganhou: a conta espera um toque, ou uns segundos', () async {
     for (final (touch, after) in const [(null, Director.sunny), (.5, Director.sunny), (5.0, 5.0)]) {
-      final s = Sim(GameMode.house, 3, day: today), d = s.d, m = s.m;
-      d
-        ..hints.addAll([for (final it in Dica.values) it.name])
-        ..play(first: 0);
-      await s.until(() => d.phase == Phase.turn && d.open);
-      s.hands = false;
-      m.row = m.rows - 1;
-      s
-        ..row(1)
-        ..load([Shell.live]);
-      final p = d.asked;
-      d.padDown(p, 0);
-      await s.until(() => d.phase != Phase.turn, within: 3);
-      d.padUp(p);
+      final s = await lastFlame(), d = s.d;
       await s.until(() => d.dawning, within: 10);
       expect(d.seenEnough(), false, reason: 'ninguém corta o amanhecer');
       await s.until(() => !d.dawning, within: 20);

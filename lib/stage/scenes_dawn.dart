@@ -19,7 +19,7 @@ extension DawnScenes on Choreography {
   static const _gold = Color(0xFFFFB45A);
 
   /// Done when the ends of the cord have come down, one in front of each of them.
-  Future<void> dawnBreaks() async {
+  Future<void> dawnBreaks([void Function()? cord]) async {
     final from = s.time, a = s.assets;
     Future<void> at(double t) => s.wait(from + t - s.time);
 
@@ -91,6 +91,7 @@ extension DawnScenes on Choreography {
     _snaps();
     await at(falls);
     _cordFalls();
+    cord?.call();
     await at(gaps);
     _sunFinds();
     await at(falls + SunCord.falls);
@@ -351,7 +352,7 @@ extension DawnScenes on Choreography {
   /// shiver for the other one.
   void cordPulled(SunCord c, List<double> bySide, double dt) {
     final r = s.rope;
-    if (r == null || c.done) return;
+    if (r == null || c.done || !c.lies) return;
     audio.bed('cord_creak', pow(min(1, c.speed / 3), .6).toDouble(), t: .08);
     for (final side in const [0, 1]) {
       // It goes with the thumb, and after a touch that was all of it at once.

@@ -377,6 +377,7 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
               child: AnimatedSwitcher(
                 duration: Pace.exit,
                 switchOutCurve: const Threshold(0),
+                transitionBuilder: fades,
                 layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),
                 child: handle(_telling != null && falta != null ? falta : _foot),
               ),

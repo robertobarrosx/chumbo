@@ -782,6 +782,8 @@ class OwnWriterState extends State<OwnWriter> with TickerProviderStateMixin {
                 keyboardType: TextInputType.text,
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.done,
+                // In a browser a tap on the paper takes the keyboard away for a moment.
+                selectAllOnFocus: false,
                 // Whatever is written here is nobody else's business, and the next one to use
                 // this keyboard is the other one.
                 enableIMEPersonalizedLearning: false,

@@ -1,7 +1,7 @@
 // Plays the web build with real multitouch in headless Edge.
 // node play.mjs <outDir> <WxH@dpr> <fragment> "<step>; <step>; ..."
 // Steps, in table coordinates (1000 x 2222): "w 500" wait, "t x y" tap, "h x y ms" hold,
-// "d id x y" finger down, "m id x y" move, "u id" finger up, "s name" screenshot,
+// "d id x y" finger down, "m id x y" move, "u id" finger up, "k text" types it, "s name" screenshot,
 // "r name" films into the folder of that name until "x" (or another "r").
 import { mkdirSync } from 'node:fs';
 import { edge, page, size } from './edge.mjs';

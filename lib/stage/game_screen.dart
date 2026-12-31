@@ -461,7 +461,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       }
     }
     if (d.paused || d.seenEnough()) return;
-    if (d.contest) {
+    if (d.contest || d.dawning) {
       for (final s in [0, 1]) {
         if (!contestField.contains(seat(s, c))) continue;
         _fielders[e.pointer] = s;

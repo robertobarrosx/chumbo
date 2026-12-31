@@ -272,6 +272,18 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('it may be pulled and pushed as fast as anybody likes', (tester) async {
+      await open(tester, drawer(3, after: 1));
+      // The title and the line on the front come back before they have gone.
+      for (final ms in const [60, 120, 40, 200, 90, 30]) {
+        await tester.tap(front(), warnIfMissed: false);
+        await tester.pump(Duration(milliseconds: ms));
+        expect(tester.takeException(), isNull, reason: '$ms ms');
+      }
+      await settle(tester, 1500);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('every letter can be taken by what shows of it', (tester) async {
       for (final size in const [phone, short]) {
         for (var n = 1; n <= 7; n++) {

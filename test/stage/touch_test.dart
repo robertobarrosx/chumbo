@@ -3,6 +3,7 @@ import 'package:chumbo/audio/haptics.dart';
 import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/assets.dart';
+import 'package:chumbo/stage/choreography.dart';
 import 'package:chumbo/stage/director.dart';
 import 'package:chumbo/stage/game_screen.dart';
 import 'package:chumbo/stage/hud.dart';
@@ -58,6 +59,49 @@ void main() {
       await tester.pump(const Duration(seconds: 20));
       glass.dispose();
     }
+  });
+
+  testWidgets('o polegar que pousa no escuro já está na corda quando ela cai', (tester) async {
+    await prepare(tester, sharp: false);
+    final view = tester.view.physicalSize / tester.view.devicePixelRatio, k = view.width / 1000;
+    Offset on(int side, Offset o) => view.center(Offset.zero) + (seat(side, o) - tableCenter) * k;
+    Future<void> run(double seconds) async {
+      for (var t = 0.0; t < seconds; t += .05) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await show(
+      tester,
+      Opacity(
+        opacity: 0,
+        child: GameScreen(assets: GameAssets(), audio: Ears(), haptics: Haptics(), mode: GameMode.house, depth: Cellar.bottom, dawn: true, names: const ['Brasa', 'Cinza'], hints: {for (final d in Dica.values) d.name}, seed: 3),
+      ),
+    );
+    final d = tester.state<GameScreenState>(find.byType(GameScreen)).director;
+    // The last flame of the last step goes out.
+    for (var i = 0; !d.dawning; i++) {
+      if (i > 1200) fail('nunca amanheceu: ${d.phase}');
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // One of them has been waiting for it. The other one reaches for it as it falls.
+    await run(DawnScenes.falls - 1);
+    final near = await tester.startGesture(on(0, bigMark));
+    await run(1.1);
+    expect((d.cord?.lies, d.cord?.held(d.personAt(0))), (false, true));
+    final far = await tester.startGesture(on(1, bigMark));
+    for (var i = 0; i < 16; i++) {
+      await near.moveBy(Offset(0, 20 * k));
+      await far.moveBy(Offset(0, -20 * k));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(d.cord!.pulled, [1, 1]);
+    await near.up();
+    await far.up();
+    await run(1.2);
+    expect((d.cord, d.stage.slats), (null, 1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
   });
 
   testWidgets('o jogo sai da tela no meio de um clarão, e o pano da pausa se vê', (tester) async {

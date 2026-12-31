@@ -396,18 +396,25 @@ mixin House on Core, Duo, Turns {
 
   // ------------------------------------------------------------- the morning
 
-  /// The cord of the blind, from when it lies before them until the sun is in.
+  /// The cord of the blind, from when it begins to fall until the sun is in.
   SunCord? cord;
+
+  /// Fingers that are on the table before that, by whose they are and where: it falls into
+  /// their hands. In the dark there is nothing else to touch.
+  final _early = <int, (int, Offset)>{};
 
   /// The night ends (`docs/FOLHINHA.md`, section 2), and it is these two who let the day in.
   Future<void> daybreak() async {
-    await show.dawnBreaks();
-    final open = Completer<void>(), c = SunCord(tapHolds: setup.tapToArm);
+    final open = Completer<void>(), c = SunCord(tapHolds: setup.tapToArm, falling: SunCord.falls);
     c
       ..onSlat = show.slatTurns
       ..onTaut = ((p, on) => show.cordTaken(sideOf(p), on))
       ..onOpen = open.complete;
-    set(() => cord = c);
+    await show.dawnBreaks(() {
+      set(() => cord = c);
+      _early.forEach((id, it) => c.down(it.$1, id, it.$2));
+      _early.clear();
+    });
     await open.future;
     set(() => cord = null);
     await show.dayComes();
@@ -461,16 +468,21 @@ mixin House on Core, Duo, Turns {
   @override
   void fieldDown(int p, int id, Offset at, Duration when) {
     if (cord case final c? when !paused) return c.down(p, id, at);
+    if (dawning && !paused) _early[id] = (p, at);
     if (front == null) return super.fieldDown(p, id, at, when);
     if (id < 0) eyeDown(_keys[id] = p);
   }
 
   @override
-  void fieldMove(int id, Offset at) => cord == null ? super.fieldMove(id, at) : cord!.move(id, at);
+  void fieldMove(int id, Offset at) {
+    if (_early[id] case (final p, _)) _early[id] = (p, at);
+    cord == null ? super.fieldMove(id, at) : cord!.move(id, at);
+  }
 
   @override
   void fieldUp(int id, Duration when, {bool cancelled = false}) {
     cord?.up(id);
+    _early.remove(id);
     final p = _keys.remove(id);
     if (front == null || p == null) return super.fieldUp(id, when, cancelled: cancelled);
     eyeUp(p);
@@ -494,15 +506,25 @@ mixin House on Core, Duo, Turns {
   void interrupted() {
     front?.interrupted();
     cord?.interrupted();
+    _early.clear();
     super.interrupted();
   }
 
-  /// Before both hold, nothing has begun that a pause could spoil.
+  /// Before both hold, nothing has begun that a pause could spoil. And there is nothing to be
+  /// won with the cord: whoever has to leave it does not wait for the sun.
   @override
   void askPause() {
-    if (front?.state != StepState.invite || paused || phase == Phase.over) return super.askPause();
-    front!.interrupted();
+    if (cord == null && front?.state != StepState.invite || paused || phase == Phase.over) return super.askPause();
+    front?.interrupted();
+    cord?.interrupted();
     _applyPause();
+  }
+
+  /// Nothing moves under the cloth, and nothing creaks. Whoever pulls again is heard again.
+  @override
+  void _applyPause() {
+    if (cord != null) audio.bed('cord_creak', 0, t: .05);
+    super._applyPause();
   }
 
   // ------------------------------------------------------------- a turn
