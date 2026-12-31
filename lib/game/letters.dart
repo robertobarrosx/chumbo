@@ -4,7 +4,8 @@ library;
 /// What each letter brings, in the order they arrive. `Ledger` keeps how many
 /// were opened; a `Match` receives the ones it may use. The first one does not
 /// wait for a match to end when it can come between two rounds of the very first:
-/// see `Ledger.midway`.
+/// see `Ledger.midway`. Up to the house there is one for each match of the first
+/// night, or whoever plays a single one never gets to know what there is to go back to.
 enum Gift {
   /// `Item.vest`.
   vest(1),
@@ -13,19 +14,19 @@ enum Gift {
   tab(1),
 
   /// `Item.watch`.
-  watch(3),
+  watch(2),
 
   /// `Law.troco` and `Law.silencio`.
-  laws(5),
+  laws(3),
 
-  /// `GameMode.house`.
-  house(8),
+  /// `GameMode.house`, and with it the calendar on the wall: `Ledger.daily`.
+  house(4),
 
   /// The switch that brings a law with every load of the plain tables.
-  lawful(12),
+  lawful(8),
 
   /// The bar belongs to the pair: `Ledger.owners`.
-  owners(17);
+  owners(13);
 
   /// Matches finished on this device before its letter arrives.
   final int after;

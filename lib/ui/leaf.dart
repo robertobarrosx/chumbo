@@ -13,6 +13,7 @@ import 'hud/front_panel.dart' show ColdFire;
 import 'icons.dart' show pathOp;
 import 'lettering.dart';
 import 'letters/cast.dart';
+import 'letters/envelope.dart' show LetterArt, drawLetterSeal, paintTwine;
 import 'motion.dart';
 import 'ornaments.dart';
 import 'surfaces.dart';
@@ -31,6 +32,8 @@ typedef LeafArt = ({ui.Image? pad, ui.Image? page});
 void _print(Canvas c, ui.Image art, Rect from, Rect to) =>
     c.drawImageRect(art, Rect.fromLTWH(from.left * art.width, from.top * art.width, from.width * art.width, from.height * art.width), to, Paint()..filterQuality = FilterQuality.medium);
 
+/// The red of the calendar.
+const leafRed = _red;
 const _red = Color(0xFF961410), _black = Color(0xFF1D110B), _bare = Color(0xFFFBF0D5);
 
 /// The moon of a leaf, as it stands at nine in the evening in Brasília: how far it has
@@ -91,7 +94,7 @@ const leafTall = 1.2;
 
 /// What the press puts on a leaf: its weekday out of a red bar, the day as large as it
 /// goes, and the month with its moon. Red all over on Sundays and holidays. [foot] takes
-/// the place of the month. [r] is the whole of the paper, [leafTall] times as high as it is
+/// the place of the month, if only to leave it bare. [r] is the whole of the paper, [leafTall] times as high as it is
 /// wide; nothing on it is under 34 units from 193 wide on. Bake-time only.
 void printLeaf(Canvas c, Rect r, Day day, {String? foot}) {
   final w = r.width, ink = day.weekday == 7 || day.feriado != null ? _red : _black;
@@ -111,6 +114,7 @@ void printLeaf(Canvas c, Rect r, Day day, {String? foot}) {
   final (n, at) = line('${day.day}', .79, .605, .92);
   press(at & n.size, n.stampAt(at), ink);
 
+  if (foot == '') return;
   if (foot != null) {
     final (l, at) = line(foot, .2, 1.035, .86);
     return press(at & l.size, l.stampAt(at), _black);
@@ -119,6 +123,17 @@ void printLeaf(Canvas c, Rect r, Day day, {String? foot}) {
   final under = Offset(r.center.dx - (month.width + 2 * round + .07 * w) / 2, r.top + 1.035 * w - .43 * month.cap);
   press(under & month.size, month.stampAt(under), ink);
   paintMoon(c, Offset(under.dx + month.width + .07 * w + round, r.top + 1.035 * w), round, Moon.on(day), ink: ink);
+}
+
+/// A leaf the size of a stamp on [r]: its red bar, and as much of the day as can be read.
+/// Bake-time only.
+void printStampLeaf(Canvas c, Rect r, Day day) {
+  final sheet = sheetPath(r, day.number % 90, wear: .7), bar = Rect.fromLTRB(r.left + 5, r.top + 5, r.right - 5, r.top + .24 * r.height), ink = day.weekday == 7 || day.feriado != null ? _red : _black;
+  paintShadow(c, sheet, lift: 7);
+  paintPaper(c, r, seed: day.number % 90, age: 0, thickness: 1.6, shadow: false, outline: sheet);
+  c.drawRect(bar, Paint()..color = _red);
+  final n = Label('${day.day}', Face.body(.72 * r.height, weight: 900, height: 1), maxWidth: r.width - 8), y = (bar.bottom + r.bottom - 3) / 2;
+  n.paint(c, Offset(r.center.dx - n.width / 2, y - n.height / 2 + .03 * n.cap), Craft.letterpress, color: ink);
 }
 
 /// The red bar of a leaf.
@@ -205,13 +220,16 @@ Path _rip(Rect r, {required bool above, int seed = 4}) {
 /// The block as it hangs on a wall: today's leaf on top, with a corner that will not lie
 /// flat, and tomorrow's under it. A draft lifts the corner now and then, a finger lifts it
 /// more, and once [chosen] it stays up, in the light of the house. Torn, there is only the
-/// stub of today, with a flame for each step these two got to.
+/// stub of today, with a flame for each step these two got to. With so many matches to [wait]
+/// for it there is a string round all of it, and the wax of the letters where it is tied: no
+/// draft gets under that.
 ///
 /// [tall] times as high as it is wide, and at least 208 wide for its small print to be read.
 class LeafPad extends StatelessWidget {
   final Day day;
   final DayMark? torn;
   final bool chosen;
+  final int? wait;
 
   /// How far today's leaf has come off, for every block there is of it: 0 on its place, 1
   /// about to give way, and 2 out of sight.
@@ -221,28 +239,31 @@ class LeafPad extends StatelessWidget {
 
   /// It is pulled down by so much more, in parts of its own width, or let go: null.
   final ValueChanged<double?>? onPull;
-  const LeafPad({super.key, required this.day, this.torn, this.chosen = false, this.off = kAlwaysDismissedAnimation, this.art, required this.onTap, this.onPull});
+  const LeafPad({super.key, required this.day, this.torn, this.chosen = false, this.wait, this.off = kAlwaysDismissedAnimation, this.art, required this.onTap, this.onPull});
 
   static const tall = 1.32;
 
   @override
   Widget build(BuildContext context) {
-    final ratio = CoreSpace.ratioOf(context), light = CoreSpace.lightOf(context), pull = onPull;
+    final ratio = CoreSpace.ratioOf(context), light = CoreSpace.lightOf(context), pull = onPull, shut = wait != null;
     return GestureDetector(
       onVerticalDragUpdate: pull == null ? null : (d) => pull(d.primaryDelta! / context.size!.width),
       onVerticalDragEnd: pull == null ? null : (_) => pull(null),
       onVerticalDragCancel: pull == null ? null : () => pull(null),
       child: Pressable(
         onTap: onTap,
-        label: '${Rotulo.folhaFalada(day, torn)} ${Rotulo.luas[Moon.on(day).phase]}.',
+        label: switch (wait) {
+          null => '${Rotulo.folhaFalada(day, torn)} ${Rotulo.luas[Moon.on(day).phase]}.',
+          final n => Rotulo.folhinhaLacrada(n),
+        },
         builder: (context, sink) => SweepClock(
-          enabled: torn == null,
+          enabled: torn == null && !shut,
           every: const Duration(milliseconds: 4300),
           phase: .6,
           builder: (context, draft) => Springy(
             target: chosen && torn == null ? 1 : 0,
             spring: Pace.card,
-            builder: (context, up, _) => CustomPaint(painter: _PadPainter(day, torn, art, off, draft, sink, up, ratio, light, loose: pull != null), size: Size.infinite),
+            builder: (context, up, _) => CustomPaint(painter: _PadPainter(day, torn, art, off, draft, sink, up, ratio, light, loose: pull != null, shut: shut), size: Size.infinite),
           ),
         ),
       ),
@@ -259,9 +280,9 @@ class _PadPainter extends CustomPainter {
   final double sink, up, ratio;
   final Color light;
 
-  /// It may be torn here.
-  final bool loose;
-  _PadPainter(this.day, this.torn, this.art, this.off, this.draft, this.sink, this.up, this.ratio, this.light, {required this.loose}) : super(repaint: Listenable.merge([off, draft, Grit.epoch]));
+  /// It may be torn here, or not even opened.
+  final bool loose, shut;
+  _PadPainter(this.day, this.torn, this.art, this.off, this.draft, this.sink, this.up, this.ratio, this.light, {required this.loose, required this.shut}) : super(repaint: Listenable.merge([off, draft, Grit.epoch]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -273,6 +294,10 @@ class _PadPainter extends CustomPainter {
       for (final (grow, blur, a) in [(.1, .15, .8), (.02, .05, .9)]) {
         c.drawRRect(RRect.fromRectAndRadius(all.inflate(grow * w), Radius.circular(.08 * w)), Paint()..color = p.color.withValues(alpha: a)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur * w));
       }
+    });
+    ui.Image front() => bake(shut ? 'shut leaf' : 'leaf', leaf, (c) {
+      _paper(c, r, day, art);
+      printLeaf(c, r, day, foot: shut ? '' : null);
     });
     ui.Image stub() => bake(('stub', torn?.at, torn?.dawn), leaf, (c) => _stub(c, r));
     ui.Image fallen() => bake('rest', rest, (c) => paintTornLeaf(c, r, day, art: art, lift: .05 * w));
@@ -289,6 +314,12 @@ class _PadPainter extends CustomPainter {
     Bakery.draw(canvas, bake('block', block, (c) => _block(c, size, r)), block, light: light);
     if (torn != null || gone > 0) Bakery.draw(canvas, stub(), leaf, light: light);
     void head() => Bakery.draw(canvas, bake('head', block, (c) => _head(c, w)), block, light: light);
+    if (shut) {
+      Bakery.draw(canvas, front(), leaf, light: light);
+      head();
+      // All that gives under a finger is the knot.
+      return Bakery.draw(canvas, bake(('shut', LetterArt.seal), block, (c) => _tie(c, r)), block.translate(0, .018 * w * sink), light: light);
+    }
     // What falls does so in front of the tin; what hangs comes out from under it.
     if (gone > 1) head();
     if (torn == null && gone < 2) {
@@ -302,10 +333,7 @@ class _PadPainter extends CustomPainter {
         c.restore();
       });
       if (gone == 0) {
-        _fold(canvas, r, bake('leaf', leaf, (c) {
-          _paper(c, r, day, art);
-          printLeaf(c, r, day);
-        }), leaf, back(), tip);
+        _fold(canvas, r, front(), leaf, back(), tip);
       } else {
         // It parts from the right, holding on to its last corner, and then it falls to
         // whoever it is that tears it.
@@ -344,6 +372,14 @@ class _PadPainter extends CustomPainter {
     printLeaf(c, r, day + 1, foot: Rotulo.amanha.toUpperCase());
     // It is not its turn yet.
     c.drawPath(_edge(r, day + 1, art), Paint()..blendMode = BlendMode.multiply..color = const Color(0xFFDDC9A6));
+  }
+
+  /// The string that holds the block shut, where the month would be, and the wax on it: away
+  /// from the middle, for the plate of the bar covers that.
+  void _tie(Canvas c, Rect r) {
+    final w = r.width, y = r.top + 1.02 * w, at = Offset(r.left + .3 * w, y);
+    paintTwine(c, Offset(r.left - .01 * w, y + .012 * w), Offset(r.right + .01 * w, y - .012 * w), k: w / 270);
+    drawLetterSeal(c, at, .2 * w, LetterArt.seal);
   }
 
   /// A strip of tin folded over the block, and the rivet it hangs from.
@@ -438,5 +474,5 @@ class _PadPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PadPainter old) =>
-      old.day != day || old.torn != torn || old.art != art || old.off != off || old.draft != draft || old.sink != sink || old.up != up || old.ratio != ratio || old.light != light;
+      old.day != day || old.torn != torn || old.art != art || old.off != off || old.draft != draft || old.sink != sink || old.up != up || old.ratio != ratio || old.light != light || old.shut != shut;
 }

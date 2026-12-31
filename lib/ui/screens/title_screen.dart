@@ -36,12 +36,15 @@ class TitleScreen extends StatelessWidget {
   /// The two names of `Ledger.owners`: their sign hangs where the motto was.
   final List<String>? owners;
 
-  /// The leaf of today, while nobody of the last pair has torn it, and the way down.
+  /// The leaf of today, while nobody of the last pair has torn it, and the way down. Those who
+  /// have met the house and not had its letter have [leafIn] so many matches to go: there is a
+  /// seal on it, and it leads to the poster that says so.
   final Day? leaf;
+  final int? leafIn;
   final VoidCallback? onLeaf;
   final LeafArt? leafArt;
   final VoidCallback onPlay, onHowTo, onOptions, onLedger;
-  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.owners, this.leaf, this.onLeaf, this.leafArt, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
+  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.owners, this.leaf, this.leafIn, this.onLeaf, this.leafArt, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
 
   @override
   Widget build(BuildContext context) => CoreFit(
@@ -80,25 +83,32 @@ class TitleScreen extends StatelessWidget {
           // high as the calendar stands on the left, where the candle is the tallest.
           if (letter)
             Positioned(
-              left: core.left + 100,
+              // It makes room for the calendar, but for a corner.
+              left: core.left + (leaf == null ? 100 : 188),
               width: WaitingLetter.size.width,
               top: edge - 98,
               height: WaitingLetter.size.height,
               child: Entrance(order: 12, distance: 150, lean: .06, onLand: () => UiSounds.play(UiCue.cardLand, .8), child: WaitingLetter(text: pending ?? Rotulo.cartaNaMesa, onTap: onPlay)),
             )
-          else if (leaf case final day?)
+          else if (leaf == null && pending != null)
+            Positioned(left: core.left + 128, width: 744, top: edge - 92, height: 168, child: Entrance(order: 13, distance: 70, lean: .05, child: _Note(pending!))),
+          if (leaf case final day?)
             () {
               final rise = (edge - h / 2 - .0905 * art).clamp(116.0, 200.0);
               return Positioned(
                 left: core.left + 12,
-                width: _Today.wide,
+                width: letter ? _Today.block : _Today.wide,
                 top: edge - rise,
                 height: rise + _Today.under,
-                child: Entrance(order: 12, distance: 150, lean: .05, onLand: () => UiSounds.play(UiCue.cardLand, .8), child: _Today(day: day, says: pending, rise: rise, art: leafArt, onTap: onLeaf)),
+                child: Entrance(
+                  order: letter ? 14 : 12,
+                  distance: 150,
+                  lean: .05,
+                  onLand: () => UiSounds.play(UiCue.cardLand, .8),
+                  child: _Today(day: day, says: pending, card: !letter, wait: leafIn, rise: rise, art: leafArt, onTap: onLeaf),
+                ),
               );
-            }()
-          else if (pending != null)
-            Positioned(left: core.left + 128, width: 744, top: edge - 92, height: 168, child: Entrance(order: 13, distance: 70, lean: .05, child: _Note(pending!))),
+            }(),
           Positioned(
             left: core.left + 170,
             width: 660,
@@ -188,57 +198,63 @@ class _Note extends StatelessWidget {
 }
 
 /// The calendar of the bar, held by the plate: the block with the leaf of today and, on
-/// the card it is stapled to, whose day it is and what the table has to say. The upper
+/// the [card] it is stapled to, whose day it is and what the table has to say. The upper
 /// [rise] units of it are above the edge of the table. The plate only has the right side
-/// of the block under it: the month and the moon are to be seen next to it.
+/// of the block under it: the month and the moon are to be seen next to it. A letter has a
+/// line of its own, and takes the place of the card. With so many matches to [wait], it is not
+/// to be torn yet.
 class _Today extends StatelessWidget {
-  static const wide = 918.0, under = 164.0;
+  static const wide = 918.0, block = 212.0, under = 164.0;
   final Day day;
   final String? says;
+  final bool card;
+  final int? wait;
   final double rise;
   final LeafArt? art;
   final VoidCallback? onTap;
-  const _Today({required this.day, required this.says, required this.rise, required this.art, required this.onTap});
+  const _Today({required this.day, required this.says, required this.card, required this.wait, required this.rise, required this.art, required this.onTap});
 
-  /// The width of the block, and where the card comes out from behind it.
-  static const _block = 212.0, _from = 160.0;
+  /// Where the card comes out from behind the block.
+  static const _from = 160.0;
 
   /// Of the card, how much is above the edge; what can be touched begins a little higher.
   static const _card = 100.0, _air = 14.0;
 
   @override
   Widget build(BuildContext context) {
-    final pad = LeafPad(day: day, art: art, onTap: onTap);
+    final pad = LeafPad(day: day, wait: wait, art: art, onTap: onTap);
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Positioned(
-          left: _from,
-          right: 0,
-          top: rise - _card - _air,
-          height: _air + _card + 120,
-          child: Pressable(
-            onTap: onTap,
-            label: '${Rotulo.descidaDoDia} ${day.day}. ${says ?? ''}'.trim(),
-            builder: (context, sink) => Transform.translate(
-              offset: Offset(0, 5 * sink),
-              child: Transform.rotate(
-                angle: -.016,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: _air),
-                  child: Baked(bakeKey: ('today', day, says), bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52), paint: _paint),
+        if (card)
+          Positioned(
+            left: _from,
+            right: 0,
+            top: rise - _card - _air,
+            height: _air + _card + 120,
+            child: Pressable(
+              onTap: onTap,
+              label: '${wait == null ? '${Rotulo.descidaDoDia} ${day.day}.' : Rotulo.folhinhaLacrada(wait!)} ${says ?? ''}'.trim(),
+              builder: (context, sink) => Transform.translate(
+                offset: Offset(0, 5 * sink),
+                child: Transform.rotate(
+                  angle: -.016,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: _air),
+                    child: Baked(bakeKey: ('today', day, says), bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52), paint: _paint),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         // It hangs loose from its rivet, and the draught knows.
         Positioned(
           left: 0,
           top: 0,
-          width: _block,
-          height: _block * LeafPad.tall,
+          width: block,
+          height: block * LeafPad.tall,
           child: ExcludeSemantics(
+            excluding: card,
             child: SweepClock(
               every: const Duration(milliseconds: 5100),
               builder: (context, draft) => AnimatedBuilder(
@@ -258,7 +274,7 @@ class _Today extends StatelessWidget {
 
   void _paint(Canvas c, Size s) {
     paintPaper(c, Offset.zero & s, seed: 71, age: .8, thickness: 4);
-    const left = _block + 26 - _from;
+    const left = block + 26 - _from;
     final room = s.width - left - 28;
     final name = Label('${Rotulo.descidaDoDia} ${day.day}'.toUpperCase(), Face.body(says == null ? 54 : 42, weight: 900, height: 1), maxWidth: room);
     final line = says == null ? null : Label(says!, Face.body(36, weight: 660, height: 1.06), maxWidth: room, maxHeight: 80, maxLines: 2);

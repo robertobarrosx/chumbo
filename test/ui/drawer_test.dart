@@ -201,13 +201,13 @@ void main() {
     });
 
     testWidgets('it says what there is to wait for', (tester) async {
-      // From the fourth letter to the fifth, whatever the calendar says.
-      final wait = Gift.house.after - Gift.laws.after;
+      // From the fifth letter to the sixth, whatever the calendar says.
+      final wait = Gift.lawful.after - Gift.house.after;
       for (final (l, line) in [
         (drawer(0, after: 1), Rotulo.abreNaProxima),
-        (drawer(4), Rotulo.faltamPartidas(wait)),
-        (drawer(4, after: wait - 1), Rotulo.faltamPartidas(1)),
-        (drawer(4, after: wait), Rotulo.abreNaProxima),
+        (drawer(5), Rotulo.faltamPartidas(wait)),
+        (drawer(5, after: wait - 1), Rotulo.faltamPartidas(1)),
+        (drawer(5, after: wait), Rotulo.abreNaProxima),
         (drawer(7), Rotulo.gavetaCompleta),
       ]) {
         await open(tester, l);

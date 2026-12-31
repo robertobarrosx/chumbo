@@ -93,6 +93,12 @@ class HouseAccount {
     if (!brief) _say.paint(c, Offset(left, y), Craft.letterpress, color: Tone.inkSoft);
   }
 
+  /// Only what it has to say about how well they know each other, for a page that told the
+  /// rest: [phrase] high, with its middle on [y].
+  late final Label _alone = Label(_say.text.replaceAll('\n', ' '), _say.style, maxWidth: 640, maxLines: 2, align: TextAlign.center);
+  double get phrase => _alone.height;
+  void paintPhrase(Canvas c, double y) => _alone.paint(c, Offset(400 - _alone.width / 2, y - _alone.height / 2), Craft.letterpress, color: Tone.inkSoft);
+
   static Color get _blue => modeColor(GameMode.house);
 }
 

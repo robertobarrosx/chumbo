@@ -39,9 +39,9 @@ extension DawnScenes on Choreography {
     await at(.5);
     _inTheDark();
     // What was never drawn costs more than a frame. It is paid for here, where there is
-    // nothing to be seen.
+    // nothing to be seen, and nothing of it is.
     await at(.86);
-    s.dawn = .0001;
+    s.dawn = Stage.unseen;
     await s.wait(.04);
     s
       ..dawn = 0
@@ -198,8 +198,9 @@ extension DawnScenes on Choreography {
     return fires;
   }
 
-  /// Over the table, and everything there is to be lit catches from it. The leather shuts
-  /// under it, and the gun comes down in its place.
+  /// Over the table, and everything there is to be lit catches from it. There is nothing but
+  /// light for a moment, and it leaves the edges first: it came from the middle. The leather
+  /// shuts under it, and the gun comes down in its place.
   void _bursts(List<CupActor> fires) {
     final soft = s.calmFlashes ? .4 : 1.0, f = s.fill, g = s.gun;
     audio.play('dawn_burst', jitter: 0);
@@ -213,7 +214,8 @@ extension DawnScenes on Choreography {
       }, tag: _dawn).then((_) => s.cups.remove(fire));
     }
     s
-      ..white = s.calmFlashes ? 0 : .85
+      ..white = s.calmFlashes ? 0 : 2.3
+      ..heart = s.calmFlashes ? 0 : 1
       ..shock = s.calmFlashes ? .15 : .9
       ..shockCenter = const Offset(.5, .5)
       ..sway = 0

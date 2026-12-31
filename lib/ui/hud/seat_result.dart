@@ -74,6 +74,7 @@ class SeatResult extends EndBill {
     super.arrived,
     super.arrivedHint,
     super.seal,
+    super.hanging,
     this.owed,
     this.owedGone = false,
     this.treated,

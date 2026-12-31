@@ -79,23 +79,27 @@ class LeafCalendar {
   }
 
   /// [weeks] of it on [r], which should be [heightOf] them high. Where the days in a row are
-  /// [told] already, it only counts the leaves. Bake-time only.
-  void paint(Canvas c, Rect r, int weeks, {bool told = false}) {
-    final sheet = sheetPath(r, 88, wear: 2.2), row = (r.height - heightOf(0)) / weeks, wide = (r.width - 36) / 7, left = r.left + 18, top = r.top + _pad + _bar + _letters;
-    paintShadow(c, sheet, lift: 7, strength: .8);
+  /// [told] already, it only counts the leaves. One that [turns] has neither tacks nor a
+  /// shadow of its own, which do not go over with it, and its news makes room for the corner.
+  /// Bake-time only.
+  void paint(Canvas c, Rect r, int weeks, {bool told = false, bool turns = false}) {
+    final sheet = sheetPath(r, 88, wear: 2.2), row = (r.height - heightOf(0)) / weeks, wide = (r.width - 36) / 7, left = r.left + 18, top = r.top + _pad + _bar + _letters, clear = turns ? 60.0 : 0.0;
+    if (!turns) paintShadow(c, sheet, lift: 7, strength: .8);
     paintPaper(c, r, seed: 88, age: .12, thickness: 2, outline: sheet, shadow: false);
     // Whiter than the pad: another paper, from another shop.
     c.drawPath(sheet, Paint()..color = const Color(0x59FFFCF0));
     void press(Rect area, Stamp stamp, Color ink, [double size = 36]) => work(c, area, stamp, Craft.letterpress, color: ink, size: size);
 
     final bar = Rect.fromLTWH(r.left + _pad, r.top + _pad, r.width - 2 * _pad, _bar);
-    press(bar, (c, p) => c.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(7)), p), _red, 44);
+    // The corner that turns is bare paper: from behind, all there is on it is the arrow.
+    final cut = Path()..addPolygon([r.topRight.translate(-84, 0), r.topRight, r.topRight.translate(0, 86)], true), short = turns ? Path.combine(PathOperation.difference, Path()..addRRect(RRect.fromRectAndRadius(bar, const Radius.circular(7))), cut) : null;
+    press(bar, (c, p) => short == null ? c.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(7)), p) : c.drawPath(short, p), _red, 44);
     final running = run > 0 && !told, name = Label(Rotulo.folhinha.toUpperCase(), Face.body(40, weight: 900, height: 1)), bare = Paint()..color = _bare;
-    final news = Label(running ? _news : Rotulo.folhas(torn), Face.body(39, weight: 840, height: 1), maxWidth: 380), at = Offset(bar.right - 26 - news.width, bar.center.dy - news.capMiddle);
+    final news = Label(running ? _news : Rotulo.folhas(torn), Face.body(39, weight: 840, height: 1), maxWidth: turns ? 306 : 380), at = Offset(bar.right - 26 - clear - news.width, bar.center.dy - news.capMiddle);
     name.stampAt(Offset(bar.left + 26, bar.center.dy - name.capMiddle))(c, bare);
     news.stampAt(at)(c, bare);
     if (running) c.drawPath(firePath(38, heart: true).shift(Offset(at.dx - 27, bar.center.dy + 18)), bare);
-    for (final (i, x) in [r.left + 13, r.right - 13].indexed) {
+    for (final (i, x) in (turns ? const <double>[] : [r.left + 13, r.right - 13]).indexed) {
       paintTack(c, Offset(x, r.top + 13), 10, seed: 5 + i);
     }
 
@@ -162,13 +166,33 @@ class LeafCalendar {
     for (final (mark, y) in hung) {
       final n = mark.day.number - first.number, x = left + (n % 7) * wide;
       if (y < 0) {
-        c.drawPath(penLoop(Rect.fromLTWH(x - 1, top + (n ~/ 7) * row + 5, 62, 48), 1, 3), Paint()..color = _red.withValues(alpha: .92));
+        // In the first days of a month there is a red line over it, and beside the first of them.
+        final over = top + (n ~/ 7) * row + (mark.day.day > 7 ? 5 : 8), first = mark.day.day == 1 && n % 7 > 0;
+        c.drawPath(penLoop(Rect.fromLTRB(x + (first ? 8 : -1), over, x + (first ? 57 : 61), top + (n ~/ 7) * row + 53), 1, 3), Paint()..color = _red.withValues(alpha: .92));
       } else if (mark.dawn) {
         _sun(c, Offset(x + wide * .78, y - high * .42), high * .58);
       } else {
         _cold(c, Offset(x + wide * .78, y - high * .16), high * .7);
       }
     }
+  }
+
+  /// The other side of that same sheet: bare paper, with the print of the first one showing
+  /// through the wrong way round. Bake-time only.
+  void paintBack(Canvas c, Rect r, int weeks) {
+    final sheet = sheetPath(r, 88, wear: 2.2);
+    c
+      ..save()
+      ..translate(r.left + r.right, 0)
+      ..scale(-1, 1);
+    paintPaper(c, r, seed: 91, age: .3, thickness: 2, outline: sheet, shadow: false);
+    c
+      ..drawPath(sheet, Paint()..color = const Color(0x4DFFF8E4))
+      ..saveLayer(r.inflate(4), Paint()..color = const Color(0x12000000));
+    paint(c, r, weeks, turns: true);
+    c
+      ..restore()
+      ..restore();
   }
 
   /// What is left of it where not even two weeks have a place: a [line] of the page, as the

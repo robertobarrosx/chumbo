@@ -15,6 +15,7 @@ import '../sounds.dart';
 import '../theme.dart';
 import '../worked.dart';
 import 'end_bill.dart';
+import 'leaf_tag.dart';
 import 'step_card.dart';
 
 /// The bill of A Casa Joga. Both people read the same one, each on their side:
@@ -73,6 +74,8 @@ class PairResult extends EndBill {
     super.arrived,
     super.arrivedHint,
     super.seal,
+    super.hanging,
+    super.onLeaf,
   });
 
   /// "A DUPLA VENCEU": who, and what they did.
@@ -146,11 +149,13 @@ class PairResult extends EndBill {
   /// Won where there is nowhere left to go down to.
   bool get _deepest => bill.won && bill.depth == Cellar.bottom;
 
+  /// There is room for two, and a step that has just opened goes before the leaf, that will be
+  /// there after the next match too.
   @override
   Widget? get tag {
-    final letter = super.tag;
-    if (opened == null && !_deepest) return letter;
-    return letter == null ? StepTag(opened: opened) : Stack(children: [letter, StepTag(opened: opened, beside: true)]);
+    if (opened == null && !_deepest) return super.tag;
+    final under = letter ?? (hanging == null ? null : LeafTag(day: hanging!.day, covered: true, onTap: onLeaf));
+    return under == null ? StepTag(opened: opened) : Stack(children: [under, IgnorePointer(child: StepTag(opened: opened, beside: true))]);
   }
 
   @override

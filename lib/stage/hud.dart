@@ -1138,6 +1138,8 @@ class _Result extends _Side {
         won: d.tally[0],
         lost: d.tally[1],
         opened: d.opened,
+        hanging: d.hanging,
+        onLeaf: () => d.end(After.leaf),
         mark: held,
         markProgress: m?.progress ?? 0,
         // With a step just open, there is only one way to go.
@@ -1186,6 +1188,7 @@ class _Result extends _Side {
       arrived: arrived,
       arrivedHint: opens,
       seal: seal,
+      hanging: d.hanging,
     );
   }
 }

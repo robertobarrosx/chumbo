@@ -1702,13 +1702,18 @@ void main() {
       }
     });
 
-    test('o título: a carta, a manhã, quem deve, a folha de hoje e a gerência, nessa ordem', () {
-      Set<String> em({bool carta = false, bool manha = false, String? devedor, bool folha = false, (String, String)? donos, int hora = 22}) => {
+    test('o título: o lacre da folhinha, a carta, a manhã, quem deve, a folha de hoje e a gerência, nessa ordem', () {
+      Set<String> em({bool lacre = false, bool carta = false, bool manha = false, String? devedor, bool folha = false, (String, String)? donos, int hora = 22}) => {
         for (var i = 0; i < 400; i++)
-          abertura(carta: carta, manha: manha, devedor: devedor, folha: folha, donos: donos, agora: DateTime(2026, 1, 1, hora), narrador: Narrador(Random(i)), rng: Random(i + 1000)),
+          abertura(lacre: lacre, carta: carta, manha: manha, devedor: devedor, folha: folha, donos: donos, agora: DateTime(2026, 1, 1, hora), narrador: Narrador(Random(i)), rng: Random(i + 1000)),
       };
       const eles = ('Tião', 'Bia');
       Set<String> de(Fala f) => {for (final l in falas[f]!) l.replaceAll('{perdedor}', 'Tião').replaceAll('{a}', 'Tião').replaceAll('{b}', 'Bia')};
+      // Quem joga só a primeira noite guarda o celular sabendo que amanhã tem folha.
+      expect(em(lacre: true, carta: true, devedor: 'Tião'), de(Fala.aberturaLacre));
+      for (final l in falas[Fala.aberturaLacre]!) {
+        expect(l, allOf(matches(RegExp('por dia|todo dia', caseSensitive: false)), contains('cartas')), reason: 'há uma por dia, e abre com as cartas');
+      }
       expect(em(carta: true, manha: true, devedor: 'Tião', folha: true, donos: eles), soEm(Fala.cartaEspera, 'abertura'));
       for (final hora in const [2, 22]) {
         expect(em(manha: true, devedor: 'Tião', folha: true, donos: eles, hora: hora), de(Fala.aberturaManha), reason: 'de manhã, ela não olha o relógio');
@@ -1719,17 +1724,18 @@ void main() {
       expect(em(donos: eles).intersection(de(Fala.aberturaFolha)), isEmpty, reason: 'sem folha na parede, não se fala dela');
     });
 
-    test('contar para alguém: quatro linhas, a escada em oito bolinhas, e nada de onde nem de quem', () {
+    test('contar para alguém: quatro linhas, a escada em oito bolinhas, nada de quem, e onde se acha o jogo', () {
       const azul = '\u{1F535}', vermelha = '\u{1F534}', preta = '\u{26AB}', amarela = '\u{1F7E1}';
       for (var n = 0; n <= 8; n++) {
         for (final perguntas in const [0, 12]) {
           final t = textoParaContar(DayMark(_dia, steps: n, flames: n * 3, asked: perguntas, inTune: perguntas * 3 ~/ 4)), linhas = t.split('\n');
-          expect(linhas, hasLength(4), reason: t);
+          expect(linhas, hasLength(5), reason: t);
           expect(linhas.first, 'CHUMBO, 28 de dezembro');
           expect(linhas[1], n == 8 ? amarela * 8 : azul * n + vermelha + preta * (7 - n), reason: t);
           expect(linhas[2], startsWith(switch (n) { 0 => 'Na porta.', 7 => 'Último degrau.', 8 => 'Amanheceu.', _ => 'Degrau ${n + 1}.' }));
           expect(linhas[2].endsWith(' Sintonia: 9 de 12.'), perguntas > 0, reason: t);
-          expect(t, isNot(matches(RegExp(r'https?:|www|\.com|@|#|\b(Casa|Mesa|porão|carta)\b'))), reason: t);
+          expect(linhas.last, matches(RegExp(r'^[a-z.]+/[a-z]+/chumbo$')), reason: 'sozinho na linha, qualquer conversa faz dele um link');
+          expect(linhas.take(4).join(' '), isNot(matches(RegExp(r'https?:|www|\.com|@|#|\b(Casa|Mesa|porão|carta)\b'))), reason: t);
           expect(linhas.map((l) => l.length), everyElement(lessThanOrEqualTo(34)), reason: 'uma linha em qualquer conversa: $t');
         }
       }
@@ -2044,9 +2050,13 @@ void main() {
       expect([Dica.casa.texto, Rotulo.fazEntrar], everyElement(contains('terceira batida')));
       expect(Rotulo.fazEntrar, contains('entre ou solte'), reason: 'como');
       // As placas estão mandando os dois segurarem: nenhuma dica pode dizer que segurar é entrar.
-      for (final d in [Dica.casaSilencio, Dica.casaOlho, Dica.casa, Dica.casaEspelho]) {
+      for (final d in [Dica.casaSilencio, Dica.casaOlho, Dica.casa, Dica.casaLeva, Dica.casaEspelho]) {
         expect(d.texto, isNot(matches(RegExp(r'segur|solt', caseSensitive: false))), reason: d.name);
       }
+      // O preço da resposta. "O seu", lido por duas pessoas, seria o de quem lê.
+      expect(Dica.casaLeva.texto, allOf(startsWith('Quem continua'), contains('próprio cartucho')));
+      expect(Dica.casa.texto, contains('continua'), reason: 'e a de antes já disse quem é');
+      expect(comoJogarNaCasa.corpo, allOf(contains('leva o próprio'), isNot(contains('o seu'))));
     });
 
     test('com "Tocar em vez de segurar", nada na casa manda segurar', () {

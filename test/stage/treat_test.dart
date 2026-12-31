@@ -17,7 +17,7 @@ import 'sim.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const lesson = [Dica.casa, Dica.casaOlho, Dica.casaSilencio];
+  const lesson = [Dica.casa, Dica.casaLeva, Dica.casaOlho, Dica.casaSilencio];
 
   /// The end of a match at [mode], from its last candles to the moment the house takes the
   /// table. What it is told goes to the list.
@@ -79,6 +79,19 @@ void main() {
       expect(s.t - from, lessThan(45));
     });
   }
+
+  test('a folhinha só está na parede depois da resposta, e a conta já diz quanto falta', () async {
+    const hanging = (day: Day(2026, 12, 31), wait: 2);
+    for (final right in const [true, false]) {
+      final (s, told) = await night();
+      final d = s.d;
+      expect(d.hanging, null);
+      d.hangs = (together) => together || told.isEmpty ? null : hanging;
+      await answer(s, right: right);
+      await s.until(() => d.ending != null, within: 30);
+      expect(d.hanging, hanging);
+    }
+  });
 
   test('a arma está deitada no couro durante a pergunta, venha de que mesa vier', () async {
     for (final mode in GameMode.values.where((m) => m != GameMode.house)) {

@@ -43,6 +43,10 @@ enum Fala {
   /// Abertura com a folha de hoje ainda na parede.
   aberturaFolha(Olhar.ambos, 3),
 
+  /// Abertura com a folhinha na parede e o lacre nela: já responderam à pergunta da Casa, e a
+  /// carta que a traz ainda não chegou. Toda linha diz que é uma folha por dia.
+  aberturaLacre(Olhar.ambos, 3),
+
   /// Primeira partida do aparelho (`lesson`), no lugar de [inicioPartida].
   primeiraVez(Olhar.ambos, 3),
 

@@ -108,6 +108,10 @@ class GameScreen extends StatefulWidget {
   final Day? leaf;
   final void Function(DayMark mark)? onTear;
 
+  /// What the bill of a match shows of the calendar on the wall, after [onOver]: the leaf they
+  /// have yet to tear, or how long until they may. Null without one.
+  final Hanging? Function(bool together)? hangs;
+
   /// How many days in a row they have torn one, after [onOver], and where to tell of it.
   final int? Function()? days;
   final Future<bool> Function(DayMark leaf)? onShare;
@@ -168,6 +172,7 @@ class GameScreen extends StatefulWidget {
     this.descent,
     this.leaf,
     this.onTear,
+    this.hangs,
     this.days,
     this.onShare,
     this.treats,
@@ -287,6 +292,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
       ..midway = widget.midway
       ..descent = widget.descent
       ..onStep = (() => widget.onTear?.call(director.match.mark!))
+      ..hangs = widget.hangs
       ..days = widget.days
       ..onShare = widget.onShare
       ..treats = widget.treats
@@ -442,7 +448,7 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
         return;
       }
     }
-    if (d.paused) return;
+    if (d.paused || d.seenEnough()) return;
     if (d.contest) {
       for (final s in [0, 1]) {
         if (!contestField.contains(seat(s, c))) continue;
@@ -600,16 +606,16 @@ class GameScreenState extends State<GameScreen> with SingleTickerProviderStateMi
             children: [
               RepaintBoundary(child: CustomPaint(painter: StagePainter(stage, pixels: MediaQuery.devicePixelRatioOf(context)), size: Size.infinite)),
               AnimatedBuilder(
-                animation: stage,
+                // The stage says nothing while it is paused, not even that it is.
+                animation: Listenable.merge([stage, director]),
                 builder: (context, child) {
                   final s = stage.shake;
                   return Transform.translate(
                     offset: s.offset * k,
                     child: Transform.rotate(
                       angle: s.angle,
-                      // Brass and paper burn out in the flash of a shot: for that
-                      // moment there is nothing but light.
-                      child: Opacity(opacity: 1 - ((stage.gun.flash - .3) / .45).clamp(0, 1), child: child),
+                      // The cloth of a pause may fall in the middle of a flash.
+                      child: Opacity(opacity: stage.paused ? 1 : 1 - stage.burnt, child: child),
                     ),
                   );
                 },
@@ -641,7 +647,8 @@ class _Glare extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final v = min(1.0, s.white * .55);
+    // What comes from the middle has burnt all of that away, and is gone before it is back.
+    final v = s.heart > 0 ? 0.0 : min(1.0, s.white * .55);
     if (v < .01) return;
     canvas.drawRect(
       Offset.zero & size,

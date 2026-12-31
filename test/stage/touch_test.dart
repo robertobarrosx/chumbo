@@ -5,6 +5,7 @@ import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/assets.dart';
 import 'package:chumbo/stage/director.dart';
 import 'package:chumbo/stage/game_screen.dart';
+import 'package:chumbo/stage/hud.dart';
 import 'package:chumbo/stage/glass.dart';
 import 'package:chumbo/stage/layout.dart';
 import 'package:flutter/widgets.dart';
@@ -57,6 +58,37 @@ void main() {
       await tester.pump(const Duration(seconds: 20));
       glass.dispose();
     }
+  });
+
+  testWidgets('o jogo sai da tela no meio de um clarão, e o pano da pausa se vê', (tester) async {
+    await prepare(tester, sharp: false);
+    await show(
+      tester,
+      // The pictures of the table are not here.
+      Opacity(
+        opacity: 0,
+        child: GameScreen(assets: GameAssets(), audio: Ears(), haptics: Haptics(), mode: GameMode.classic, names: const ['Brasa', 'Cinza'], hints: {for (final d in Dica.values) d.name}, seed: 3),
+      ),
+    );
+    final d = tester.state<GameScreenState>(find.byType(GameScreen)).director, s = d.stage;
+    double seen() => tester.widget<Opacity>(find.ancestor(of: find.byType(Hud), matching: find.byType(Opacity)).first).opacity;
+    for (final flash in [() => s.gun.flash = 1, () => s
+      ..white = 2
+      ..heart = 1]) {
+      expect(seen(), 1);
+      flash();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(seen(), lessThan(.05), reason: 'só há luz');
+      d.interrupted();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect((d.paused, seen()), (true, 1));
+      d.resume();
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
   });
 
   testWidgets('um toque na lista dos degraus só a dobra, e o item de baixo fica como estava', (tester) async {

@@ -24,8 +24,8 @@ import 'owed_strip.dart' show paintTack;
 /// The sixth bill, "A Casa Joga": black paper, brass and blue fire, on the same
 /// lines as the other five. Where they have an ornament under the name it has its
 /// rule, on a sign screwed over the frame. `ModePoster(GameMode.house)` shows it.
-/// Bake-time only.
-void paintHousePoster(Canvas c, Size s, {double foot = 0}) {
+/// With a [band] round it, that takes the place of the rules. Bake-time only.
+void paintHousePoster(Canvas c, Size s, {double foot = 0, String? band}) {
   const mode = GameMode.house, ivory = Color(0xFFF1E3C2), blue = Color(0xFF2B7BE0);
   final t = mode.texto, r = Offset.zero & s, plan = BillPlan(s, foot: foot), sheet = sheetPath(r, 300 + mode.index, wear: 2.2);
   paintShadow(c, sheet, lift: 24);
@@ -90,9 +90,11 @@ void paintHousePoster(Canvas c, Size s, {double foot = 0}) {
   gild(c, nameAt & name.size, name.stampAt(nameAt), size: name.cap);
   // Right under the tail of the name; the words have what is left above the wax.
   final sign = Rect.fromLTWH((s.width - 712) / 2, plan.rule - 5 + 9 * roomy, 712, 86), under = sign.bottom + 14 + 12 * roomy;
-  HushSign.paint(c, sign, lift: 12);
-  final say = Label(t.descricao.replaceFirst(HushSign.text, '').trim(), Face.body(39, weight: 620, height: 1.22), maxWidth: 628, maxHeight: plan.words.bottom + 4 - under, maxLines: 3, align: TextAlign.center);
-  pale(say, Offset((s.width - say.width) / 2, under + (plan.words.bottom + 4 - under - say.height) * .35));
+  if (band == null) {
+    HushSign.paint(c, sign, lift: 12);
+    final say = Label(t.descricao.replaceFirst(HushSign.text, '').trim(), Face.body(39, weight: 620, height: 1.22), maxWidth: 628, maxHeight: plan.words.bottom + 4 - under, maxLines: 3, align: TextAlign.center);
+    pale(say, Offset((s.width - say.width) / 2, under + (plan.words.bottom + 4 - under - say.height) * .35));
+  }
 
   final seal = plan.seal, time = Label(t.duracao, Face.body(39, weight: 780), maxWidth: 300), clock = Rect.fromCenter(center: Offset(field.left + 58, seal.dy), width: 60, height: 60);
   gild(c, clock, glyphStamp(Glyph.clock, clock), size: 36);
@@ -102,6 +104,36 @@ void paintHousePoster(Canvas c, Size s, {double foot = 0}) {
   const k = BillPlan.wax * .6 / 100;
   final die = modeArt(mode).whole.transform((Matrix4.translationValues(seal.dx, seal.dy, 0)..scaleByDouble(k, k, 1, 1)).storage);
   work(c, Rect.fromCircle(center: seal, radius: 60), (cv, p) => cv.drawPath(die, p), Craft.embossed, color: Color.lerp(modeColor(mode), const Color(0xFFFFFFFF), .14), size: 40);
+  if (band != null) _band(c, s, (sign.top + plan.words.bottom) / 2, band);
+}
+
+/// A strip of kraft round the whole bill, with its middle at [y], shut with the wax of the
+/// letters: one of them takes it off. [line] says when.
+void _band(Canvas c, Size s, double y, String line) {
+  final r = Rect.fromCenter(center: Offset.zero, width: s.width + 10, height: 190), sheet = sheetPath(r, 322, wear: 1.4);
+  c.save();
+  c.translate(s.width / 2, y);
+  c.rotate(-.04);
+  paintShadow(c, sheet, lift: 15);
+  c.saveLayer(r.inflate(8), Paint());
+  paintPaper(c, r, seed: 78, age: .9, thickness: 3, outline: sheet, shadow: false);
+  c
+    ..save()
+    ..clipPath(sheet)
+    ..drawRect(r.inflate(8), Paint()..blendMode = BlendMode.multiply..color = const Color(0xFFDCBF97))
+    // It goes on behind the bill.
+    ..drawRect(r.inflate(8), Paint()..shader = ui.Gradient.linear(r.centerLeft, r.centerRight, const [Color(0xA6140800), Color(0x00140800), Color(0x00140800), Color(0xA6140800)], const [0, .035, .965, 1]))
+    ..restore()
+    ..restore();
+  const wax = 86.0;
+  final at = Offset(r.left + 134, 0), words = Label(line, Face.title(78), maxWidth: 470, maxHeight: 156, maxLines: 2, align: TextAlign.center);
+  drawLetterSeal(c, at, wax, LetterArt.seal);
+  // Kraft drinks the ink: it takes a second hand.
+  final middle = (at.dx + wax + r.right - 30) / 2;
+  for (var i = 0; i < 2; i++) {
+    words.paint(c, Offset(middle - words.width / 2, -words.height / 2), Craft.letterpress);
+  }
+  c.restore();
 }
 
 /// "Melhor frente a frente", a slip stamped on the corner of a picture.
@@ -127,17 +159,22 @@ void paintFaceStamp(Canvas c, Offset at) {
   c.restore();
 }
 
-/// The same bill before the fifth letter: hung with its face to the wall by a
-/// string on a nail. It says nothing, and there is a seal on it. Touching it only
-/// makes it swing.
-class TurnedPoster extends StatefulWidget {
-  const TurnedPoster({super.key});
+/// The same bill before the fifth letter. It hangs with its face to the wall by a string
+/// on a nail, says nothing, and there is a seal on it. Whoever has met the house already, in
+/// its question, finds out who that was: the bill has turned round, and a band on it says how
+/// many matches there are left to [wait]. Touching it only makes it swing.
+class ShutPoster extends StatefulWidget {
+  final int? wait;
+
+  /// `BillPlan.foot`.
+  final double foot;
+  const ShutPoster({super.key, this.wait, this.foot = 0});
 
   @override
-  State<TurnedPoster> createState() => _TurnedPosterState();
+  State<ShutPoster> createState() => _ShutPosterState();
 }
 
-class _TurnedPosterState extends State<TurnedPoster> with SingleTickerProviderStateMixin {
+class _ShutPosterState extends State<ShutPoster> with SingleTickerProviderStateMixin {
   late final _swing = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700), value: 1);
 
   @override
@@ -147,10 +184,17 @@ class _TurnedPosterState extends State<TurnedPoster> with SingleTickerProviderSt
   }
 
   static const _nail = Offset(380, 34), _hang = 122.0;
+  static const _bleed = EdgeInsets.fromLTRB(56, 28, 56, 84);
+
+  String? get _band => switch (widget.wait) {
+    null => null,
+    0 => Rotulo.abreNaProxima,
+    final n => Rotulo.faltamPartidas(n),
+  };
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: Rotulo.cartazVirado,
+    label: _band == null ? Rotulo.cartazVirado : '${GameMode.house.texto.nome}. $_band.',
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) {
@@ -164,7 +208,10 @@ class _TurnedPosterState extends State<TurnedPoster> with SingleTickerProviderSt
             final t = _swing.value;
             return Transform.rotate(angle: .03 * math.sin(t * math.pi * 5) * (1 - t) * (1 - t), origin: _nail - box.biggest.center(Offset.zero), child: child);
           },
-          child: Baked(bakeKey: ('turned poster', LetterArt.seal), bleed: const EdgeInsets.fromLTRB(56, 28, 56, 84), paint: _paint, child: const SizedBox.expand()),
+          child: switch (_band) {
+            null => Baked(bakeKey: ('turned poster', LetterArt.seal), bleed: _bleed, paint: _paint, child: const SizedBox.expand()),
+            final line => Baked(bakeKey: ('poster', GameMode.house, widget.foot, line, LetterArt.seal), bleed: _bleed, paint: (c, s) => paintHousePoster(c, s, foot: widget.foot, band: line), child: const SizedBox.expand()),
+          },
         ),
       ),
     ),
@@ -208,25 +255,10 @@ class _TurnedPosterState extends State<TurnedPoster> with SingleTickerProviderSt
 
     // The string, from one strip over the nail to the other.
     for (final x in const [168.0, 592.0]) {
-      _string(c, _nail.translate(x < 380 ? -7 : 7, 2), Offset(x, r.top + 46));
+      paintTwine(c, _nail.translate(x < 380 ? -7 : 7, 2), Offset(x, r.top + 46));
     }
     paintShadow(c, Path()..addOval(Rect.fromCircle(center: _nail, radius: 13)), lift: 9);
     paintTack(c, _nail, 15, seed: 9);
     drawLetterSeal(c, Offset(s.width / 2, r.center.dy), 132, LetterArt.seal);
-  }
-
-  static void _string(Canvas c, Offset a, Offset b) {
-    final d = b - a, u = d / d.distance, e = Offset(-u.dy, u.dx);
-    c.drawLine(a + const Offset(2, 9), b + const Offset(2, 5), Paint()
-      ..strokeWidth = 8
-      ..color = const Color(0x99050200)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
-    c.drawLine(a, b, Paint()..strokeWidth = 8..strokeCap = StrokeCap.round..color = const Color(0xFF6B5232));
-    c.drawLine(a - e * 1.2, b - e * 1.2, Paint()..strokeWidth = 4.6..strokeCap = StrokeCap.round..color = const Color(0xFFC9AC78));
-    // Its twist.
-    for (var x = 3.0; x < d.distance - 2; x += 7) {
-      final p = a + u * x;
-      c.drawLine(p - e * 3.6 - u * 2, p + e * 3.6 + u * 3, Paint()..strokeWidth = 1.7..color = const Color(0xB34A3318));
-    }
   }
 }

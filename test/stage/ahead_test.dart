@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../ui/kit.dart';
 import 'sim.dart';
 
-const _names = ['Brasa', 'Cinza'];
+const _names = ['Brasa', 'Cinza'], _eve = Day(2026, 12, 31);
 
 /// One of the words that the plates end with.
 bool _last(Object key) => [Hud.ends.won, Hud.ends.lost, Hud.ends.paid, Hud.ends.day].any((word) => '$key'.startsWith('(text, $word,'));
@@ -42,11 +42,11 @@ void main() {
   /// frame after that one is a second late, and whatever is not on the table yet stays quiet.
   bool fresh() => find.descendant(of: find.byType(Beforehand), matching: find.byType(IgnorePointer)).evaluate().isNotEmpty;
 
-  Future<void> table(WidgetTester tester, Sim s, {Day? leaf, bool treat = false}) async {
+  Future<void> table(WidgetTester tester, Sim s, {Day? leaf, bool treat = false, Hanging? hanging}) async {
     await prepare(tester, sharp: false);
     Bakery.clear();
     var done = false;
-    await show(tester, Prebake(mode: s.m.mode, names: _names, depth: s.m.depth, letters: true, leaf: leaf, treat: treat, onDone: () => done = true));
+    await show(tester, Prebake(mode: s.m.mode, names: _names, depth: s.m.depth, letters: true, leaf: leaf, treat: treat, hanging: hanging, onDone: () => done = true));
     for (var i = 0; i < 200 && !done; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
@@ -174,9 +174,12 @@ void main() {
 
   for (final mode in GameMode.values) {
     testWidgets('${mode.name}: a conta já está pintada quando chega', (tester) async {
-      for (final (seed, coming) in const [(3, null), (8, Gift.tab)]) {
+      for (final (seed, coming, wait) in const [(3, null, null), (8, Gift.tab, 2)]) {
         final s = Sim(mode, seed);
-        s.d.next = () => coming;
+        s.d
+          ..next = (() => coming)
+          // The calendar on the wall, with a leaf for these two or with a seal on it.
+          ..hangs = (together) => together || wait != null ? (day: _eve, wait: together ? null : wait) : null;
         await table(tester, s);
         await plays(tester, s);
         final (before, most, late) = await watch(tester, s);
@@ -201,13 +204,16 @@ void main() {
   });
 
   testWidgets('e a que vem depois da pergunta por conta da casa, certa ou errada', (tester) async {
+    const Hanging sealed = (day: _eve, wait: 2);
     for (final right in const [true, false]) {
       final s = Sim(GameMode.classic, 4), d = s.d;
       var asked = false;
       d
         ..treats = (() => !asked)
-        ..onTreat = (_) => asked = true;
-      await table(tester, s, treat: true);
+        ..onTreat = ((_) => asked = true)
+        ..next = (() => Gift.watch)
+        ..hangs = (_) => asked ? sealed : null;
+      await table(tester, s, treat: true, hanging: sealed);
       await s.brink(1, 1);
       await s.until(() => d.treating, within: 200);
       s.hands = false;
@@ -222,7 +228,7 @@ void main() {
       if (right) d.eyeUp(live);
       await s.until(() => f.state == StepState.shut, within: 4);
       final (before, most, late) = await watch(tester, s);
-      expect(d.treated, right);
+      expect([d.treated, d.hanging], [right, sealed]);
       expect(before, greaterThan(12));
       expect(most, 1);
       expect(late, isEmpty, reason: '${right ? 'certa' : 'errada'}: ${late.join('\n')}');

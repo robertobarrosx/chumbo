@@ -41,7 +41,7 @@ void main() {
   test('os robôs descem a folha, um degrau de cada vez, e o que desceram fica escrito', () async {
     final times = <double>[], reached = <int>[];
     for (var n = 0; n < _leaves; n++) {
-      final leaf = today + n, s = Sim(GameMode.house, n, day: leaf)..sharp = n.isEven, d = s.d, m = s.m;
+      final leaf = today + n, lent = Lent(), s = Sim(GameMode.house, n, day: leaf, assets: lent)..sharp = n.isEven, d = s.d, m = s.m;
       final written = <DayMark>[], cards = <Cellar>[];
       d.onStep = () => written.add(m.mark!);
       d.play();
@@ -63,6 +63,8 @@ void main() {
           early++;
           expect((d.landing.next, d.open, d.front, d.stepCard), (m.depth, false, null, null), reason: 'a mesa só troca de degrau na escada, $where');
         }
+        // The morning is there before anybody can win it, and not a step sooner.
+        if (d.open && !d.dawning) expect(lent.mornings, m.depth == Cellar.bottom ? {s.stage} : isEmpty, reason: where);
         if (d.stepCard != null) woke = s.t;
         if (woke case final t? when d.stepCard == null && s.t - t < 2.5) expect((s.stage.fill - light).abs(), lessThan(.2), reason: 'a luz não pula, $where');
         light = s.stage.fill;
@@ -140,6 +142,38 @@ void main() {
     expect(says(Fala.amanhece, said.first.$2, 'primeira'), true, reason: 'o primeiro sol desta Caderneta: $said');
     expect(said.first.$1, greaterThan(.95), reason: 'a primeira palavra já é de dia: $said');
     s.quiet();
+  });
+
+  test('o sol é de quem o ganhou: a conta espera um toque, ou uns segundos', () async {
+    for (final (touch, after) in const [(null, Director.sunny), (.5, Director.sunny), (5.0, 5.0)]) {
+      final s = Sim(GameMode.house, 3, day: today), d = s.d, m = s.m;
+      d
+        ..hints.addAll([for (final it in Dica.values) it.name])
+        ..play(first: 0);
+      await s.until(() => d.phase == Phase.turn && d.open);
+      s.hands = false;
+      m.row = m.rows - 1;
+      s
+        ..row(1)
+        ..load([Shell.live]);
+      final p = d.asked;
+      d.padDown(p, 0);
+      await s.until(() => d.phase != Phase.turn, within: 3);
+      d.padUp(p);
+      await s.until(() => d.dawning, within: 10);
+      expect(d.seenEnough(), false, reason: 'ninguém corta o amanhecer');
+      await s.until(() => !d.dawning, within: 20);
+      final from = s.t;
+      if (touch case final t?) {
+        await s.run(t);
+        expect(d.seenEnough(), t > 3.6, reason: 'antes de ler, o dedo é o do último tiro');
+        expect(d.seenEnough(), false, reason: 'um toque é um só');
+      }
+      await s.until(() => d.ending != null, within: 20);
+      expect(s.t - from, closeTo(after, .3), reason: 'com um toque aos $touch s');
+      expect(d.seenEnough(), false, reason: 'na conta, os dedos têm mais o que fazer');
+      s.quiet();
+    }
   });
 
   test('contar para alguém: o aparelho abre o seu, ou diz que copiou', () async {

@@ -155,7 +155,7 @@ class _BackdropPainter extends CustomPainter {
     if (day > .02) _dust(canvas, size, day);
     final o = a.fx('overlay');
     i = 0;
-    for (final v in [size.width, size.height, t, .55 * (1 - .45 * day.clamp(0, 1)), .05, 0.0, 0.0, 0.0, 0.0, 0.0]) {
+    for (final v in [size.width, size.height, t, .55 * (1 - .45 * day.clamp(0, 1)), .05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]) {
       o.setFloat(i++, v);
     }
     canvas.drawRect(Offset.zero & size, Paint()..shader = o);

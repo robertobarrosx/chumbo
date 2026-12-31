@@ -55,8 +55,8 @@ class SeatsScreen extends StatefulWidget {
   final ValueChanged<bool>? onStakes;
 
   /// `house`: the step of the cellar these two will sit at, the deepest one that is
-  /// open, and the stairs themselves. While only the first step is open there is
-  /// nothing to choose, and the mat stays.
+  /// open, and the stairs themselves. While only the first step is open, and there is no
+  /// [leaf], there is nothing to choose, and the mat stays.
   final Cellar depth, cellar;
   final ValueChanged<Cellar>? onDepth;
   final Stairs? well;
@@ -151,6 +151,7 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
 
   /// It came off, and they are on their way down.
   bool _gone = false;
+  Timer? _down;
 
   /// They will sit down to the leaf of today.
   bool get _day => widget.leafChosen && widget.leaf != null && (widget.torn == null || _gone);
@@ -184,12 +185,12 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
     // Whoever still had a finger on the button when the other one tore it is on the way
     // down already.
     if (_gone) return;
-    if (_day) {
-      _gone = true;
-      UiSounds.sound('leaf_tear', or: UiCue.cardSlide);
-      _off.animateTo(1, duration: const Duration(milliseconds: 130) * (1 - _off.value.clamp(0, 1)), curve: Curves.easeIn).then((_) => _off.animateTo(2, duration: const Duration(milliseconds: 460), curve: Curves.linear));
-    }
-    widget.onStart();
+    if (!_day) return widget.onStart();
+    _gone = true;
+    UiSounds.sound('leaf_tear', or: UiCue.cardSlide);
+    _off.animateTo(1, duration: const Duration(milliseconds: 130) * (1 - _off.value.clamp(0, 1)), curve: Curves.easeIn).then((_) => _off.animateTo(2, duration: const Duration(milliseconds: 460), curve: Curves.linear));
+    // There is one a day: the lights wait until everybody has seen it come off.
+    _down = Timer(const Duration(milliseconds: 380), () => widget.onStart());
   }
 
   void _pick(int person) {
@@ -234,6 +235,7 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
   @override
   void dispose() {
     _reading?.cancel();
+    _down?.cancel();
     _off.dispose();
     _way.dispose();
     _lift.dispose();
@@ -263,7 +265,7 @@ class _SeatsScreenState extends State<SeatsScreen> with TickerProviderStateMixin
       final h = core.height, mid = h / 2, far = widget.sideBySide ? 0.0 : math.pi;
       // Where the game itself keeps the plates.
       final near = math.min(mid + 969, h - core.safe.bottom - 142), other = math.max(h - near - 135, core.safe.top + 7);
-      final house = widget.mode == GameMode.house, stairs = house && widget.cellar != Cellar.door ? widget.well : null;
+      final house = widget.mode == GameMode.house, stairs = house && (widget.cellar != Cellar.door || widget.leaf != null) ? widget.well : null;
       // The ring where the game will have it, or the mat over it. Whoever needs large
       // text gets a smaller one: the words of the steps are what there is to read.
       final large = stairs == null ? 0.0 : (StepPlate.enlarged(context) - 1) / .3;

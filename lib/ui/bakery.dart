@@ -149,6 +149,11 @@ abstract final class Bakery {
   }
 }
 
+/// After the next frame, and there is one even where nothing moves.
+void _afterNextFrame(VoidCallback paint) => WidgetsBinding.instance
+  ..addPostFrameCallback((_) => paint())
+  ..ensureVisualUpdate();
+
 /// Paints what will be needed next while nothing on the table moves, one piece a
 /// frame: whatever is painted costs a phone a part of the frame that it is painted in.
 class Meanwhile extends StatefulWidget {
@@ -168,7 +173,7 @@ class _MeanwhileState extends State<Meanwhile> {
     _next();
   }
 
-  void _next() => WidgetsBinding.instance.addPostFrameCallback((_) {
+  void _next() => _afterNextFrame(() {
     if (!mounted || _at >= widget.pieces.length) return;
     widget.pieces[_at++](CoreSpace.ratioOf(context));
     _next();
@@ -204,7 +209,7 @@ class _BeforehandState extends State<Beforehand> {
     });
   }
 
-  void _next() => WidgetsBinding.instance.addPostFrameCallback((_) {
+  void _next() => _afterNextFrame(() {
     if (!mounted || _left.isEmpty) return;
     _left.removeAt(0)();
     _next();

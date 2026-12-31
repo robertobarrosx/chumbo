@@ -23,7 +23,8 @@ class Dito {
 }
 
 /// A frase da tela de título. [devedor] é quem perdeu a última partida da dupla e foi
-/// embora sem revanche. Com [carta], há uma lacrada em cima da mesa, e só se fala dela;
+/// embora sem revanche. Com o [lacre] na folhinha, é dela que se fala, ao lado da carta que
+/// espera: são três visitas, se tanto. Com [carta], há uma em cima da mesa, e só se fala dela;
 /// de [manha] (`Ledger.morning`), só do dia que entrou. Com a [folha] de hoje ainda na
 /// parede, metade das vezes a Mesa aponta para ela. [donos] são os nomes gravados no latão:
 /// metade das outras, fala com eles.
@@ -32,6 +33,7 @@ String abertura({
   bool carta = false,
   bool manha = false,
   bool folha = false,
+  bool lacre = false,
   (String, String)? donos,
   DateTime? agora,
   Narrador? narrador,
@@ -39,6 +41,7 @@ String abertura({
 }) {
   final sorte = rng ?? Random(), tarde = (agora ?? DateTime.now()).hour < 5;
   final fala = switch (donos) {
+    _ when lacre => Fala.aberturaLacre,
     _ when carta => Fala.cartaEspera,
     _ when manha => Fala.aberturaManha,
     _ when devedor != null => Fala.revanchePendente,

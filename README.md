@@ -22,7 +22,7 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 | Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
 | Duvido | Quantos cliques você aguenta? | 2 a 4 min |
 
-Na parede há ainda um sexto cartaz, lacrado. Ele se abre com o tempo, e é o mais fundo de todos. Para quem chega lá, ao lado dele fica uma folhinha de arrancar: uma prova por dia, a mesma para todo mundo.
+Na parede há ainda um sexto cartaz, lacrado. Ele se abre depois de quatro partidas, e é o mais fundo de todos. Com ele se abre também uma folhinha de arrancar, dessas de parede: uma prova por dia, a mesma para todo mundo.
 
 Cada modo tem a sua mesa e a sua música. Quando o próximo cheio pode decidir a partida, a luminária se apaga e sobra a luz das velas.
 

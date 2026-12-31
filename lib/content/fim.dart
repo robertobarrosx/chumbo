@@ -216,8 +216,8 @@ const _golpeNaCasa = <(bool, FinalBlow), List<String>>{
 /// O que se manda para alguém depois da descida do dia: a data, a escada em oito bolinhas, até
 /// onde a dupla foi e um desafio. Azul é degrau vencido, vermelho é onde pararam, preto é onde
 /// ninguém chegou, e quem viu o sol leva todas amarelas. Não diz o nome de ninguém, nem que
-/// lugar é esse: quem recebe que pergunte. Até 34 letras por linha, para caber sem quebrar no
-/// balão de uma conversa.
+/// lugar é esse: embaixo vai o endereço, para quem quiser ver. Até 34 letras por linha, para
+/// caber sem quebrar no balão de uma conversa.
 String textoParaContar(DayMark m) {
   final escada = [for (final c in Cellar.values) m.dawn ? '🟡' : (c.index < m.steps ? '🔵' : (c == m.at ? '🔴' : '⚫'))];
   final onde = m.dawn ? 'Amanheceu' : switch (m.at) {
@@ -230,6 +230,7 @@ String textoParaContar(DayMark m) {
     escada.join(),
     '$onde.${m.asked > 0 ? ' ${Rotulo.sintonia}: ${m.inTune} de ${m.asked}.' : ''}',
     'Mesma escada. Até onde vocês vão?',
+    Rotulo.endereco,
   ].join('\n');
 }
 

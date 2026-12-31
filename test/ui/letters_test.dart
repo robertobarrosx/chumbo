@@ -208,12 +208,12 @@ void main() {
   testWidgets('the sixth poster, and before the fifth letter', (tester) async {
     LetterArt.seal = await picture(tester, 'seal');
     addTearDown(() => LetterArt.seal = null);
-    await board(tester, 'v7_poster', const Size(1720, 1440), [
-      for (final (i, turned) in const [false, true].indexed) Positioned(left: 60 + i * 840, top: 50, width: 760, height: 1330, child: ModePoster(GameMode.house, turned: turned)),
+    await board(tester, 'v7_poster', const Size(3400, 1440), [
+      for (final (i, (shut, wait)) in const [(false, null), (true, null), (true, 2), (true, 0)].indexed) Positioned(left: 60 + i * 840, top: 50, width: 760, height: 1330, child: ModePoster(GameMode.house, shut: shut, wait: wait)),
     ]);
-    await board(tester, 'v7_poster_short', const Size(2560, 1060), [
-      for (final (i, (mode, turned)) in const [(GameMode.house, false), (GameMode.house, true), (GameMode.chaos, false)].indexed)
-        Positioned(left: 60 + i * 840, top: 40, width: 760, height: 960, child: ModePoster(mode, turned: turned)),
+    await board(tester, 'v7_poster_short', const Size(3400, 1060), [
+      for (final (i, (mode, shut, wait)) in const [(GameMode.house, false, null), (GameMode.house, true, null), (GameMode.house, true, 1), (GameMode.chaos, false, null)].indexed)
+        Positioned(left: 60 + i * 840, top: 40, width: 760, height: 960, child: ModePoster(mode, shut: shut, wait: wait)),
     ]);
   });
 

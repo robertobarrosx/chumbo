@@ -1,7 +1,6 @@
 import 'dart:math';
 
-import 'package:chumbo/content/porao.dart';
-import 'package:chumbo/content/rotulos.dart';
+import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/assets.dart';
 import 'package:chumbo/stage/well_view.dart';
@@ -10,6 +9,7 @@ import 'package:chumbo/ui/buttons.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
 import 'package:chumbo/ui/hud/step_card.dart';
 import 'package:chumbo/ui/leaf.dart';
+import 'package:chumbo/ui/letters/envelope.dart' show LetterArt;
 import 'package:chumbo/ui/letters/waiting_letter.dart';
 import 'package:chumbo/ui/screens/cellar_mouth.dart';
 import 'package:chumbo/ui/screens/seats_screen.dart';
@@ -190,16 +190,20 @@ void main() {
 
   /// Sixty-four letters, the longest that the table ever says at the door.
   const long = 'Wanderleia, a última conta desta mesa ainda está bem atravessada.';
-  Widget cover({Day? leaf = today, LeafArt? art, bool letter = false, String? pending = long, VoidCallback? onLeaf, VoidCallback? onPlay, List<String>? owners}) =>
-      TitleScreen(key: UniqueKey(), logo: heroLogo, pending: pending, letter: letter, leaf: leaf, leafArt: art, onLeaf: onLeaf ?? nop, owners: owners, onPlay: onPlay ?? nop, onHowTo: nop, onOptions: nop, onLedger: nop);
+  Widget cover({Day? leaf = today, int? wait, LeafArt? art, bool letter = false, String? pending = long, VoidCallback? onLeaf, VoidCallback? onPlay, List<String>? owners}) =>
+      TitleScreen(key: UniqueKey(), logo: heroLogo, pending: pending, letter: letter, leaf: leaf, leafIn: wait, leafArt: art, onLeaf: onLeaf ?? nop, owners: owners, onPlay: onPlay ?? nop, onHowTo: nop, onOptions: nop, onLedger: nop);
 
   testWidgets('the tip on the cover: how it looks', (tester) async {
     for (final (name, size) in sizes) {
       await prepare(tester, physical: size);
       await loadHero(tester);
       final art = await real(tester);
+      LetterArt.seal = await picture(tester, 'seal');
+      LetterArt.envelope = await picture(tester, 'env');
+      addTearDown(() => LetterArt.envelope = LetterArt.seal = null);
       for (final (look, it) in [
         ('', cover(art: art, pending: 'A folha de hoje está inteira. Eu não alcanço.')),
+        ('_shut', cover(art: art, letter: true, wait: 2, pending: falas[Fala.aberturaLacre]!.last)),
         ('_long', cover(art: art, owners: const [longA, longB])),
         ('_alone', cover(art: art, pending: null)),
         ('_letter', cover(art: art, letter: true, owners: const [longA, longB], pending: 'Tem carta na mesa. Uma pessoa só não abre.')),
@@ -242,12 +246,24 @@ void main() {
       expect((down, played), (2, 1));
       expect(find.bySemanticsLabel(RegExp('^${Rotulo.descidaDoDia} 28')), findsOneWidget);
 
-      // A letter goes first.
-      await show(tester, cover(letter: true));
-      await settle(tester, 1200);
-      expect(find.byType(WaitingLetter), findsOneWidget);
-      expect(find.byType(LeafPad), findsNothing);
-      expect(tester.takeException(), isNull);
+      // A letter has the word, and the block hangs next to it: whole, or with its seal on.
+      for (final wait in const [null, 2, 0]) {
+        await show(tester, cover(letter: true, wait: wait, onLeaf: () => down++, onPlay: () => played++));
+        await settle(tester, 2600);
+        expect(rest(), before);
+        (down, played) = (0, 0);
+        final paper = tester.getRect(find.byType(WaitingLetter)), pad = tester.getRect(find.byType(LeafPad)), k = size.width / 3 / 1000;
+        expect(paper.left + 32 * k, greaterThan(pad.right - 8 * k), reason: 'the wax of the letter is clear of it at $size');
+        expect(paper.right, lessThanOrEqualTo(size.width / 3));
+        await tester.tapAt(Offset((pad.left + plate.left) / 2, (pad.top + plate.top) / 2));
+        await settle(tester, 300);
+        expect((down, played), (1, 0), reason: '$wait at $size');
+        await tester.tapAt(Offset((pad.right + paper.right) / 2, (paper.top + plate.top) / 2));
+        await settle(tester, 300);
+        expect((down, played), (1, 1), reason: '$wait at $size');
+        expect(find.bySemanticsLabel(wait == null ? RegExp('^${Rotulo.descidaDoDia}') : Rotulo.folhinhaLacrada(wait)), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
     }
     expect(type.under(onTable), isEmpty);
   });
@@ -262,6 +278,12 @@ void main() {
     // The month and the moon, next to the plate and not under it.
     expect(shot.contrast(Rect.fromLTRB(block.left + 8, block.top + block.width * 1.02, plate.left - 2, block.top + block.width * 1.24)), greaterThan(4.5), reason: 'the month');
     expect(shot.contrast(Rect.fromLTRB(block.right + 8, card.top + 6, card.right - 12, plate.top - 4)), greaterThan(4.5), reason: 'the card');
+
+    // The string goes under the day, and the wax with it.
+    await show(tester, Hero3(key: UniqueKey(), child: cover(art: await real(tester), letter: true, wait: 2)));
+    await settle(tester, 2600);
+    final shut = await pixels(tester);
+    expect(shut.contrast(Rect.fromLTRB(block.left + 8, block.top + block.width * .5, block.right - 8, block.top + block.width * .95)), greaterThan(4.5), reason: 'the day behind the string');
   });
 
   // ------------------------------------------------------------- the stairs
@@ -411,7 +433,6 @@ void main() {
     await settle(tester, 600);
     expect(log, [true]);
     await tester.timedDrag(far, Offset(0, -high), const Duration(milliseconds: 300));
-    expect(log, [true, 'start']);
     expect(heard.where((s) => s == 'leaf_tear'), hasLength(1));
     await settle(tester, 900);
     expect(off(), 2, reason: 'and it is gone');
@@ -472,10 +493,25 @@ void main() {
     await settle(tester);
     await tester.tap(find.bySemanticsLabel(Rotulo.descer));
     await tester.pump();
-    expect(log, ['start'], reason: 'nobody waits for the paper');
     expect(heard, contains('leaf_tear'));
+    for (var i = 0; i < 22; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(log, isEmpty, reason: 'there is one a day, and it comes off in the light');
+    expect(all<LeafPad>(tester).last.off.value, greaterThan(1), reason: 'on its way down');
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(log, ['start']);
     await settle(tester, 900);
     expect(all<LeafPad>(tester).last.off.value, 2);
+
+    // Whoever leaves the place as it comes off does not go down to the table later.
+    await show(tester, stairs(chosen: true, log: log));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(Rotulo.descer));
+    await tester.pump(const Duration(milliseconds: 100));
+    await show(tester, const SizedBox());
+    await settle(tester, 900);
+    expect(log, ['start']);
 
     heard.clear();
     await show(tester, stairs(log: log));
@@ -552,10 +588,12 @@ void main() {
     await show(tester, stairs(side: true));
     await settle(tester, 1200);
     expect(find.byType(LeafPad), findsOneWidget);
-    // Without stairs there is nothing to hang it on.
-    await show(tester, stairs(at: Cellar.door, cellar: Cellar.door));
-    await settle(tester, 1200);
-    expect(find.byType(LeafPad), findsNothing);
+    // With nothing open but the door, the stairs are there for it alone.
+    for (final leaf in [today, null]) {
+      await show(tester, stairs(leaf: leaf, at: Cellar.door, cellar: Cellar.door));
+      await settle(tester, 1200);
+      expect([for (final f in [find.byType(LeafPad), find.byType(CellarMouth), find.byType(RulesMat)]) f.evaluate().length], leaf == null ? [0, 0, 1] : [2, 1, 0]);
+    }
     expect(type.under(onTable), isEmpty);
   });
 

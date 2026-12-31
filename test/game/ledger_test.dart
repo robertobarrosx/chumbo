@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:chumbo/game/ledger.dart';
+import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -248,18 +249,16 @@ void main() {
   group('a folhinha', () {
     const eve = Day(2026, 12, 31), pair = ['Ana', 'Bia'];
 
-    test('só aparece quando se abre o segundo degrau do porão', () {
-      final l = Ledger();
-      expect(l.daily, false);
-      final m = Match(GameMode.house, rng: Random(1))..startRound(first: 0);
-      m
-        ..row = 1
-        ..flames = 1
-        ..chamber.add(Shell.live)
-        ..shoot(Match.house)
-        ..finishRound();
-      l.record(m, pair);
-      expect((l.cellar, l.daily, reopened(l).daily), (Cellar.blink, true, true));
+    test('aparece com a carta da Casa, na primeira noite, e ninguém precisa ter vencido', () {
+      final l = Ledger()..openLetter();
+      for (var n = 0; n < 4; n++) {
+        expect((l.daily, l.matches), (false, n));
+        l
+          ..record(won(0), pair)
+          ..openLetter();
+      }
+      expect((l.gifts.last, l.cellar, l.daily, reopened(l).daily), (Gift.house, Cellar.door, true, true));
+      expect((Ledger()..[Option.openDrawer] = true).daily, true, reason: 'quem abre a gaveta também a tem');
     });
 
     test('uma folha por dia para cada dupla, em qualquer ordem e em qualquer cadeira', () {

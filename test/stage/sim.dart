@@ -55,6 +55,15 @@ class Ears extends GameAudio {
   void tension(double v) => tense = v;
 }
 
+/// No picture is ever here, and who asked for the big ones is written down.
+class Lent extends GameAssets {
+  final mornings = <Object>{};
+  @override
+  Future<void> holdDay(Object who) async => mornings.add(who);
+  @override
+  void dropDay(Object who) => mornings.remove(who);
+}
+
 /// Plays whole matches through the real director and choreography, on a fast
 /// clock, and checks that the table always agrees with the rules.
 class Sim {

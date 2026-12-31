@@ -4,12 +4,14 @@ import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/ui/buttons.dart';
 import 'package:chumbo/ui/hold.dart';
 import 'package:chumbo/ui/hud/end_bill.dart';
+import 'package:chumbo/ui/hud/leaf_tag.dart';
 import 'package:chumbo/ui/hud/pair_result.dart';
 import 'package:chumbo/ui/hud/seat_plate.dart';
 import 'package:chumbo/ui/hud/seat_result.dart';
 import 'package:chumbo/ui/hud/step_card.dart';
 import 'package:chumbo/ui/hud/thumb_mark.dart';
 import 'package:chumbo/ui/letters/arrived_tag.dart';
+import 'package:chumbo/ui/letters/envelope.dart' show LetterArt;
 import 'package:chumbo/ui/sounds.dart';
 import 'package:chumbo/ui/worked.dart';
 import 'package:flutter/widgets.dart';
@@ -28,7 +30,7 @@ void main() {
   HouseBill house({bool won = true, int row = 1, int flames = 0, int asked = 9, int inTune = 7, int strangers = 4, (int, int) stepped = (4, 5), int crashes = 1, int blanks = 1, Tune tune = Tune.tuned, int? missed, Cellar depth = Cellar.door, int talked = 0, List<Lost> lost = const [(self: 1, wrong: 0, fated: 0), (self: 0, wrong: 1, fated: 0)]}) =>
       (won: won, row: row, flames: flames, asked: asked, inTune: inTune, strangers: strangers, stepped: [stepped.$1, stepped.$2], crashes: crashes, blanks: blanks, tune: tune, missed: missed, depth: depth, talked: talked, lost: lost);
 
-  PairResult bill(HouseBill b, int seat, List<String> names, {FinalBlow blow = FinalBlow.rival, Gift? arrived, Cellar? opened, ThumbState mark = ThumbState.idle, VoidCallback? onChange, Titulo? title}) {
+  PairResult bill(HouseBill b, int seat, List<String> names, {FinalBlow blow = FinalBlow.rival, Gift? arrived, Cellar? opened, Day? hanging, ThumbState mark = ThumbState.idle, VoidCallback? onChange, VoidCallback? onLeaf, Titulo? title}) {
     final summary = MatchSummary(mode: GameMode.house, winner: b.won ? 0 : 1, rounds: 1, wins: b.won ? const [1, 0] : const [0, 1], blow: blow, stats: MatchStats.of(const []), house: b), name = title ?? apelidoDaDupla(b);
     return PairResult(
       bill: b,
@@ -40,6 +42,8 @@ void main() {
       won: 3,
       lost: 5,
       opened: opened,
+      hanging: hanging == null ? null : (day: hanging, wait: null),
+      onLeaf: onLeaf,
       mark: mark,
       markProgress: mark == ThumbState.held ? .6 : 0,
       markLabel: opened == null ? Rotulo.revanche : Rotulo.descer,
@@ -92,8 +96,52 @@ void main() {
     }
   });
 
+  const eve = Day(2026, 12, 31), sunday = Day(2027, 1, 3);
+
+  testWidgets('the leaf of today sticks out from under it: how it looks', (tester) async {
+    LetterArt.seal = await picture(tester, 'seal');
+    addTearDown(() => LetterArt.seal = null);
+    Widget at(PairResult r) => Positioned(left: PairResult.origin.dx, top: PairResult.origin.dy, child: r);
+    for (final (i, (a, b)) in [
+      (bill(house(won: false, flames: 2), 0, short, hanging: eve), bill(house(won: false, flames: 2), 1, short, hanging: sunday)),
+      (bill(house(), 0, short, opened: Cellar.blink, hanging: eve), bill(house(), 1, short, arrived: Gift.lawful, hanging: eve)),
+    ].indexed) {
+      await prepare(tester);
+      await loadTable(tester);
+      await show(tester, TableScene(key: UniqueKey(), gun: null, candles: 3 * i, mine: [at(a)], rival: [at(b)]));
+      await settle(tester, 4200);
+      expect(tester.takeException(), isNull);
+      await snap(tester, 'v91_leaf_tag_${i + 1}');
+    }
+    expect(type.under(onTable), isEmpty);
+  });
+
   /// One bill alone, at its own size.
   Future<void> alone(WidgetTester tester, EndBill r, [int ms = 4200]) => type.table(tester, EndBill.size, r, ms);
+
+  testWidgets('the leaf of today: a touch on what sticks out leads there, and on nothing else', (tester) async {
+    await prepare(tester);
+    for (final (opened, arrived) in const [(null, null), (Cellar.blink, null), (null, Gift.lawful)]) {
+      var led = 0;
+      await alone(tester, bill(house(won: opened != null), 0, short, hanging: eve, opened: opened, arrived: arrived, onLeaf: () => led++));
+      final strip = tester.getRect(find.byType(LeafTag)), k = strip.width / LeafTag.size.width;
+      Future<int> touch(double x, double y) async {
+        led = 0;
+        await tester.tapAt(strip.topLeft + Offset(x, y) * k);
+        await settle(tester, 200);
+        return led;
+      }
+
+      final why = '$opened, $arrived';
+      expect(await touch(200, 75), arrived == null ? 1 : 0, reason: 'at the left of the mark, $why');
+      expect(await touch(730, 75), opened == null ? 1 : 0, reason: 'and at the right, $why');
+      expect([await touch(440, 75), await touch(200, 5), await touch(200, 150)], [0, 0, 0], reason: 'the mark, the bill and the button lie over it, $why');
+      expect(find.bySemanticsLabel('${Rotulo.folhinhaNaParede}. ${Rotulo.umaPorDia}.'), findsOneWidget);
+    }
+    // Three are too many: the leaf is still there after the next match.
+    await alone(tester, bill(house(), 0, short, hanging: eve, opened: Cellar.blink, arrived: Gift.lawful));
+    expect([find.byType(LeafTag), find.byType(StepTag), find.byType(ArrivedTag)].map((f) => f.evaluate().length), [0, 1, 1]);
+  });
 
   testWidgets('it lies exactly where the bill of a duel lies', (tester) async {
     await prepare(tester);

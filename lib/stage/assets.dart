@@ -299,8 +299,9 @@ class GameAssets {
   /// Shader for the broken glass of the phone.
   ui.FragmentShader glass(String k) => _own('glass $k', () => _prog['glass']!.fragmentShader()..setImageSampler(0, image(k), filterQuality: ui.FilterQuality.medium));
 
-  /// Nothing was loaded: a test of what goes round the pictures.
-  bool get bare => _prog.isEmpty;
+  /// Nothing was loaded: a test of what goes round the pictures. One that lasts till the
+  /// morning finds the shaders of that all the same.
+  bool get bare => !_prog.containsKey('glass');
 
   /// Effect shader.
   ui.FragmentShader fx(String k) => _own(k, () => _build(k));

@@ -1,7 +1,9 @@
 import 'package:chumbo/content/roteiro.dart';
+import 'package:chumbo/game/day.dart';
 import 'package:chumbo/ui/bakery.dart';
 import 'package:chumbo/ui/hud/end_bill.dart';
 import 'package:chumbo/ui/hud/first_bill.dart';
+import 'package:chumbo/ui/hud/leaf_tag.dart';
 import 'package:chumbo/ui/hud/seat_result.dart';
 import 'package:chumbo/ui/lettering.dart';
 import 'package:chumbo/ui/sounds.dart';
@@ -17,7 +19,7 @@ void main() {
   final type = TypeAudit()..listen();
   void nop() {}
 
-  SeatResult bill(bool? treated, {String? owed, String me = 'Cinza', String rival = 'Brasa', String title = 'Por um Sopro', String reason = 'Teve 67% de chance de apagar. Não apagou.', String? letter, int stats = 4}) => SeatResult(
+  SeatResult bill(bool? treated, {String? owed, String me = 'Cinza', String rival = 'Brasa', String title = 'Por um Sopro', String reason = 'Teve 67% de chance de apagar. Não apagou.', String? letter, int? wait, int stats = 4}) => SeatResult(
     won: false,
     verdict: Rotulo.perdeu,
     blow: 'Você olhava para a corda. O cano, para você.',
@@ -35,7 +37,11 @@ void main() {
     arrivedHint: letter == null ? null : Rotulo.abreNaProxima,
     owed: owed,
     treated: treated,
+    hanging: wait == null ? null : (day: const Day(2026, 12, 31), wait: wait),
   );
+
+  /// The part of a piece [r] is, where it ends up on the screen.
+  Rect part(WidgetTester tester, Type piece, Rect r) => onScreen(tester.renderObject<RenderBox>(find.byType(piece)), r);
 
   Future<void> lay(WidgetTester tester, List<Widget> all, {double dpr = 1.22}) async {
     final rows = (all.length / 2).ceil();
@@ -56,14 +62,27 @@ void main() {
   testWidgets('the house pays, or does not: how it looks', (tester) async {
     const debt = 'Deve: a louça da semana';
     await lay(tester, [
-      bill(true, letter: 'Carta a cobrar'),
-      bill(false, letter: 'Carta a cobrar'),
+      bill(true, letter: 'Carta a cobrar', wait: 2),
+      bill(false, letter: 'Carta atrasada', wait: 1),
       bill(true, owed: debt, me: longA, rival: longB, title: 'Mão na Consciência'),
       bill(false, owed: debt, me: longA, rival: longB, title: 'Mão na Consciência'),
     ]);
     await settle(tester, 4200);
     await snap(tester, 'v9_first_bill');
     expect(tester.takeException(), isNull);
+    expect(type.under(onTable), isEmpty);
+  });
+
+  testWidgets('and what comes after that: a strip of the calendar, that can be read, next to the letter', (tester) async {
+    for (final wait in const [2, 1, 0]) {
+      await lay(tester, [bill(true, letter: 'Chegou intimação', wait: wait)]);
+      await settle(tester, 4200);
+      final strip = part(tester, LeafTag, const Rect.fromLTWH(556, 30, 204, 88)), shot = await pixels(tester);
+      expect(shot.contrast(strip, pale: true), greaterThan(4.5), reason: '$wait');
+      expect(find.bySemanticsLabel(Rotulo.folhinhaLacrada(wait)), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Chegou intimação')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
     expect(type.under(onTable), isEmpty);
   });
 
@@ -79,9 +98,6 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
-
-  /// The part of a piece [r] is, where it ends up on the screen.
-  Rect part(WidgetTester tester, Type piece, Rect r) => onScreen(tester.renderObject<RenderBox>(find.byType(piece)), r);
 
   testWidgets('all of it can be read, with the ink of the house over the other or without', (tester) async {
     for (final (treated, owed) in const [(true, null), (false, null), (true, 'Deve: a louça da semana'), (false, 'Deve: a louça da semana')]) {

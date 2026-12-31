@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../../content/rotulos.dart';
+import '../../game/day.dart';
 import '../buttons.dart';
 import '../hold.dart';
 import '../letters/arrived_tag.dart';
@@ -13,6 +14,7 @@ import '../sounds.dart';
 import '../surfaces.dart' show Metal;
 import '../theme.dart';
 import '../worked.dart';
+import 'leaf_tag.dart';
 import 'thumb_mark.dart';
 
 /// What one seat finds in front of it when it is over: the bill ([paper]), the
@@ -43,6 +45,10 @@ abstract class EndBill extends StatelessWidget {
   final String? arrived, arrivedHint;
   final ui.Image? seal;
 
+  /// The calendar on the wall for these two, and where a touch on it leads.
+  final Hanging? hanging;
+  final VoidCallback? onLeaf;
+
   const EndBill({
     super.key,
     this.mark = ThumbState.idle,
@@ -58,6 +64,8 @@ abstract class EndBill extends StatelessWidget {
     this.arrived,
     this.arrivedHint,
     this.seal,
+    this.hanging,
+    this.onLeaf,
   });
 
   /// Steel that is wiped after every match, with black in its letters: on the dull lead of
@@ -77,8 +85,16 @@ abstract class EndBill extends StatelessWidget {
   }
 
   /// What sticks out from under the foot of it, on either side of the mark, 880 x 168.
-  /// The buttons make room.
-  Widget? get tag => arrived == null ? null : ArrivedTag(title: arrived!, hint: arrivedHint ?? '', seal: seal);
+  /// The buttons make room. A letter goes first, and the calendar takes what that leaves.
+  Widget? get tag {
+    final under = letter, on = hanging;
+    if (on == null) return under;
+    final strip = LeafTag(day: on.day, wait: on.wait, beside: under != null, onTap: onLeaf);
+    return under == null ? strip : Stack(children: [under, strip]);
+  }
+
+  /// The letter, by itself.
+  Widget? get letter => arrived == null ? null : ArrivedTag(title: arrived!, hint: arrivedHint ?? '', seal: seal);
 
   /// How it leans while it slides in.
   double get lean;

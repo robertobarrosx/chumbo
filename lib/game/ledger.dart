@@ -555,9 +555,18 @@ class Ledger {
   /// Matches to go before the next letter arrives: 0 while one waits, null once
   /// all seven are open. No match brings more than one, so whoever played before
   /// there were letters gets one per match until they catch up.
-  int? get matchesToNext => _opened >= Gift.values.length
-      ? null
-      : max(0, max(Gift.values[_opened].after, _openedAt + 1) - matches);
+  int? get matchesToNext => _opened >= Gift.values.length ? null : matchesTo(Gift.values[_opened]);
+
+  /// The same for the letter that brings [gift], when each of those before it is opened as
+  /// soon as it may be. Null once it is open.
+  int? matchesTo(Gift gift) {
+    if (gift.index < _opened) return null;
+    var at = _openedAt;
+    for (final it in Gift.values.getRange(_opened, gift.index + 1)) {
+      at = max(matches, max(it.after, at + 1));
+    }
+    return at - matches;
+  }
 
   /// The letter that waits, sealed, for the next match to begin.
   Gift? get due => matchesToNext == 0 ? Gift.values[_opened] : null;
@@ -589,8 +598,9 @@ class Ledger {
 
   // ---------------------------------------------------------------- the leaf
 
-  /// Whether there is a calendar on the wall: somebody here has beaten the house.
-  bool get daily => _cellar != Cellar.door;
+  /// Whether there is a calendar on the wall: here the house plays. It starts at its door,
+  /// and whoever knows that much may go as far down in a day as they are able to.
+  bool get daily => gifts.contains(Gift.house);
 
   /// What these two, or whoever gives no name, did with the leaf of [day]. Null while it
   /// is still there to be torn.

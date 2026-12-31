@@ -89,6 +89,10 @@ class Dice implements Random {
   }
 }
 
+/// The calendar on the wall for two people: the leaf of [day], still on it. With so many matches
+/// to [wait], there is a seal on it, until the letter that brings it.
+typedef Hanging = ({Day day, int? wait});
+
 /// How far a pair got on the leaf of [day]. Written down from the first step on, so
 /// that leaving in the middle does not give the day back.
 class DayMark {

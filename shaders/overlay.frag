@@ -9,6 +9,7 @@ uniform vec2 uBlood;     // top edge, bottom edge
 uniform float uWhite;
 uniform float uBlack;
 uniform float uFocus;    // tunnel vision while a trigger is held
+uniform float uHeart;    // how much longer the middle stays white than the edges
 out vec4 fragColor;
 
 void main() {
@@ -33,7 +34,18 @@ void main() {
     o += max(g, 0.0) * uGrain * vec4(1.0, 0.97, 0.9, 0.0);
     o.a += max(-g, 0.0) * uGrain;
   }
-  o = mix(o, vec4(1.0, 0.95, 0.86, 1.0), uWhite);
+  if (uHeart > 0.0) {
+    // Eight flames were one here: white where it is hot, gold where it ends, and with a ray
+    // for each of them. It is light, and lies on what is there without hiding it.
+    vec2 d = (q - 0.5) * uSize / uSize.y;
+    float ray = 0.5 + 0.5 * cos(8.0 * (atan(d.y, d.x) + 0.245));
+    float w = clamp(uWhite - uHeart * min(length(d) * 2.1, 1.0) * (1.08 - 0.26 * ray), 0.0, 1.0);
+    w *= w * (3.0 - 2.0 * w);
+    float hot = w * w;
+    o = vec4(o.rgb * (1.0 - hot) + mix(vec3(1.0, 0.58, 0.18), vec3(1.0, 0.96, 0.88), hot) * w, o.a * (1.0 - hot) + hot);
+  } else {
+    o = mix(o, vec4(1.0, 0.95, 0.86, 1.0), uWhite);
+  }
   o = mix(o, vec4(0.0, 0.0, 0.0, 1.0), uBlack);
   fragColor = clamp(o, 0.0, 1.0);
 }

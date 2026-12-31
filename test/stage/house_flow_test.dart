@@ -66,6 +66,20 @@ void main() {
     print('house: median ${(times[8] / 60).toStringAsFixed(1)} min, longest ${(times.last / 60).toStringAsFixed(1)}, $asked questions, $checks checks, $wins wins of 16');
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  test('a folha de hoje sai de baixo da conta da Casa, menos da dela mesma, e um toque leva até lá', () async {
+    const today = Day(2026, 12, 31), hanging = (day: today, wait: null);
+    for (final (mode, day, there) in const [(GameMode.house, null, hanging), (GameMode.house, today, null), (GameMode.quick, null, null)]) {
+      final s = Sim(mode, 5, day: day), d = s.d;
+      d.hangs = (together) => together ? hanging : null;
+      await s.play();
+      expect(d.hanging, there, reason: '$mode, $day');
+      if (there == null) continue;
+      d.end(After.leaf);
+      expect(await d.after, After.leaf);
+      expect((d.marks, d.closed), (null, true));
+    }
+  });
+
   test('quem solta cedo ganha outros dois cartuchos uma vez; na segunda, vale como ninguém', () async {
     final s = await seated(3);
     for (final last in const [false, true]) {
@@ -146,12 +160,14 @@ void main() {
       ..eyeDown(1);
     await s.until(() => d.front?.state == StepState.asking, within: 6);
     final f = d.front!, asked = await watch(s, () => f.beats > 0);
-    expect([for (final e in asked) e.$1], [Dica.casaOlho.texto, Dica.casa.texto, null]);
-    for (final (i, rule) in const [Dica.casaOlho, Dica.casa].indexed) {
+    // What they see, when they choose, and what it costs: nobody may ask, so all of it is
+    // read before the first beat.
+    expect([for (final e in asked) e.$1], [Dica.casaOlho.texto, Dica.casa.texto, Dica.casaLeva.texto, null]);
+    for (final (i, rule) in const [Dica.casaOlho, Dica.casa, Dica.casaLeva].indexed) {
       expect(asked[i].$4, greaterThanOrEqualTo(needs(rule) - .04), reason: rule.name);
     }
     expect(asked.last.$4, greaterThan(1.5), reason: 'depois de ler, ainda dá tempo de pensar');
-    expect(d.hints, containsAll([Dica.casaSilencio.name, Dica.casaOlho.name, Dica.casa.name]));
+    expect(d.hints, containsAll([Dica.casaSilencio.name, Dica.casaOlho.name, Dica.casa.name, Dica.casaLeva.name]));
 
     // The second question is like any other.
     await s.until(() => f.state == StepState.shut, within: 4);
@@ -174,7 +190,7 @@ void main() {
     expect([d.caption?.rule ?? false, d.hints.contains(Dica.casa.name)], [false, false]);
     await s.answer();
     final again = await watch(s, () => d.front!.beats > 0);
-    expect([for (final e in again) e.$1], [Dica.casaOlho.texto, Dica.casa.texto, null]);
+    expect([for (final e in again) e.$1], [Dica.casaOlho.texto, Dica.casa.texto, Dica.casaLeva.texto, null]);
   });
 
   test('quem já conhecia a mesa lê a regra do silêncio uma vez, e nenhuma lição', () async {
@@ -334,7 +350,7 @@ void main() {
       ..leaveDown(0);
     await l.run(Core.holdSeconds + .2);
     expect(l.d.closed, isTrue);
-    expect(l.d.hints, isNot(anyOf(contains(Dica.casaOlho.name), contains(Dica.casa.name))));
+    expect(l.d.hints, isNot(anyOf(contains(Dica.casaOlho.name), contains(Dica.casa.name), contains(Dica.casaLeva.name))));
   });
 
   test('do sexto degrau em diante, o que a Mesa dizia sai da frente das batidas', () async {

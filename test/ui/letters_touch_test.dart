@@ -110,33 +110,36 @@ void main() {
     });
   });
 
-  testWidgets('a poster that shows its back is looked at, never chosen', (tester) async {
+  testWidgets('a poster that is shut is looked at, never chosen, and has a name for whoever knows it', (tester) async {
     await prepare(tester, sharp: false);
-    final chosen = <GameMode>[], confirmed = <GameMode>[];
-    var mode = GameMode.wager;
-    await show(
-      tester,
-      StatefulBuilder(builder: (context, set) => ModeScreen(selected: mode, onSelect: (m) => set(() => chosen.add(mode = m)), onConfirm: confirmed.add, onBack: nop)),
-    );
-    await settle(tester, 1500);
-    final middle = tester.getCenter(find.byType(Deck));
-    await tester.dragFrom(middle, const Offset(-240, 0));
-    await settle(tester, 1200);
-    expect(chosen, isEmpty);
-    // It only swings on its nail, and the plate below has nothing to confirm.
-    await tester.tapAt(middle);
-    await settle(tester, 300);
-    await tester.tap(find.byType(PlateButton).last, warnIfMissed: false);
-    await settle(tester, 600);
-    expect([...chosen, ...confirmed], isEmpty);
-    expect(tester.getCenter(find.byType(TurnedPoster).last).dx, closeTo(middle.dx, 4));
-    // And back to the one before.
-    await tester.dragFrom(middle, const Offset(240, 0));
-    await settle(tester, 1200);
-    expect(chosen, [GameMode.wager]);
-    await tester.tap(find.byType(PlateButton).last);
-    await settle(tester, 600);
-    expect(confirmed, [GameMode.wager]);
+    for (final (wait, says) in [(null, Rotulo.cartazVirado), (2, 'A Casa Joga. Faltam 2 partidas.'), (1, 'A Casa Joga. Falta 1 partida.'), (0, 'A Casa Joga. Abre na próxima partida.')]) {
+      final chosen = <GameMode>[], confirmed = <GameMode>[];
+      var mode = GameMode.wager;
+      await show(
+        tester,
+        StatefulBuilder(key: UniqueKey(), builder: (context, set) => ModeScreen(selected: mode, onSelect: (m) => set(() => chosen.add(mode = m)), onConfirm: confirmed.add, onBack: nop, houseIn: wait)),
+      );
+      await settle(tester, 1500);
+      final middle = tester.getCenter(find.byType(Deck));
+      await tester.dragFrom(middle, const Offset(-240, 0));
+      await settle(tester, 1200);
+      expect(chosen, isEmpty);
+      expect(find.bySemanticsLabel(says), findsOneWidget);
+      // It only swings on its nail, and the plate below has nothing to confirm.
+      await tester.tapAt(middle);
+      await settle(tester, 300);
+      await tester.tap(find.byType(PlateButton).last, warnIfMissed: false);
+      await settle(tester, 600);
+      expect([...chosen, ...confirmed], isEmpty);
+      expect(tester.getCenter(find.byType(ShutPoster).last).dx, closeTo(middle.dx, 4));
+      // And back to the one before.
+      await tester.dragFrom(middle, const Offset(240, 0));
+      await settle(tester, 1200);
+      expect(chosen, [GameMode.wager]);
+      await tester.tap(find.byType(PlateButton).last);
+      await settle(tester, 600);
+      expect(confirmed, [GameMode.wager]);
+    }
   });
 
   testWidgets('the letter on the cover leads to the table, like the plate that holds it', (tester) async {

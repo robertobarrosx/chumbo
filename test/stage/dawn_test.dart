@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'dart:ui' show Color, Size;
+import 'dart:ui' show Canvas, Color, PictureRecorder, Size;
 
 import 'package:chumbo/audio/audio.dart';
 import 'package:chumbo/audio/haptics.dart';
@@ -12,6 +12,7 @@ import 'package:chumbo/stage/in_the_sun.dart';
 import 'package:chumbo/stage/layout.dart';
 import 'package:chumbo/stage/mood.dart';
 import 'package:chumbo/stage/stage.dart';
+import 'package:chumbo/stage/stage_painter.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ShaderMaskLayer;
 import 'package:flutter/widgets.dart' show ColoredBox, Directionality, FittedBox, GlobalKey, Positioned, RepaintBoundary, SizedBox, Stack, TextDirection, Transform;
 import 'package:flutter_soloud/flutter_soloud.dart' show SoundHandle;
@@ -134,6 +135,7 @@ void main() {
 
     test('one light at a time: the blue, none, the golden one, the lamp, and then the sun', () async {
       final sky = <double>[], stripes = <double>[], suns = <double>[], birds = <double>[];
+      var drawn = false;
       await plays(show.dawnBreaks, (t) async {
         if (t > .5) expect(s.cups.where((c) => !c.bare), isEmpty, reason: 'the house has left, $t');
         if (t > 1 && t < 5.3) expect((s.gold, s.lamp, s.dawn < .01), (1, 0, true), reason: '$t');
@@ -141,6 +143,9 @@ void main() {
         if (t > 6.1) expect(s.lamp, lessThan(.03), reason: 'the cord has snapped, $t');
         if (t > 5.6) expect((s.litCount(0), s.litCount(1)), (2, 2), reason: 'everybody has their candles, $t');
         if (t < DawnScenes.turns) expect(s.mood, Mood.house, reason: 'its colours are the sun\'s to give, $t');
+        // It is drawn once in the dark, where nobody can see that it is.
+        if (t < DawnScenes.turns) expect([s.sunlight, s.sunAt(const Offset(900, 1900)), s.dawn], [0, 0, lessThanOrEqualTo(Stage.unseen)], reason: '$t');
+        if (t < DawnScenes.opens) drawn |= s.dawn > 0;
         if (s.bird > 0) birds.add(t);
         if (t > DawnScenes.turns + .05) {
           sky.add(s.dawn);
@@ -148,6 +153,7 @@ void main() {
           suns.add(s.sun);
         }
       });
+      expect(drawn, true, reason: 'or it is drawn for the first time as the sun comes in, and that costs a frame');
       for (final way in [sky, stripes, suns]) {
         for (var i = 1; i < way.length; i++) {
           expect(way[i], greaterThanOrEqualTo(way[i - 1]));
@@ -165,6 +171,27 @@ void main() {
       expect(s.gun.aim, 0);
       expect(a.stairs, isEmpty);
       expect(a.mornings, {s}, reason: 'the stairs are let go, and the morning is not');
+    });
+
+    test('for a moment there is nothing but light, and it leaves the edges before the middle', () async {
+      final over = <double>[], edge = <double>[];
+      await plays(show.dawnBreaks, (t) async {
+        if (t < DawnScenes.bursts - .02) expect((s.burnt, s.white), (0, 0), reason: '$t');
+        if (t < DawnScenes.bursts || t > DawnScenes.snaps) return;
+        if (s.burnt > 0) over.add(t);
+        // `overlay.frag`, on the plate of a name.
+        if (s.white - s.heart * .97 > .02) edge.add(t);
+      });
+      expect(over.first, closeTo(DawnScenes.bursts, .03), reason: 'the plates are gone in the same frame, and not dark in front of it');
+      expect(over.length, greaterThan(edge.length), reason: 'they come back into what is there to be seen');
+      expect(over.last - over.first, inInclusiveRange(.15, .35));
+      expect((s.white, s.heart, s.burnt), (0, 0, 0), reason: 'the next shot is a shot');
+
+      // For whoever has turned the flashes off none of it happens.
+      s
+        ..clearTable()
+        ..calmFlashes = true;
+      await plays(show.dawnBreaks, (t) async => expect((s.white, s.heart, s.burnt), (0, 0, 0), reason: '$t'));
     });
 
     test('then the candles turn to smoke, one by one, and the sun goes on without anybody', () async {
@@ -291,6 +318,36 @@ void main() {
       await tester.pump();
       expect(tester.layers.whereType<ShaderMaskLayer>(), isEmpty);
     }
+  });
+
+  testWidgets('drawn beforehand, the morning is as dark as the night around it', (tester) async {
+    final real = (await tester.runAsync(GameAssets.load))!, s = Stage(real)
+      ..mood = Mood.house
+      ..lamp = 0
+      ..fill = 0
+      ..setCandles(2);
+    addTearDown(s.dispose);
+    await tester.runAsync(() => real.holdDay(s));
+    if (!real.hasDay) return markTestSkipped('these assets were built before the morning was');
+    Future<List<int>> looks() async => (await tester.runAsync(() async {
+      final it = PictureRecorder();
+      StagePainter(s).paint(Canvas(it), const Size(200, 444.4));
+      final image = await it.endRecording().toImage(200, 444), rgba = (await image.toByteData())!;
+      return [for (var i = 0; i < 200 * 444; i++) max(rgba.getUint8(i * 4), max(rgba.getUint8(i * 4 + 1), rgba.getUint8(i * 4 + 2)))];
+    }))!;
+    final night = await looks();
+    s.dawn = Stage.unseen;
+    final unseen = await looks();
+    s
+      ..dawn = .001
+      ..slats = .05;
+    final first = await looks();
+    var most = 0;
+    for (final (i, v) in unseen.indexed) {
+      most = max(most, v - night[i]);
+    }
+    expect(most, lessThan(6), reason: 'a flash of sun in the dark, seconds before there is any');
+    expect(first.reduce(max) - night.reduce(max), greaterThan(60), reason: 'the first light through the gaps is to be seen');
   });
 
   testWidgets('the sun on the papers is that of the wood under them, on both sides at once, and in its shade they stay as they were painted', (tester) async {

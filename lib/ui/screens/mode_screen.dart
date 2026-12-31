@@ -41,6 +41,11 @@ class ModeScreen extends StatefulWidget {
   /// chosen and there is nothing to confirm.
   final bool house;
 
+  /// Until then, for whoever has answered its question: how many matches there are left. They
+  /// know the house by now, and find its name on the poster and a band round it. Null while
+  /// it is nobody they have met.
+  final int? houseIn;
+
   /// A law with every load of the plain tables (`Gift.lawful`): a lock on the
   /// brass that holds the foot of their posters. Null leaves it out.
   final bool? lawful;
@@ -53,6 +58,7 @@ class ModeScreen extends StatefulWidget {
     required this.onBack,
     this.chooser,
     this.house = false,
+    this.houseIn,
     this.lawful,
     this.onLawful,
   });
@@ -62,14 +68,15 @@ class ModeScreen extends StatefulWidget {
 }
 
 class _ModeScreenState extends State<ModeScreen> {
-  /// In front of the poster that shows its back.
+  /// In front of the poster that is not to be had yet.
   late bool _wall = widget.selected == GameMode.house && !widget.house;
 
   /// How far the brass reaches up over the paper, and down from there.
   static const _grip = 14.0, _foot = KeySwitch.height - _grip;
 
   Widget _page(int i, double h) {
-    final m = modeOrder[i], lawful = widget.lawful, poster = ModePoster(m, turned: m == GameMode.house && !widget.house, foot: lawful == null ? 0 : _grip + 10);
+    final m = modeOrder[i], lawful = widget.lawful, shut = m == GameMode.house && !widget.house;
+    final poster = ModePoster(m, shut: shut, wait: shut ? widget.houseIn : null, foot: lawful == null ? 0 : _grip + 10);
     if (lawful == null) return poster;
     return Stack(
       clipBehavior: Clip.none,
@@ -179,19 +186,20 @@ class BillPlan {
 /// A bill printed in two inks and sealed with the wax of the mode. Fills the
 /// box it is given: 760 wide, 940 to 1330 tall.
 ///
-/// The house has a bill of its own, black and blue; [turned], it hangs with its
-/// face to the wall and only shows a seal.
+/// The house has a bill of its own, black and blue; while it is [shut] that is a
+/// [ShutPoster], with so many matches to [wait].
 class ModePoster extends StatelessWidget {
   final GameMode mode;
-  final bool turned;
+  final bool shut;
+  final int? wait;
 
   /// What of the lower edge is under a bar ([BillPlan.foot]).
   final double foot;
-  const ModePoster(this.mode, {super.key, this.turned = false, this.foot = 0});
+  const ModePoster(this.mode, {super.key, this.shut = false, this.wait, this.foot = 0});
 
   @override
   Widget build(BuildContext context) {
-    if (turned) return const TurnedPoster();
+    if (shut) return ShutPoster(wait: wait, foot: foot);
     final t = mode.texto;
     return Semantics(
       label: '${t.nome}. ${t.gancho} ${t.descricao} ${t.duracao}.${t.seloFrente ? ' ${Rotulo.melhorFrente}.' : ''}',

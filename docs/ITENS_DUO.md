@@ -348,8 +348,8 @@ O que cada regra faz e quanto custa está em `CARTAS.md` (*A Casa Joga* e *O por
 | os cartuchos | 1,7 s | 1,7 s |
 | a ordem | a mesma nas duas placas: **Segure o olho e cubra** | igual |
 | a janela abre | depois que as duas pessoas seguram por 0,3 s, na batida seguinte da música | igual |
-| o que se lê | *Cada lado vê o cartucho do outro.* Depois, *Na terceira batida, só um lado continua.* | um cochicho para cada pessoa |
-| primeira batida | 9 s depois da janela: um compasso para cada papel, e um para pensar | 3 s |
+| o que se lê | *Cada lado vê o cartucho do outro.* Depois, *Na terceira batida, só um lado continua.* E então, *Quem continua leva o próprio cartucho.* | um cochicho para cada pessoa |
+| primeira batida | 12 s depois da janela: um compasso para cada papel, e um para pensar | 3 s |
 | a escolha | na terceira batida, 2 s depois da primeira, com 0,3 s de folga antes e 0,35 s depois | igual |
 | errar | não custa a vez | uma vez por partida a Casa refaz |
 

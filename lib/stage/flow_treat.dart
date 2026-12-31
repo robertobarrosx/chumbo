@@ -23,7 +23,7 @@ mixin Treat on Core, Duo, Turns, House {
   /// What that table teaches is taught here every time: whoever put the phone away in the
   /// middle of it has half a lesson. And it is all forgotten once it is over: whoever opens
   /// the letter one day learns it again, at a table of their own.
-  void _unlearn() => hints.removeAll([for (final d in const [Dica.casa, Dica.casaOlho, Dica.casaSilencio]) d.name]);
+  void _unlearn() => hints.removeAll([for (final d in const [Dica.casa, Dica.casaLeva, Dica.casaOlho, Dica.casaSilencio]) d.name]);
 
   /// Of what whoever lost is [owing] to the other person, the house does not pay a crumb.
   Future<void> _treat({String? owing}) async {

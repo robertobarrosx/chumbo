@@ -10,7 +10,7 @@ import '../../content/rotulos.dart';
 import '../../game/day.dart';
 import '../../game/ledger.dart';
 import '../../game/letters.dart';
-import '../../game/rules.dart' show Cellar, GameMode;
+import '../../game/rules.dart' show Cellar;
 import '../bakery.dart';
 import '../buttons.dart';
 import '../core_space.dart';
@@ -22,17 +22,18 @@ import '../leaf.dart';
 import '../lettering.dart';
 import '../letters/debt_slips.dart';
 import '../letters/drawer.dart';
-import '../mode_emblems.dart';
 import '../motion.dart';
 import '../ornaments.dart';
 import '../shells.dart';
 import '../sounds.dart';
 import '../surfaces.dart';
 import '../theme.dart';
+import 'calendar_card.dart';
 import 'cold_stub.dart';
 import 'house_account.dart';
 import 'leaf_calendar.dart';
-import 'mode_screen.dart' show modeOrder;
+import 'overleaf.dart';
+import 'pair_numbers.dart';
 import 'shared.dart';
 
 /// The ledger of the house, on a waiter's pad: one sheet for every pair, newest
@@ -555,62 +556,83 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
         final leaves = LeafCalendar.of(page, widget.today);
         final plan = _Plan(box.maxHeight, claim: owed, won: page.streak > 0, due: widget.tab || _due > 0 ? _due : null, house: HouseAccount.of(page, widget.cellar), leaves: leaves);
         final days = plan.calendar ?? (plan.days != null ? Rect.fromLTWH(60, plan.days!, 684, LeafCalendar.line) : (plan.picture && plan.house == null ? plan.whole : null));
-        final paper = Semantics(
-          container: true,
-          explicitChildNodes: true,
-          label: _spoken(page, plan.house),
-          child: Baked(
-            bakeKey: ('ledger', _name, _due, widget.tab, owed, widget.capsule != null, page.houseBest == null ? null : widget.cellar, leaves == null ? null : (widget.today, widget.leafArt)),
-            bleed: const EdgeInsets.fromLTRB(56, 0, 56, 84),
-            paint: (c, s) => _paint(c, s, plan, page, widget.capsule, widget.leafArt),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                if (leaves != null && days != null) Positioned.fromRect(rect: days, child: Semantics(label: leaves.spoken(plan.calendar == null && plan.days == null ? leaves.weeksAlone(days) : plan.weeks))),
-                if (owed)
-                  Positioned(
-                    left: 150,
-                    width: 500,
-                    top: plan.button - 71,
-                    child: PlateButton(label: Rotulo.revanche, onTap: () => widget.onRematch!(a.name, b.name), sweep: widget.current),
+        // What the calendar pushed off the page goes on the back of it. Where that is too small,
+        // or where all there is of it is a line, it is the page that turns over.
+        final rest = leaves == null || plan.alone ? null : Rest(page, modes: !plan.emblems, rows: rowsOf(page).skip(plan.lines).toList(), house: plan.against < 0 || plan.brief ? plan.house : null, phrase: plan.against >= 0);
+        final more = rest != null && !rest.none, card = more && plan.calendar != null && rest.least <= plan.calendar!.height, turns = more && !card;
+        final name = ('ledger', _name, _due, widget.tab, owed, widget.capsule != null, page.houseBest == null ? null : widget.cellar, leaves == null ? null : (widget.today, widget.leafArt));
+        void art(Canvas c, Size s) => _paint(c, s, plan, page, widget.capsule, widget.leafArt, card: card, turns: turns);
+
+        Widget front([OverleafState? it]) {
+          final things = Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (leaves != null && days != null) Positioned.fromRect(rect: days, child: Semantics(label: leaves.spoken(plan.calendar == null && plan.days == null ? leaves.weeksAlone(days) : plan.weeks))),
+              if (card)
+                Positioned.fromRect(
+                  rect: days!,
+                  child: Overleaf(
+                    current: widget.current,
+                    builder: (context, it) => Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(child: CalendarCard(it, leaves: leaves!, weeks: plan.weeks, rest: rest, on: days, name: name)),
+                        Positioned.fill(child: OverleafTouch(it)),
+                        Positioned(left: it.over ? 0 : null, right: it.over ? null : 0, top: 0, width: 150, height: 120, child: _TurnButton(it, Rotulo.virarFolhinha)),
+                      ],
+                    ),
                   ),
+                ),
+              if (it != null) ...[
+                Positioned(left: 0, bottom: 0, width: 190, height: 150, child: OverleafTouch(it)),
+                if (days != null) Positioned.fromRect(rect: Rect.fromCenter(center: days.center, width: days.width, height: math.max(88, days.height)), child: OverleafTouch(it)),
+              ],
+              if (owed)
                 Positioned(
-                  right: 44,
-                  width: 440,
-                  top: plan.foot - 58,
-                  height: 116,
-                  child: Semantics(
-                    button: true,
-                    label: Rotulo.apagarPagina,
-                    onLongPress: _start,
-                    child: HoldArea(
-                      slip: 44,
-                      onStart: (_) => _start(),
-                      onCancel: _stop,
-                      builder: (_, _) => Align(
-                        alignment: Alignment.centerRight,
-                        child: AnimatedBuilder(
-                          animation: _rip,
-                          builder: (context, _) => ThumbMark(radius: 48, state: _rip.value > 0 ? ThumbState.held : ThumbState.off, progress: _rip.value),
-                        ),
+                  left: 150,
+                  width: 500,
+                  top: plan.button - 71,
+                  child: PlateButton(label: Rotulo.revanche, onTap: () => widget.onRematch!(a.name, b.name), sweep: widget.current),
+                ),
+              Positioned(
+                right: 44,
+                width: 440,
+                top: plan.foot - 58,
+                height: 116,
+                child: Semantics(
+                  button: true,
+                  label: Rotulo.apagarPagina,
+                  onLongPress: _start,
+                  child: HoldArea(
+                    slip: 44,
+                    onStart: (_) => _start(),
+                    onCancel: _stop,
+                    builder: (_, _) => Align(
+                      alignment: Alignment.centerRight,
+                      child: AnimatedBuilder(
+                        animation: _rip,
+                        builder: (context, _) => ThumbMark(radius: 48, state: _rip.value > 0 ? ThumbState.held : ThumbState.off, progress: _rip.value),
                       ),
                     ),
                   ),
                 ),
-                // Last: a slip that has been paid falls over everything else.
-                if (plan.slips > 0)
-                  Positioned(
-                    left: 28,
-                    top: plan.debts,
-                    child: DebtSlips(page: page, slots: plan.slips, tap: widget.tapToPay, current: widget.current, onPaid: widget.onPaid),
-                  ),
-              ],
-            ),
-          ),
-        );
-        return AnimatedBuilder(
+              ),
+              // Last: a slip that has been paid falls over everything else.
+              if (plan.slips > 0)
+                Positioned(
+                  left: 28,
+                  top: plan.debts,
+                  child: DebtSlips(page: page, slots: plan.slips, tap: widget.tapToPay, current: widget.current, onPaid: widget.onPaid),
+                ),
+            ],
+          );
+          return it == null ? Baked(bakeKey: name, bleed: _bleed, paint: art, child: things) : _Dogeared(it, bakeKey: name, paint: art, child: things);
+        }
+
+        // It comes out of the pad with everything on it, and leaves the strip behind.
+        Widget torn(Widget sheet) => AnimatedBuilder(
           animation: Listenable.merge([_rip, _fall]),
-          child: paper,
+          child: sheet,
           builder: (context, child) {
             final t = _rip.value, f = Curves.easeIn.transform(_fall.value);
             return Stack(
@@ -637,8 +659,209 @@ class _SheetState extends State<_Sheet> with TickerProviderStateMixin {
             );
           },
         );
+        Widget heard(Widget child) => Semantics(container: true, explicitChildNodes: true, label: _spoken(page, plan.house), child: child);
+        if (!turns) return torn(heard(front()));
+
+        final back = _Back(plan, page, rest, leaves!), behind = (name, 'back'), size = box.biggest;
+        return heard(
+          Overleaf(
+            current: widget.current,
+            time: const Duration(milliseconds: 500),
+            // Not out of the hand that is tearing it out.
+            free: () => _rip.value == 0 && !_gone,
+            builder: (context, it) {
+              const cloth = _Strip(false, back: true);
+              Widget strip(Widget child) => Positioned(left: -14, right: -14, top: -_Strip.over, height: _Plan.strip + _Strip.over, child: child);
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  strip(const Beforehand(child: cloth)),
+                  Soon([for (var i = 0; i < 3; i++) (ratio) => _DogearPainter(it, behind, back.paint, ratio, CoreSpace.lightOf(context), back: true).part(i, size), (ratio) => arrowOf(false, ratio)]),
+                  Positioned.fill(
+                    child: _TwoSides(
+                      it,
+                      front: torn(front(it)),
+                      back: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned.fill(child: _Dogeared(it, bakeKey: behind, paint: back.paint, back: true)),
+                          strip(cloth),
+                          if (back.calendar case final r?) Positioned.fromRect(rect: r, child: Semantics(label: leaves.spoken(back.weeks))),
+                          Positioned.fill(child: OverleafTouch(it)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(left: it.over ? null : 0, right: it.over ? 0 : null, bottom: 0, width: 190, height: 150, child: _TurnButton(it, Rotulo.virarPagina)),
+                ],
+              );
+            },
+          ),
+        );
       },
     );
+  }
+}
+
+/// How far a page spills out of its box: that is where its shadow falls.
+const _bleed = EdgeInsets.fromLTRB(56, 0, 56, 84);
+
+/// The corner of something that turns, for whoever listens to it.
+class _TurnButton extends StatelessWidget {
+  final OverleafState it;
+  final String label;
+  const _TurnButton(this.it, this.label);
+
+  @override
+  Widget build(BuildContext context) => Semantics(button: true, label: label, onTap: it.turn, child: const SizedBox.expand());
+}
+
+/// A page that turns over: like any other, but for the corner at its foot that will not lie
+/// flat, and the next one of the pad under that. It is the same corner on both sides, so on the
+/// [back] it is on the right.
+class _Dogeared extends StatelessWidget {
+  final OverleafState it;
+  final Object bakeKey;
+  final void Function(Canvas c, Size s) paint;
+  final bool back;
+  final Widget? child;
+  const _Dogeared(this.it, {required this.bakeKey, required this.paint, this.back = false, this.child});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _DogearPainter(it, bakeKey, paint, CoreSpace.ratioOf(context), CoreSpace.lightOf(context), back: back), child: child);
+}
+
+class _DogearPainter extends CustomPainter {
+  final OverleafState it;
+  final Object bakeKey;
+  final void Function(Canvas c, Size s) art;
+  final double ratio;
+  final Color light;
+  final bool back;
+  _DogearPainter(this.it, this.bakeKey, this.art, this.ratio, this.light, {required this.back}) : super(repaint: Listenable.merge([it.moves, Grit.epoch]));
+
+  static Rect _sheet(Size s) => Rect.fromLTRB(0, 34, s.width, s.height);
+
+  /// All it is made of: the page, the next one as far as it shows under the corner, and the
+  /// other side of the corner as one would see it from there, which is the wrong way round.
+  Side part(int i, Size s) {
+    final all = _bleed.inflateRect(Offset.zero & s), high = s.height - 200;
+    final on = [
+      all,
+      back ? Rect.fromLTRB(s.width - 200, high, all.right, all.bottom) : Rect.fromLTRB(all.left, high, 200, all.bottom),
+      back ? Rect.fromLTRB(-6, high, 200, s.height + 6) : Rect.fromLTRB(s.width - 200, high, s.width + 6, s.height + 6),
+    ][i];
+    return (
+      on: on,
+      picture: Bakery.get(i == 0 ? bakeKey : ('ledger corner', i, back, s.height.round()), on, ratio, (c) => i == 0 ? art(c, s) : (i == 1 ? _paper(c, s, 11, shadow: false) : paintPaper(c, _sheet(s), seed: 531, age: .5, thickness: 0, shadow: false))),
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final page = part(0, size), sheet = _sheet(size);
+    Bakery.draw(canvas, Bakery.get(('ledger shade', size.height.round()), page.on, ratio * .5, (c) => paintShadow(c, _nextSheet(sheet, 11), lift: 22)), page.on, light: light);
+    if (it.corner <= .02) return Bakery.draw(canvas, page.picture, page.on, light: light);
+    final curl = Curl(sheet, back ? sheet.bottomRight : sheet.bottomLeft, it.corner), next = part(1, size);
+    canvas
+      ..save()
+      ..clipPath(curl.gap(page.on));
+    Bakery.draw(canvas, next.picture, next.on, light: light);
+    canvas
+      ..restore()
+      ..save()
+      ..clipPath(curl.flat(page.on));
+    Bakery.draw(canvas, page.picture, page.on, light: light);
+    canvas.restore();
+    curl.paint(canvas, part(2, size), light: light);
+    drawArrow(canvas, curl, ratio, light);
+  }
+
+  @override
+  bool shouldRepaint(_DogearPainter old) => old.bakeKey != bakeKey || old.ratio != ratio || old.light != light || old.it != it;
+}
+
+/// The whole pad turned over in the hand, strip and all. The side that is away keeps what it
+/// was doing, out of sight.
+class _TwoSides extends StatelessWidget {
+  final OverleafState it;
+  final Widget front, back;
+  const _TwoSides(this.it, {required this.front, required this.back});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => AnimatedBuilder(
+      animation: it.going,
+      builder: (context, _) {
+        final fading = it.turning && it.faint, t = it.turning && !fading ? overWay(it.way) : 0.0, angle = math.pi * t, light = CoreSpace.lightOf(context), up = it.over != t >= .5;
+        final (old, young) = it.fade;
+        Widget side(bool which) {
+          final other = which != it.over;
+          return Positioned.fill(
+            key: ValueKey(which),
+            child: Offstage(
+              offstage: !fading && up != which,
+              child: Opacity(
+                opacity: fading ? (other ? young : old) : 1,
+                child: Transform(
+                  transform: t == 0 ? Matrix4.identity() : turned(box.biggest.center(Offset.zero), angle, other: other),
+                  child: CoreSpace(pixelRatio: CoreSpace.ratioOf(context), light: t == 0 ? light : turnLight(angle, light), child: which ? back : front),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return IgnorePointer(
+          ignoring: it.turning,
+          child: Stack(clipBehavior: Clip.none, children: [side(it.over), side(!it.over)]),
+        );
+      },
+    ),
+  );
+}
+
+/// What is on the other side of a page: the names once more, and under them, as large as they
+/// go, the numbers that had no room. With them the calendar, where the page had to make do
+/// with a line of it.
+class _Back {
+  static const _gap = 26.0, _foot = 100.0, _modes = 152.0, _row = 60.0;
+  final _Plan plan;
+  final Page page;
+  final Rest rest;
+  final LeafCalendar leaves;
+  _Back(this.plan, this.page, this.rest, this.leaves);
+
+  late final double _room = plan.height - _foot - plan.bar - _gap - (rest.modes ? _modes + _gap : 0) - (rest.rows.isEmpty ? 0 : _row * rest.rows.length + _gap);
+  late final double _house = rest.house == null ? 0 : rest.house!.height() + _gap;
+  late final int weeks = plan.weeks > 0 ? 0 : math.min(LeafCalendar.fit(_room - _house - _gap), leaves.since.clamp(3, 6));
+
+  /// The house gets its picture where there is no calendar beside it.
+  late final bool _picture = weeks == 0 && rest.house != null && _room - _gap >= 520;
+  late final double _spare = _picture ? 0 : math.max(0, _room - _house - (weeks > 0 ? LeafCalendar.heightOf(weeks) + _gap : 0));
+  late final double _air = _spare / ((rest.house == null ? 0 : 1) + (weeks > 0 ? 1 : 0) + (rest.modes ? 1 : 0) + (rest.rows.isEmpty ? 0 : 1) + 1);
+  late final double _top = plan.bar + _gap + _air + (_picture ? _room - _gap : _house) + (_picture ? _gap : (rest.house == null ? 0 : _air));
+  late final Rect? calendar = weeks == 0 ? null : Rect.fromLTWH(34, _top, 732, LeafCalendar.heightOf(weeks));
+
+  void paint(Canvas c, Size s) {
+    _paper(c, s, 11, shadow: false);
+    _rules(c, s, plan, plan.bar);
+    for (final (i, who) in page.people.indexed) {
+      final name = Label(who.name, Face.title(98), maxWidth: _Plan.column - 6);
+      name.paint(c, name.centredOn(Offset(_Plan.columns[i], plan.names)), Craft.letterpress);
+    }
+    final from = plan.bar + _gap + _air;
+    if (rest.house case final h?) _picture ? h.paintAlone(c, Rect.fromLTWH(60, from, 680, _room - _gap)) : h.paint(c, from);
+    var y = _top;
+    if (calendar case final r?) {
+      leaves.paint(c, r, weeks);
+      y = r.bottom + _gap + _air;
+    }
+    if (rest.modes) {
+      paintModes(c, y + 68, page);
+      y += _modes + _gap + _air;
+    }
+    paintRows(c, y + _row / 2, rest.rows);
   }
 }
 
@@ -689,11 +912,14 @@ class _Blank extends StatelessWidget {
 class _Strip extends StatelessWidget {
   static const over = 20.0;
   final bool tab;
-  const _Strip(this.tab);
+
+  /// From behind it is only cloth.
+  final bool back;
+  const _Strip(this.tab, {this.back = false});
 
   @override
   Widget build(BuildContext context) => Baked(
-    bakeKey: ('ledger strip', tab),
+    bakeKey: back ? 'ledger strip back' : ('ledger strip', tab),
     bleed: const EdgeInsets.fromLTRB(26, 14, 26, 40),
     paint: (c, s) {
       final r = Offset.zero & s, shape = Path()..addRRect(RRect.fromRectAndRadius(r, const Radius.circular(9)));
@@ -712,8 +938,10 @@ class _Strip extends StatelessWidget {
         seam.addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, s.height - 21, 16, 5), const Radius.circular(2.5)));
       }
       work(c, Rect.fromLTWH(50, s.height - 27, s.width - 100, 18), (cv, p) => cv.drawPath(seam, p), Craft.stitched, size: 30);
-      final say = Label(tab ? Rotulo.fiadoHoje : Rotulo.fiado, Face.title(50, spacing: 3), maxWidth: s.width - 140);
-      say.paint(c, say.centredOn(Offset(s.width / 2, s.height / 2 - 8)), Craft.stitched);
+      if (!back) {
+        final say = Label(tab ? Rotulo.fiadoHoje : Rotulo.fiado, Face.title(50, spacing: 3), maxWidth: s.width - 140);
+        say.paint(c, say.centredOn(Offset(s.width / 2, s.height / 2 - 8)), Craft.stitched);
+      }
       for (final x in [34.0, s.width - 34]) {
         paintScrew(c, Offset(x, s.height / 2 + 1), 13, turn: x);
       }
@@ -721,14 +949,16 @@ class _Strip extends StatelessWidget {
   );
 }
 
-void _paper(Canvas c, Size s, int seed, {Offset? ring}) {
-  const up = {AxisDirection.up};
-  final r = Rect.fromLTRB(0, 34, s.width, s.height), under = sheetPath(r.translate(5, 5), 700 + seed, wear: 1.8, torn: up);
+/// One that turns has its [shadow] apart, or its corner would cut it in two.
+void _paper(Canvas c, Size s, int seed, {Offset? ring, bool shadow = true}) {
+  final r = Rect.fromLTRB(0, 34, s.width, s.height), under = _nextSheet(r, seed);
   // The next sheet of the pad shows at the edges.
-  paintShadow(c, under, lift: 22);
+  if (shadow) paintShadow(c, under, lift: 22);
   c.drawPath(under, Paint()..color = const Color(0xFFA98A57));
-  paintPaper(c, r, seed: 520 + seed, torn: up, age: .7, thickness: 3, shadow: false, ring: ring);
+  paintPaper(c, r, seed: 520 + seed, torn: const {AxisDirection.up}, age: .7, thickness: 3, shadow: false, ring: ring);
 }
+
+Path _nextSheet(Rect r, int seed) => sheetPath(r.translate(5, 5), 700 + seed, wear: 1.8, torn: const {AxisDirection.up});
 
 /// Pale printed lines, and the red T where the score goes. [end] is the foot of
 /// the T.
@@ -746,9 +976,11 @@ void _rules(Canvas c, Size s, _Plan plan, double end) {
   work(c, page, (cv, p) => cv.drawPath(red, p), Craft.letterpress, color: Tone.redInk, size: 40);
 }
 
-void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule, LeafArt? leafArt) {
+/// [card] is a page whose calendar is a paper of its own, and [turns] one that turns over: its
+/// date makes room for the corner.
+void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule, LeafArt? leafArt, {bool card = false, bool turns = false}) {
   final seed = page.people.fold(7, (a, p) => p.name.codeUnits.fold(a, (a, b) => (a * 31 + b) & 0xffff));
-  _paper(c, s, seed % 97, ring: seed % 3 == 0 ? Offset(170 + seed % 5 * 110, s.height - 220) : null);
+  _paper(c, s, seed % 97, ring: seed % 3 == 0 ? Offset(170 + seed % 5 * 110, s.height - 220) : null, shadow: !turns);
   _rules(c, s, plan, plan.alone ? plan.bar : plan.trophyEnd - 20);
   final holder = page.streak > 0 ? page[page.holder] : null;
   for (final (i, who) in page.people.indexed) {
@@ -776,17 +1008,17 @@ void _paint(Canvas c, Size s, _Plan plan, Page page, ui.Image? capsule, LeafArt?
   }
   if (plan.picture) plan.house == null ? plan.leaves!.paintAlone(c, plan.whole, leafArt) : plan.house!.paintAlone(c, plan.whole);
   if (plan.against > 0) plan.house!.paint(c, plan.against, brief: plan.brief);
-  if (plan.calendar case final r?) plan.leaves!.paint(c, r, plan.weeks);
+  if (plan.calendar case final r? when !card) plan.leaves!.paint(c, r, plan.weeks);
   if (plan.days case final y?) plan.leaves!.paintLine(c, y);
-  if (plan.emblems) _modes(c, plan, page);
-  _table(c, plan, page);
+  if (plan.emblems) paintModes(c, plan.modes, page);
+  paintRows(c, plan.rows, rowsOf(page).take(plan.lines).toList());
 
   // When it was last settled, with the date stamp of the house.
   if (page.last case final l?) {
     const months = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
-    final day = Label('${l.at.day.toString().padLeft(2, '0')} ${months[l.at.month - 1]} ${(l.at.year % 100).toString().padLeft(2, '0')}', Face.body(36, weight: 820, spacing: 2)), box = Rect.fromCenter(center: Offset.zero, width: day.width + 40, height: 58);
+    final day = Label('${l.at.day.toString().padLeft(2, '0')} ${months[l.at.month - 1]} ${(l.at.year % 100).toString().padLeft(2, '0')}', Face.body(36, weight: 820, spacing: turns ? 0 : 2)), box = Rect.fromCenter(center: Offset.zero, width: day.width + (turns ? 28 : 40), height: 58);
     c.save();
-    c.translate(48 + box.width / 2, plan.foot);
+    c.translate((turns ? 82 : 48) + box.width / 2, plan.foot);
     c.rotate(-.04);
     work(c, box, (cv, p) {
       day.stampAt(Offset(-day.width / 2, -day.height / 2))(cv, p);
@@ -907,53 +1139,6 @@ void _claim(Canvas c, Offset at, String text, double turn, int seed) {
   c.restore();
 }
 
-/// The ways to play against each other. What goes against the house has a place
-/// of its own.
-final _duels = [for (final m in modeOrder) if (m != GameMode.house) m];
-
-/// Five small emblems with the score of each mode; the ones this pair has not
-/// played yet are barely inked.
-void _modes(Canvas c, _Plan plan, Page page) {
-  const r = 46.0, step = 144.0;
-  for (final (i, m) in _duels.indexed) {
-    final [a, b] = [for (final p in page.people) page.wins(p.name, m)];
-    final played = a + b > 0, at = Offset(400 + (i - 2) * step, plan.modes - 22);
-    final art = modeArt(m), k = (Matrix4.translationValues(at.dx, at.dy, 0)..scaleByDouble(r / 100, r / 100, 1, 1)).storage, area = Rect.fromCircle(center: at, radius: r * 1.2);
-    Color ink(Color color) => played ? color : Color.lerp(color, Tone.paper, .66)!;
-    work(c, area, (cv, p) => cv.drawPath(art.accent.transform(k), p), Craft.letterpress, color: ink(modeColor(m)), size: 32);
-    work(c, area, (cv, p) => cv.drawPath(art.ink.transform(k), p), Craft.letterpress, color: ink(Tone.ink), size: 32);
-    final l = Label(played ? '$a × $b' : '–', Face.body(37, weight: 780), maxWidth: step - 10);
-    l.paint(c, Offset(at.dx - l.width / 2, at.dy + r + 12), Craft.letterpress, color: ink(Tone.ink));
-  }
-}
-
-/// Small table with dotted leaders: the quickest draw, then the longest run.
-void _table(Canvas c, _Plan plan, Page page) {
-  final [a, b] = page.people;
-  final drawn = a.fastestDraw != null || b.fastestDraw != null;
-  String time(int? ms) => ms == null ? '–' : '${(ms / 1000).toStringAsFixed(3).replaceAll('.', ',')} s';
-  String run(int n) => n == 0 ? '–' : '$n';
-  final rows = [
-    if (drawn) (Rotulo.saqueMaisRapido, time(a.fastestDraw), time(b.fastestDraw)),
-    (Rotulo.melhorSequencia, run(a.bestStreak), run(b.bestStreak)),
-  ].take(plan.lines).toList();
-  if (rows.isEmpty) return;
-  final dots = Path();
-  for (final (i, (label, mine, theirs)) in rows.indexed) {
-    final y = plan.rows + i * _Plan._row, l = Label(label, Face.body(35, weight: 640), maxWidth: 336);
-    l.paint(c, Offset(400 - l.width / 2, y - l.height / 2), Craft.letterpress, color: Tone.inkSoft);
-    for (final (side, value) in [(-1, mine), (1, theirs)]) {
-      final v = Label(value, Face.body(39, weight: 780), maxWidth: 170), x = side < 0 ? 56.0 : 744 - v.width;
-      v.paint(c, Offset(x, y - v.height / 2), Craft.letterpress);
-      final from = side < 0 ? x + v.width + 14 : 400 + l.width / 2 + 14, to = side < 0 ? 400 - l.width / 2 - 14 : x - 14;
-      for (var d = from + ((to - from) % 13) / 2; d <= to; d += 13) {
-        dots.addOval(Rect.fromCircle(center: Offset(d, y + 9), radius: 1.9));
-      }
-    }
-  }
-  work(c, Rect.fromLTRB(40, plan.rows - 30, 760, plan.rows + 100), (cv, p) => cv.drawPath(dots, p), Craft.letterpress, color: Tone.inkSoft, size: 30);
-}
-
 /// The pencil on a string that every bar has, minus the string. [at] is the
 /// point; it runs away at [turn].
 void _pencil(Canvas c, Offset at, double turn, double long) {
@@ -1001,9 +1186,10 @@ void _pencil(Canvas c, Offset at, double turn, double long) {
 String _spoken(Page page, HouseAccount? house) {
   final [a, b] = page.people;
   String time(Account p) => p.fastestDraw == null ? '' : ' ${Rotulo.saqueMaisRapido}, ${p.name}: ${p.fastestDraw} ms.';
+  String run(Account p) => p.bestStreak == 0 ? '' : ' ${Rotulo.melhorSequencia}, ${p.name}: ${p.bestStreak}.';
   return '${a.name} ${a.wins}, ${b.name} ${b.wins}.${page.streak == 0 ? '' : ' ${page.holder}: ${Rotulo.seguidas(page.streak)}.'}'
       '${page.pending == null ? '' : ' ${Rotulo.revanchePendente(page.pending!)}.'}'
       '${house == null ? '' : ' ${house.spoken}'}'
-      '${[for (final m in _duels) if (page.wins(a.name, m) + page.wins(b.name, m) > 0) ' ${m.texto.nome}: ${page.wins(a.name, m)} a ${page.wins(b.name, m)}.'].join()}'
-      '${time(a)}${time(b)}';
+      '${[for (final m in duels) if (page.wins(a.name, m) + page.wins(b.name, m) > 0) ' ${m.texto.nome}: ${page.wins(a.name, m)} a ${page.wins(b.name, m)}.'].join()}'
+      '${time(a)}${time(b)}${run(a)}${run(b)}';
 }

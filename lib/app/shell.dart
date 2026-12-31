@@ -81,7 +81,8 @@ class Shell extends StatefulWidget {
   /// fourth. "+pages" has three pairs in the ledger, and the first of them, who sit
   /// down, have already won at the step asked for: "ledger+pages+step8" is what is
   /// left of a night at the bottom. "+midway" is the first night of a phone, with its
-  /// letter between two rounds. "+light2" turns the light up. "+day" tears the leaf of
+  /// letter between two rounds, and "modes-house+known" what it says of the house once its
+  /// question has been answered. "+light2" turns the light up. "+day" tears the leaf of
   /// the day, and "+day24" that of the 24th of December of 2026: "seats-house+day" is
   /// where one does it. "+treat" is the second match of a phone, the one that ends with a
   /// question on the house. "+dawn" leaves the last flame of the house and a live shell to
@@ -135,13 +136,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final tacks = _number('tacks', 0);
     Cellar step(int otherwise) => Cellar.values[(_number('step', otherwise) - 1).clamp(0, 7)];
     return Ledger.fromJson({
-      'cellar': step(_asked('day') ? 2 : 1).name,
+      'cellar': step(1).name,
       if (_asked('treat')) ...{'matches': 1, 'mode': 'classic'},
+      if (_asked('known')) ...{'matches': 2, 'opened': 2, 'openedAt': 1, 'treat': true},
       if (_asked('morning')) 'morning': true,
       if (_asked('pages')) ...{'names': ['Ana', 'Beto'], 'pages': samplePages(step(4), _today)},
       'light': _number('light', 0),
-      if (!_asked('treat')) 'matches': owned ? 99 : letter?.after ?? 0,
-      'opened': owned ? Gift.values.length : letter?.index ?? 0,
+      if (!_asked('treat') && !_asked('known')) ...{'matches': owned ? 99 : letter?.after ?? 0, 'opened': owned ? Gift.values.length : letter?.index ?? 0},
       if (owned) ...{'owners': ['Ana', 'Beto'], 'night': '2026-12-24T22:10:00'},
       if (tacks > 0) ...{
         'tacks': [
@@ -202,6 +203,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (_asked('step') && !_asked('pages')) _depth = _ledger.cellar;
       if (_asked('day')) _leaf = _today;
       if (_testing) _names = ['Brasa', 'Cinza'];
+      _mat = _green;
       _opening = _greet();
     });
     _applyOptions();
@@ -235,7 +237,25 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   /// The leaf of today, for a phone that has a calendar.
-  Day? get _hanging => _ledger.daily && _ledger.gifts.contains(Gift.house) ? _today : null;
+  Day? get _hanging => _ledger.daily ? _today : null;
+
+  /// The same, while these two have not torn it.
+  Day? get _whole => _hanging != null && _ledger.torn(_names, _today) == null ? _today : null;
+
+  /// There is a seal on it: they have answered the question of the house, and there are so many
+  /// matches left before the letter that brings its calendar.
+  int? get _sealed => _ledger.treated && !_ledger.daily ? _ledger.matchesTo(Gift.house) : null;
+
+  /// What the question will leave on the wall, if it is asked in the match they are sitting
+  /// down to: one less is to be played by then.
+  Hanging? get _ahead => _treat ? (day: _today, wait: max(0, _ledger.matchesTo(Gift.house)! - 1)) : null;
+
+  /// Nobody here has ever sat down against the house. The first time they find its rules on
+  /// the mat: the stairs come after that, or with the leaf already in their hand.
+  bool get _green => _ledger.cellar == Cellar.door && _leaf == null && !_ledger.hints.contains(Dica.casa.name);
+
+  /// The same as they came to the seats: under their hands nothing changes places.
+  bool _mat = false;
 
   /// They tear it as they sit down, and may not change their minds later.
   void _tear(DayMark mark) => _ledger.tear(_names, mark);
@@ -271,7 +291,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     LetterArt.seal = a.has('seal') ? a.image('seal') : null;
     LetterArt.envelope = a.has('env') ? a.image('env') : null;
     LetterArt.paper = a.has('letter_paper') ? a.image('letter_paper') : null;
-    if (_ledger.daily) await a.bring(GameAssets.leafFiles);
+    // After the first match there may be a calendar on the wall, with a seal on it.
+    if (_ledger.daily || _ledger.matches > 0) await a.bring(GameAssets.leafFiles);
     if (mounted && _place != Place.table) setState(() {});
   }
 
@@ -330,7 +351,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     devedor: _ledger.recent.firstOrNull?.pending,
     carta: _ledger.due != null,
     manha: _ledger.morning,
-    folha: _hanging != null && _ledger.torn(_names, _today) == null,
+    folha: _whole != null,
+    lacre: _sealed != null,
     donos: switch (_ledger.owners) {
       [final a, final b] => (a, b),
       _ => null,
@@ -383,6 +405,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         Bakery.release();
       }
       if (to == Place.title) _opening = _greet();
+      if (to == Place.seats) _mat = _green;
       _place = to;
     });
     if (!await _bake()) return;
@@ -499,14 +522,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   /// A mode was picked: the pair that has just played goes straight back, unless
-  /// there is a step to be chosen first.
+  /// there is a step to be chosen first, or a leaf.
   void _picked(GameMode m) {
     if (_walking) return;
     _mode = m;
     _leaf = null;
     audio.prepare(m.name);
-    _seated && (m != GameMode.house || _ledger.cellar == Cellar.door) ? _sit() : _go(Place.seats);
+    _seated && (m != GameMode.house || _ledger.cellar == Cellar.door && (_whole == null || _green)) ? _sit() : _go(Place.seats);
   }
+
+  /// The calendar is on the wall with a seal on it: the poster of the house says how long for.
+  void _toPoster() => _go(Place.modes, then: () => _mode = GameMode.house).ignore();
+
+  /// Off the wall, and to where they tear it.
+  void _toLeaf({bool seated = false}) => _go(Place.seats, then: () {
+    _seated = seated;
+    _mode = GameMode.house;
+    _leaf = _whole;
+  }).ignore();
 
   void _matchOver(Director d) {
     _ledger.record(d.match, d.names, bestReaction: d.bestReaction, stake: d.worth);
@@ -521,6 +554,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   void _leaveTable(After after, Director d) {
+    if (after == After.leaf) return _toLeaf(seated: true);
     if (after != After.change) return _go(Place.title, then: _getUp).ignore();
     final together = d.match.mode == GameMode.house, loser = 1 - d.match.matchWinner;
     _go(Place.modes, then: () {
@@ -577,15 +611,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       pending: _opening,
       letter: _ledger.due != null,
       owners: _ledger.owners,
-      onPlay: () => _go(Place.modes),
+      // Whoever has only been to look at the poster of the house has chosen nothing.
+      onPlay: () => _go(Place.modes, then: () => _mode == GameMode.house && !_ledger.gifts.contains(Gift.house) ? _mode = _ledger.lastMode ?? GameMode.classic : null),
       onHowTo: () => _go(Place.howTo),
       onOptions: () => _go(Place.options),
       onLedger: () => _go(Place.ledger),
-      leaf: _hanging != null && _ledger.torn(_names, _today) == null ? _today : null,
-      onLeaf: () => _go(Place.seats, then: () {
-        _mode = GameMode.house;
-        _leaf = _today;
-      }),
+      leaf: _whole ?? (_sealed == null ? null : _today),
+      leafIn: _sealed,
+      onLeaf: _sealed == null ? _toLeaf : _toPoster,
       leafArt: a.leaf,
     ),
     Place.modes => Flipped(
@@ -596,6 +629,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         onConfirm: _picked,
         onBack: _back,
         house: _ledger.gifts.contains(Gift.house),
+        houseIn: _sealed,
         lawful: _ledger.gifts.contains(Gift.lawful) ? _options.lawful : null,
         onLawful: (on) => _setOptions(_options.copyWith(lawful: on)),
         chooser: _chooser == null ? null : Rotulo.escolhe(_names[_chooser!]),
@@ -614,7 +648,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         _depth = c;
         _leaf = null;
       }),
-      leaf: _hanging,
+      leaf: _mat ? null : _hanging,
       torn: _ledger.torn(_names, _today),
       leafChosen: _leaf != null,
       onLeaf: (on) => _set(() => _leaf = on ? _today : null),
@@ -699,6 +733,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       descent: () => _ledger.descended,
       leaf: _leaf,
       onTear: _tear,
+      // The house reminds them of its leaf. The other tables only say when it is theirs.
+      hangs: (together) => switch ((together ? _whole : null, _sealed)) {
+        (final day?, _) => (day: day, wait: null),
+        (_, final n?) => (day: _today, wait: n),
+        _ => null,
+      },
       days: () => _ledger.page(_names[0], _names[1])?.run(_today),
       onShare: _share,
       treats: () => !o.byLuck && _ledger.treats,
@@ -748,7 +788,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 if (_warm && _place != Place.table) Backdrop(assets: a, mood: _mood),
                 if (_baking case final b?)
                   Prebake(
-                    mode: _mode,
+                    // One of the letters takes them to the house, whatever they had chosen.
+                    mode: _ledger.due == Gift.house ? GameMode.house : _mode,
                     names: _names,
                     tools: _tools,
                     count: _options.alwaysCount,
@@ -759,6 +800,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     leaf: _mode == GameMode.house ? _leaf : null,
                     leafArt: a.leaf,
                     treat: _treat,
+                    hanging: _ahead,
                     onProgress: (t) => setState(() => _laid = t),
                     onDone: b.complete,
                   )

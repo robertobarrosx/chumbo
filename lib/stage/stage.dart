@@ -105,6 +105,13 @@ class Stage extends ChangeNotifier {
   /// everywhere but at the end of a cellar: `DawnScenes`.
   double dawn = 0;
 
+  /// [dawn] for as long as the morning is only drawn to have been drawn, in the dark before
+  /// it. There is nothing to be seen of it yet, and the sun gives no light.
+  static const unseen = .0001;
+
+  /// What gets through every gap of the blind: all there is, from the moment people see it.
+  double get sunlight => dawn > unseen ? 1 : 0;
+
   /// The blind it comes through: how far its slats have turned, 0..1, and how high over
   /// the roofs the sun behind it stands, in degrees. That one waits for nobody.
   double slats = 0, sun = sunrise;
@@ -123,7 +130,7 @@ class Stage extends ChangeNotifier {
   /// How much of the sun gets to [p], [z] pixels over the table: `sun.glsl`, for what has
   /// no shader to ask it.
   double sunAt(Offset p, [double z = 0]) {
-    if (dawn <= 0) return 0;
+    if (sunlight <= 0) return 0;
     double edge(double at, double soft, double d) {
       final k = ((d - at + soft) / (2 * soft)).clamp(0.0, 1.0);
       return k * k * (3 - 2 * k);
@@ -218,6 +225,14 @@ class Stage extends ChangeNotifier {
   // Lens.
   final blood = [0.0, 0.0];
   double white = 0, black = 0, focus = 0, shock = 0, sway = 0, grey = 0;
+
+  /// How much longer the middle of the table stays [white] than its edges, 0..1. A shot is
+  /// over everywhere at once; what bursts over the table goes back to where it came from.
+  double heart = 0;
+
+  /// How much of the brass and the paper is gone in a flash: for that moment there is nothing
+  /// but light.
+  double get burnt => max((gun.flash - .3) / .45, heart > 0 ? (white - .35) / .75 : 0).clamp(0, 1).toDouble();
   Offset shockCenter = const Offset(.5, .5);
 
   // Camera.
@@ -345,7 +360,9 @@ class Stage extends ChangeNotifier {
         spotPower = w.light;
       }
     }
-    white = max(0, white - dt * 9);
+    // What people have to see go is slower than what they only have to feel.
+    white = max(0, white - dt * (heart > 0 ? 6 : 9));
+    if (white <= 0) heart = 0;
     // The lamp hangs from a wire: a damped pendulum with a slow idle sway.
     final idle = Offset(sin(time * .43) * 34, cos(time * .31) * 26);
     final pull = (idle - lampSwing) * 5.2;

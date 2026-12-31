@@ -12,16 +12,18 @@ A sétima conta a verdade: nunca houve dono nenhum. As seis primeiras cartas com
 | --- | --- | --- | --- |
 | 1 (C) | no meio da primeira | quem fez a mesa | **Colete caseiro**, item novo |
 | 2 (H) | 1 | quem abriu o fiado | **Fiado**, a partida vale alguma coisa de verdade |
-| 3 (U) | 3 | quem consertava relógio | **Relógio**, disputa nova |
-| 4 (M) | 5 | quem era a lei | duas leis: **Chumbo trocado** e **Silêncio** |
-| 5 (B) | 8 | quem jogou do mesmo lado | **A Casa Joga**, mesa nova: os dois contra a Mesa |
-| 6 (O) | 12 | quem queria lei para tudo | **Com leis**, a chave que põe lei em qualquer mesa de turnos |
-| 7 | 17 | a Mesa | **o bar é de vocês**: os dois nomes gravados no anel |
+| 3 (U) | 2 | quem consertava relógio | **Relógio**, disputa nova |
+| 4 (M) | 3 | quem era a lei | duas leis: **Chumbo trocado** e **Silêncio** |
+| 5 (B) | 4 | quem jogou do mesmo lado | **A Casa Joga**, mesa nova: os dois contra a Mesa. E a folhinha na parede (`FOLHINHA.md`) |
+| 6 (O) | 8 | quem queria lei para tudo | **Com leis**, a chave que põe lei em qualquer mesa de turnos |
+| 7 | 13 | a Mesa | **o bar é de vocês**: os dois nomes gravados no anel |
 
 - Conta-se partida terminada no aparelho (`Ledger.matches`), com ou sem nome. Quem já jogava antes recebe uma carta por partida, até pôr em dia.
 - **A primeira não espera a partida acabar.** Num aparelho onde ninguém terminou partida nenhuma, ela chega entre a primeira e a segunda rodada (`Ledger.midway`), e o Colete cai nas duas bandejas com a carga seguinte: quem está conhecendo o jogo vê a gaveta abrir na primeira noite. Isso vale no Duelo e no Pavio Curto. As outras mesas têm uma rodada só, e ali ela espera o começo da partida seguinte.
 - Quem vem de uma versão anterior não perde nada: carta aberta continua aberta, e as que faltam chegam na mesma ordem, sem repetir nem pular nenhuma.
 - No máximo uma carta por partida.
+- **Até a Casa, uma em cada partida.** O que o jogo tem de mais fundo, e a única coisa nele que muda de um dia para o outro, vêm com a quinta carta: quem joga uma noite só, umas cinco partidas, não pode ir embora sem saber que existem. Daí em diante há tempo.
+- **Quem já respondeu a uma pergunta da Casa** (`Ledger.treated`) não encontra mais o sexto cartaz de costas: ele tem rosto, nome e uma cinta de papel pardo com o lacre das cartas, que diz quantas partidas faltam (`Ledger.matchesTo`). Quem nunca a viu continua sem saber quem é.
 - Na conta final em que uma carta passa a esperar, os dois lados leem **Chegou carta**. É o gancho: ela só abre no começo da próxima partida, nesta noite ou em outra.
 - Na abertura, a carta que espera aparece em cima da mesa, lacrada.
 - Em Opções, **Abrir a gaveta** libera todos os presentes na hora, para quem só tem uma noite. As cartas continuam chegando no seu tempo.

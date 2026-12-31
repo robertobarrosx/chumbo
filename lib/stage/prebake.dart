@@ -14,6 +14,7 @@ import '../ui/hud/ghost_thumb.dart';
 import '../ui/hud/item_card.dart';
 import '../ui/hud/law_card.dart';
 import '../ui/hud/leaf_result.dart';
+import '../ui/hud/leaf_tag.dart';
 import '../ui/hud/moon_pads.dart';
 import '../ui/hud/pair_result.dart';
 import '../ui/hud/pause.dart';
@@ -60,13 +61,15 @@ class Prebake extends StatefulWidget {
   final Day? leaf;
   final LeafArt? leafArt;
 
-  /// The question of the house may come before the bill of this match: `Treat`.
+  /// The question of the house may come before the bill of this match: `Treat`. The calendar
+  /// is [hanging] on the wall after that, and on a bill that was painted without it.
   final bool treat;
+  final Hanging? hanging;
 
   /// How much of it is ready, up to 1.
   final ValueChanged<double>? onProgress;
   final VoidCallback onDone;
-  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.letters = false, this.leaf, this.leafArt, this.treat = false, this.onProgress, required this.onDone});
+  const Prebake({super.key, required this.mode, required this.names, this.tools = const [], this.count = false, this.leftHanded = const [false, false], this.plate, this.depth = Cellar.door, this.letters = false, this.leaf, this.leafArt, this.treat = false, this.hanging, this.onProgress, required this.onDone});
 
   @override
   State<Prebake> createState() => _PrebakeState();
@@ -184,6 +187,7 @@ class _PrebakeState extends State<Prebake> {
         for (final dawn in const [false, true]) (EndBill.origin, EndBill.sheet, LeafResult.blank(dawn)),
       ],
       if (widget.treat) _ahead((ratio) => HouseStamp.prepare(ratio, Rotulo.perdeu)),
+      if (widget.hanging case (:final day, :final wait)?) (EndBill.origin + const Offset(60, 468), LeafTag.size, LeafTag(day: day, wait: wait, beside: wait != null)),
       ...EndBill.buttons(change: Rotulo.trocarModo, leave: Rotulo.sair),
       for (final won in const [true, false]) (EndBill.origin, EndBill.sheet, m == GameMode.house ? PairResult.blank(won) : SeatResult.blank(won)),
       for (final w in [Rotulo.revanche, if (m == GameMode.house && step.next != null) Rotulo.descer])

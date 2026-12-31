@@ -79,7 +79,7 @@ void main() {
     test('cada carta chega na sua partida, uma de cada vez', () {
       final l = Ledger();
       expect([l.due, l.matchesToNext, l.gifts], [null, 1, <Gift>{}]);
-      expect(letters(l, 30), {1: Gift.vest, 2: Gift.tab, 3: Gift.watch, 5: Gift.laws, 8: Gift.house, 12: Gift.lawful, 17: Gift.owners});
+      expect(letters(l, 30), {1: Gift.vest, 2: Gift.tab, 3: Gift.watch, 4: Gift.laws, 5: Gift.house, 8: Gift.lawful, 13: Gift.owners});
       expect((l.opened, l.matchesToNext), (7, null));
       l.openLetter();
       expect(l.opened, 7);
@@ -94,7 +94,7 @@ void main() {
       expect(l.opened, 1, reason: 'a partida ainda não acabou');
       final again = reopened(l);
       expect([again.midway, again.due], [null, null], reason: 'levantaram sem terminar: ela não volta');
-      expect(letters(again, 30), {1: Gift.tab, 3: Gift.watch, 5: Gift.laws, 8: Gift.house, 12: Gift.lawful, 17: Gift.owners});
+      expect(letters(again, 30), {1: Gift.tab, 2: Gift.watch, 3: Gift.laws, 4: Gift.house, 8: Gift.lawful, 13: Gift.owners}, reason: 'até a Casa, uma por partida');
       final late = Ledger()..record(won(0), const ['', '']);
       expect([late.midway, late.due], [null, Gift.vest], reason: 'a primeira partida não tinha meio');
     });
@@ -104,21 +104,52 @@ void main() {
       kept(old, jsonDecode(jsonEncode(l.toJson())));
       expect([l.matches, l.opened, l.gifts], [13, 5, {...Gift.values.take(5)}]);
       expect([l.midway, l.due], [null, Gift.lawful], reason: 'a sexta agora chega antes');
-      expect(letters(l, 10), {13: Gift.lawful, 17: Gift.owners});
+      expect(letters(l, 10), {13: Gift.lawful, 14: Gift.owners});
       // Ana and Zé had beaten the house, and its first step was the only one.
       expect([l.cellar, l.bottomed, l.page('Ana', 'Zé')!.houseBest, l.page('Ana', 'Bia')!.houseBest], [Cellar.blink, false, Cellar.door, null]);
     });
 
-    test('de qualquer ponto da v7, nenhuma carta se repete nem se pula', () {
-      const before = [1, 2, 4, 7, 11, 16, 22];
-      for (var n = 0; n <= 30; n++) {
-        // With the last letter read at once, or still waiting on the table.
-        for (final slack in const [0, 1]) {
-          final had = max(0, before.where((after) => after <= n).length - slack);
-          final l = Ledger.fromJson({'version': 1, 'matches': n, if (had > 0) ...{'opened': had, 'openedAt': before[had - 1]}});
-          expect(l.gifts, {...Gift.values.take(had)}, reason: '$n partidas');
-          expect(letters(l, 40).values, Gift.values.skip(had), reason: '$n partidas');
+    test('de qualquer ponto da v7 ou da v9, nenhuma carta se repete nem se pula', () {
+      for (final before in const [[1, 2, 4, 7, 11, 16, 22], [1, 1, 3, 5, 8, 12, 17]]) {
+        for (var n = 0; n <= 30; n++) {
+          // With the last letter read at once, or still waiting on the table.
+          for (final slack in const [0, 1]) {
+            final had = max(0, before.where((after) => after <= n).length - slack);
+            final l = Ledger.fromJson({'version': 1, 'matches': n, if (had > 0) ...{'opened': had, 'openedAt': before[had - 1]}});
+            expect(l.gifts, {...Gift.values.take(had)}, reason: '$n partidas');
+            expect(letters(l, 40).values, Gift.values.skip(had), reason: '$n partidas');
+          }
         }
+      }
+    });
+
+    test('quantas partidas faltam para a carta da Casa, para quem já respondeu a uma pergunta dela', () {
+      // The first came between two rounds, the second at the end of that match, and the house
+      // asks its question at the end of the next one.
+      final l = Ledger()..openLetter();
+      expect(l.matchesTo(Gift.house), 4);
+      l
+        ..record(won(0), const ['', ''])
+        ..openLetter()
+        ..record(won(0), const ['', '']);
+      expect([l.treats, l.due, l.matchesTo(Gift.house)], [true, Gift.watch, 2]);
+      l.openLetter();
+      expect(l.matchesTo(Gift.house), 2, reason: 'abrir a que esperava não encurta o caminho');
+      for (var left = 1; left >= 0; left--) {
+        l.record(won(0), const ['', '']);
+        expect(l.matchesTo(Gift.house), left);
+        l.openLetter();
+      }
+      expect([l.gifts.contains(Gift.house), l.matchesTo(Gift.house), l.matchesTo(Gift.vest)], [true, null, null]);
+
+      // Whoever leaves one shut on the table has to wait for one more.
+      final slow = Ledger()..record(won(0), const ['', ''])..record(won(0), const ['', '']);
+      expect([slow.due, slow.matchesTo(Gift.vest), slow.matchesTo(Gift.house)], [Gift.vest, 0, 4]);
+      // And it always tells the truth, whatever they had before.
+      for (var n = 0; n <= 12; n++) {
+        final it = Ledger.fromJson({'version': 1, 'matches': n}), wait = it.matchesTo(Gift.house)!;
+        final at = letters(it, 20).entries.firstWhere((e) => e.value == Gift.house).key;
+        expect(at - n, wait, reason: '$n partidas');
       }
     });
 

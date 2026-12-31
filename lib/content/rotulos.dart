@@ -364,6 +364,18 @@ abstract final class Rotulo {
   static String folhaArrancada(DayMark m) => m.dawn ? 'Hoje, vocês viram o sol nascer.' : 'Hoje, vocês pararam no degrau ${m.at.index + 1}.';
   static const amanhaTemOutra = 'Amanhã tem outra.';
 
+  /// Na conta da Casa, saindo de baixo dela, enquanto a folha de hoje está inteira para a dupla: uma
+  /// de cada lado do polegar, em duas linhas. Com um degrau ou uma carta ao lado, só a primeira.
+  /// Um toque leva até a folha.
+  static const folhinhaNaParede = 'Folhinha na parede', umaPorDia = 'Uma hoje, outra amanhã';
+
+  /// A mesma tira na conta de quem já respondeu à pergunta da Casa e ainda não abriu a carta que
+  /// traz a folhinha, à direita da carta que chegou: quantas partidas faltam.
+  static String folhinhaEspera(int n) => 'Folhinha: ${n == 0 ? 'na próxima' : n == 1 ? 'falta 1' : 'faltam $n'}';
+
+  /// O mesmo para quem ouve a tela, na conta e no título, onde ela já está pendurada com lacre.
+  static String folhinhaLacrada(int n) => 'Folhinha lacrada. ${n == 0 ? abreNaProxima : faltamPartidas(n)}.';
+
   /// No pé da folha do dia seguinte, a que aparece quando a de hoje já foi arrancada. Uma linha,
   /// até sete letras.
   static const amanha = 'Amanhã';
@@ -383,6 +395,9 @@ abstract final class Rotulo {
   /// O botão que abre o compartilhar do aparelho com `textoParaContar`, e o aviso de onde
   /// só dá para copiar.
   static const contarParaAlguem = 'Contar para alguém';
+
+  /// Embaixo desse texto: onde quem recebe acha o jogo. Até 34 letras, como as outras linhas.
+  static const endereco = 'github.com/robertobarrosx/chumbo';
   static const contarCopiado = 'Copiado. Agora é só colar.';
 
   /// Na Caderneta, em cima do calendário da dupla, e as colunas dele: em toda folhinha a
@@ -588,7 +603,8 @@ abstract final class Rotulo {
   // Pausa
   static const pausa = 'Pausa';
 
-  /// Só para quem ouve a tela: o cartaz de A Casa Joga antes da carta que o vira.
+  /// Só para quem ouve a tela: o cartaz de A Casa Joga antes da carta que o vira. Quem já
+  /// respondeu a uma pergunta dela lê o nome, com [faltamPartidas] ou [abreNaProxima].
   static const cartazVirado = 'Cartaz virado para a parede, com um lacre';
 
   /// Nos dois lados, assim que alguém segura o prego com o pavio aceso. Nem sempre
@@ -694,6 +710,9 @@ abstract final class Rotulo {
   static const melhorSequencia = 'Melhor sequência';
   static const saqueMaisRapido = 'Saque mais rápido';
   static const apagarPagina = 'Arrancar esta página';
+
+  /// Só para quem ouve a tela: o que faz o canto dobrado, nos dois lados do papel.
+  static const virarFolhinha = 'Virar a folhinha', virarPagina = 'Virar esta página';
 }
 
 String _conta(int n, String um, String varios) => '$n ${n == 1 ? um : varios}';
@@ -809,7 +828,7 @@ const comoJogar = <Cartao>[
 /// cartão, com o texto de [Dica.casaSilencio]. Vale para quem segura e para quem toca.
 const comoJogarNaCasa = Cartao(
   'A Casa Joga',
-  'Cada lado vê o cartucho do outro. Na terceira batida, um só entra na frente: leva o seu, e o do outro volta na casa.',
+  'Cada lado vê o cartucho do outro. Na terceira batida, um só entra na frente: leva o próprio, e o do outro volta na casa.',
 );
 
 /// Regras da primeira partida, com até oito palavras. Cada uma sai impressa no
@@ -890,6 +909,10 @@ enum Dica {
   /// Logo depois, quando há o que escolher. Até aqui as placas mandaram os dois segurarem:
   /// por isso esta não fala em segurar, fala em quem continua.
   casa('Na terceira batida, só um lado continua.'),
+
+  /// E por fim por que pensar antes de continuar: é a última coisa que se lê antes das
+  /// batidas. "O próprio", e não "o seu": no papel dos dois, "seu" seria de quem lê.
+  casaLeva('Quem continua leva o próprio cartucho.'),
 
   /// Nos dois lados, na primeira pergunta em que `Match.mirrored`.
   casaEspelho('Desta vez, cada lado vê o seu.'),

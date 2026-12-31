@@ -189,7 +189,7 @@ class StagePainter extends CustomPainter {
     final d = p - tableCenter;
     var l = _mul(_filament, _bulb * _cone(d - s.lampSwing) * Rig.spriteLamp);
     l = _add(l, _mul(_night, Rig.spriteFill));
-    if (_day) l = _add(l, _mul(Rig.sky, s.dawn * Rig.spriteSky));
+    if (_day) l = _add(l, _mul(Rig.sky, s.sunlight * s.dawn * Rig.spriteSky));
     l = _add(l, _mul(Rig.red, s.red * .8));
     l = _add(l, _mul(Rig.blast, s.muzzle * 1.1 / (1 + d.distanceSquared / 3.2e5)));
     return _mul(l, _dark(p));
@@ -395,7 +395,7 @@ class StagePainter extends CustomPainter {
   /// come from somewhere, as seen by a sprite turned by [angle].
   void _lights(Offset pos, double angle, double boost, [double mirror = 1]) {
     final (cd, cc) = _candleAt(pos);
-    final (hd, hc) = _day ? (_toSun, _mul(Rig.sun, Rig.spriteSun / sin(s.sun * pi / 180))) : _hotAt(pos);
+    final (hd, hc) = _day ? (_toSun, _mul(Rig.sun, s.sunlight * Rig.spriteSun / sin(s.sun * pi / 180))) : _hotAt(pos);
     void dir(Offset d, double z) {
       // Into sprite space, with y up.
       final x = d.dx * cos(-angle) - d.dy * sin(-angle), y = d.dx * sin(-angle) + d.dy * cos(-angle);
@@ -500,8 +500,8 @@ class StagePainter extends CustomPainter {
     _f(Curves.easeInOut.transform(((s.dawn - .6) / .38).clamp(0, 1)));
     _f(a.pass('sun_low') * (1 - up));
     _f(a.pass('sun_high') * up);
-    _rgb(_mul(Rig.sun, Rig.sunGain));
-    _rgb(_mul(Rig.sky, s.dawn * a.pass('sky') * Rig.skyGain));
+    _rgb(_mul(Rig.sun, s.sunlight * Rig.sunGain));
+    _rgb(_mul(Rig.sky, s.sunlight * s.dawn * a.pass('sky') * Rig.skyGain));
     _f(s.lite ? 0 : s.dawn);
     _f(s.time);
     _bird();
@@ -1159,6 +1159,7 @@ class StagePainter extends CustomPainter {
     _f(s.white);
     _f(s.black);
     _f(s.focus * (1 - .3 * s.daylight));
+    _f(s.heart);
     _quad(size);
     _glass(size);
   }
@@ -1168,7 +1169,7 @@ class StagePainter extends CustomPainter {
   void _glass(Size size, {bool fresh = false}) {
     final cracks = s.decals.whereType<Crack>().where((d) => d.alpha > 0 && (!fresh || d.fresh > 0));
     if (cracks.isEmpty) return;
-    final k = min(size.width / coreSize.width, size.height / coreSize.height), seen = (1 - s.black) * (1 - s.white);
+    final k = min(size.width / coreSize.width, size.height / coreSize.height), seen = (1 - s.black) * (1 - min(1, s.white));
     c.save();
     c.translate(size.width / 2, size.height / 2);
     c.scale(k);

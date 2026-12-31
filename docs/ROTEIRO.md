@@ -138,7 +138,7 @@ A escada de hoje é a mesma em todo aparelho, e o que a Mesa diz dela também. Q
 - **O verso da folha.** São quatro frases para cada dia da semana, em roda, e uma leva um mês para voltar. Dia com data marcada tem a sua, que passa na frente; quais são está em `efemeride`, em `rotulos.dart`. A Mesa conhece todas as datas e não deseja nada em nenhuma: "É Natal. Hoje eu cobro baixinho." Costume que pouca gente conhece também não se explica. Quem não sabe por que se come nhoque no dia vinte e nove que pergunte em casa.
 - **A escada.** Em metade das vezes o couro se abre sem apresentação. Embaixo, ela diz uma frase só, das cinco que cada degrau tem, e em cinco dias não repete nenhuma. "Outra fileira" e "troquei de gaveta" são do porão: aqui, a próxima fileira está um degrau abaixo (`caso=folha`).
 - **Onde pararam.** Uma folha não se ganha nem se perde, acaba. A frase sabe a altura, e só ela: "Pararam na porta. Nem limparam os pés." "Já era fundo. Só não era o fundo."
-- **O que se manda para alguém** quem diz é a dupla, não a Mesa, e por isso ali não há piada (`textoParaContar`). A data, os oito degraus em bolinhas, onde pararam e um desafio, em quatro linhas de até 34 letras, para não quebrar no balão de uma conversa. Sem link, sem nome e sem contar que lugar é esse: quem recebe que pergunte.
+- **O que se manda para alguém** quem diz é a dupla, não a Mesa, e por isso ali não há piada (`textoParaContar`). A data, os oito degraus em bolinhas, onde pararam e um desafio, em quatro linhas de até 34 letras, para não quebrar no balão de uma conversa. Sem nome de ninguém e sem contar que lugar é esse. Na quinta linha, sozinho, o endereço do jogo: quem recebe que vá ver.
 
 ## Por conta da casa
 

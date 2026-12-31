@@ -51,6 +51,11 @@ const falas = <Fala, List<String>>{
     'A folhinha não espera. Eu espero.',
     'A escada de hoje só tem hoje.',
   ],
+  Fala.aberturaLacre: [
+    'Uma folha por dia, depois das cartas. Já pendurei.',
+    'Todo dia, uma folha. O lacre sai com as cartas.',
+    'A folhinha dá uma folha por dia. Primeiro, as cartas.',
+  ],
   Fala.primeiraVez: [
     'Primeira vez? Sentem. Eu ensino cobrando.',
     'Nunca vi vocês aqui. Isso passa.',

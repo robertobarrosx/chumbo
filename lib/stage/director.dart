@@ -207,7 +207,7 @@ class TableSetup {
 
 
 /// What the end of a match offers.
-enum After { rematch, change, leave }
+enum After { rematch, change, leaf, leave }
 
 /// What the result says to one person. A [fresh] title is one that nobody ever
 /// had here. [lines] are label, theirs, the rival's.
@@ -1429,6 +1429,13 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   Cellar? Function()? descent;
   Cellar? opened;
 
+  /// The calendar on the wall for these two, when a strip of it is to stick out from under the
+  /// bill: a touch leads to the leaf of today, [After.leaf], if there is no seal on it. Asked
+  /// right after [onOver], and again after the question that puts it on the wall, and told
+  /// whether they were [together] against the house: a letter may have taken them there.
+  Hanging? Function(bool together)? hangs;
+  Hanging? hanging;
+
   /// How many days in a row these two have torn a leaf, asked right after [onOver].
   /// Null for people who left no name.
   int? Function()? days;
@@ -1453,6 +1460,27 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     _telling = false;
     set(() => copied = false);
   }
+
+  /// There is something to see and nothing to do. It lasts [most] seconds, or until somebody
+  /// has seen enough of it and touches the table.
+  Future<void> _looks(double most) async {
+    final view = _view = Completer<void>();
+    await Future.any([view.future, stage.wait(most)]);
+    _view = null;
+  }
+
+  Completer<void>? _view;
+
+  /// Whether that is what a touch was for.
+  bool seenEnough() {
+    final view = _view;
+    _view = null;
+    view?.complete();
+    return view != null;
+  }
+
+  /// How long they have the morning for themselves, words included.
+  static const sunny = 8.0;
 
   /// How many matches in a row the winner has now, asked right after [onOver].
   /// Null for people who left no name.
@@ -1566,7 +1594,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     final over = !together ? show.roundOver(sideOf(match.matchWinner), last: true) : (dawn ? show.dawnBreaks() : show.houseOver(won));
     onOver?.call();
     final s = streak?.call(), debt = worth == null ? null : owed?.call(), step = descent?.call();
-    if (match.day != null) daysRunning = days?.call();
+    match.day == null ? hanging = hangs?.call(together) : daysRunning = days?.call();
     // What people are called is written down now: the bill may be a long way off, and they may
     // put the phone away before it. The table looks first whether anybody ever saw the sun.
     final sum = match.summary(), sunrise = dawn ? voice.amanhece(ledger?.holds) : null;
@@ -1595,7 +1623,10 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
       if (dawn) {
         set(() => dawning = false);
         cutIn(sunrise, hold: 2.6);
+        // The sun is what there was to win. The bill lies over it, so it waits.
+        final from = stage.time;
         await stage.wait(reading(1.6, 3.6));
+        await _looks(sunny - (stage.time - from));
       }
     } else {
       // They sit in what is left of the light: nobody turns the lamp on just yet.
@@ -1608,6 +1639,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
         // The lamp has been waiting for the last of them to look up.
         if (_vigil) audio.finale(_vigil = false);
         await _treat(owing: (debt?.times ?? 0) > 0 ? worth : null);
+        hanging = hangs?.call(together);
       }
     }
     final m = Marks(bigMark, bigMarkRadius, Rotulo.revanche.toUpperCase(), need: .6);
@@ -1772,7 +1804,11 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
   @override
   void end(After a) {
     if (closed) return;
-    audio.play(a == After.rematch ? 'stamp' : 'ui_back');
+    audio.play(switch (a) {
+      After.rematch => 'stamp',
+      After.leaf => 'leaf_lift',
+      After.change || After.leave => 'ui_back',
+    });
     audio.clearBeds();
     hap.clunk();
     _after.complete(a);

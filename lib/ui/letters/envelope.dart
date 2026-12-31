@@ -110,6 +110,22 @@ void drawLetterSeal(Canvas c, Offset at, double r, ui.Image? picture) {
   c.drawImageRect(picture, Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()), Rect.fromCenter(center: at, width: half * 2, height: half * 2 * picture.height / picture.width), Paint()..filterQuality = FilterQuality.medium);
 }
 
+/// The twine of the drawer from [a] to [b], [k] times its eight units thick.
+void paintTwine(Canvas c, Offset a, Offset b, {double k = 1}) {
+  final d = b - a, u = d / d.distance, e = Offset(-u.dy, u.dx) * k;
+  c.drawLine(a + Offset(2 * k, 9 * k), b + Offset(2 * k, 5 * k), Paint()
+    ..strokeWidth = 8 * k
+    ..color = const Color(0x99050200)
+    ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4 * k));
+  c.drawLine(a, b, Paint()..strokeWidth = 8 * k..strokeCap = StrokeCap.round..color = const Color(0xFF6B5232));
+  c.drawLine(a - e * 1.2, b - e * 1.2, Paint()..strokeWidth = 4.6 * k..strokeCap = StrokeCap.round..color = const Color(0xFFC9AC78));
+  // Its twist.
+  for (var x = 3.0 * k; x < d.distance - 2 * k; x += 7 * k) {
+    final p = a + u * x;
+    c.drawLine(p - e * 3.6 - u * 2 * k, p + e * 3.6 + u * 3 * k, Paint()..strokeWidth = 1.7 * k..color = const Color(0xB34A3318));
+  }
+}
+
 /// The picture of the envelope, or the painted one, with its paper on [r]: 780 x
 /// 510 or the same shape. Lighter than on the table, or nobody could read what
 /// is written on it.

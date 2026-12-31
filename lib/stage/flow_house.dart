@@ -121,8 +121,15 @@ mixin House on Core, Duo, Turns {
     return w;
   }
 
+  /// Beyond the flames of the last step there is a morning. It is big, and comes into the
+  /// room behind their backs: nobody waits for it once it is won.
+  void _dawnNears() {
+    if (match.under(Cellar.bottom)) stage.assets.holdDay(stage).ignore();
+  }
+
   Future<void> houseRound() async {
     lawSeal = null;
+    _dawnNears();
     if (stage.cups.isEmpty) await show.houseSits(match.flames);
     while (!match.roundOver) {
       if (match.houseTurn) {
@@ -197,6 +204,7 @@ mixin House on Core, Duo, Turns {
       stepCard = on ? to : null;
     }));
     if (stage.candles.any((row) => row.length != match.maxLives)) await show.lightCandles(match.maxLives, seconds: .8);
+    _dawnNears();
     speak(voice.degrau(match), hold: 2.4);
   }
 
@@ -269,7 +277,7 @@ mixin House on Core, Duo, Turns {
       // and none of it before the window is open: until then the plates ask both
       // of them to hold, and that is all anybody has to know.
       final news = [
-        if (lesson) ...[Dica.casaOlho, Dica.casa] else if (match.mirrored && !hints.contains(Dica.casaEspelho.name)) Dica.casaEspelho,
+        if (lesson) ...[Dica.casaOlho, Dica.casa, Dica.casaLeva] else if (match.mirrored && !hints.contains(Dica.casaEspelho.name)) Dica.casaEspelho,
       ];
       final f = StepIn(tapHolds: setup.tapToArm, bars: 1 + news.length, blink: match.under(Cellar.blink), hurry: match.under(Cellar.hurry));
       f
