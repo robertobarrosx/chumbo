@@ -16,6 +16,14 @@ abstract final class CartaDeVoces {
   /// `Rotulo.gavetaCompleta`. Até 40.
   static const rodape = 'Acabaram as minhas. Agora é com vocês.';
 
+  /// O mesmo pé, enquanto a dupla nunca escreveu: que há papel, e as partidas que faltam para a
+  /// próxima carta da casa. Até 40.
+  static String temPapel(int n) => switch (n) {
+    0 => 'Tem papel. Carta na próxima partida',
+    1 => 'Tem papel. Próxima carta em 1 partida',
+    _ => 'Tem papel. Próxima carta em $n partidas',
+  };
+
   /// No envelope lacrado, a lápis.
   static String envelope(String a, String b) => '$a e $b';
 

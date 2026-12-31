@@ -153,8 +153,9 @@ void main() {
       );
       var watching = false;
       // Of the marks that take turns under it, one a frame.
-      final marks = <String>{}, all = <String>{};
+      final marks = <String>{}, all = <String>{}, address = <LetterStep?>[];
       Bakery.onPaint = (key, pixels) {
+        if (key case ('address', _)) address.add(d.letter?.step);
         if (marked(key) case final word?) marks.add(word);
         if (watching && onPhone(pixels) > 20000 && !said(key)) late.add('$key in ${d.letter?.step}, turned ${d.letter?.turn.value.toStringAsFixed(2)}: ${onPhone(pixels) ~/ 1000}k');
       };
@@ -169,6 +170,7 @@ void main() {
       }
       // The first was painted behind the curtain.
       expect(all, {Rotulo.virem, Rotulo.guardem});
+      expect(address, [LetterStep.coming], reason: 'the envelope has it on when it comes out of the drawer');
       expect(d.letter?.step, LetterStep.leaving);
       expect(late, isEmpty, reason: '${gift.name}:\n${late.join('\n')}');
       Bakery.onPaint = null;

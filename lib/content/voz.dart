@@ -22,15 +22,18 @@ class Dito {
   double get tempo => .5 + texto.length / 18;
 }
 
-/// A frase da tela de título. [devedor] é quem perdeu a última partida da dupla e foi
+/// A frase da tela de título, com a [Dito.fala] que diz do que ela trata: a que fala da folhinha
+/// vai embaixo do nome dela, e a que fala do papel leva até ele.
+///
+/// [devedor] é quem perdeu a última partida da dupla e foi
 /// embora sem revanche. Com o [lacre] na folhinha, é dela que se fala, ao lado da carta que
 /// espera: são três visitas, se tanto. Com [carta], há uma em cima da mesa, e só se fala dela;
 /// de [manha] (`Ledger.morning`), só do dia que entrou. Com a [folha] de hoje ainda na
 /// parede, ou já [arrancada], metade das vezes a Mesa aponta para o que está lá; na [estreia],
-/// a primeira vez que a dupla a vê inteira ali, sempre. [donos] são os nomes gravados no latão:
-/// metade das outras, fala com eles. Com [papel], conta uma vez que há folha em branco na
-/// gaveta: só a carta, a manhã e a estreia vão na frente.
-String abertura({
+/// a primeira vez que a dupla a vê assim, sempre. [donos] são os nomes gravados no latão:
+/// metade das outras, fala com eles. Com [papel] (`Ledger.mentionsPaper`), conta que há folha
+/// em branco na gaveta: só a carta, a manhã e a estreia vão na frente.
+Dito abertura({
   String? devedor,
   bool carta = false,
   bool manha = false,
@@ -49,7 +52,7 @@ String abertura({
     _ when lacre => Fala.aberturaLacre,
     _ when carta => Fala.cartaEspera,
     _ when manha => Fala.aberturaManha,
-    _ when estreia => Fala.aberturaFolha,
+    _ when estreia => arrancada ? Fala.aberturaAmanha : Fala.aberturaFolha,
     _ when papel => Fala.aberturaPapel,
     _ when devedor != null => Fala.revanchePendente,
     _ when folha && sorte.nextBool() => Fala.aberturaFolha,
@@ -57,7 +60,7 @@ String abertura({
     _? when sorte.nextBool() => Fala.aberturaDonos,
     _ => tarde ? Fala.aberturaMadrugada : Fala.abertura,
   };
-  return (narrador ?? Narrador.daNoite).falar(
+  final texto = (narrador ?? Narrador.daNoite).falar(
     fala,
     vars: {
       'perdedor': ?devedor,
@@ -65,6 +68,7 @@ String abertura({
       if (donos case (final a, final b)) ...{'a': a, 'b': b},
     },
   );
+  return Dito(fala, texto, null);
 }
 
 /// A Mesa acompanhando uma partida: recebe o que aconteceu nas regras e devolve

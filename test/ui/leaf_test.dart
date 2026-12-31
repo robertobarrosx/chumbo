@@ -190,8 +190,8 @@ void main() {
 
   /// Sixty-four letters, the longest that the table ever says at the door.
   const long = 'Wanderleia, a última conta desta mesa ainda está bem atravessada.';
-  Widget cover({Day? leaf = today, DayMark? torn, int? wait, LeafArt? art, bool letter = false, String? pending = long, VoidCallback? onLeaf, VoidCallback? onPlay, List<String>? owners}) =>
-      TitleScreen(key: UniqueKey(), logo: heroLogo, pending: pending, letter: letter, leaf: leaf, torn: torn, leafIn: wait, leafArt: art, onLeaf: onLeaf ?? nop, owners: owners, onPlay: onPlay ?? nop, onHowTo: nop, onOptions: nop, onLedger: nop);
+  Widget cover({Day? leaf = today, DayMark? torn, int? wait, LeafArt? art, bool letter = false, String? pending = long, bool ofLeaf = false, VoidCallback? onPaper, VoidCallback? onLeaf, VoidCallback? onPlay, List<String>? owners}) =>
+      TitleScreen(key: UniqueKey(), logo: heroLogo, pending: pending, ofLeaf: ofLeaf, onPaper: onPaper, letter: letter, leaf: leaf, torn: torn, leafIn: wait, leafArt: art, onLeaf: onLeaf ?? nop, owners: owners, onPlay: onPlay ?? nop, onHowTo: nop, onOptions: nop, onLedger: nop);
 
   testWidgets('the tip on the cover: how it looks', (tester) async {
     for (final (name, size) in sizes) {
@@ -200,13 +200,19 @@ void main() {
       final art = await real(tester);
       LetterArt.seal = await picture(tester, 'seal');
       LetterArt.envelope = await picture(tester, 'env');
-      addTearDown(() => LetterArt.envelope = LetterArt.seal = null);
+      LetterArt.pencil = await picture(tester, 'pencil_stub');
+      addTearDown(() => LetterArt.envelope = LetterArt.seal = LetterArt.pencil = null);
+      final papers = falas[Fala.aberturaPapel]!;
       for (final (look, it) in [
-        ('', cover(art: art, pending: 'A folha de hoje está inteira. Eu não alcanço.')),
+        ('', cover(art: art, ofLeaf: true, pending: 'A folha de hoje está inteira. Eu não alcanço.')),
+        ('_usual', cover(art: art, pending: falas[Fala.abertura]!.first)),
+        for (final (i, says) in papers.indexed) if (i == 0 || size == phone) ('_paper$i', cover(art: art, onPaper: nop, pending: says)),
+        ('_paper_alone', cover(leaf: null, onPaper: nop, pending: papers.last)),
+        ('_long_leaf', cover(art: art, ofLeaf: true, owners: const [longA, longB])),
         ('_shut', cover(art: art, letter: true, wait: 2, pending: falas[Fala.aberturaLacre]!.last)),
         ('_long', cover(art: art, owners: const [longA, longB])),
         ('_alone', cover(art: art, pending: null)),
-        ('_torn', cover(art: art, torn: const DayMark(today, steps: 4), pending: falas[Fala.aberturaAmanha]!.first)),
+        ('_torn', cover(art: art, ofLeaf: true, torn: const DayMark(today, steps: 4), pending: falas[Fala.aberturaAmanha]!.first)),
         ('_torn_letter', cover(art: art, torn: const DayMark(today, steps: 8), letter: true, pending: 'Tem carta na mesa. Uma pessoa só não abre.')),
         ('_letter', cover(art: art, letter: true, owners: const [longA, longB], pending: 'Tem carta na mesa. Uma pessoa só não abre.')),
       ]) {
@@ -265,6 +271,25 @@ void main() {
       expect(down, 3);
       expect(find.bySemanticsLabel(RegExp(RegExp.escape(Rotulo.amanhaTemOutra))), findsOneWidget);
 
+      // The paper in the drawer: the strip leads to it, and the block still down the stairs.
+      var drawer = 0;
+      final says = falas[Fala.aberturaPapel]!.first;
+      await show(tester, cover(pending: says, onPaper: () => drawer++, onLeaf: () => down++));
+      await settle(tester);
+      rest();
+      for (final (x, want) in [(block.center.dx, (4, 0)), ((block.right + card.right) / 2, (4, 1)), (card.right - 40 * unit, (4, 2))]) {
+        await tester.tapAt(Offset(x, (card.top + plate.top) / 2));
+        await settle(tester, 300);
+        expect((down, drawer), want, reason: 'at $size');
+      }
+      expect(find.bySemanticsLabel('${Rotulo.gaveta}. $says'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^${RegExp.escape(Rotulo.folhaFalada(today))}')), findsOneWidget);
+      await show(tester, cover(leaf: null, pending: says, onPaper: () => drawer++));
+      await settle(tester);
+      await tester.tapAt(Offset(plate.center.dx, plate.top - 34 * unit));
+      await settle(tester, 300);
+      expect(drawer, 3, reason: 'at $size');
+
       // A letter has the word, and the block hangs next to it: whole, or with its seal on.
       for (final wait in const [null, 2, 0]) {
         await show(tester, cover(letter: true, wait: wait, onLeaf: () => down++, onPlay: () => played++));
@@ -290,7 +315,7 @@ void main() {
   testWidgets('the tip on the cover: it can be read by candlelight', (tester) async {
     await prepare(tester);
     await loadHero(tester);
-    await show(tester, Hero3(child: cover(art: await real(tester))));
+    await show(tester, Hero3(child: cover(art: await real(tester), ofLeaf: true)));
     await settle(tester);
     final shot = await pixels(tester), block = tester.getRect(find.byType(LeafPad)), plate = tester.getRect(find.byType(PlateButton)), card = tester.getRect(find.byType(Pressable).first);
     expect(shot.contrast(Rect.fromLTRB(block.left + 8, block.top + block.width * .5, block.right - 8, plate.top - 4)), greaterThan(4.5), reason: 'the day');
@@ -298,8 +323,16 @@ void main() {
     expect(shot.contrast(Rect.fromLTRB(block.left + 8, block.top + block.width * 1.02, plate.left - 2, block.top + block.width * 1.24)), greaterThan(4.5), reason: 'the month');
     expect(shot.contrast(Rect.fromLTRB(block.right + 8, card.top + 6, card.right - 12, plate.top - 4)), greaterThan(4.5), reason: 'the card');
 
+    // With nothing over them, the words of the table; and next to the pencil.
+    for (final (it, right) in [(cover(art: await real(tester)), 12.0), (cover(art: await real(tester), onPaper: nop, pending: falas[Fala.aberturaPapel]!.first), card.width * .36)]) {
+      await show(tester, Hero3(key: UniqueKey(), child: it));
+      await settle(tester);
+      final alone = await pixels(tester);
+      expect(alone.contrast(Rect.fromLTRB(block.right + 8, card.top + 6, card.right - right, plate.top - 4)), greaterThan(4.5), reason: 'what the table says');
+    }
+
     // Tomorrow's has less of the light: it is not its turn yet. It is to be read all the same.
-    await show(tester, Hero3(key: UniqueKey(), child: cover(art: await real(tester), torn: const DayMark(today, steps: 4))));
+    await show(tester, Hero3(key: UniqueKey(), child: cover(art: await real(tester), ofLeaf: true, torn: const DayMark(today, steps: 4))));
     await settle(tester);
     final next = await pixels(tester);
     expect(next.contrast(Rect.fromLTRB(block.left + 8, block.top + block.width * .5, block.right - 8, plate.top - 4)), greaterThan(4.5), reason: 'the day after');

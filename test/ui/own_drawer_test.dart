@@ -131,7 +131,8 @@ void main() {
       (drawer(7, kept: read), CartaDeVoces.rodape),
       (drawer(7, own: sealed), Rotulo.gavetaCompleta),
       (drawer(7, pairs: 0), Rotulo.gavetaCompleta),
-      (drawer(5), Rotulo.faltamPartidas(4)),
+      (drawer(5), CartaDeVoces.temPapel(4)),
+      (drawer(5, kept: read), Rotulo.faltamPartidas(4)),
       (drawer(5, own: sealed), Rotulo.faltamPartidas(4)),
     ]) {
       await open(tester, l);
@@ -155,6 +156,27 @@ void main() {
       expect(says(CartaDeVoces.falta(wait)), findsNothing);
       if (n == 7) expect(says(usual), findsOneWidget);
     }
+  });
+
+  testWidgets('for whoever comes for the paper it opens on its own, at the page of those two', (tester) async {
+    await prepare(tester, sharp: false);
+    final l = drawer(6, after: 1, own: sealed);
+    await show(tester, Shelf(l));
+    final screen = tester.state<ShelfState>(find.byType(Shelf)).screen.currentState!;
+    // The other pair of this ledger: theirs is not the page on top.
+    screen.turnTo(const ['jú', 'Zé']);
+    await settle(tester, 900);
+    expect(find.bySemanticsLabel(CartaDeVoces.folha).hitTestable(), findsNothing);
+    screen.pull();
+    await settle(tester, 900);
+    expect(inside(tester).ours!.names, ['Zé', 'Jú']);
+    // Whoever has pulled it already does not see it shut in their face.
+    screen.pull();
+    await settle(tester, 900);
+    // Half of the sheet lies under the letters.
+    await tester.tapAt(tester.getCenter(of(Theirs.blank)) + const Offset(20, 40));
+    await settle(tester, 700);
+    expect(find.byType(OwnWriter), findsOneWidget);
   });
 
   testWidgets('it is the drawer of the page in front', (tester) async {

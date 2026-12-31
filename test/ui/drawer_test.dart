@@ -209,9 +209,13 @@ void main() {
       final wait = Gift.lawful.after - Gift.house.after;
       for (final (l, line) in [
         (drawer(0, after: 1), Rotulo.abreNaProxima),
-        (drawer(5), Rotulo.faltamPartidas(wait)),
-        (drawer(5, after: wait - 1), Rotulo.faltamPartidas(1)),
-        (drawer(5, after: wait), Rotulo.abreNaProxima),
+        (drawer(5, pairs: 0), Rotulo.faltamPartidas(wait)),
+        (drawer(5, pairs: 0, after: wait - 1), Rotulo.faltamPartidas(1)),
+        (drawer(5, pairs: 0, after: wait), Rotulo.abreNaProxima),
+        // Two people who have never written are told that they may.
+        (drawer(5), CartaDeVoces.temPapel(wait)),
+        (drawer(5, after: wait - 1), CartaDeVoces.temPapel(1)),
+        (drawer(5, after: wait), CartaDeVoces.temPapel(0)),
         (drawer(7), CartaDeVoces.rodape),
         (drawer(7, pairs: 0), Rotulo.gavetaCompleta),
       ]) {

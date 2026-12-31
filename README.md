@@ -4,6 +4,8 @@ Um duelo de azar e blefe para duas pessoas no mesmo celular. O aparelho fica dei
 
 ![Abertura com uma carta à espera, a última vela, a Corda, o tiro que decide a partida e a conta](docs/img/mesa.jpg)
 
+**Chegou aqui pela foto da mesa de alguém?** A folha daquele dia é a mesma para todo mundo. Para tentar a de hoje, instalem o jogo e joguem quatro partidas: na quinta, a folhinha se abre.
+
 ## Instalar no Android
 
 1. No celular, abra as [Releases](https://github.com/robertobarrosx/chumbo/releases/latest) e baixe o arquivo `.apk`.

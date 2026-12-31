@@ -12,6 +12,8 @@ import '../grit.dart';
 import '../icons.dart';
 import '../leaf.dart';
 import '../lettering.dart';
+import '../letters/envelope.dart' show LetterArt;
+import '../letters/own_things.dart' show paintPencil;
 import '../letters/owners_sign.dart';
 import '../letters/waiting_letter.dart';
 import '../motion.dart';
@@ -33,6 +35,11 @@ class TitleScreen extends StatelessWidget {
   final String? pending;
   final bool letter;
 
+  /// It is the calendar that it talks about: that has its name over it. Or it is the blank
+  /// sheet in the drawer, and then this is the way there.
+  final bool ofLeaf;
+  final VoidCallback? onPaper;
+
   /// The two names of `Ledger.owners`: their sign hangs where the motto was.
   final List<String>? owners;
 
@@ -46,7 +53,7 @@ class TitleScreen extends StatelessWidget {
   final VoidCallback? onLeaf;
   final LeafArt? leafArt;
   final VoidCallback onPlay, onHowTo, onOptions, onLedger;
-  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.owners, this.leaf, this.torn, this.leafIn, this.onLeaf, this.leafArt, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
+  const TitleScreen({super.key, this.logo, this.pending, this.letter = false, this.ofLeaf = false, this.onPaper, this.owners, this.leaf, this.torn, this.leafIn, this.onLeaf, this.leafArt, required this.onPlay, required this.onHowTo, required this.onOptions, required this.onLedger});
 
   @override
   Widget build(BuildContext context) => CoreFit(
@@ -93,7 +100,7 @@ class TitleScreen extends StatelessWidget {
               child: Entrance(order: 12, distance: 150, lean: .06, onLand: () => UiSounds.play(UiCue.cardLand, .8), child: WaitingLetter(text: pending ?? Rotulo.cartaNaMesa, onTap: onPlay)),
             )
           else if (leaf == null && pending != null)
-            Positioned(left: core.left + 128, width: 744, top: edge - 92, height: 168, child: Entrance(order: 13, distance: 70, lean: .05, child: _Note(pending!))),
+            Positioned(left: core.left + 128, width: 744, top: edge - 92, height: 168, child: Entrance(order: 13, distance: 70, lean: .05, child: _Note(pending!, onPaper))),
           if (leaf case final day?)
             () {
               final rise = (edge - h / 2 - .0905 * art).clamp(116.0, 200.0);
@@ -107,7 +114,7 @@ class TitleScreen extends StatelessWidget {
                   distance: 150,
                   lean: .05,
                   onLand: () => UiSounds.play(UiCue.cardLand, .8),
-                  child: _Today(day: day, torn: torn, says: pending, card: !letter, wait: leafIn, rise: rise, art: leafArt, onTap: onLeaf),
+                  child: _Today(day: day, torn: torn, says: pending, named: ofLeaf || pending == null, card: !letter, wait: leafIn, rise: rise, art: leafArt, onTap: onLeaf, onPaper: onPaper),
                 ),
               );
             }(),
@@ -173,50 +180,59 @@ class _Motto extends StatelessWidget {
   );
 }
 
-/// A torn strip held by the plate on top of it.
+/// A torn strip held by the plate on top of it. What it says may lead somewhere.
 class _Note extends StatelessWidget {
   final String text;
-  const _Note(this.text);
+  final VoidCallback? onPaper;
+  const _Note(this.text, this.onPaper);
 
   @override
-  Widget build(BuildContext context) => Transform.rotate(
-    angle: -.024,
-    child: PaperSheet(
-      seed: 71,
-      torn: const {AxisDirection.up, AxisDirection.left, AxisDirection.right},
-      foldsX: const [.38],
-      child: Align(
-        alignment: const Alignment(0, -.42),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 20,
-          children: [
-            const GlyphIcon(Glyph.tally, size: 52, color: Tone.redInk, craft: Craft.letterpress),
-            WorkedText(text, style: Face.body(38, weight: 720), craft: Craft.letterpress, maxWidth: 590, maxHeight: 92, maxLines: 2),
-          ],
+  Widget build(BuildContext context) {
+    final strip = Transform.rotate(
+      angle: -.024,
+      child: PaperSheet(
+        seed: 71,
+        torn: const {AxisDirection.up, AxisDirection.left, AxisDirection.right},
+        foldsX: const [.38],
+        child: Align(
+          alignment: const Alignment(0, -.42),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 20,
+            children: [
+              const GlyphIcon(Glyph.tally, size: 52, color: Tone.redInk, craft: Craft.letterpress),
+              WorkedText(text, style: Face.body(38, weight: 720), craft: Craft.letterpress, maxWidth: 590, maxHeight: 92, maxLines: 2),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+    return onPaper == null ? strip : Pressable(onTap: onPaper, label: _toDrawer(text), builder: (context, sink) => Transform.translate(offset: Offset(0, 5 * sink), child: strip));
+  }
 }
 
+String _toDrawer(String says) => '${Rotulo.gaveta}. $says';
+
 /// The calendar of the bar, held by the plate: the block with the leaf of today, or tomorrow's
-/// once that one is [torn], and, on the [card] it is stapled to, which it is and what the table has to say. The upper
-/// [rise] units of it are above the edge of the table. The plate only has the right side
+/// once that one is [torn], and the [card] it is stapled to, with what the table has to say. The
+/// upper [rise] units of it are above the edge of the table. The plate only has the right side
 /// of the block under it: the month and the moon are to be seen next to it. A letter has a
 /// line of its own, and takes the place of the card. With so many matches to [wait], it is not
 /// to be torn yet.
+///
+/// The card is [named] after the leaf only when that is what the table talks about. When it is
+/// the paper in the drawer, a pencil lies on it, and it leads there.
 class _Today extends StatelessWidget {
   static const wide = 918.0, block = 212.0, under = 164.0;
   final Day day;
   final DayMark? torn;
   final String? says;
-  final bool card;
+  final bool named, card;
   final int? wait;
   final double rise;
   final LeafArt? art;
-  final VoidCallback? onTap;
-  const _Today({required this.day, required this.torn, required this.says, required this.card, required this.wait, required this.rise, required this.art, required this.onTap});
+  final VoidCallback? onTap, onPaper;
+  const _Today({required this.day, required this.torn, required this.says, required this.named, required this.card, required this.wait, required this.rise, required this.art, required this.onTap, required this.onPaper});
 
   /// Where the card comes out from behind the block.
   static const _from = 160.0;
@@ -237,19 +253,21 @@ class _Today extends StatelessWidget {
             top: rise - _card - _air,
             height: _air + _card + 120,
             child: Pressable(
-              onTap: onTap,
-              label: '${switch ((wait, torn)) {
-                (final n?, _) => Rotulo.folhinhaLacrada(n),
-                (_, final mark?) => Rotulo.folhaFalada(day, mark),
-                _ => '${Rotulo.descidaDoDia} ${day.day}.',
-              }} ${says ?? ''}'.trim(),
+              onTap: onPaper ?? onTap,
+              label: onPaper != null
+                  ? _toDrawer(says!)
+                  : '${switch ((wait, torn)) {
+                      (final n?, _) => Rotulo.folhinhaLacrada(n),
+                      (_, final mark?) => Rotulo.folhaFalada(day, mark),
+                      _ => '${Rotulo.descidaDoDia} ${day.day}.',
+                    }} ${says ?? ''}'.trim(),
               builder: (context, sink) => Transform.translate(
                 offset: Offset(0, 5 * sink),
                 child: Transform.rotate(
                   angle: -.016,
                   child: Padding(
                     padding: const EdgeInsets.only(top: _air),
-                    child: Baked(bakeKey: ('today', day, torn != null, says), bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52), paint: _paint),
+                    child: Baked(bakeKey: ('today', day, torn != null, says, named, onPaper == null ? null : (LetterArt.pencil,)), bleed: const EdgeInsets.fromLTRB(34, 20, 34, 52), paint: _paint),
                   ),
                 ),
               ),
@@ -262,7 +280,7 @@ class _Today extends StatelessWidget {
           width: block,
           height: block * LeafPad.tall,
           child: ExcludeSemantics(
-            excluding: card,
+            excluding: card && onPaper == null,
             child: SweepClock(
               every: const Duration(milliseconds: 5100),
               builder: (context, draft) => AnimatedBuilder(
@@ -282,12 +300,24 @@ class _Today extends StatelessWidget {
 
   void _paint(Canvas c, Size s) {
     paintPaper(c, Offset.zero & s, seed: 71, age: .8, thickness: 4);
-    const left = block + 26 - _from;
+    // All of it above the plate, as far as the lines let it breathe.
+    const left = block + 26 - _from, high = _card + 22;
+    if (!named) {
+      final pencil = onPaper != null, room = s.width - left - (pencil ? 244 : 28);
+      final line = Label(says!, Face.body(40, weight: 680, height: 1.08), maxWidth: room, maxHeight: 92, maxLines: 2);
+      line.paint(c, Offset(left, (high - line.height) / 2 + 2), Craft.letterpress);
+      if (!pencil) return;
+      c
+        ..save()
+        ..translate(s.width - 228, 78)
+        ..rotate(-.17);
+      paintPencil(c);
+      c.restore();
+      return;
+    }
     final room = s.width - left - 28;
     final name = Label((torn == null ? '${Rotulo.descidaDoDia} ${day.day}' : Rotulo.amanhaOutra).toUpperCase(), Face.body(says == null ? 54 : 42, weight: 900, height: 1), maxWidth: room);
     final line = says == null ? null : Label(says!, Face.body(36, weight: 660, height: 1.06), maxWidth: room, maxHeight: 80, maxLines: 2);
-    // All of it above the plate, as far as the lines let it breathe.
-    const high = _card + 22;
     final cap = .7 * name.cap, gap = line == null ? 0.0 : 10.0, top = math.max(9.0, (high - cap - gap - (line?.height ?? 0)) / 2);
     name.paint(c, Offset(left, top - .08 * name.cap), Craft.letterpress, color: const Color(0xFF9C1814));
     line?.paint(c, Offset(left, top + cap + gap), Craft.letterpress);

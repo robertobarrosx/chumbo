@@ -118,6 +118,7 @@ class Hud extends StatelessWidget {
               child: Column(children: [for (final side in const [1, 0]) SizedBox.fromSize(size: size, child: piece(side))]),
             ),
           ),
+        if (d.letter case final it? when it.step == LetterStep.coming) Meanwhile(key: ObjectKey(it), [it.address.image]),
         for (final side in const [1, 0]) _turned(side, _Result(d, side)),
         Positioned.fill(
           child: cloth(

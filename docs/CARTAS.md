@@ -189,7 +189,7 @@ As sete cartas são da Mesa. A oitava é da dupla: **uma linha de cada pessoa pa
 - Quem levanta antes de guardar encontra a carta lacrada da próxima vez. Lida, ela fica no maço, e a gaveta tem papel de novo. Arrancar a página da dupla leva todas, lidas ou não.
 - O jogo não manda a carta para lugar nenhum: ela mora na Caderneta, dentro do celular. Quem deixa o Android guardar cópia dos aplicativos na própria conta leva a Caderneta inteira para o celular novo, com as cartas.
 - Metade de uma carta não se guarda. Se o Android fechar o jogo antes da cera, a folha some, e ninguém fica sabendo o que dizia.
-- A Mesa fala do papel uma vez na vida do aparelho, no título, a uma dupla que já jogou cinco partidas e nunca escreveu. E não manda escrever: a sexta carta já disse por que certas coisas ficam a lápis, "porque nisso ninguém manda".
+- A Mesa fala do papel no título, a uma dupla que já jogou cinco partidas e nunca escreveu: três vezes, no máximo, na vida do aparelho, com duas partidas entre uma e outra, e nunca mais depois que alguém encostar na folha (`Ledger.mentionsPaper`). Tocar na frase leva à página da dupla, e a gaveta se abre sozinha: da outra vez já sabem onde ela fica. E a Mesa não manda escrever: a sexta carta já disse por que certas coisas ficam a lápis, "porque nisso ninguém manda".
 
 **O segredo passa por aqui.** A folha aparece com a primeira carta da casa. Quem escreve já na primeira noite pode receber a sua na partida onze, três antes da confissão. Por isso a Mesa diz de quem é esta carta, e nunca de quem ela não é: "não é letra minha" contaria quem escreveu as outras. Só depois da sétima existem "Acabaram as minhas", no pé da gaveta, e "Esta não fui eu", a resposta a "Os sete fui eu", na primeira carta que a dupla recebe dali em diante (`VozDaMesa.cartaDeVoces`).
 
@@ -197,13 +197,14 @@ As sete cartas são da Mesa. A oitava é da dupla: **uma linha de cada pessoa pa
 
 | Quando | O que se lê |
 | --- | --- |
-| No título, uma destas, uma vez | "Nem tudo se diz à mesa. Tem papel na gaveta." "Papel e lápis na gaveta. Sei guardar segredo." "Tem uma folha em branco me olhando da gaveta." "Tem papel na gaveta e assunto na mesa." |
-| No pé da gaveta, com as sete abertas | "Acabaram as minhas. Agora é com vocês." |
+| No título, com o toco de lápis em cima, uma destas | "Nem tudo se diz à mesa. Tem papel na gaveta." "Papel e lápis na gaveta. Sei guardar segredo." "Tem uma folha em branco me olhando da gaveta." "Tem papel na gaveta e assunto na mesa." |
+| No pé da gaveta, enquanto a dupla nunca escreveu | "Tem papel. Próxima carta em 3 partidas", e com as sete abertas "Acabaram as minhas. Agora é com vocês." |
 | Escrevendo | "Uma linha de cada lado". "Ana escreve." "Beto fecha os olhos." Na folha: "Para Beto, uma verdade pequena, para outra noite" |
 | Passando o celular | "Agora o lápis é de Beto." "A folha está dobrada. Nem eu li." |
 | Desistindo no meio | "Rasgar a folha? Ninguém vai saber o que dizia." |
 | A cera assentou | "Guardei. Devolvo quando esquecerem." |
 | Tocando no envelope | "Faltam 6 partidas de vocês", e no fim "Só falta vocês voltarem" |
+| No envelope, a lápis, nas duas pontas | "Ana e Beto" |
 | O envelope vem pela mesa | "Vocês esqueceram isto aqui." "Bateram. Eram vocês." "Carta para vocês. De vocês." "Quem mandou está à sua frente." |
 | Leram e guardaram | "Não olhem para mim." "Foi a lápis. Ainda dá para negar." "Resposta, só por escrito." "Eu tinha uma frase pronta. Não serve." "E agora, quem atira primeiro?" "Este minuto eu não cobro." |
 | No maço | "Dormiu na gaveta de 2 de outubro a 24 de dezembro." "Dormiu na gaveta de um 24 de dezembro a outro.", para quem só se vê no Natal. "Mais de um ano na gaveta, de 24 de dezembro a 3 de janeiro." |

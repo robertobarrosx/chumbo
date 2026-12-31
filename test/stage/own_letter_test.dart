@@ -3,6 +3,7 @@ import 'package:chumbo/game/ledger.dart';
 import 'package:chumbo/game/letters.dart';
 import 'package:chumbo/game/rules.dart';
 import 'package:chumbo/stage/director.dart';
+import 'package:chumbo/ui/letters/address.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'sim.dart';
@@ -85,7 +86,7 @@ void main() {
 
   test('o lápis leva o tempo do que se vê: uma família é um desenho só', () {
     const family = '👨‍👩‍👧‍👦';
-    LetterView of(String a, [String b = 'Oi.']) => LetterView.own([Own.tidy(a), b], DateTime(2026, 10, 2));
+    LetterView of(String a, [String b = 'Oi.']) => LetterView.own([Own.tidy(a), b], DateTime(2026, 10, 2), Address.ours('Ana', 'Beto'));
     expect(of(family * 10).letters, of('a' * 10).letters);
     expect(of('Oi.', family * Own.longest).letters, of('a' * Own.longest).letters, reason: 'dos dois lados');
   });

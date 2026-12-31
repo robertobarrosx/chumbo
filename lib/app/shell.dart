@@ -144,6 +144,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// entry asks for. Nothing of it is kept.
   Ledger _rehearsal() {
     final letter = Gift.values.where((g) => _asked('letter${g.index + 1}')).firstOrNull, owned = _asked('owned');
+    // Whoever has written has opened a few letters before that: without any the drawer is stuck.
+    final wrote = !_testing && letter == null && (_asked('own') || _asked('kept'));
     final tacks = _number('tacks', 0);
     Cellar step(int otherwise) => Cellar.values[(_number('step', otherwise) - 1).clamp(0, 7)];
     return Ledger.fromJson({
@@ -156,7 +158,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         'pages': samplePages(step(4), _today)..first.addAll(sampleLetters(own: _asked('own') ? _number('own', 0) : null, kept: _number('kept', 0))),
       },
       'light': _number('light', 0),
-      if (!_asked('treat') && !_asked('known')) ...{'matches': owned ? 99 : letter?.after ?? 0, 'opened': owned ? Gift.values.length : letter?.index ?? 0},
+      if (wrote) ...{'matches': 5, 'opened': 5, 'openedAt': 5},
+      if (!wrote && !_asked('treat') && !_asked('known')) ...{'matches': owned ? 99 : letter?.after ?? 0, 'opened': owned ? Gift.values.length : letter?.index ?? 0},
       if (owned) ...{'owners': ['Ana', 'Beto'], 'night': '2026-12-24T22:10:00'},
       if (tacks > 0) ...{
         'tacks': [
@@ -425,21 +428,26 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   // ------------------------------------------------------------- walking
 
+  /// The last day whose leaf they were told is gone, and that tomorrow brings another.
+  Day? _gone;
+
   /// What the table has to say at the door, drawn once per visit.
-  late String _opening = _greet();
-  String _greet() {
+  late Dito _opening = _greet();
+  Dito _greet() {
     final letter = _ledger.due != null || _ledger.ownDue(_names) != null, still = !letter && !_ledger.morning;
-    // Of what it has to tell once, one thing at a time: the calendar when it is first seen there,
-    // and the blank sheet on some other visit.
-    final first = still && _whole != null && _ledger.hints.add('parede'), paper = still && !first && _sealed == null && _paper;
-    if (paper) _ledger.hints.add('papel');
-    if (first || paper) _ledger.save();
+    // One thing at a time: the calendar when it is first seen there, and tomorrow's leaf once
+    // today's has gone; and the blank sheet in the drawer on some other visit.
+    final hung = still && _whole != null && _ledger.hints.add('parede'), gone = still && _torn != null && _gone != _today;
+    if (hung) _ledger.save();
+    if (gone) _gone = _today;
+    final paper = still && !hung && !gone && _sealed == null && _ledger.mentionsPaper(_names);
+    if (paper) _ledger.paperMentioned();
     return abertura(
       devedor: _ledger.recent.firstOrNull?.pending,
       carta: letter,
       manha: _ledger.morning,
       folha: _whole != null,
-      estreia: first,
+      estreia: hung || gone,
       arrancada: _torn != null,
       lacre: _sealed != null,
       papel: paper,
@@ -448,13 +456,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         _ => null,
       },
     );
-  }
-
-  /// There is a blank sheet in the drawer for these two, who come here often and have never
-  /// touched it. The table mentions it once in the life of a device.
-  bool get _paper {
-    final page = _ledger.page(_names[0], _names[1]);
-    return page != null && page.played >= 5 && page.kept.isEmpty && _ledger.writes(_names) && !_ledger.hints.contains('papel');
   }
 
   bool _walking = false;
@@ -635,6 +636,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// The calendar is on the wall with a seal on it: the poster of the house says how long for.
   void _toPoster() => _go(Place.modes, then: () => _mode = GameMode.house).ignore();
 
+  /// To the blank sheet that the table has just mentioned: the page of these two is in front, and
+  /// once they have seen where the drawer is it comes out on its own.
+  Future<void> _toPaper() async {
+    if (_walking) return;
+    await _go(Place.ledger, then: () => WidgetsBinding.instance.addPostFrameCallback((_) => _book.currentState?.turnTo(_names)));
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    _book.currentState?.pull();
+  }
+
   /// Off the wall, and to where they tear it.
   void _toLeaf({bool seated = false}) => _go(Place.seats, then: () {
     _seated = seated;
@@ -715,7 +725,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget _page(GameAssets a) => switch (_place) {
     Place.title => TitleScreen(
       logo: a.has('logo') ? a.image('logo') : null,
-      pending: _opening,
+      pending: _opening.texto,
+      ofLeaf: const [Fala.aberturaFolha, Fala.aberturaAmanha, Fala.aberturaLacre].contains(_opening.fala),
+      onPaper: _opening.fala == Fala.aberturaPapel ? _toPaper : null,
       letter: _ledger.due != null || _ours != null,
       owners: _ledger.owners,
       // Whoever has only been to look at the poster of the house has chosen nothing.

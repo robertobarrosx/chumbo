@@ -13,8 +13,8 @@ extension LetterScenes on Choreography {
     await s.wait(1.4);
   }
 
-  /// Somebody knocks from under the table, and the drawer lets a letter out.
-  Future<void> letterComes() async {
+  /// Somebody knocks from under the table, and the drawer lets a letter out: [to] is whom it is for.
+  Future<void> letterComes(Address to) async {
     final f = s.fill;
     lampTo(t: .8, k: .5);
     s.run(.8, (v) => s.fill = _lerp(f, 1, v));
@@ -31,7 +31,7 @@ extension LetterScenes on Choreography {
     final left = cos(s.gun.angle) >= 0;
     _gunAside();
     await s.wait(.3);
-    final env = PropActor('env', s.assets.frame('env', const Size(576, 720)), Offset(left ? 1330 : -330, 1190), angle: left ? .8 : -.8, lift: .25);
+    final env = PropActor('env', s.assets.frame('env', const Size(576, 720)), Offset(left ? 1330 : -330, 1190), angle: left ? .8 : -.8, lift: .25, address: to);
     final wax = s.seal = SealActor(env.pos, angle: env.angle, lift: env.lift);
     s.props.add(env);
     s.run(.85, (_) {
@@ -75,7 +75,7 @@ extension LetterScenes on Choreography {
     }
     await s.wait(.32);
     audio.play('paper_open');
-    final open = PropActor('env_open', env.size, env.pos, angle: env.angle, cols: 4, rows: 2);
+    final open = PropActor('env_open', env.size, env.pos, angle: env.angle, cols: 4, rows: 2, address: env.address);
     s.props
       ..remove(env)
       ..insert(0, open);

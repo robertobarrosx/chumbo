@@ -459,6 +459,11 @@ class Ledger {
   int get opened => _opened;
   int _opened = 0, _openedAt = 0;
 
+  /// Times the table has mentioned that there is paper in the drawer, and [matches] when it
+  /// last did.
+  int _told = 0, _toldAt = 0;
+  static const _mostTold = 3;
+
   /// The deepest step of the cellar that is open on this device.
   Cellar get cellar => _cellar;
   Cellar _cellar = Cellar.door;
@@ -555,6 +560,8 @@ class Ledger {
       .._night = DateTime.tryParse('${json['night']}')
       .._opened = min(_count(json['opened']), Gift.values.length)
       .._openedAt = min(_count(json['openedAt']), l.matches)
+      .._told = _count(json['told'])
+      .._toldAt = min(_count(json['toldAt']), l.matches)
       .._cellar = _named(Cellar.values, json['cellar']) ?? Cellar.door
       .._bottomed = json['bottomed'] == true || l._pages.any((p) => p.houseBest == Cellar.bottom)
       .._light = min(_count(json['light']), brightest)
@@ -589,6 +596,7 @@ class Ledger {
     'names': names,
     'hints': [...hints],
     if (_opened > 0) ...{'opened': _opened, 'openedAt': _openedAt},
+    if (_told > 0) ...{'told': _told, 'toldAt': _toldAt},
     if (_tacks.isNotEmpty) ...{
       'tacks': [for (final t in _tacks) t.toJson()],
       'driven': _driven,
@@ -664,6 +672,26 @@ class Ledger {
   bool writes(List<String> names) {
     final it = page(names[0], names[1]);
     return _opened > 0 && it != null && it._own == null;
+  }
+
+  /// The table mentions that sheet to a pair that comes here often and has never written: once,
+  /// and again some matches later, for as long as nobody has reached for it.
+  bool mentionsPaper(List<String> names) {
+    final it = page(names[0], names[1]);
+    return _told < _mostTold && (_told == 0 || matches >= _toldAt + 2) && it != null && it.played >= 5 && it._kept.isEmpty && writes(names);
+  }
+
+  void paperMentioned() {
+    _told++;
+    _toldAt = matches;
+    save();
+  }
+
+  /// Somebody has reached for it: they know where it is.
+  void paperFound() {
+    if (_told >= _mostTold) return;
+    _told = _mostTold;
+    save();
   }
 
   /// Both have sealed what they wrote to each other: [lines] goes by seat, like [names].

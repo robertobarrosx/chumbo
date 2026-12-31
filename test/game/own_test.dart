@@ -34,6 +34,63 @@ void main() {
       expect(l.recent.every((p) => p.own == null), isTrue);
     });
 
+    test('a Mesa fala do papel a quem já jogou bastante, três vezes se tanto, com partidas no meio', () {
+      var l = known();
+      void play(int n) {
+        for (var i = 0; i < n; i++) {
+          l.record(won(0), two);
+        }
+        while (l.due != null) {
+          l.openLetter();
+        }
+      }
+
+      play(3);
+      expect(l.mentionsPaper(two), isFalse, reason: 'jogaram quatro');
+      play(1);
+      for (var i = 0; i < 3; i++) {
+        expect(l.mentionsPaper(two), isTrue, reason: 'vez ${i + 1}');
+        expect(l.mentionsPaper(['', '']), isFalse);
+        expect(l.mentionsPaper(['Ana', 'Caio']), isFalse, reason: 'nunca jogaram');
+        l.paperMentioned();
+        l = reopened(l);
+        expect(l.mentionsPaper(two), isFalse, reason: 'acabaram de ouvir');
+        play(1);
+        expect(l.mentionsPaper(two), isFalse);
+        play(1);
+      }
+      play(30);
+      expect(l.mentionsPaper(two), isFalse, reason: 'quem quis saber já sabe');
+    });
+
+    test('ninguém ouve falar do papel depois de encostar nele, nem quem já escreveu', () {
+      Ledger often() {
+        final l = known(opened: Gift.values.length);
+        for (var i = 0; i < 6; i++) {
+          l.record(won(0), two);
+        }
+        return l;
+      }
+
+      final found = often()..paperFound();
+      expect(reopened(found).mentionsPaper(two), isFalse);
+      final once = often()
+        ..paperMentioned()
+        ..record(won(0), two)
+        ..record(won(0), two);
+      expect(once.mentionsPaper(two), isTrue);
+      expect(reopened(once..paperFound()).mentionsPaper(two), isFalse);
+
+      final wrote = often()..write(two, lines, december);
+      expect(wrote.mentionsPaper(two), isFalse, reason: 'a deles está a caminho');
+      for (var i = 0; i < Own.matches; i++) {
+        wrote.record(won(0), two);
+      }
+      wrote.ownRead(two, january);
+      expect(wrote.writes(two), isTrue);
+      expect(wrote.mentionsPaper(two), isFalse, reason: 'já sabem o caminho');
+    });
+
     test('guarda a linha de cada pessoa, em qualquer cadeira, e volta a mesma do aparelho', () {
       final l = known()..write(['BETO', 'ana'], [lines[1], '  Você ainda\n me  deve um café. '], december);
       for (final it in [l, reopened(l)]) {

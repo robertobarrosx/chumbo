@@ -15,6 +15,7 @@ void main() {
     final medidas = {
       Limite.aviso: [
         CartaDeVoces.folha, CartaDeVoces.rodape, CartaDeVoces.convite, CartaDeVoces.dobrada, //
+        for (final n in const [0, 1, 9, 13]) CartaDeVoces.temPapel(n),
         CartaDeVoces.escreve(ana), CartaDeVoces.fecha(ana), CartaDeVoces.agora(ana),
         for (final n in const [0, 1, 9]) CartaDeVoces.falta(n),
         for (final n in const [1, 99]) CartaDeVoces.maco(n),
@@ -34,6 +35,7 @@ void main() {
 
   test('quanto falta, e de quando a quando ela dormiu', () {
     expect([for (final n in const [0, 1, 9]) CartaDeVoces.falta(n)], ['Só falta vocês voltarem', 'Falta 1 partida de vocês', 'Faltam 9 partidas de vocês']);
+    expect([for (final n in const [0, 1, 3]) CartaDeVoces.temPapel(n)], ['Tem papel. Carta na próxima partida', 'Tem papel. Próxima carta em 1 partida', 'Tem papel. Próxima carta em 3 partidas']);
     expect([for (final n in const [1, 3]) CartaDeVoces.maco(n)], ['Uma carta de vocês, já lida', '3 cartas de vocês, já lidas']);
     String de(DateTime a, DateTime b) => CartaDeVoces.datas(a, b);
     final natal = DateTime(2026, 12, 24, 22);
@@ -52,7 +54,7 @@ void main() {
     final conta = RegExp(r'\bfui eu\b|\bminhas?\b|não escrevi|\bdonos?\b|árvore', caseSensitive: false);
     for (final s in [
       for (final f in novas) ...falas[f]!.where((l) => !l.contains('|')),
-      CartaDeVoces.folha, CartaDeVoces.titulo, CartaDeVoces.convite, CartaDeVoces.dobrada, CartaDeVoces.guardada, CartaDeVoces.falta(0), //
+      CartaDeVoces.folha, CartaDeVoces.titulo, CartaDeVoces.convite, CartaDeVoces.dobrada, CartaDeVoces.guardada, CartaDeVoces.falta(0), CartaDeVoces.temPapel(0), CartaDeVoces.temPapel(3), //
     ]) {
       expect(s, isNot(matches(conta)), reason: s);
     }

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../game/rules.dart';
 import '../ui/bakery.dart';
+import '../ui/letters/address.dart';
 import '../ui/letters/owners_plate.dart' show OwnersPlate;
 import 'actors.dart';
 import 'assets.dart';
@@ -59,9 +60,13 @@ class StagePainter extends CustomPainter {
   final _paint = Paint();
   late Canvas c;
 
+  /// Physical pixels in a unit of the table.
+  late double _ratio;
+
   @override
   void paint(Canvas canvas, Size size) {
     c = canvas;
+    _ratio = min(size.width / coreSize.width, size.height / coreSize.height) * pixels;
     c.save();
     c.clipRect(Offset.zero & size);
     c.transform(Float64List.fromList(sceneMatrix(size, s).storage));
@@ -69,7 +74,7 @@ class StagePainter extends CustomPainter {
     _well();
     _day ? _morning() : _table();
     _knock();
-    if (s.plate case final text?) _plate(text, min(size.width / coreSize.width, size.height / coreSize.height) * pixels);
+    if (s.plate case final text?) _plate(text, _ratio);
     _ring();
     for (final d in s.decals) {
       _decal(d);
@@ -795,6 +800,24 @@ class StagePainter extends CustomPainter {
       _lit(p.sprite, p.pos, p.angle, scale, p.size, sx: p.squash, alpha: p.alpha, glow: p.glow * seen, boost: 1.1 + p.lift * .25);
       final hot = p.embers, burns = '${p.sprite}_glow';
       if (hot > 0 && a.has(burns)) _plain(burns, p.pos, p.angle, scale, p.size, sx: p.squash, alpha: p.alpha, add: true, light: (hot, hot, hot));
+    }
+    if (p.address case final to? when p.frame < _lifts.length) _address(to, p, scale);
+  }
+
+  /// How high the long flaps of an envelope still look in each of the pictures in which it
+  /// opens, from where they fold. In the next one their other side is up.
+  static const _lifts = [1.0, .96, .85, .52];
+
+  void _address(Address to, PropActor p, double scale) {
+    final ink = to.image(_ratio), up = _lifts[p.frame];
+    for (final side in const [0, 1]) {
+      _at(p.pos, p.angle + pi * side, scale, Address.onTable, const Offset(.5, .5), () {
+        // However dark it gets there, ink is darker than the paper under it.
+        c.drawImageRect(ink, Offset.zero & Size(ink.width.toDouble(), ink.height.toDouble()), Rect.fromLTRB(0, Address.onTable.height * (1 - up), Address.onTable.width, Address.onTable.height), Paint()
+          ..blendMode = BlendMode.multiply
+          ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(0, 0, 0, p.alpha.clamp(0, 1)));
+      });
     }
   }
 

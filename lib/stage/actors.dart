@@ -2,6 +2,7 @@ import 'dart:math' show pi, pow;
 import 'dart:ui';
 
 import '../game/rules.dart';
+import '../ui/letters/address.dart';
 import 'layout.dart';
 
 /// Anything that lies on or hovers above the table.
@@ -63,7 +64,10 @@ class PropActor extends Actor {
 
   /// Over the gun and whatever is in the air.
   bool above;
-  PropActor(this.sprite, this.size, super.pos, {super.angle, super.scale, super.alpha, super.lift, this.cols = 1, this.rows = 1, this.above = false});
+
+  /// It is an envelope, and this stands on both of its flaps: it goes with them as it opens.
+  final Address? address;
+  PropActor(this.sprite, this.size, super.pos, {super.angle, super.scale, super.alpha, super.lift, this.cols = 1, this.rows = 1, this.above = false, this.address});
 }
 
 /// The wax on a letter: each thumb warms its side, and both together crack it.

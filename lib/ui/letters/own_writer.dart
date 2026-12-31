@@ -768,6 +768,8 @@ class OwnWriterState extends State<OwnWriter> with TickerProviderStateMixin {
           Positioned.fromRect(
             rect: OwnPlan.room,
             child: Semantics(
+              // A browser lets nobody type where nothing says that they may.
+              enabled: true,
               label: CartaDeVoces.para(widget.names[1 - who]),
               child: EditableText(
                 key: _field,

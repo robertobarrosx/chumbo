@@ -146,11 +146,28 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
     return it.nothing ? null : it;
   }
 
-  String get _foot => switch (widget.ledger.matchesToNext) {
-    null => _ours?.blank ?? false ? CartaDeVoces.rodape : Rotulo.gavetaCompleta,
-    0 => Rotulo.abreNaProxima,
-    final n => _stuck ? Rotulo.gavetaVazia : Rotulo.faltamPartidas(n),
-  };
+  /// What the front says: now, or once these two have [sealed] theirs. Until they have read one
+  /// it tells them that there is paper.
+  String _foot({bool sealed = false}) {
+    final paper = !sealed && (_ours?.blank ?? false);
+    return switch (widget.ledger.matchesToNext) {
+      null => paper ? CartaDeVoces.rodape : Rotulo.gavetaCompleta,
+      _ when _stuck => Rotulo.gavetaVazia,
+      final n when paper && _ours!.kept.isEmpty => CartaDeVoces.temPapel(n),
+      0 => Rotulo.abreNaProxima,
+      final n => Rotulo.faltamPartidas(n),
+    };
+  }
+
+  /// Somebody comes for what [names] have in the drawer: their page goes in front, and what is in
+  /// it gets ready.
+  void turnTo(List<String> names) => setState(() {
+    _at = math.max(0, widget.ledger.recent.indexWhere((p) => p == widget.ledger.page(names[0], names[1])));
+    _ready = true;
+  });
+
+  /// The drawer comes out, if nobody has pulled it yet.
+  void pull() => _open ? null : _drawer();
 
   void _refuse() {
     UiSounds.play(UiCue.blocked);
@@ -181,6 +198,7 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
   /// long.
   void _reach(Theirs it, LetterSpot from) {
     if (_held != null || _out != null || !_pull.isCompleted) return;
+    if (it == Theirs.blank) widget.ledger.paperFound();
     if (it != Theirs.parcel) {
       return setState(() {
         _out = it;
@@ -379,7 +397,7 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
                 switchOutCurve: const Threshold(0),
                 transitionBuilder: fades,
                 layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),
-                child: handle(_telling != null && falta != null ? falta : _foot),
+                child: handle(_telling != null && falta != null ? falta : _foot()),
               ),
               builder: (context, child) {
                 final t = _jolt.value, k = t == 0 ? 0.0 : (1 - t) * math.sin(t * math.pi * 7);
@@ -424,7 +442,7 @@ class LedgerScreenState extends State<LedgerScreen> with TickerProviderStateMixi
           // Whatever they may reach for is painted by then.
           if (still && ours != null) ...[
             if (ours.blank) Positioned.fill(child: Beforehand(key: const ValueKey('blank'), child: writer(ghost: true))),
-            if (falta ?? (ledger.matchesToNext == null ? Rotulo.gavetaCompleta : null) case final next?) Positioned(left: 0, right: 0, bottom: 0, height: front, child: Beforehand(key: ValueKey(next), child: handle(next))),
+            if (falta ?? _foot(sealed: true) case final next when next != _foot()) Positioned(left: 0, right: 0, bottom: 0, height: front, child: Beforehand(key: ValueKey(next), child: handle(next))),
             if (_tied) Positioned.fill(child: Beforehand(key: const ValueKey('page'), child: table)),
             if (ours.kept.firstOrNull case final last?) Soon([for (final sheet in OwnReader.sheets(ours.page, last)) (ratio) => LetterSheet.prepare(sheet, ratio)]),
           ],

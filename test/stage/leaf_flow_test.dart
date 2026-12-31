@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:chumbo/content/roteiro.dart';
 import 'package:chumbo/game/ledger.dart';
 import 'package:chumbo/game/rules.dart';
@@ -253,18 +255,31 @@ void main() {
   });
 
   test('o sol é de quem o ganhou: a conta espera um toque, ou uns segundos', () async {
-    for (final (touch, after) in const [(null, Director.sunny), (.5, Director.sunny), (5.0, 5.0)]) {
+    // Contados de quando a corda cai e as placas dizem que amanheceu: o sol ainda está entrando
+    // aos .5 s, e a Mesa fala de 1 s em diante.
+    for (final touch in const [null, .5, 1.5, 6.0]) {
       final s = await lastFlame(), d = s.d;
       await s.until(() => d.dawning, within: 10);
       expect(d.seenEnough(), false, reason: 'ninguém corta o amanhecer');
-      await s.until(() => !d.dawning, within: 20);
+      await s.until(() => d.cord != null, within: 20);
+      await s.until(() => d.cord == null, within: 40);
       final from = s.t;
-      if (touch case final t?) {
-        await s.run(t);
-        expect(d.seenEnough(), t > 3.6, reason: 'antes de ler, o dedo é o do último tiro');
+      Future<void> look() async {
+        await s.run(from + touch! - s.t);
+        expect(d.seenEnough(), true, reason: 'aos $touch s');
         expect(d.seenEnough(), false, reason: 'um toque é um só');
       }
+
+      await s.run(.2);
+      expect(d.seenEnough(), false, reason: 'essa mão ainda vinha para a corda');
+      if (touch == .5) await look();
+      await s.until(() => !d.dawning, within: 20);
+      expect(d.caption, isNotNull);
+      final read = s.t - from + d.reading(1.6, 3.6);
+      if (touch != null && touch > .5) await look();
       await s.until(() => d.ending != null, within: 20);
+      // Quem toca antes de a frase acabar tem a conta assim que ela acaba, e não antes.
+      final after = touch == null ? DawnScenes.day + Director.sunny : max(touch, read);
       expect(s.t - from, closeTo(after, .3), reason: 'com um toque aos $touch s');
       expect(d.seenEnough(), false, reason: 'na conta, os dedos têm mais o que fazer');
       s.quiet();

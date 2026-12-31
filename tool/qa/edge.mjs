@@ -1,4 +1,6 @@
 // One headless Edge with a profile of its own, thrown away at the end, driven over its debugging port.
+// It is nobody's: left to itself, a new profile signs in with the account of Windows, and brings
+// the extensions and whatever else its owner keeps there.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +16,8 @@ export const page = (fragment, port) => `http://127.0.0.1:${process.env.PORT ?? 
 export async function edge({ W, H, D }, { on } = {}) {
   const port = 9300 + Math.floor(Math.random() * 1000), profile = mkdtempSync(join(tmpdir(), 'chumbo-edge-'));
   const proc = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--ignore-gpu-blocklist', '--use-angle=d3d11',
+    '--inprivate', '--allow-browser-signin=false', '--disable-sync', '--disable-extensions', '--disable-background-networking', '--disable-component-update',
+    '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--ignore-gpu-blocklist', '--use-angle=d3d11',
     // A page that Edge takes for hidden gets no frames, and looks like a frozen game.
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' });
   const gone = new Promise((r) => proc.once('exit', r));

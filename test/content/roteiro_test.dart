@@ -1013,7 +1013,7 @@ void main() {
 
     test('a abertura sabe a hora e a dívida', () {
       Set<String> em(int hora, [String? devedor]) => {
-        for (var i = 0; i < 30; i++) abertura(devedor: devedor, agora: DateTime(2026, 1, 1, hora), narrador: Narrador(Random(i))),
+        for (var i = 0; i < 30; i++) abertura(devedor: devedor, agora: DateTime(2026, 1, 1, hora), narrador: Narrador(Random(i))).texto,
       };
       expect(em(22).difference(falas[Fala.abertura]!.toSet()), isEmpty);
       expect(em(2).difference(falas[Fala.aberturaMadrugada]!.toSet()), isEmpty);
@@ -1719,7 +1719,7 @@ void main() {
     test('o título: o lacre da folhinha, a carta, a manhã, o papel na gaveta, quem deve, a folha de hoje e a gerência, nessa ordem', () {
       Set<String> em({bool lacre = false, bool carta = false, bool manha = false, bool papel = false, String? devedor, bool folha = false, bool estreia = false, bool arrancada = false, (String, String)? donos, int hora = 22}) => {
         for (var i = 0; i < 400; i++)
-          abertura(lacre: lacre, carta: carta, manha: manha, papel: papel, devedor: devedor, folha: folha, estreia: estreia, arrancada: arrancada, donos: donos, agora: DateTime(2026, 1, 1, hora), narrador: Narrador(Random(i)), rng: Random(i + 1000)),
+          abertura(lacre: lacre, carta: carta, manha: manha, papel: papel, devedor: devedor, folha: folha, estreia: estreia, arrancada: arrancada, donos: donos, agora: DateTime(2026, 1, 1, hora), narrador: Narrador(Random(i)), rng: Random(i + 1000)).texto,
       };
       const eles = ('Tião', 'Bia');
       Set<String> de(Fala f) => {for (final l in falas[f]!) l.replaceAll('{perdedor}', 'Tião').replaceAll('{a}', 'Tião').replaceAll('{b}', 'Bia')};
@@ -1732,7 +1732,7 @@ void main() {
       for (final hora in const [2, 22]) {
         expect(em(manha: true, papel: true, devedor: 'Tião', folha: true, donos: eles, hora: hora), de(Fala.aberturaManha), reason: 'de manhã, ela não olha o relógio');
       }
-      expect(em(papel: true, devedor: 'Tião', folha: true, donos: eles), de(Fala.aberturaPapel), reason: 'é uma vez na vida do aparelho');
+      expect(em(papel: true, devedor: 'Tião', folha: true, donos: eles), de(Fala.aberturaPapel), reason: 'são três vezes, se tanto, na vida do aparelho');
       expect(em(estreia: true, papel: true, devedor: 'Tião', folha: true, donos: eles), de(Fala.aberturaFolha), reason: 'a primeira vez que ela está inteira ali');
       expect(em(devedor: 'Tião', folha: true, donos: eles), de(Fala.revanchePendente));
       expect(em(folha: true), {...de(Fala.aberturaFolha), ...de(Fala.abertura)});
@@ -1740,6 +1740,7 @@ void main() {
       expect(em(donos: eles).intersection(de(Fala.aberturaFolha)), isEmpty, reason: 'sem folha na parede, não se fala dela');
       // A de hoje já saiu, e quem está lá é a de amanhã: não há hora em que se diga que ela espera.
       expect(em(arrancada: true), {...de(Fala.aberturaAmanha), ...de(Fala.abertura)});
+      expect(em(arrancada: true, estreia: true, papel: true, devedor: 'Tião', donos: eles), de(Fala.aberturaAmanha), reason: 'quem acaba de arrancar a de hoje vai embora sabendo da outra');
       expect(em(arrancada: true, devedor: 'Tião'), de(Fala.revanchePendente));
       expect(em(arrancada: true, manha: true), de(Fala.aberturaManha));
     });
@@ -1952,7 +1953,7 @@ void main() {
     test('a abertura fala da carta antes de tudo, e depois da gerência', () {
       Set<String> em({bool carta = false, String? devedor, (String, String)? donos}) => {
         for (var i = 0; i < 40; i++)
-          abertura(carta: carta, devedor: devedor, donos: donos, agora: DateTime(2026, 1, 1, 22), narrador: Narrador(Random(i)), rng: Random(i)),
+          abertura(carta: carta, devedor: devedor, donos: donos, agora: DateTime(2026, 1, 1, 22), narrador: Narrador(Random(i)), rng: Random(i)).texto,
       };
       final espera = {for (final l in falas[Fala.cartaEspera]!) if (l.startsWith('caso=abertura|')) l.split('|').last};
       expect(em(carta: true, devedor: 'Tião', donos: ('Tião', 'Bia')), espera);

@@ -142,7 +142,7 @@ const falas = <Fala, List<String>>{
     'E agora, quem atira primeiro?',
     'Este minuto eu não cobro.',
   ],
-  // Só uma destas se ouve, uma vez na vida do aparelho: cada uma diz sozinha o que há, e onde.
+  // São três noites, no máximo, na vida do aparelho: cada uma diz sozinha o que há, e onde.
   Fala.aberturaPapel: [
     'Nem tudo se diz à mesa. Tem papel na gaveta.',
     'Papel e lápis na gaveta. Sei guardar segredo.',

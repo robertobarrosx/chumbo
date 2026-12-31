@@ -15,6 +15,7 @@ import '../ornaments.dart';
 import '../sounds.dart';
 import '../surfaces.dart';
 import '../theme.dart';
+import 'address.dart';
 import 'cast.dart';
 import 'envelope.dart';
 import 'gift_card.dart';
@@ -551,14 +552,13 @@ class _Sealed extends StatelessWidget {
       drawEnvelope(c, r, seed: 17 + i);
       if (i == 0) {
         // The address, once for each side of the table.
-        final to = Label(gift.carta.envelope, Face.hand(62), maxWidth: 640);
         for (final up in const [true, false]) {
           c.save();
           if (up) {
             c.translate(r.center.dx * 2, r.center.dy * 2);
             c.rotate(math.pi);
           }
-          to.stampAt(Offset(r.center.dx - to.width / 2, r.top + r.height * .853 - to.height / 2))(c, Paint()..color = const Color(0xFF17101A));
+          paintAddress(c, gift);
           c.restore();
         }
         drawLetterSeal(c, r.center, _wax, LetterArt.seal);

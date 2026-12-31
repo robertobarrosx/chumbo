@@ -27,7 +27,7 @@ Código: `lib/stage/flow_treat.dart`, `lib/stage/scenes_treat.dart`, `Match(trea
 
 ## 2. Amanhece
 
-Só quando uma dupla apaga a última chama do **fundo**, no porão ou na folha do dia. São seis segundos e meio sem nada para tocar. Aí cai na mesa a corda da persiana, e **quem abre a janela são as duas pessoas**. Depois o sol fica: a conta só desce com um toque em qualquer lugar da mesa, ou oito segundos depois de ser dia (`Director.sunny`).
+Só quando uma dupla apaga a última chama do **fundo**, no porão ou na folha do dia. São seis segundos e meio sem nada para tocar. Aí cai na mesa a corda da persiana, e **quem abre a janela são as duas pessoas**. Depois o sol fica: a conta só desce com um toque em qualquer lugar da mesa, ou oito segundos depois de ser dia (`Director.sunny`). Quem toca antes de a Mesa acabar de falar não perde o toque: a conta desce assim que a frase termina (`Core.look`).
 
 | Segundo | O que se vê | O que se ouve |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Uma folhinha de parede, dessas de arrancar, pendurada ao lado da escada. **Uma f
 
 ### Onde aparece
 
-- **Tela de título**: a folhinha aparece atrás da placa JOGAR, sozinha ou ao lado da carta que espera. Tocar nela leva direto à escada. Depois que a última dupla arrancou a folha de hoje, o que está lá é a de amanhã, embaixo do canhoto com as chamas dos degraus vencidos, e na tira se lê **Amanhã tem outra** (`TitleScreen.torn`, `Fala.aberturaAmanha`): a parede nunca fica vazia para quem tem folhinha.
+- **Tela de título**: a folhinha aparece atrás da placa JOGAR, sozinha ou ao lado da carta que espera. Tocar nela leva direto à escada. DESCIDA DO DIA só aparece em cima da frase da Mesa quando a frase é sobre a folhinha. Depois que a última dupla arrancou a folha de hoje, o que está lá é a de amanhã, embaixo do canhoto com as chamas dos degraus vencidos, e na primeira vez que se passa por ele na tira se lê **Amanhã tem outra**, e nas seguintes metade das vezes (`TitleScreen.torn`, `Fala.aberturaAmanha`): a parede nunca fica vazia para quem tem folhinha.
 - **Antes da carta da Casa**, para quem já respondeu à pergunta dela: a folhinha já está no título, com o dia de hoje e o lacre das cartas (`TitleScreen.leafIn`). A Mesa diz que é uma folha por dia (`Fala.aberturaLacre`), um toque leva ao cartaz da Casa, que conta quantas partidas faltam, e as contas das outras mesas dizem o mesmo numa tira ao lado da carta (`LeafTag.wait`). É assim que a primeira noite acaba sabendo que há uma segunda.
 - **Escada** (tela das cadeiras da Casa): a folha do dia pendurada na boca do poço. Tocar escolhe a descida do dia; tocar num degrau volta ao porão. Já arrancada, mostra até onde a dupla foi e que amanhã tem outra. A luz só começa a cair depois que o papel se solta. Quem nunca sentou contra a Casa encontra as regras no tapete em vez da escada, a não ser que venha com a folha na mão.
 - **Conta de uma partida comum da Casa**: enquanto a folha de hoje está inteira para a dupla, uma tira da folhinha sai de baixo da conta, com o dia, e diz que há uma hoje e outra amanhã (`LeafTag`). Um toque leva até a escada com ela escolhida.

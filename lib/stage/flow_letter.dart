@@ -9,6 +9,9 @@ class LetterView {
   /// What it brings, or null: theirs only says what it says.
   final Gift? gift;
 
+  /// Whom it is for.
+  final Address address;
+
   /// By person, what the other one wrote to them, and when.
   final List<String>? lines;
   final DateTime? wrote;
@@ -25,9 +28,9 @@ class LetterView {
   /// What came along is already on this table. The other side of the sheet says so, and
   /// is painted long before anybody turns it.
   final bool here;
-  LetterView(Gift this.gift, {required this.here}) : lines = null, wrote = null;
+  LetterView(Gift this.gift, {required this.here}) : address = Address.of(gift), lines = null, wrote = null;
 
-  LetterView.own(List<String> this.lines, DateTime this.wrote) : gift = null, here = false;
+  LetterView.own(List<String> this.lines, DateTime this.wrote, this.address) : gift = null, here = false;
 
   bool get written => ink.value >= 1;
 
@@ -74,7 +77,7 @@ mixin Letters on Core {
     void step(LetterStep s) => set(() => v.step = s);
     set(() => letter = v);
     stage.wait(1.1).then((_) => cutIn(voice.dizer(Fala.cartaChega, vars: {'carta': '${gift.index + 1}'}), hold: 2.4));
-    await show.letterComes();
+    await show.letterComes(v.address);
 
     step(LetterStep.sealed);
     await thumbs(Rotulo.quebrem, seconds: .9);
@@ -122,16 +125,17 @@ mixin Letters on Core {
     cutIn(Dito(Fala.cartaChega, gift.carta.linhaDaMesa, null), hold: 2.4);
   }
 
-  /// The one that these two wrote. Nobody knows it is theirs until the table says whose it is;
-  /// and there is nothing to be turned over: what it brings is who sits there. Only to those
-  /// who have read the last of its own does the table say that this one is not.
+  /// The one that these two wrote. Nobody knows it is theirs until it lies there with their names
+  /// on it, and the table says so too; and there is nothing to be turned over: what it brings is
+  /// who sits there. Only to those who have read the last of its own does the table say that this
+  /// one is not.
   Future<void> openOwn(Own own) async {
     final page = ledger!.page(names[0], names[1])!;
-    final v = LetterView.own([for (final p in const [1, 0]) page.wrote(own, names[p])], own.at);
+    final v = LetterView.own([for (final p in const [1, 0]) page.wrote(own, names[p])], own.at, Address.ours(page.people[0].name, page.people[1].name));
     void step(LetterStep s) => set(() => v.step = s);
     set(() => letter = v);
     stage.wait(1.1).then((_) => cutIn(voice.cartaDeVoces(confissao: ledger!.night, anterior: page.kept.firstOrNull?.read), hold: 2.8));
-    await show.letterComes();
+    await show.letterComes(v.address);
 
     step(LetterStep.sealed);
     await thumbs(Rotulo.quebrem, seconds: .9);

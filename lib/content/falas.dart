@@ -77,8 +77,8 @@ enum Fala {
   /// As duas pessoas leram, e ela volta para a gaveta. A Mesa não sabe o que estava escrito.
   cartaDeVocesLida(Olhar.ambos, 3),
 
-  /// Abertura, uma vez só, quando a dupla já jogou cinco vezes e nunca escreveu: há papel
-  /// na gaveta.
+  /// Abertura, três vezes no máximo, quando a dupla já jogou bastante e nunca escreveu: há papel
+  /// na gaveta. Quem encosta nela chega à folha, e depois disso ninguém mais a ouve.
   aberturaPapel(Olhar.ambos, 3),
 
   /// Abertura do app depois que o bar passou a ser da dupla: `{a}` e `{b}`.

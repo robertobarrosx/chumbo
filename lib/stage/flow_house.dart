@@ -417,6 +417,8 @@ mixin House on Core, Duo, Turns {
     });
     await open.future;
     set(() => cord = null);
+    // A hand that was still on its way to the cord is on the table by then.
+    stage.wait(.35).then((_) => look());
     await show.dayComes();
   }
 

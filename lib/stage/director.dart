@@ -14,6 +14,7 @@ import '../content/roteiro.dart';
 import '../game/ledger.dart' show Ledger, Owed, Own;
 import '../game/letters.dart';
 import '../game/rules.dart';
+import '../ui/letters/address.dart';
 import '../ui/letters/owners_plate.dart' show OwnersArrival;
 import 'actors.dart' show ItemActor;
 import 'choreography.dart';
@@ -300,6 +301,20 @@ abstract class Core extends ChangeNotifier {
   /// From the last flame of the last step until it is day: whatever is not on the table
   /// itself stays out of sight, and lights up with [Stage.dawn].
   bool dawning = false;
+
+  /// There is something to see and nothing to do: from here on a touch says that somebody has
+  /// seen enough of it.
+  void look() => _view = _beheld = Completer<void>();
+  Completer<void> _beheld = Completer<void>();
+  Completer<void>? _view;
+
+  /// Whether that is what a touch was for.
+  bool seenEnough() {
+    final view = _view;
+    _view = null;
+    view?.complete();
+    return view != null;
+  }
 
   /// Both marks have been there for a while with no thumb on either: the table
   /// shows how it is done.
@@ -1469,22 +1484,11 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
     set(() => copied = false);
   }
 
-  /// There is something to see and nothing to do. It lasts [most] seconds, or until somebody
-  /// has seen enough of it and touches the table.
-  Future<void> _looks(double most) async {
-    final view = _view = Completer<void>();
-    await Future.any([view.future, stage.wait(most)]);
+  /// What there is to [look] at lasts [most] seconds more, or until that touch: but never less
+  /// than [least], which is what it takes to read what was said. An earlier touch waits for it.
+  Future<void> _looks(double least, double most) async {
+    await Future.wait([stage.wait(least), Future.any([_beheld.future, stage.wait(most)])]);
     _view = null;
-  }
-
-  Completer<void>? _view;
-
-  /// Whether that is what a touch was for.
-  bool seenEnough() {
-    final view = _view;
-    _view = null;
-    view?.complete();
-    return view != null;
   }
 
   /// How long they have the morning for themselves, words included.
@@ -1634,9 +1638,7 @@ class Director extends Core with Duo, Turns, Bluff, Wager, House, Treat, Letters
         set(() => dawning = false);
         cutIn(sunrise, hold: 2.6);
         // The sun is what there was to win. The bill lies over it, so it waits.
-        final from = stage.time;
-        await stage.wait(reading(1.6, 3.6));
-        await _looks(sunny - (stage.time - from));
+        await _looks(reading(1.6, 3.6), sunny);
       }
     } else {
       // They sit in what is left of the light: nobody turns the lamp on just yet.
