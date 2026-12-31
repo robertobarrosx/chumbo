@@ -9,6 +9,7 @@ import 'package:chumbo/ui/bakery.dart';
 import 'package:chumbo/ui/core_space.dart';
 import 'package:chumbo/ui/hud/pause.dart';
 import 'package:chumbo/ui/icons.dart';
+import 'package:chumbo/ui/sounds.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,7 +51,26 @@ Future<void> bake(WidgetTester tester, GameMode mode, {Cellar depth = Cellar.doo
 void main() {
   tearDown(() {
     Bakery.onPaint = null;
+    UiSounds.onCue = null;
+    UiSounds.onSound = null;
     Bakery.clear();
+  });
+
+  testWidgets('the table is laid in silence, however long a phone takes over each piece', (tester) async {
+    await prepare(tester, sharp: false);
+    final heard = <Object>[];
+    UiSounds.onCue = (cue, _) => heard.add(cue);
+    UiSounds.onSound = (name, _) => heard.add(name);
+    for (final (mode, depth, leaf) in [for (final m in GameMode.values) (m, Cellar.door, null), (GameMode.house, Cellar.bottom, const Day(2026, 12, 30))]) {
+      Bakery.clear();
+      var done = false;
+      await show(tester, Prebake(key: ValueKey((mode, depth)), mode: mode, names: names, tools: tools, count: true, depth: depth, letters: true, leaf: leaf, treat: true, onDone: () => done = true));
+      for (var i = 0; i < 100 && !done; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(done, isTrue);
+      expect(heard, isEmpty, reason: '${mode.name}, ${depth.name}');
+    }
   });
 
   for (final (mode, depth) in [for (final m in GameMode.values) (m, Cellar.door), (GameMode.house, Cellar.bottom)]) {

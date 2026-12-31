@@ -33,8 +33,9 @@ import 'layout.dart';
 /// Paints the plates, cards and pads a mode will need, a few per frame, behind
 /// the closed curtain: every surface is baked on its first paint, and that
 /// must not happen the moment somebody lifts a card. Each piece is here for one
-/// frame, so it has to paint all it will ever show on the very first. What is
-/// painted here stays until the next match.
+/// frame, so it has to paint all it will ever show on the very first; its clocks stand
+/// still, because on a slow phone it would also have the time to land, and be heard. What
+/// is painted here stays until the next match.
 class Prebake extends StatefulWidget {
   final GameMode mode;
   final List<String> names;
@@ -214,12 +215,15 @@ class _PrebakeState extends State<Prebake> {
             size: coreSize,
             child: CoreSpace(
               pixelRatio: MediaQuery.devicePixelRatioOf(context) * k,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  for (final (i, (at, size, w)) in _pieces.indexed)
-                    if (i >= _at && i < _at + _batch) Positioned(key: ValueKey(i), left: at.dx, top: at.dy, width: size.width, height: size.height, child: w),
-                ],
+              child: TickerMode(
+                enabled: false,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final (i, (at, size, w)) in _pieces.indexed)
+                      if (i >= _at && i < _at + _batch) Positioned(key: ValueKey(i), left: at.dx, top: at.dy, width: size.width, height: size.height, child: w),
+                  ],
+                ),
               ),
             ),
           ),

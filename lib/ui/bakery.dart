@@ -180,7 +180,8 @@ class _MeanwhileState extends State<Meanwhile> {
 
 /// Something that is about to be put on the table, for whoever wants it painted by then:
 /// [child] is laid out for one frame, out of everybody's sight, and all that it is made of
-/// is painted after that, one surface a frame.
+/// is painted after that, one surface a frame. Its clocks do not run: on a frame that takes
+/// long, it would land and be heard before anybody has seen it.
 class Beforehand extends StatefulWidget {
   final Widget child;
   const Beforehand({super.key, required this.child});
@@ -210,7 +211,7 @@ class _BeforehandState extends State<Beforehand> {
   });
 
   @override
-  Widget build(BuildContext context) => _known ? const SizedBox.shrink() : ExcludeSemantics(child: IgnorePointer(child: _PutOff(_left, child: widget.child)));
+  Widget build(BuildContext context) => _known ? const SizedBox.shrink() : TickerMode(enabled: false, child: ExcludeSemantics(child: IgnorePointer(child: _PutOff(_left, child: widget.child))));
 }
 
 class _PutOff extends SingleChildRenderObjectWidget {

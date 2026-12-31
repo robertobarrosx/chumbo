@@ -495,6 +495,8 @@ class _SlateBoardState extends State<SlateBoard> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    // Where time stands still it is only being painted, before the match.
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return;
     final now = SchedulerBinding.instance.currentFrameTimeStamp;
     if (_heard != now) UiSounds.play(UiCue.cardSlide);
     _heard = now;

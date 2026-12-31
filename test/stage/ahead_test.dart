@@ -38,6 +38,10 @@ void main() {
     Bakery.clear();
   });
 
+  /// What comes next is on its only frame out of sight. A phone that chokes chokes there: the
+  /// frame after that one is a second late, and whatever is not on the table yet stays quiet.
+  bool fresh() => find.descendant(of: find.byType(Beforehand), matching: find.byType(IgnorePointer)).evaluate().isNotEmpty;
+
   Future<void> table(WidgetTester tester, Sim s, {Day? leaf, bool treat = false}) async {
     await prepare(tester, sharp: false);
     Bakery.clear();
@@ -91,7 +95,7 @@ void main() {
       await s.step();
       for (var i = 0; i < 2; i++) {
         now = 0;
-        await tester.pump(const Duration(microseconds: 16667));
+        await tester.pump(fresh() ? const Duration(seconds: 1) : const Duration(microseconds: 16667));
         most = max(most, now);
       }
       if (d.ending != null) still++;
@@ -116,11 +120,12 @@ void main() {
         frame += (pixels / (coarse * coarse)).round();
         if (key case (('slate' || 'sum') && final String what, _, _, _, _)) (what == 'sum' ? d.sum != null : d.roundBanner != null) ? late.add(key) : ready.add(what);
       };
+      UiSounds.onCue = (cue, _) => d.adding != null && cue != UiCue.burn ? late.add(cue) : null;
       d.play();
       while (s.t < until) {
         await s.step();
         frame = 0;
-        await tester.pump(const Duration(milliseconds: 33));
+        await tester.pump(fresh() ? const Duration(seconds: 1) : const Duration(milliseconds: 33));
         // The first line of the night finds nothing ready.
         if (s.t > 1) most = max(most, frame);
         if (d.sum != null) seen.add('sum');
@@ -131,6 +136,7 @@ void main() {
       if (mode == GameMode.classic) expect(seen, {'slate', 'sum'});
       expect(most, lessThan(760000), reason: '${mode.name}: pixels painted on one frame, on the phone');
       Bakery.onPaint = null;
+      UiSounds.onCue = null;
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 9));
     }
