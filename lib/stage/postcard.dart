@@ -33,11 +33,26 @@ abstract final class Postcard {
   /// How wide the leaf is, in units of the table.
   static const _wide = 540.0;
 
-  /// All the dots of it, row after row, four bytes to each.
+  /// How many of its rows are fetched at a time.
+  static const _strip = 135;
+
+  /// All the dots of it, row after row, four bytes to each. They are fetched a strip at a
+  /// time: once it has handed over all six megabytes together, a virtual phone takes four
+  /// times as long to draw anything, for as long as the game is open.
   static Future<Uint8List?> dots(GameAssets a, DayMark leaf) async {
-    final image = await take(a, leaf);
+    final image = await take(a, leaf), all = BytesBuilder(copy: false);
     try {
-      return (await image.toByteData())?.buffer.asUint8List();
+      for (var y = 0; y < image.height; y += _strip) {
+        final it = ui.PictureRecorder();
+        Canvas(it).drawImage(image, Offset(0, -y.toDouble()), Paint());
+        final picture = it.endRecording(), strip = await picture.toImage(image.width, min(_strip, image.height - y));
+        picture.dispose();
+        final some = await strip.toByteData();
+        strip.dispose();
+        if (some == null) return null;
+        all.add(some.buffer.asUint8List());
+      }
+      return all.takeBytes();
     } finally {
       image.dispose();
     }

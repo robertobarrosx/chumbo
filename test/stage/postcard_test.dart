@@ -9,6 +9,7 @@ import 'package:chumbo/game/day.dart';
 import 'package:chumbo/stage/assets.dart';
 import 'package:chumbo/stage/postcard.dart';
 import 'package:chumbo/ui/lettering.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,6 +35,7 @@ void main() {
         photographs[name] = (leaf, (await Postcard.dots(a, leaf))!);
         Label.audit = null;
         final image = await Postcard.take(a, leaf), png = await image.toByteData(format: ui.ImageByteFormat.png);
+        expect(listEquals(photographs[name]!.$2, (await image.toByteData())!.buffer.asUint8List()), true, reason: '$name: fetched in strips, it is still the same photograph');
         image.dispose();
         File('build/ui_preview/v10_card_$name.png')
           ..parent.createSync(recursive: true)

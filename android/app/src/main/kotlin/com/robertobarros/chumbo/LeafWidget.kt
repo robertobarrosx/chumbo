@@ -8,9 +8,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.widget.RemoteViews
 import java.util.Calendar
 import java.util.GregorianCalendar
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * The calendar of the bar on the wall of the phone: the leaf of today or, once the last two who sat
@@ -19,6 +22,9 @@ import java.util.GregorianCalendar
  */
 class LeafWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = turn(context)
+
+    /** Somebody has pulled it larger, or smaller: it is printed again for that. */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = turn(context)
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
@@ -55,6 +61,20 @@ class LeafWidget : AppWidgetProvider() {
             if (nail(context)) AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, LeafWidget::class.java), null, null)
         }
 
+        /**
+         * How many dots wide it has to be printed to fill what they gave it, whichever way the
+         * phone is held. The home screen takes no picture much larger than the screen itself.
+         */
+        private fun wide(context: Context, room: Bundle): Int {
+            val screen = context.resources.displayMetrics
+            fun fits(wide: String, tall: String) = min(room.getInt(wide).toFloat(), room.getInt(tall) / Leaf.TALL)
+            val most = max(
+                fits(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+                fits(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+            )
+            return (most * screen.density).toInt().coerceIn(360, 960).coerceAtMost(min(screen.widthPixels, screen.heightPixels) * 4 / 5)
+        }
+
         private fun turn(context: Context) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(context, LeafWidget::class.java))
@@ -63,13 +83,15 @@ class LeafWidget : AppWidgetProvider() {
             val today = Leaf.number(now)
             val torn = memory(context).getInt("day", -1) == today
             val leaf = Leaf(context, today, if (torn) memory(context).getInt("steps", 0) else null)
-            val view = RemoteViews(context.packageName, R.layout.leaf_widget)
-            view.setImageViewBitmap(R.id.leaf, leaf.print(480))
-            view.setContentDescription(R.id.leaf, leaf.spoken)
-            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-                view.setOnClickPendingIntent(R.id.leaf, PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            for ((wide, those) in ids.groupBy { wide(context, manager.getAppWidgetOptions(it)) }) {
+                val view = RemoteViews(context.packageName, R.layout.leaf_widget)
+                view.setImageViewBitmap(R.id.leaf, leaf.print(wide))
+                view.setContentDescription(R.id.leaf, leaf.spoken)
+                context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                    view.setOnClickPendingIntent(R.id.leaf, PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                }
+                manager.updateAppWidget(those.toIntArray(), view)
             }
-            manager.updateAppWidget(ids, view)
 
             // A minute or ten late is no matter: nobody looks at it while the phone sleeps.
             now.add(Calendar.DAY_OF_MONTH, 1)
