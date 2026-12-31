@@ -98,6 +98,7 @@ O que chega a quem não estava lá: a mesa como ficou depois que a dupla se leva
 - Embaixo, o jogo numa frase e o endereço, para quem nunca viu.
 - Quem pinta é o mesmo pintor da mesa, com a mesma luz, na hora do toque. Ela não aparece dentro do jogo: só na lista de aplicativos do aparelho, antes de mandar.
 - Se a foto falhar, por falta de espaço ou de memória, o texto vai do mesmo jeito.
+- Ela é lida em tiras de 135 linhas (`Postcard.dots`). Lida de uma vez, são 5,8 MB, e num Android virtual tudo o que se desenha depois fica quatro vezes mais lento até o jogo fechar.
 
 ### Na parede do celular
 
@@ -108,6 +109,7 @@ A mesma folhinha, na tela inicial do Android, para quem quiser. Não chama ningu
 - **O jogo só oferece a quem já arrancou uma folha**, e na hora em que essa pessoa procura outra: um toque no canhoto, na boca da escada, diz até onde foram, e a placa pergunta "Quer na tela do celular? Toque de novo.". Quem não tocar de novo não ouve falar disso outra vez. Dois toques seguidos valem por um. Depois do segundo, quem pergunta é o próprio Android.
 - Com ela já pendurada, ou onde o aparelho não deixa, a placa diz "Amanhã tem outra." e mais nada.
 - Usa o papel e a letra do jogo, e é impressa pelo próprio Android (`Leaf.kt`, que acompanha `lib/ui/leaf.dart`): não acorda o jogo para isso. Gasta um despertador por dia, que não tira o aparelho do sono.
+- Cada uma sai na medida do lugar que ganhou, e de novo quando alguém a estica: a letra não borra.
 
 Código: `lib/game/day.dart`, `Match(day:)`, `Match.mark`, `Page.days`, `Ledger.torn`, `android/…/LeafWidget.kt`. Entradas de ensaio: `seats-house+day`, `play-house+day`, `demo-house+day24~60`, `title+gifts+torn4`.
 

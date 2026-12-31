@@ -83,8 +83,12 @@ class SunCord {
     still = 0;
   }
 
-  /// The system took the fingers away. What they did is done.
-  void interrupted() => _hands.keys.toList().forEach(up);
+  /// The system took the fingers away, or the cloth came down over all of it. What they did is
+  /// done, and whoever comes back is waited for as long as at first.
+  void interrupted() {
+    _hands.keys.toList().forEach(up);
+    still = 0;
+  }
 
   void tick(double dt) {
     if (done) return;

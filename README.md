@@ -22,7 +22,9 @@ Precisa de Android 7 ou mais novo, em aparelho de 64 bits. Não usa internet, n�
 | Lei da Casa | Cada carga, uma lei nova. | 4 a 8 min |
 | Duvido | Quantos cliques você aguenta? | 2 a 4 min |
 
-Na parede há ainda um sexto cartaz, lacrado. Ele se abre depois de quatro partidas, e é o mais fundo de todos. Com ele se abre também uma folhinha de arrancar, dessas de parede: uma prova por dia, a mesma para todo mundo. No fim da folha dá para mandar a alguém uma foto da mesa como ela ficou. E a folhinha pode morar na tela inicial do celular, onde vira sozinha à meia-noite.
+Na parede há ainda um sexto cartaz, lacrado. Ele se abre depois de quatro partidas, e é o mais fundo de todos. Com ele se abre também uma folhinha de arrancar, dessas de parede: uma prova por dia, a mesma para todo mundo. No fim da folha dá para mandar a alguém uma foto da mesa como ela ficou. E a folhinha pode morar na tela inicial do celular, onde vira sozinha à meia-noite:
+
+<img src="docs/img/folhinha.jpg" width="240" alt="A folhinha na tela inicial de um celular: quinta, 31 de dezembro, ainda por arrancar">
 
 Cada modo tem a sua mesa e a sua música. Quando o próximo cheio pode decidir a partida, a luminária se apaga e sobra a luz das velas.
 

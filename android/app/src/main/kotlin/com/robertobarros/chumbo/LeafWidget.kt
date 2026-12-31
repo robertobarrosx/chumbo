@@ -63,7 +63,8 @@ class LeafWidget : AppWidgetProvider() {
 
         /**
          * How many dots wide it has to be printed to fill what they gave it, whichever way the
-         * phone is held. The home screen takes no picture much larger than the screen itself.
+         * phone is held. The home screen takes no picture much larger than the screen itself, and
+         * not every home screen tells how much room there is.
          */
         private fun wide(context: Context, room: Bundle): Int {
             val screen = context.resources.displayMetrics
@@ -72,7 +73,8 @@ class LeafWidget : AppWidgetProvider() {
                 fits(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
                 fits(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
             )
-            return (most * screen.density).toInt().coerceIn(360, 960).coerceAtMost(min(screen.widthPixels, screen.heightPixels) * 4 / 5)
+            val dots = if (most > 0) (most * screen.density).toInt().coerceIn(360, 960) else 480
+            return min(dots, min(screen.widthPixels, screen.heightPixels) * 4 / 5)
         }
 
         private fun turn(context: Context) {

@@ -122,6 +122,24 @@ void main() {
     expect((c.byItself, c.open), (false, 0));
   });
 
+  test('whoever comes back to it is waited for as long as at first', () {
+    listen();
+    runs(SunCord.alone - .3);
+    c.interrupted();
+    expect(runs(20), closeTo(SunCord.alone + 1 / SunCord.fastest, .08));
+
+    c = SunCord();
+    listen();
+    runs(1);
+    c
+      ..down(0, 1, bigMark)
+      ..move(1, bigMark + low);
+    runs(SunCord.late - .3);
+    c.interrupted();
+    expect([c.held(0), c.pulled[0]], [false, 1], reason: 'what was pulled stays pulled');
+    expect(runs(20), closeTo(SunCord.late + 1 / SunCord.fastest, .08));
+  });
+
   test('a tap is all of it for whoever plays by tapping, and so is a key', () {
     c = SunCord(tapHolds: true);
     listen();
