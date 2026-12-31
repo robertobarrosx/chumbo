@@ -395,7 +395,7 @@ class VozDaMesa {
       _prometeu = true;
       return dizer(Fala.finale, vars: {if (volta) 'caso': 'volta'});
     }
-    // No meio da rodada, só duas coisas acendem vela: a aspirina e a lei A casa paga.
+    // No meio da rodada, só duas coisas acendem vela: a Aspirine e a lei A casa paga.
     final acendeu = m.log.lastWhere((e) => e.deed == Deed.load || e.deed == Deed.item && e.item == Item.aspirin);
     return dizer(Fala.finaleAdiado, vez: acendeu.who, vars: {if (acendeu.deed == Deed.load) 'caso': 'lei'});
   }

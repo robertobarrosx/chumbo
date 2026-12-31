@@ -32,7 +32,7 @@ const textosItem = <Item, TextoItem>{
     'De perto, todo mundo é culpado.',
   ),
   Item.aspirin: TextoItem(
-    'Aspirina',
+    'Aspirine',
     'Reacende uma das suas velas.',
     'Para dor de cabeça, de cotovelo e de chumbo.',
   ),

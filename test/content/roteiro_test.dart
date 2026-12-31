@@ -862,7 +862,7 @@ void main() {
       expect(ditosDe(Fala.finaleFim).join(' '), isNot(matches(RegExp(r'\buma (luz|vela|chama)\b'))));
     });
 
-    test('a última vela: promete, é interrompida pela aspirina, e promete de novo', () {
+    test('a última vela: promete, é interrompida pela Aspirine, e promete de novo', () {
       final ditas = <Fala, Set<String>>{};
       for (var i = 0; i < 60; i++) {
         final m = table(GameMode.quick, const [C, V, C, V], his: const [Item.aspirin]), v = VozDaMesa(longos, rng: Random(i));

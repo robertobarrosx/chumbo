@@ -170,7 +170,7 @@ switch (m.phase) {
 | `dealt` | *Indenização*: itens entregues a `target` |
 | `draw` | *Saque*: faça o saque curto e chame `takeTurn(p)` |
 
-`ItemResult`: `seen` (lupa e venda: lista de `(posição a partir de 1, tipo)`, só para quem usou), `shell` (alicate: o que saiu, à vista de todos) e `delta` (aspirina: velas reacesas).
+`ItemResult`: `seen` (lupa e venda: lista de `(posição a partir de 1, tipo)`, só para quem usou), `shell` (alicate: o que saiu, à vista de todos) e `delta` (Aspirine: velas reacesas).
 
 #### Leis: o que muda nas chamadas
 
@@ -260,7 +260,7 @@ m.finishRound(); m.summary();
 - **Por conta da casa**: `Match(GameMode.house, treat: true)`. Uma vela de cada lado, uma chama, nada na arma nem na bandeja, `m.houseTurn` já na abertura, e sempre um CHEIO e um VAZIO na mesa. Qualquer resposta acaba com ela, e `houseBill.won` diz se foi a certa. Não passa por `record`: quem guarda é `caderneta.treat`.
 - `HouseResult`: `stepped` e `shells` por pessoa; `alone` (quem entrou sem companhia, ou `null`); `damage` e `vests` por pessoa; `back` (o cartucho que voltou nas chamas) e `flames` (quantas ele apagou, 0 ou 1); `lit` (chamas que a Casa reacendeu porque não entrou exatamente uma pessoa: até uma, ou até duas da gula em diante); `inTune` (entrou só a pessoa certa); `relit` (acabou a primeira fileira, a segunda está acesa); `killed`.
 - `m.summary().house` é a conta única. `won`; `row` e `flames` (onde parou); `asked`, `inTune` e `strangers` (o que duas moedas teriam feito com os mesmos cartuchos); `stepped`, `crashes` e `blanks` (quantas vezes cada pessoa entrou, entraram as duas, ninguém entrou); `tune` (o jeito da dupla); `missed` (quem devia ter entrado na última pergunta); `depth` (o degrau); `talked` (quantas vezes seguraram FALAMOS). `winner` 0 são as duas pessoas, 1 é a Casa.
-- `lost[p]` diz onde ficou cada vela de `p`: `self` (tiro em si), `wrong` (pergunta que deu errado) e `fated` (pergunta certa com dois CHEIOS na mesa, em que alguém tinha de pagar). A soma das três é tudo o que a pessoa perdeu, sem descontar as que a Aspirina reacendeu.
+- `lost[p]` diz onde ficou cada vela de `p`: `self` (tiro em si), `wrong` (pergunta que deu errado) e `fated` (pergunta certa com dois CHEIOS na mesa, em que alguém tinha de pagar). A soma das três é tudo o que a pessoa perdeu, sem descontar as que a Aspirine reacendeu.
 
 ### Fim de partida
 
@@ -347,7 +347,7 @@ Pontos percentuais a mais de chance de vencer o round, por ter o item na primeir
 
 | Item | `quick` | Duelo, round 2 | Duelo, round 3 | `chaos` |
 |---|---|---|---|---|
-| Aspirina | 15,8 (15,3) | 16,0 (16,9) | 11,3 (11,6) | 6,8 (5,5) |
+| Aspirine | 15,8 (15,3) | 16,0 (16,9) | 11,3 (11,6) | 6,8 (5,5) |
 | Algemas | 15,0 (16,6) | 12,1 (12,6) | 6,9 (7,8) | 5,2 (4,0) |
 | Serra | 13,5 (14,2) | 14,1 (15,2) | 9,7 (9,7) | 4,2 (4,3) |
 | **Venda** | 13,3 (12,5) | 10,9 (11,4) | 7,9 (8,1) | 4,9 (3,8) |
@@ -376,7 +376,7 @@ O Colete está no meio dos outros. O Relógio fica abaixo porque ocupa o lugar d
 
 | Item | `quick` | `classic` | `chaos` | Usos por partida |
 |---|---|---|---|---|
-| Aspirina | 100 (63) | 100 (55) | 96 (52) | 2,3 / 2,5 / 2,0 |
+| Aspirine | 100 (63) | 100 (55) | 96 (52) | 2,3 / 2,5 / 2,0 |
 | Palitinho | 78 (65) | 65 (61) | 63 (58) | 1,4 / 2,1 / 1,6 |
 | Serra | 50 (50) | 39 (43) | 32 (43) | 1,5 / 1,9 / 1,2 |
 | Venda | 42 (47) | 63 (55) | 42 (55) | 1,3 / 2,2 / 1,6 |
@@ -388,7 +388,7 @@ O Colete está no meio dos outros. O Relógio fica abaixo porque ocupa o lugar d
 | Alicate | 24 (31) | 29 (40) | 30 (42) | 2,1 / 2,7 / 1,6 |
 | Colete | 24 (36) | 18 (39) | 39 (50) | 1,6 / 1,6 / 1,7 |
 
-Oito dos onze são escolha de verdade em todas as mesas: entre pessoas fortes, ficam na bandeja cerca de metade das vezes ou mais, à espera da hora certa. No Duelo, o Colete é o que mais se guarda, para o tiro que mais assusta. O Palitinho sai cedo em todas as mesas, e a Venda no Duelo, porque não têm custo. Estas taxas mudam de um treino para outro (em `chaos`, o Palitinho das pessoas fortes já deu 44 e 63): mostram o que fica na bandeja, não servem para comparar itens próximos. A **Aspirina é automática**: com vela apagada, tomar já nunca é pior do que tomar depois. É assim também no jogo que inspirou este; se um dia incomodar, precisa de um custo, não de outro número.
+Oito dos onze são escolha de verdade em todas as mesas: entre pessoas fortes, ficam na bandeja cerca de metade das vezes ou mais, à espera da hora certa. No Duelo, o Colete é o que mais se guarda, para o tiro que mais assusta. O Palitinho sai cedo em todas as mesas, e a Venda no Duelo, porque não têm custo. Estas taxas mudam de um treino para outro (em `chaos`, o Palitinho das pessoas fortes já deu 44 e 63): mostram o que fica na bandeja, não servem para comparar itens próximos. A **Aspirine é automática**: com vela apagada, tomar já nunca é pior do que tomar depois. É assim também no jogo que inspirou este; se um dia incomodar, precisa de um custo, não de outro número.
 
 ## Leis em Duelo e Pavio Curto
 
@@ -441,7 +441,7 @@ Quantas partidas vence cada par, em 4 mil partidas de cada (±1,5). Sem itens, a
 - **Ninguém de carne e osso foi medido.** Os 85% são suposição: na primeira noite de teste, é o número a conferir. Se os pares acertarem 80%, a Casa vence mais do que devia, e o jeito de ajustar é `houseDrawer`, a parte de CHEIOS na gaveta de cada fileira.
 - Metade das partidas acaba em até 5,7 minutos e 95% em até 7,3. São umas 11 perguntas e 5 itens.
 - **Quem traz o costume do Duelo perde.** Ali é bom atirar em si no meio a meio; na Casa, não. O par que acerta 85% e gasta os itens ao acaso vence 42% se atira sempre na Casa, 50% se atira em si só com VAZIO certo, 29% se arrisca com VAZIO mais provável, e 6% se arrisca também no meio a meio. A mesa avisa na vez seguinte à primeira vela que alguém entrega assim: "Vazio na casa não custa vela." (`Dica.casaVela`).
-- Um item a mais na primeira carga, para esse par: Aspirina 13 pontos, Colete e Serra 6, Lupa e Moeda 3, Alicate 1.
+- Um item a mais na primeira carga, para esse par: Aspirine 13 pontos, Colete e Serra 6, Lupa e Moeda 3, Alicate 1.
 - **Dá para acertar quase tudo e perder.** Em 45 de cada 100 partidas o par atento acerta 9 perguntas em cada 10, e ainda perde uma em cada sete dessas. São 15 de cada 100 derrotas. Com dois CHEIOS na mesa alguém paga, mesmo com a resposta certa: é aí que ficam 2,8 das velas dele por partida, contra 1,7 em perguntas erradas e nenhuma em tiro em si. A conta final mostra as três coisas (`HouseBill.lost`).
 
 ## O porão
@@ -559,7 +559,7 @@ Passam 27 em cada dez mil. `test/game/sim_test.dart` confere as três primeiras 
 
 Pessoas fortes, e comuns entre parênteses: 16 mil partidas em `classic` e `quick`, 12 mil em `chaos`, 40 mil nas outras. Com todas as cartas, `classic` vai a 46% (44%).
 
-- **Pode sair e voltar.** Em `classic` e `quick`, uma em cada quatro ou cinco se desfaz porque alguém toma uma *Aspirina*; em `chaos`, uma em sete. O Alicate não reacende nada: só apressa a carga seguinte.
+- **Pode sair e voltar.** Em `classic` e `quick`, uma em cada quatro ou cinco se desfaz porque alguém toma uma *Aspirine*; em `chaos`, uma em sete. O Alicate não reacende nada: só apressa a carga seguinte.
 - **Um CHEIO pode não acabar com ela**: em 6 a 10 de cada 100, um colete segura o tiro.
 - **Em `bluff`, uma em cada três partidas acaba sem tiro**: 41% (34%) terminam no medo, com um VAZIO devolvido, e a maioria fora da última vela, com 2 a 4 velas acesas do outro lado.
 

@@ -227,7 +227,7 @@ enum Fala {
 
   /// Uma vela reacendeu, e a lâmpada voltou. A promessa era para o escuro, então a Mesa
   /// volta a falar, como quem foi interrompida. `{vez}` é quem tomou a
-  /// aspirina; `{'caso': 'lei'}` quando ninguém tomou nada, e foi a própria casa que pagou.
+  /// Aspirine; `{'caso': 'lei'}` quando ninguém tomou nada, e foi a própria casa que pagou.
   finaleAdiado(Olhar.ambos, 3),
 
   /// As primeiras palavras depois daquele silêncio, ainda no escuro, com luz de um lado

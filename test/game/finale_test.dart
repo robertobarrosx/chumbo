@@ -45,7 +45,7 @@ void main() {
     }
   });
 
-  test('entra com um tiro, sai com uma aspirina e volta com outro tiro', () {
+  test('entra com um tiro, sai com uma Aspirine e volta com outro tiro', () {
     final m = last(GameMode.quick, [1, 2], shells: [C, V, C, V], his: [Item.aspirin]);
     expect(m.finale, false);
     m.shoot(1);

@@ -368,7 +368,7 @@ def tarot_skull(seed=71):
     frame(b, 1., 1.6, .085); a = paper(CW, CH, seed, (212, 188, 146)); a = ink(a, c.plate(), RED, seed, .9, .5, (4, 3)); return rub(ink(a, b.plate(), INK, seed + 1), seed, .022)
 
 def label(seed=81):
-    """Label of the aspirin bottle: the house sun for a trademark, ASPIRINA in red, small print cut as dashes. 1200 x 800, kept for years."""
+    """Label of the aspirin bottle: the house sun for a trademark, ASPIRINE in red, small print cut as dashes. 1200 x 800, kept for years."""
     W, H, K = 1200, 800, 400; B = lambda: Block(W, H, K, (W / 2, H / 2)); b, r, o = B(), B(), B(); X, Y = W / 2 / K, H / 2 / K; b.rng = r.rng = RNG(seed); c = (0, .50)
     frame(r, X, Y, .085, .013, False)
     for sx in (1, -1):                                             # quarter suns bite the corners of the frame
@@ -376,7 +376,7 @@ def label(seed=81):
     o.disc(c, .300); rays(b, c, .185, .375, 16, .066, 255, 0, .74); b.disc(c, .168); b.disc(c, .128, 0); b.disc(c, .078)
     for sx in (1, -1):                                             # a tapered flourish on either side of the sun
         for i, (y, l, w) in enumerate(((.565, .58, .030), (.50, .74, .042), (.435, .58, .030))): b.gouge((sx * .46, y), (sx * (.46 + l), y + (y - .50) * .5), w, 255, head=.22)
-    word(b, 'ASPIRINA', 0, -.155, 2.46, .60, grow=.012, dx=.016, dy=-.020); word(r, 'ASPIRINA', 0, -.155, 2.46, .60, grow=.010)
+    word(b, 'ASPIRINE', 0, -.155, 2.46, .60, grow=.012, dx=.016, dy=-.020); word(r, 'ASPIRINE', 0, -.155, 2.46, .60, grow=.010)
     for sx in (1, -1): b.gouge((sx * .07, -.555), (sx * 1.18, -.555), .034, 255, head=.10)
     b.poly([(-.05, -.555), (0, -.515), (.05, -.555), (0, -.595)])
     for y, l in ((-.665, 1.02), (-.755, .78)):                     # small print nobody can read: words as dashes

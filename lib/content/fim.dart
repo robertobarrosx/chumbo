@@ -365,7 +365,7 @@ List<Titulo> titulosPara(int jogador, Match m, {int dias = 0}) {
     if (usou(Item.coin) >= 4)
       Titulo('Duas Caras', 'Virou ${usou(Item.coin)} cartuchos. Nunca a mesma opinião.'),
     if (usou(Item.aspirin) >= 4)
-      Titulo('Dor de Cabeça', 'Tomou ${usou(Item.aspirin)} aspirinas. A dor estava sentada em frente.'),
+      Titulo('Dor de Cabeça', 'Tomou ${usou(Item.aspirin)} Aspirines. A dor estava sentada em frente.'),
     if (usou(Item.cuffs) >= 3)
       Titulo('Sem Mandado', 'Prendeu ${usou(Item.cuffs)} vezes. Ninguém leu os direitos.'),
     if (sofreu(Item.cuffs) >= 3)

@@ -91,7 +91,7 @@ void main() {
       expect(m.use(0, 1).shell, C);
       expect((m.chamber.length, m.flipped), (2, false));
     });
-    test('aspirina precisa de vela apagada', () {
+    test('a Aspirine precisa de vela apagada', () {
       final m = duel([C], mine: [Item.aspirin]);
       expect(m.blocked(Item.aspirin), isNotNull);
       m.lives[0] = 1;

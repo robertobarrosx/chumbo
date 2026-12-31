@@ -196,7 +196,7 @@ void main() {
 
     testWidgets('an item is used, or says why not', (tester) async {
       var n = 0;
-      Widget card(String? why) => ItemCard(name: 'Aspirina', effect: 'Reacende uma das suas velas.', flavour: 'Para dor de cabeça, de cotovelo e de chumbo.', blockedReason: why, onUse: () => n++);
+      Widget card(String? why) => ItemCard(name: 'Aspirine', effect: 'Reacende uma das suas velas.', flavour: 'Para dor de cabeça, de cotovelo e de chumbo.', blockedReason: why, onUse: () => n++);
       await bench(tester, ItemCard.size, card(null));
       await tester.tap(find.bySemanticsLabel(Rotulo.usar));
       await run(tester, 400);

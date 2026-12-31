@@ -369,7 +369,7 @@ void main() {
       expect(asking([V, V], flames: 5, depth: Cellar.hurry).houseFront(true, true).lit, 1);
     });
 
-    test('duas velas para cada pessoa, e a Aspirina não passa disso', () {
+    test('duas velas para cada pessoa, e a Aspirine não passa disso', () {
       final m = Match(GameMode.house, depth: Cellar.bottom)..startRound(first: 0);
       expect([m.lives, m.maxLives, m.blocked(Item.aspirin)], [[2, 2], 2, isNotNull]);
       expect((Match(GameMode.house, depth: Cellar.greed)..startRound(first: 0)).lives, [3, 3]);

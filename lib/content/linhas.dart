@@ -529,12 +529,12 @@ const falas = <Fala, List<String>>{
     'Fico calada. Até eu quero ver.',
     'caso=volta|Onde eu parei? Ah. Calada.',
     'caso=volta|O escuro voltou. A promessa também.',
-    'caso=volta|Calo de novo. Escondam a aspirina.',
+    'caso=volta|Calo de novo. Escondam a Aspirine.',
   ],
   Fala.finaleAdiado: [
     'A promessa só valia no escuro.',
     'Adiaram o fim. Até lá, eu falo.',
-    'Não falei nada. Foi a aspirina.',
+    'Não falei nada. Foi a Aspirine.',
     'Foi {vez}. Eu estava quieta.',
     'Faltava um sopro. Sobrou remédio.',
     'Nem calar em paz me deixam.',
@@ -612,7 +612,7 @@ const falas = <Fala, List<String>>{
   ],
   Fala.aspirina: [
     'Dor de cabeça? Imagino a causa.',
-    'Aspirina não cura chumbo. Mas acende.',
+    'Aspirine não cura chumbo. Mas acende.',
     'Tomou a seco. Que coragem.',
     'Passou a dor. O motivo continua em frente.',
     'Até vela tem enxaqueca.',

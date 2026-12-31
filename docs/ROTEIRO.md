@@ -102,7 +102,7 @@ Também nunca: gíria de internet, nome de marca, qualquer coisa que lembre feri
 | **Meio** | Plantar rancor | "Fazia tempo que {vez} queria fazer isso." |
 | **Última vela** | Sussurrar: menos falas, mais curtas | "Não soprem." |
 | **O próximo cheio pode fechar a partida** (a lâmpada apaga) | Prometer silêncio, e cumprir | "Quem fala por último não sou eu." |
-| **Uma aspirina, e a lâmpada volta** | Pôr a culpa em outra coisa | "Não falei nada. Foi a aspirina." |
+| **Uma Aspirine, e a lâmpada volta** | Pôr a culpa em outra coisa | "Não falei nada. Foi a Aspirine." |
 | **Luz de um lado só** | Dizer o nome de quem venceu, ou soltar o ar | "Há quanto tempo vocês não piscam?" |
 | **Virada** | Acordar | "Viraram a mesa. E a mesa sou eu." |
 | **Por conta da casa** (uma vez na vida, na primeira noite) | Pôr do mesmo lado quem acabou de brigar | "Antes da conta, uma pergunta a dois. Acertem, e eu pago." |
